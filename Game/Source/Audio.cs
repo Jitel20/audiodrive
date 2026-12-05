@@ -44,10 +44,14 @@ namespace AudioDrive {
         double idlePosition, pullPosition, rollPosition, windPosition, filteredWind;
         double trainPosition,trainLevel,roughnessLevel,filteredRoughness;
         double lineLevel,slipLevel,shoulderLevel,tireTexture;
+        readonly short[] menuMusic;
+        int musicSample;
+        double musicLevel;
         double speed, engineLevel, cabinLevel, speechLevel = 1, throttleLevel, filteredCabin, coveredLevel;
 
         public AudioMix(string folder) {
             ambience=new AmbientAudio(folder);
+            menuMusic=ReadWave(folder,"menu-music",2,900);
             engineIdle = ReadWave(folder,"engine-idle");
             enginePull = ReadWave(folder,"engine-pull");
             engineRoll = ReadWave(folder,"engine-roll");
@@ -101,7 +105,7 @@ namespace AudioDrive {
                 default: return RoadSound.Asphalt;
             }
         }
-        internal static short[] ReadWave(string folder, string name) {
+        internal static short[] ReadWave(string folder,string name,int channelCount=1,int secondsLimit=30) {
             try {
                 using (var r = new BinaryReader(File.OpenRead(Path.Combine(folder,name+".wav")))) {
                     if (r.ReadUInt32()!=0x46464952) return new short[0];
@@ -116,8 +120,8 @@ namespace AudioDrive {
                             ushort encoding=r.ReadUInt16(), channels=r.ReadUInt16();
                             uint rate=r.ReadUInt32();
                             r.ReadUInt32(); r.ReadUInt16();
-                            format=encoding==1 && channels==1 && rate==Rate && r.ReadUInt16()==16;
-                        } else if (kind==0x61746164 && format && length<=Rate*2*30 && length%2==0) {
+                            format=encoding==1 && channels==channelCount && rate==Rate && r.ReadUInt16()==16;
+                        } else if (kind==0x61746164 && format && length<=Rate*2L*channelCount*secondsLimit && length%(2*channelCount)==0) {
                             var samples=new short[length/2];
                             for(int i=0;i<samples.Length;i++) samples[i]=r.ReadInt16();
                             return samples;
@@ -233,7 +237,7 @@ namespace AudioDrive {
         public void Render(short[] output,bool running,bool muted,bool speaking,RoadSound surface,float velocity,bool gas,float volume,
             RoadContext context=RoadContext.Open,EnvironmentFrame scene=null,float roughness=0,float grade=0,float train=0,
             float laneLine=0,float tireSlip=0,float shoulder=0,TrafficVoice[] traffic=null,
-            float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true) {
+            float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0) {
             ambience.Select(running && !muted ? scene : null);
             SelectTraffic(running && !muted ? traffic : null);
             if(muted) effects.Clear();
@@ -331,8 +335,16 @@ namespace AudioDrive {
                     right+=value*(effect.Pan<0 ? 1+effect.Pan : 1);
                     if(effect.Position>=effect.Samples.Length || effect.Envelope<=0) effects.RemoveAt(j);
                 }
-                output[i]=muted ? (short)0 : Limit(left*volume);
-                output[i+1]=muted ? (short)0 : Limit(right*volume);
+                musicLevel+=(menuMusicVolume-musicLevel)*0.0008;
+                double musicLeft=0,musicRight=0;
+                if(menuMusic.Length>0 && musicLevel>0.00005) {
+                    double gain=musicLevel*(0.28+0.72*speechLevel);
+                    musicLeft=menuMusic[musicSample++]*gain;
+                    musicRight=menuMusic[musicSample++]*gain;
+                    if(musicSample>=menuMusic.Length) musicSample=0;
+                }
+                output[i]=Limit((muted ? 0 : left*volume)+musicLeft);
+                output[i+1]=Limit((muted ? 0 : right*volume)+musicRight);
             }
         }
         static short Limit(double sample) { return (short)Math.Max(short.MinValue,Math.Min(short.MaxValue,sample)); }
@@ -379,7 +391,8 @@ namespace AudioDrive {
         readonly ConcurrentQueue<Tuple<RoadContact,bool>> contacts=new ConcurrentQueue<Tuple<RoadContact,bool>>();
         volatile bool stop;
         long speakingUntil;
-        public volatile bool Running, Muted, Throttle, EngineRunning;
+        public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic;
+        public volatile float MusicVolume;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder;
         public volatile RoadSound Surface;
         public volatile RoadSound VergeSurface;
@@ -430,7 +443,7 @@ namespace AudioDrive {
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
-                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Traffic,Verge,VergeSurface,GrassShoulder,EngineRunning);
+                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Traffic,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;

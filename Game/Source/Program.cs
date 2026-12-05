@@ -70,13 +70,14 @@ namespace AudioDrive {
             landmarkSettings=LandmarkSettings.Load(landmarkPath);
             speechSettingsPath=Path.Combine(root,"SpeechSettings.ini");
             speechSettings=SpeechSettings.Load(speechSettingsPath);
+            sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
             speech=new Speech(speechSettings);
             Text="Аудиодороги — главное меню";
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
             Controls.Add(home);
             UpdateHome();
             MenuFeedback.Bind(home,this);
-            Shown+=async (s,e)=>{ home.Focus(); await CheckUpdates(false); };
+            Shown+=async (s,e)=>{ sound.MenuMusic=true; home.Focus(); await CheckUpdates(false); };
             home.DoubleClick+=async (s,e)=>await SelectHome();
             timer.Tick+=(s,e)=>Tick();
             FormClosed+=(s,e)=>{ timer.Stop(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
@@ -261,7 +262,8 @@ namespace AudioDrive {
             screen.MenuChoice+=TripMenuChoice;
             screen.Shown+=(s,e)=>Resume();
             screen.FormClosing+=(s,e)=>{ if(busy) { e.Cancel=true; return; } Pause(false); screen.ReleaseSurface(); };
-            screen.FormClosed+=(s,e)=>{ trip=null; Show(); home.Focus(); };
+            screen.FormClosed+=(s,e)=>{ trip=null; sound.MenuMusic=true; Show(); home.Focus(); };
+            sound.MenuMusic=false;
             Hide(); screen.Show();
             return true;
         }
@@ -314,8 +316,9 @@ namespace AudioDrive {
                     "Автоматические подсказки: "+Toggle(guides.Checked),
                     "Звуковые эффекты: "+Toggle(audio.Checked),"Громкость: "+volume.Value+" процентов",
                     "Звуки окружения: "+Toggle(environmentEnabled),"Озвучивание","Ориентиры","Дорожные предупреждения",
-                    "Проверить обновления","Назад");
-                if(chosen<0 || chosen==8) return;
+                    "Проверить обновления","Громкость фоновой музыки: "+speechSettings.MenuMusicVolume+" процентов","Назад");
+                if(chosen<0 || chosen==9) return;
+                if(chosen==8) ShowMusicVolume();
                 if(chosen==7) { CheckUpdatesFromSettings(); return; }
                 if(chosen==6) ShowWarningSettings();
                 if(chosen==5) ShowLandmarkSettings();
@@ -329,6 +332,14 @@ namespace AudioDrive {
                     if(level>=0) volume.Value=level*5;
                 }
             }
+        }
+        void ShowMusicVolume() {
+            var levels=Enumerable.Range(0,21).Select(i=>(object)(i==0 ? "0 процентов, музыка выключена" : i*5+" процентов")).ToArray();
+            int chosen=ChoiceScreen.ChooseAt(ActiveScreen,"Громкость фоновой музыки",speechSettings.MenuMusicVolume/5,levels);
+            if(chosen<0) return;
+            speechSettings.MenuMusicVolume=chosen*5;
+            sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
+            SaveSpeechSettings();
         }
         async void CheckUpdatesFromSettings() { await CheckUpdates(true); }
         static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки"};

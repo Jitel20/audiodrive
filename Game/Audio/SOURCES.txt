@@ -1,6 +1,6 @@
-ЗАПИСИ ДЛЯ ИГРЫ «АУДИОДОРОГИ»
+﻿ЗАПИСИ ДЛЯ ИГРЫ «АУДИОДОРОГИ»
 
-Все перечисленные записи опубликованы с CC0 1.0.
+Записи эффектов опубликованы с CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
 
 engine-idle.wav — Peugeot 107 I3 engine idle + revs, vestibule-door (Freesound).
@@ -182,3 +182,5 @@ https://kenney.nl/assets/interface-sounds
 engine-start.wav, engine-stop.wav — Small gasoline engine (Peugeot 107), Joseph Sardin (BigSoundBank), CC0 1.0.
 Запуск и остановка вырезаны из одной записи, обработаны затуханием и приведены к WAV PCM.
 https://bigsoundbank.com/small-gasoline-engine-s0966.html
+
+menu-music.wav — Background Music.wav, файл, предоставленный для проекта. Стерео WAV PCM, 22050 Гц, обработаны края записи.
