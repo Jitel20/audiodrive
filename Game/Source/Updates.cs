@@ -9,20 +9,24 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using System.Drawing;
+using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.29";
+        public const string VersionText="0.30";
         const string RepositoryFile="UpdateRepository.txt";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
             "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm","UpdateRepository.txt"};
         public sealed class Release {
             public string tag_name { get; set; }
+            public string body { get; set; }
             public Asset[] assets { get; set; }
         }
         public sealed class Asset {
             public string name { get; set; }
             public string digest { get; set; }
+            public long size { get; set; }
             public string browser_download_url { get; set; }
         }
         public static string Repository(string root) {
@@ -52,7 +56,7 @@ namespace AudioDrive {
                     && candidate>new Version(VersionText) ? release : null;
             }
         }
-        public static string Download(string root,Release release) {
+        public static string Download(string root,Release release,Action<long,long> progress) {
             var asset=(release.assets??new Asset[0]).SingleOrDefault(a=>a.name=="AudioDrive-"+release.tag_name.TrimStart('v')+"-Windows-x64.zip");
             if(asset==null || !Regex.IsMatch(asset.digest??"",@"\Asha256:[0-9a-fA-F]{64}\z"))
                 throw new InvalidDataException("У релиза нет архива Windows x64 с контрольной суммой.");
@@ -64,12 +68,16 @@ namespace AudioDrive {
                 using(var input=response.GetResponseStream())
                 using(var output=File.Create(zip)) {
                     var buffer=new byte[65536];
+                    long total=response.ContentLength>0 ? response.ContentLength : asset.size;
+                    if(progress!=null) progress(0,total);
                     int count;
                     while((count=input.Read(buffer,0,buffer.Length))>0) {
                         if(output.Length+count>256*1024*1024) throw new InvalidDataException("Слишком большой архив обновления.");
                         output.Write(buffer,0,count);
+                        if(progress!=null) progress(output.Length,total);
                     }
                 }
+                if(progress!=null) progress(-1,0);
                 using(var stream=File.OpenRead(zip))
                 using(var sha=SHA256.Create()) {
                     var digest="sha256:"+BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");
@@ -157,6 +165,93 @@ namespace AudioDrive {
                 return;
             }
             Process.Start(Path.Combine(install,"AudioDrive.exe"));
+        }
+    }
+
+    sealed class UpdateProgress : Form {
+        readonly TextBox status=new TextBox {ReadOnly=true,AccessibleName="Ход скачивания обновления",Dock=DockStyle.Fill};
+        readonly Action<string> announce;
+        readonly object progressLock=new object();
+        long bytes,total;
+        bool running=true;
+        string stage;
+        Exception failure;
+
+        UpdateProgress(string root,Updates.Release release,Action<string> announce) {
+            this.announce=announce;
+            Text="Скачивание обновления. Пробел сообщает прогресс";
+            Size=new Size(560,130); StartPosition=FormStartPosition.CenterParent;
+            status.Text="Пробел сообщает прогресс скачивания.";
+            Controls.Add(status);
+            Shown+=async (s,e)=>{
+                status.Focus();
+                try {
+                    stage=await Task.Run(()=>Updates.Download(root,release,Record));
+                } catch(Exception error) { failure=error; }
+                finally { running=false; Close(); }
+            };
+            FormClosing+=(s,e)=>{ if(running) e.Cancel=true; };
+        }
+        void Record(long received,long size) {
+            lock(progressLock) { bytes=received; total=size; }
+        }
+        internal static string ProgressText(long received,long size) {
+            if(received<0) return "Скачивание завершено. Проверяю архив.";
+            if(size>0) return "Скачано "+Math.Min(100,received*100/size)+" процентов.";
+            if(received==0) return "Подключаюсь к GitHub.";
+            return "Скачано "+(received/1048576.0).ToString("0.0")+" мегабайта.";
+        }
+        bool ReportSpace(Message message) {
+            if((message.LParam.ToInt64() & (1L<<30))!=0) return true;
+            string report;
+            lock(progressLock) report=ProgressText(bytes,total);
+            status.Text=report;
+            status.Select(0,0);
+            announce(report);
+            return true;
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            return key==Keys.Space ? ReportSpace(message) : base.ProcessCmdKey(ref message,key);
+        }
+        protected override bool ProcessKeyPreview(ref Message message) {
+            if(message.Msg==0x100 && (Keys)message.WParam.ToInt32()==Keys.Space && ModifierKeys==Keys.None)
+                return ReportSpace(message);
+            return base.ProcessKeyPreview(ref message);
+        }
+        public static string Run(IWin32Window owner,string root,Updates.Release release,Action<string> announce) {
+            using(var dialog=new UpdateProgress(root,release,announce)) {
+                dialog.ShowDialog(owner);
+                if(dialog.failure!=null) throw dialog.failure;
+                return dialog.stage;
+            }
+        }
+    }
+
+    sealed class UpdateOffer : Form {
+        UpdateOffer(Updates.Release release,bool hasTrip) {
+            Text="Доступно обновление "+release.tag_name;
+            Size=new Size(660,450); StartPosition=FormStartPosition.CenterParent;
+            var notes=new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
+                AccessibleName="Список изменений версии "+release.tag_name,
+                Text=FormatNotes(release.body)};
+            var heading=new Label {AutoSize=true,Dock=DockStyle.Top,Text="Установлена версия "+Updates.VersionText+
+                ". Доступна версия "+release.tag_name+". Карты и настройки сохранятся."+
+                (hasTrip ? " Текущая поездка завершится при обновлении." : "")};
+            var install=new Button {Text="Обновить и перезапустить",AutoSize=true};
+            var later=new Button {Text="Позже",AutoSize=true};
+            install.DialogResult=DialogResult.OK; later.DialogResult=DialogResult.Cancel;
+            var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,AutoSize=true};
+            buttons.Controls.AddRange(new Control[]{install,later});
+            Controls.Add(notes); Controls.Add(buttons); Controls.Add(heading);
+            CancelButton=later;
+            Shown+=(s,e)=>{ notes.Focus(); notes.Select(0,0); };
+        }
+        internal static string FormatNotes(string body) {
+            if(string.IsNullOrWhiteSpace(body)) return "Автор релиза не указал список изменений.";
+            return Regex.Replace(body.Trim().Replace("\r\n","\n"),@"(?m)^#{1,6}\s+", "").Replace("\n","\r\n");
+        }
+        public static bool Confirm(IWin32Window owner,Updates.Release release,bool hasTrip) {
+            using(var offer=new UpdateOffer(release,hasTrip)) return offer.ShowDialog(owner)==DialogResult.OK;
         }
     }
 }

@@ -1,10 +1,26 @@
 ﻿using System;
 using System.IO;
+using System.Reflection;
+using System.Windows.Forms;
 using System.IO.Compression;
 using AudioDrive;
 static class UpdaterSmoke {
     static void Check(bool ok,string label) { if(!ok) throw new Exception(label); }
-    static void Main(string[] args) {
+    [STAThread] static void Main(string[] args) {
+        Check(UpdateProgress.ProgressText(35,100)=="Скачано 35 процентов.","known download length");
+        Check(UpdateProgress.ProgressText(2*1048576,0).Contains("2"),"unknown download length");
+        Check(UpdateProgress.ProgressText(-1,0).Contains("Проверяю"),"validation progress");
+        Check(UpdateOffer.FormatNotes("## Версия\n- Изменение")=="Версия\r\n- Изменение","release notes");
+        Check(UpdateOffer.FormatNotes("").Contains("не указал"),"release notes fallback");
+        string announced=null;
+        var instance=BindingFlags.NonPublic|BindingFlags.Instance;
+        using(var dialog=(UpdateProgress)Activator.CreateInstance(typeof(UpdateProgress),instance,null,
+            new object[]{args[0],new Updates.Release(),(Action<string>)(message=>announced=message)},null)) {
+            typeof(UpdateProgress).GetMethod("Record",instance).Invoke(dialog,new object[]{42L,100L});
+            var key=Message.Create(IntPtr.Zero,0x100,(IntPtr)Keys.Space,IntPtr.Zero);
+            Check((bool)typeof(UpdateProgress).GetMethod("ProcessKeyPreview",instance).Invoke(dialog,new object[]{key})
+                && announced=="Скачано 42 процентов.","Space announces current download progress");
+        }
         string test=Path.Combine(args[0],Guid.NewGuid().ToString("N").Substring(0,8));
         Directory.CreateDirectory(test);
         var app=Path.Combine(test,"game");

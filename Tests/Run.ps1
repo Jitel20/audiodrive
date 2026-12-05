@@ -6,7 +6,7 @@ $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $exe = Join-Path $testRoot 'UpdaterSmoke.exe'
 $source = Join-Path $root 'Game/Source/Updates.cs'
 $test = Join-Path $PSScriptRoot 'UpdaterSmoke.cs'
-& $csc /nologo /target:exe "/out:$exe" /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll $source $test
+& $csc /nologo /target:exe "/out:$exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll $source $test
 if ($LASTEXITCODE) { throw 'Updater test compilation failed.' }
 & $exe $testRoot
 if ($LASTEXITCODE) { throw 'Updater test failed.' }

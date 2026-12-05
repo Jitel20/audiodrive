@@ -112,33 +112,36 @@ namespace AudioDrive {
         }
         bool checkingUpdates;
         async Task CheckUpdates(bool manual) {
-            if(checkingUpdates) return;
+            if(checkingUpdates) {
+                if(manual) MessageBox.Show(ActiveScreen,"Проверка обновлений уже выполняется.","Обновления");
+                return;
+            }
             checkingUpdates=true;
             bool accepted=false;
             try {
                 string repository=Updates.Repository(root);
                 if(repository==null) {
-                    if(manual) MessageBox.Show(this,"Источник обновлений GitHub ещё не настроен.","Обновления");
+                    if(manual) MessageBox.Show(ActiveScreen,"Источник обновлений GitHub ещё не настроен.","Обновления");
                     return;
                 }
                 var release=await Task.Run(()=>Updates.Check(repository));
-                if(IsDisposed || trip!=null || busy || !Enabled) return;
+                if(IsDisposed || busy || (!manual && (trip!=null || Form.ActiveForm!=this))) return;
                 if(release==null) {
-                    if(manual) MessageBox.Show(this,"Установлена актуальная версия.","Обновления");
+                    if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.","Обновления");
                     return;
                 }
-                if(MessageBox.Show(this,"Доступна версия "+release.tag_name+". Скачать и перезапустить игру? Карты и настройки сохранятся.",
-                    "Обновления",MessageBoxButtons.YesNo)!=DialogResult.Yes) return;
+                if(!UpdateOffer.Confirm(ActiveScreen,release,trip!=null)) return;
                 accepted=true;
                 SetBusy(true);
                 try {
-                    string stage=await Task.Run(()=>Updates.Download(root,release));
-                    if(IsDisposed) return;
+                    string stage=UpdateProgress.Run(ActiveScreen,root,release,
+                        message=>speech.Say(SpeechGroup.Status,message,true));
                     Updates.StartWorker(root,stage);
-                    Close();
                 } finally { if(!IsDisposed) SetBusy(false); }
+                if(trip!=null) trip.Close();
+                Close();
             } catch(Exception error) {
-                if((manual || accepted) && !IsDisposed) MessageBox.Show(this,"Не удалось обновить игру. "+error.Message,"Обновления");
+                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,"Не удалось обновить игру. "+error.Message,"Обновления");
             } finally { checkingUpdates=false; }
         }
         async Task ShowTraining() {
@@ -310,8 +313,10 @@ namespace AudioDrive {
                 int chosen=ChoiceScreen.Choose(ActiveScreen,"Настройки",
                     "Автоматические подсказки: "+Toggle(guides.Checked),
                     "Звуковые эффекты: "+Toggle(audio.Checked),"Громкость: "+volume.Value+" процентов",
-                    "Звуки окружения: "+Toggle(environmentEnabled),"Озвучивание","Ориентиры","Дорожные предупреждения","Назад");
-                if(chosen<0 || chosen==7) return;
+                    "Звуки окружения: "+Toggle(environmentEnabled),"Озвучивание","Ориентиры","Дорожные предупреждения",
+                    "Проверить обновления","Назад");
+                if(chosen<0 || chosen==8) return;
+                if(chosen==7) { CheckUpdatesFromSettings(); return; }
                 if(chosen==6) ShowWarningSettings();
                 if(chosen==5) ShowLandmarkSettings();
                 if(chosen==4) ShowSpeechSettings();
@@ -325,6 +330,7 @@ namespace AudioDrive {
                 }
             }
         }
+        async void CheckUpdatesFromSettings() { await CheckUpdates(true); }
         static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки"};
         static readonly string[] warningModes={"Сигнал","Голос","Сигнал и голос","Выключено"};
         bool WarningAudioAvailable { get { return audio.Checked && volume.Value>0; } }

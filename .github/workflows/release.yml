@@ -1,4 +1,4 @@
-name: Windows release
+﻿name: Windows release
 on:
   push:
     tags: ['v*']
@@ -33,5 +33,5 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $archive = (Get-ChildItem dist -Filter '*.zip').FullName
-          gh release create $env:GITHUB_REF_NAME $archive --generate-notes --verify-tag
+          gh release create $env:GITHUB_REF_NAME $archive --notes-file ReleaseNotes.md --verify-tag
           if ($LASTEXITCODE) { throw 'GitHub release publication failed.' }
