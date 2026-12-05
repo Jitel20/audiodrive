@@ -45,6 +45,30 @@ namespace AudioDrive {
                 return dialog.ShowDialog(owner)==DialogResult.OK ? dialog.Choice : -1;
         }
     }
+    sealed class VolumeScreen : Form {
+        readonly TrackBar slider;
+        VolumeScreen(string title,int initial,int step,Action<int> changed) {
+            Text=title;
+            Size=new Size(560,175);
+            StartPosition=FormStartPosition.CenterParent;
+            var valueLabel=new Label {Dock=DockStyle.Top,AutoSize=true,Text=initial+" процентов"};
+            slider=new TrackBar {Minimum=0,Maximum=100,Value=initial,SmallChange=step,LargeChange=10,
+                TickFrequency=10,Dock=DockStyle.Fill,AccessibleName=title,
+                AccessibleDescription="Громкость в процентах. Стрелки влево и вправо меняют значение. Enter или Escape возвращают в меню."};
+            slider.ValueChanged+=(s,e)=>{ valueLabel.Text=slider.Value+" процентов"; changed(slider.Value); };
+            var done=new Button {Text="Готово",Dock=DockStyle.Bottom};
+            done.Click+=(s,e)=>Close();
+            Controls.Add(slider); Controls.Add(done); Controls.Add(valueLabel);
+            Shown+=(s,e)=>slider.Focus();
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.Enter || key==Keys.Escape) { Close(); return true; }
+            return base.ProcessCmdKey(ref message,key);
+        }
+        public static void Adjust(IWin32Window owner,string title,int value,int step,Action<int> changed) {
+            using(var screen=new VolumeScreen(title,value,step,changed)) screen.ShowDialog(owner);
+        }
+    }
     sealed class DetailScreen : Form {
         readonly TextBox details;
         DetailScreen(string title,string content) {

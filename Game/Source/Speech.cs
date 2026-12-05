@@ -24,6 +24,7 @@ namespace AudioDrive {
         public int Rate;
         public int Volume=100;
         public int MenuMusicVolume=15;
+        public int EffectsVolume=70;
         public SpeechChannel this[SpeechGroup group] {
             get { return channels[(int)group]; }
             set { channels[(int)group]=value; }
@@ -47,6 +48,8 @@ namespace AudioDrive {
                     else if(key=="SpeakUnnamedJunctionRoads" && bool.TryParse(value,out speakUnnamed)) settings.SpeakUnnamedJunctionRoads=speakUnnamed;
                     else if(key=="Voice") settings.VoiceName=value;
                     else if(key=="Rate" && int.TryParse(value,out number) && number>=-10 && number<=10) settings.Rate=number;
+                    else if(key=="EffectsVolume" && int.TryParse(value,out number) && number>=0 && number<=100)
+                        settings.EffectsVolume=number;
                     else if(key=="MenuMusicVolume" && int.TryParse(value,out number) && number>=0 && number<=100)
                         settings.MenuMusicVolume=number;
                     else if(key=="Volume" && int.TryParse(value,out number) && number>=0 && number<=100) settings.Volume=number;
@@ -58,7 +61,7 @@ namespace AudioDrive {
         }
         public void Save(string path) {
             var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"Rate="+Rate.ToString(CultureInfo.InvariantCulture),
-                "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume};
+                "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume,"EffectsVolume="+EffectsVolume};
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 File.WriteAllLines(temporary,lines.Concat(Enum.GetValues(typeof(SpeechGroup)).Cast<SpeechGroup>()

@@ -23,11 +23,10 @@ namespace AudioDrive {
     }
 
     sealed class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D выбирает доступный поворот в эту сторону или соседнюю полосу. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, F6 — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, F12 — местоположение по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D выбирает доступный поворот в эту сторону или соседнюю полосу. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, H — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, F12 — местоположение по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
-        readonly NumericUpDown volume=new NumericUpDown { AccessibleName="Громкость эффектов, проценты",Width=65,Maximum=100,Increment=5,Value=70 };
         readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=30 };
         readonly Stopwatch clock=new Stopwatch();
         readonly HashSet<Keys> held=new HashSet<Keys>();
@@ -71,6 +70,7 @@ namespace AudioDrive {
             speechSettingsPath=Path.Combine(root,"SpeechSettings.ini");
             speechSettings=SpeechSettings.Load(speechSettingsPath);
             sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
+            sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
             Text="Аудиодороги — главное меню";
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
@@ -81,14 +81,13 @@ namespace AudioDrive {
             home.DoubleClick+=async (s,e)=>await SelectHome();
             timer.Tick+=(s,e)=>Tick();
             FormClosed+=(s,e)=>{ timer.Stop(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
-            volume.ValueChanged+=(s,e)=>sound.Volume=(float)volume.Value/100;
             audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
         }
         public void MenuMoved() { sound.Play(Cue.MenuMove); }
         void UpdateHome() {
             int index=Math.Max(0,home.SelectedIndex);
             home.Items.Clear();
-            home.Items.AddRange(new object[] {"Начать поездку","Обучение","Управление картами","Настройки","Справка","Обновления","Выход"});
+            home.Items.AddRange(new object[] {"Начать поездку","Обучение","Управление картами","Настройки","Справка","Выход"});
             home.SelectedIndex=index;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
@@ -107,8 +106,7 @@ namespace AudioDrive {
                 case 2: ManageMaps(); break;
                 case 3: ShowSettings(); break;
                 case 4: ShowHelp(); break;
-                case 5: await CheckUpdates(true); break;
-                case 6: Close(); break;
+                case 5: Close(); break;
             }
         }
         bool checkingUpdates;
@@ -311,40 +309,58 @@ namespace AudioDrive {
         string Toggle(bool value) { return value ? "включено" : "выключено"; }
         void ShowSettings() {
             Pause(false);
+            int selected=0;
             while(true) {
-                int chosen=ChoiceScreen.Choose(ActiveScreen,"Настройки",
-                    "Автоматические подсказки: "+Toggle(guides.Checked),
-                    "Звуковые эффекты: "+Toggle(audio.Checked),"Громкость: "+volume.Value+" процентов",
-                    "Звуки окружения: "+Toggle(environmentEnabled),"Озвучивание","Ориентиры","Дорожные предупреждения",
-                    "Проверить обновления","Громкость фоновой музыки: "+speechSettings.MenuMusicVolume+" процентов","Назад");
-                if(chosen<0 || chosen==9) return;
-                if(chosen==8) ShowMusicVolume();
-                if(chosen==7) { CheckUpdatesFromSettings(); return; }
-                if(chosen==6) ShowWarningSettings();
-                if(chosen==5) ShowLandmarkSettings();
-                if(chosen==4) ShowSpeechSettings();
-                if(chosen==3) { environmentEnabled=!environmentEnabled; if(!environmentEnabled) sound.Environment=null; }
-                if(chosen==0) guides.Checked=!guides.Checked;
-                if(chosen==1) audio.Checked=!audio.Checked;
-                if(chosen==2) {
-                    var levels=Enumerable.Range(0,21).Select(i=>(object)(i*5+" процентов")).ToArray();
-                    int level=ChoiceScreen.Choose(ActiveScreen,"Громкость звуковых эффектов",levels);
-                    if(level>=0) volume.Value=level*5;
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки",selected,
+                    "Автоматические подсказки: "+Toggle(guides.Checked),"Настройки громкости","Озвучивание",
+                    "Ориентиры","Дорожные предупреждения","Проверить обновления","Назад");
+                switch(selected) {
+                    case 0: guides.Checked=!guides.Checked; break;
+                    case 1: ShowVolumeSettings(); break;
+                    case 2: ShowSpeechSettings(); break;
+                    case 3: ShowLandmarkSettings(); break;
+                    case 4: ShowWarningSettings(); break;
+                    case 5: CheckUpdatesFromSettings(); return;
+                    default: return;
                 }
             }
         }
-        void ShowMusicVolume() {
-            var levels=Enumerable.Range(0,21).Select(i=>(object)(i==0 ? "0 процентов, музыка выключена" : i*5+" процентов")).ToArray();
-            int chosen=ChoiceScreen.ChooseAt(ActiveScreen,"Громкость фоновой музыки",speechSettings.MenuMusicVolume/5,levels);
-            if(chosen<0) return;
-            speechSettings.MenuMusicVolume=chosen*5;
-            sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
-            SaveSpeechSettings();
+        void ShowVolumeSettings() {
+            int selected=0;
+            while(true) {
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки громкости",selected,
+                    "Громкость эффектов: "+speechSettings.EffectsVolume+" процентов",
+                    "Громкость фоновой музыки: "+speechSettings.MenuMusicVolume+" процентов",
+                    "Громкость речи SAPI: "+speechSettings.Volume+" процентов",
+                    "Звуковые эффекты: "+Toggle(audio.Checked),"Звуки окружения: "+Toggle(environmentEnabled),"Назад");
+                switch(selected) {
+                    case 0:
+                        VolumeScreen.Adjust(ActiveScreen,"Громкость эффектов",speechSettings.EffectsVolume,5,value=>{
+                            speechSettings.EffectsVolume=value; sound.Volume=value/100f;
+                        });
+                        break;
+                    case 1:
+                        VolumeScreen.Adjust(ActiveScreen,"Громкость фоновой музыки",speechSettings.MenuMusicVolume,5,value=>{
+                            speechSettings.MenuMusicVolume=value; sound.MusicVolume=value/100f;
+                        });
+                        break;
+                    case 2:
+                        VolumeScreen.Adjust(ActiveScreen,"Громкость речи SAPI",speechSettings.Volume,1,value=>speechSettings.Volume=value);
+                        break;
+                    case 3: audio.Checked=!audio.Checked; continue;
+                    case 4:
+                        environmentEnabled=!environmentEnabled;
+                        if(!environmentEnabled) sound.Environment=null;
+                        continue;
+                    default: return;
+                }
+                SaveSpeechSettings();
+            }
         }
         async void CheckUpdatesFromSettings() { await CheckUpdates(true); }
         static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки"};
         static readonly string[] warningModes={"Сигнал","Голос","Сигнал и голос","Выключено"};
-        bool WarningAudioAvailable { get { return audio.Checked && volume.Value>0; } }
+        bool WarningAudioAvailable { get { return audio.Checked && speechSettings.EffectsVolume>0; } }
         void ShowWarningSettings() {
             int selected=0;
             while(true) {
@@ -388,9 +404,8 @@ namespace AudioDrive {
                 string voiceLabel=current>0 ? voices[current-1].Name : AutomaticVoice;
                 selected=ChoiceScreen.ChooseAt(ActiveScreen,"Озвучивание",selected,
                     "Каналы вывода по типам сообщений","Голос SAPI: "+voiceLabel,
-                    "Скорость SAPI: "+speechSettings.Rate,"Громкость SAPI: "+speechSettings.Volume+" процентов",
-                    "Прослушать образец SAPI","Назад");
-                if(selected<0 || selected==5) return;
+                    "Скорость SAPI: "+speechSettings.Rate,"Прослушать образец SAPI","Назад");
+                if(selected<0 || selected==4) return;
                 int choice;
                 switch(selected) {
                     case 0: ShowSpeechChannels(); break;
@@ -406,11 +421,6 @@ namespace AudioDrive {
                         if(choice>=0) { speechSettings.Rate=choice-10; SaveSpeechSettings(); }
                         break;
                     case 3:
-                        var levels=Enumerable.Range(0,101).Select(v=>v+" процентов").ToArray();
-                        choice=ChoiceScreen.ChooseAt(ActiveScreen,"Громкость речи SAPI",speechSettings.Volume,levels);
-                        if(choice>=0) { speechSettings.Volume=choice; SaveSpeechSettings(); }
-                        break;
-                    case 4:
                         if(!speech.SaySapi("Навигатор. Через двести метров поверните направо.",true)) ReportNoSapi();
                         break;
                 }
@@ -1021,7 +1031,7 @@ namespace AudioDrive {
                         Say(turned ? "Разворот. " + Position() : "Для разворота нужна остановка на двусторонней дороге.",true);
                     }
                     break;
-                case Keys.F6: if (held.Add(e.KeyCode)) sound.Play(Cue.Horn); break;
+                case Keys.H: if (held.Add(e.KeyCode)) sound.Play(Cue.Horn); break;
                 default: return;
             }
             e.Handled=true;
