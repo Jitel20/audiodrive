@@ -1,0 +1,184 @@
+ЗАПИСИ ДЛЯ ИГРЫ «АУДИОДОРОГИ»
+
+Все перечисленные записи опубликованы с CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+engine-idle.wav — Peugeot 107 I3 engine idle + revs, vestibule-door (Freesound).
+https://freesound.org/people/vestibule-door/sounds/668987/
+
+engine-pull.wav, engine-roll.wav — Car on a Road, Joseph Sardin (BigSoundBank).
+https://bigsoundbank.com/car-on-a-road-s1286.html
+
+start.wav — Cars (Interior, off), Joseph Sardin (BigSoundBank).
+https://bigsoundbank.com/voitures-interieur-a-l-arret-s0557.html
+
+asphalt.wav — Car driving on asphalt with the windows closed, Felix Blume (Freesound).
+https://freesound.org/people/felix.blume/sounds/685074/
+
+cabin-wind.wav — Car driving in highway with muffled wind, Felix Blume (Freesound).
+https://freesound.org/people/felix.blume/sounds/685077/
+
+gravel.wav — gravel road, seth-m (Freesound).
+https://freesound.org/people/seth-m/sounds/341069/
+
+dirt.wav — Car driving on a dirt gravel with windows open, Felix Blume (Freesound).
+https://freesound.org/people/felix.blume/sounds/685072/
+
+paving.wav — Car rolling on cobblestone.wav, orlandorizo (Freesound).
+https://freesound.org/people/orlandorizo/sounds/591078/
+
+menu-move.wav — tick_004.ogg из Interface Sounds, Kenney (CC0 1.0).
+Звук смягчён фильтром и приглушён для перехода между пунктами меню.
+https://kenney.nl/assets/interface-sounds
+
+menu.wav — Click, qubodup.
+https://opengameart.org/content/click
+
+horn.wav — Recent car horn #6, Joseph Sardin (BigSoundBank).
+https://bigsoundbank.com/recent-car-horn-6-s0968.html
+
+Записи подрезаны, отфильтрованы, выровнены по уровню и преобразованы в WAV PCM
+22 050 Гц, моно, 16 бит. У двигателя и звуков покрытия сглажены стыки петель.
+Сигналы смены передачи, развилки, ориентира и конца проезда синтезирует игра. Поворотники озвучены короткими тонами слева или справа. Ручной тормоз работает без щелчка.
+
+
+
+ДОРОЖНЫЕ ЗВУКИ, ДОБАВЛЕННЫЕ В 0.6
+
+bridge-joint.wav, bridge-air.wav — Cars Driving Over Bridge Joints, LicaRedMoth.
+https://freesound.org/people/LicaRedMoth/sounds/866213/
+
+rail-crossing.wav — композиция из мостовых стыков LicaRedMoth и записи
+Railroad Crossing and Freight Train Passes, PostProdDog. Взята дорожная
+часть записи у переезда. Удар подвески дополнен низкочастотным тоном.
+https://freesound.org/people/PostProdDog/sounds/591236/
+
+tram-crossing.wav, embedded-rails.wav — Tram passing Recording 16,
+naved_fardeen_khan. Для удара также использована запись стыков LicaRedMoth.
+https://freesound.org/people/naved_fardeen_khan/sounds/838583/
+
+speed-bump.wav, raised-table.wav, rumble-strip.wav — Passing car + road bump,
+Breviceps. Для первых двух эффектов добавлен низкочастотный тон подвески.
+https://freesound.org/people/Breviceps/sounds/508170/
+
+cattle-grid.wav — ритмическая композиция из записи мостовых стыков LicaRedMoth.
+ 
+ford-splash.wav, ford-bed.wav — Water Puddle Splash, cookies+policy.
+https://freesound.org/people/cookies%2Bpolicy/sounds/563021/
+
+tunnel-bed.wav — Parisian ring road, tunnel, Joseph Sardin, BigSoundBank.
+https://bigsoundbank.com/parisian-ring-road-tunnel-s1078.html
+
+Все исходные записи опубликованы по CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+В игре используются обработанные фрагменты в моно, с частотой 22 050 Гц.
+Громкость выровнена, а стыки фоновых петель сглажены.
+
+ЗВУКИ ОКРУЖЕНИЯ И ОРИЕНТИРОВ, ДОБАВЛЕННЫЕ В 0.7
+
+Все указанные ниже записи опубликованы по CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Использованы фрагменты с подрезкой, фильтрацией и выравниванием громкости.
+Для фоновых и непрерывных звуков сглажены стыки петель.
+
+Записи Joseph Sardin на BigSoundBank
+
+amb-countryside.wav — Countryside #2.
+https://bigsoundbank.com/campaign-2-s0898.html
+
+amb-village.wav — Village, City Center #2.
+https://bigsoundbank.com/village-city-center-2-s1347.html
+
+amb-residential.wav и poi-park.wav — City garden atmosphere.
+https://bigsoundbank.com/city-garden-atmosphere-s2457.html
+
+amb-urban.wav — City Center of Nogent le Rotrou, France #2.
+https://bigsoundbank.com/centre-ville-de-nogent-le-rotrou-france-2-s3189.html
+
+amb-motorway.wav — Highway.
+https://bigsoundbank.com/highway-s0122.html
+
+amb-woodland.wav — Forest: On the Edge.
+https://bigsoundbank.com/forest-on-the-edge-s0905.html
+
+poi-school.wav — Recreation Kindergarten #1.
+https://bigsoundbank.com/recreation-kindergarten-1-s2740.html
+
+poi-shop.wav — Supermarket cash registers.
+https://bigsoundbank.com/supermarket-cash-registers-s0579.html
+
+poi-market.wav — Outdoor Market #1.
+https://bigsoundbank.com/outdoor-market-1-s2728.html
+
+poi-cafe.wav — Restaurant.
+https://bigsoundbank.com/restaurant-s0624.html
+
+poi-farm.wav — Tractor #1.
+https://bigsoundbank.com/tractor-1-s0132.html
+
+Другие записи
+
+amb-waterfront.wav и poi-water.wav — Small stream #1, gamin, BigSoundBank.
+https://bigsoundbank.com/small-stream-1-s0213.html
+
+amb-industrial.wav и poi-factory.wav — factory ambience machines humming different pitches1, kyles.
+https://freesound.org/people/kyles/sounds/635535/
+
+poi-church.wav — Bells_distant_in_town, ivolipa.
+https://freesound.org/people/ivolipa/sounds/266525/
+
+poi-bank.wav — композиция из open screen door step in close (PostProdDog)
+и bankmachine (malisz99). Дверь и механизм изображают вход в отделение.
+https://freesound.org/people/PostProdDog/sounds/537830/
+https://freesound.org/people/malisz99/sounds/405302/
+
+poi-atm.wav — ATM Card Reader, namikiri.
+https://freesound.org/people/namikiri/sounds/442985/
+
+poi-station.wav — ambience train platform luggage passengers, hudehel.
+https://freesound.org/people/hudehel/sounds/565101/
+
+poi-fuel.wav — Fueling a car, XiiiSamples.
+https://freesound.org/people/XiiiSamples/sounds/382268/
+
+poi-works.wav — Construction_Site_Pickhammer, ivolipa.
+https://freesound.org/people/ivolipa/sounds/337096/
+
+poi-sport.wav — Football training session Notodden FK, LarsErikErtzgaardRingen.
+https://freesound.org/people/LarsErikErtzgaardRingen/sounds/533861/
+
+poi-clinic.wav — autoslidingdoors, klangfabrik, использован как звук входа.
+https://freesound.org/people/klangfabrik/sounds/128650/
+
+passing-train.wav — Railroad Crossing and Freight Train Passes, PostProdDog.
+Фрагмент проезда поезда, CC0 1.0. Короткие игровые сигналы перекрёстков синтезирует игра.
+https://freesound.org/people/PostProdDog/sounds/591236/
+
+ЗАПИСИ ДЛЯ ВЕРСИИ 0.19, CC0 1.0
+
+traffic-bike.wav — Bicycle Pedalling Rolling Braking_01, Rudmer_Rotteveel.
+https://freesound.org/people/Rudmer_Rotteveel/sounds/719482/
+traffic-bus.wav — Bus Engine Idling, bikesnbassboi.
+https://freesound.org/people/bikesnbassboi/sounds/540398/
+traffic-tram.wav — Tram9, robloxgott.
+https://freesound.org/people/robloxgott/sounds/772600/
+shoulder-grass.wav — grass rustling.wav, instinctual777.
+https://freesound.org/people/instinctual777/sounds/636945/
+rail-bell.wav — Railroad crossing bell - Albi-madeleine, Sadiquecat.
+https://freesound.org/people/Sadiquecat/sounds/753073/
+gate-open.wav — irongate2.WAV, viaaico2013.
+https://freesound.org/people/viaaico2013/sounds/263532/
+traffic-contact.wav — Metal Impact, BennettFilmTeacher.
+https://freesound.org/people/BennettFilmTeacher/sounds/523788/
+divider-contact.wav — Metal Impact, RyanKingArt.
+https://freesound.org/people/RyanKingArt/sounds/620077/
+
+Фрагменты обработаны и приведены к WAV PCM 22 050 Гц, моно, 16 бит.
+
+steering-rejected.wav — error_001.ogg из Interface Sounds, Kenney (CC0 1.0).
+Фильтрация, короткое затухание и перевод в WAV PCM.
+https://kenney.nl/assets/interface-sounds
+
+engine-start.wav, engine-stop.wav — Small gasoline engine (Peugeot 107), Joseph Sardin (BigSoundBank), CC0 1.0.
+Запуск и остановка вырезаны из одной записи, обработаны затуханием и приведены к WAV PCM.
+https://bigsoundbank.com/small-gasoline-engine-s0966.html

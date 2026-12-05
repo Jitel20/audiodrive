@@ -1,0 +1,1233 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace AudioDrive {
+    static class Program {
+        [STAThread] static void Main(string[] args) {
+            int parentId;
+            if(args.Length==3 && args[0]=="--apply-update" && int.TryParse(args[1],out parentId)) {
+                Updates.Worker(parentId,args[2]);
+                return;
+            }
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new GameWindow());
+        }
+    }
+
+    sealed class GameWindow : Form,IMenuSound {
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D выбирает доступный поворот в эту сторону или соседнюю полосу. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, F6 — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, F12 — местоположение по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
+        readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
+        readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
+        readonly NumericUpDown volume=new NumericUpDown { AccessibleName="Громкость эффектов, проценты",Width=65,Maximum=100,Increment=5,Value=70 };
+        readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=30 };
+        readonly Stopwatch clock=new Stopwatch();
+        readonly HashSet<Keys> held=new HashSet<Keys>();
+        readonly HashSet<Spot> discovered=new HashSet<Spot>();
+        readonly LandmarkSettings landmarkSettings;
+        readonly string landmarkPath;
+        readonly Speech speech;
+        readonly SpeechSettings speechSettings;
+        readonly string speechSettingsPath;
+        readonly DrivingSound sound=new DrivingSound();
+        EnvironmentDirector environment=new EnvironmentDirector();
+        SpeedWarnings speedWarnings=new SpeedWarnings();
+        bool environmentEnabled=true;
+        double environmentClock;
+        readonly string root=AppDomain.CurrentDomain.BaseDirectory;
+        readonly int uiThread=System.Threading.Thread.CurrentThread.ManagedThreadId;
+
+        Drive car;
+        World world;
+        Road lastNotice;
+        bool paused=true,busy,atEnd,started,edgeNotice,routeNotice,forkNotice,mergeNotice,barrierNotice,specialStopNotice;
+        double sceneClock;
+        int lastGuidedTurn=-1;
+        readonly Queue<int> steeringCommands=new Queue<int>();
+        JourneyAnnouncements journey;
+        int curveNotice;
+        double curveQuiet,warningCueDelay;
+        Cue? pendingSpeedCue;
+        string lastMessage="";
+        string pendingExitNotice;
+        SpeechGroup lastMessageGroup;
+        World installedWorld;
+        string[] installedVersions=new string[0];
+
+        readonly ListBox home=new ListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
+        TripScreen trip;
+        IWin32Window ActiveScreen { get { return trip==null ? (IWin32Window)this : trip; } }
+        public GameWindow() {
+            landmarkPath=Path.Combine(root,"LandmarkSettings.ini");
+            landmarkSettings=LandmarkSettings.Load(landmarkPath);
+            speechSettingsPath=Path.Combine(root,"SpeechSettings.ini");
+            speechSettings=SpeechSettings.Load(speechSettingsPath);
+            speech=new Speech(speechSettings);
+            Text="Аудиодороги — главное меню";
+            Size=new Size(690,390); Font=new Font("Segoe UI",10);
+            Controls.Add(home);
+            UpdateHome();
+            MenuFeedback.Bind(home,this);
+            Shown+=async (s,e)=>{ home.Focus(); await CheckUpdates(false); };
+            home.DoubleClick+=async (s,e)=>await SelectHome();
+            timer.Tick+=(s,e)=>Tick();
+            FormClosed+=(s,e)=>{ timer.Stop(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
+            volume.ValueChanged+=(s,e)=>sound.Volume=(float)volume.Value/100;
+            audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
+        }
+        public void MenuMoved() { sound.Play(Cue.MenuMove); }
+        void UpdateHome() {
+            int index=Math.Max(0,home.SelectedIndex);
+            home.Items.Clear();
+            home.Items.AddRange(new object[] {"Начать поездку","Обучение","Управление картами","Настройки","Справка","Обновления","Выход"});
+            home.SelectedIndex=index;
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.Enter) { SelectHomeShortcut(); return true; }
+            if(key==Keys.F1) { ShowHelp(); return true; }
+            if(key==Keys.Escape) { Close(); return true; }
+            return base.ProcessCmdKey(ref message,key);
+        }
+        async void SelectHomeShortcut() { await SelectHome(); }
+        async Task SelectHome() {
+            if(busy) return;
+            sound.Play(Cue.Menu);
+            switch(home.SelectedIndex) {
+                case 0: await StartInstalledTrip(); break;
+                case 1: await ShowTraining(); break;
+                case 2: ManageMaps(); break;
+                case 3: ShowSettings(); break;
+                case 4: ShowHelp(); break;
+                case 5: await CheckUpdates(true); break;
+                case 6: Close(); break;
+            }
+        }
+        bool checkingUpdates;
+        async Task CheckUpdates(bool manual) {
+            if(checkingUpdates) return;
+            checkingUpdates=true;
+            bool accepted=false;
+            try {
+                string repository=Updates.Repository(root);
+                if(repository==null) {
+                    if(manual) MessageBox.Show(this,"Источник обновлений GitHub ещё не настроен.","Обновления");
+                    return;
+                }
+                var release=await Task.Run(()=>Updates.Check(repository));
+                if(IsDisposed || trip!=null || busy || !Enabled) return;
+                if(release==null) {
+                    if(manual) MessageBox.Show(this,"Установлена актуальная версия.","Обновления");
+                    return;
+                }
+                if(MessageBox.Show(this,"Доступна версия "+release.tag_name+". Скачать и перезапустить игру? Карты и настройки сохранятся.",
+                    "Обновления",MessageBoxButtons.YesNo)!=DialogResult.Yes) return;
+                accepted=true;
+                SetBusy(true);
+                try {
+                    string stage=await Task.Run(()=>Updates.Download(root,release));
+                    if(IsDisposed) return;
+                    Updates.StartWorker(root,stage);
+                    Close();
+                } finally { if(!IsDisposed) SetBusy(false); }
+            } catch(Exception error) {
+                if((manual || accepted) && !IsDisposed) MessageBox.Show(this,"Не удалось обновить игру. "+error.Message,"Обновления");
+            } finally { checkingUpdates=false; }
+        }
+        async Task ShowTraining() {
+            int selected=0;
+            while(!IsDisposed) {
+                selected=ChoiceScreen.ChooseAt(this,"Обучение",selected,"Тренировочные поездки",
+                    "Изучить звуки игры","Изучить клавиши управления","Назад");
+                if(selected<0 || selected==3) return;
+                if(selected==0 && await ShowTrainingTrips()) return;
+                if(selected==1) ShowGameSounds();
+                if(selected==2) using(var lesson=new KeyboardLesson(message=>speech.Say(SpeechGroup.Vehicle,message,true)))
+                    lesson.ShowDialog(this);
+            }
+        }
+        async Task<bool> ShowTrainingTrips() {
+            var entries=new[] {
+                Tuple.Create("Учебный район",(Func<Task<bool>>)OpenTraining),
+                Tuple.Create("Дорога с препятствиями",(Func<Task<bool>>)OpenRoadSounds),
+                Tuple.Create("Звуковая экскурсия",(Func<Task<bool>>)OpenSoundTour),
+                Tuple.Create("Тренировка круиза",(Func<Task<bool>>)OpenCruiseCourse),
+                Tuple.Create("Живые перекрёстки",(Func<Task<bool>>)OpenJunctionCourse),
+                Tuple.Create("Встречные полосы",(Func<Task<bool>>)OpenOpposingCourse),
+                Tuple.Create("Москва: пробная карта",(Func<Task<bool>>)OpenDemo)
+            };
+            var labels=entries.Select(e=>e.Item1).Concat(new[] {"Назад"}).ToArray();
+            int selected=0;
+            while(!IsDisposed) {
+                selected=ChoiceScreen.ChooseAt(this,"Тренировочные поездки",selected,labels);
+                if(selected<0 || selected==entries.Length) return false;
+                if(await entries[selected].Item2() && OpenTrip()) return true;
+            }
+            return false;
+        }
+        void ShowGameSounds() {
+            if(!WarningAudioAvailable) {
+                MessageBox.Show(this,"Включите звуковые эффекты и установите громкость выше нуля в настройках.","Изучить звуки игры");
+                return;
+            }
+            GameSoundLesson.Show(this,sound);
+        }
+        async Task StartInstalledTrip() {
+            try {
+                var manager=new MapManager(root);
+                var files=manager.Files;
+                if(files.Length==0) {
+                    SpeakStatus("Загруженных карт нет. Скачайте карту или добавьте файл через «Управление картами».");
+                    return;
+                }
+                var versions=files.Select(file=>{
+                    var info=new FileInfo(file);
+                    return file+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks;
+                }).ToArray();
+                if(installedWorld==null || !versions.SequenceEqual(installedVersions,StringComparer.OrdinalIgnoreCase)) {
+                    var skipped=new List<string>();
+                    var sides=manager.DrivingSides();
+                    var labels=manager.Labels();
+                    World loaded=null;
+                    installedWorld=null;
+                    world=null;
+                    car=null;
+                    SetBusy(true);
+                    SpeakStatus("Открываю все загруженные карты. Файлов: "+files.Length+".");
+                    try {
+                        loaded=await Task.Run(()=>{
+                            var readable=files.ToList();
+                            while(readable.Count>0) {
+                                try { return MapImport.Load(readable.ToArray(),double.NaN,0,Status,sides,labels); }
+                                catch(MapFileException ex) {
+                                    if(!readable.Remove(ex.FilePath)) throw;
+                                    skipped.Add(Path.GetFileName(ex.FilePath));
+                                }
+                            }
+                            return null;
+                        });
+                    } finally { if(!IsDisposed) SetBusy(false); }
+                    if(IsDisposed) return;
+                    if(loaded==null) {
+                        MessageBox.Show(this,"Не удалось прочитать карты: "+string.Join(", ",skipped),"Загруженные карты");
+                        return;
+                    }
+                    installedWorld=loaded;
+                    installedVersions=versions;
+                    if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),"Загруженные карты");
+                }
+                world=installedWorld;
+                OpenTrip(true);
+            } catch(Exception ex) { SpeakStatus("Не удалось открыть загруженные карты. "+ex.Message); }
+        }
+        bool OpenTrip(bool installed=false) {
+            if(busy || trip!=null || IsDisposed || world==null) return false;
+            int from=ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки","Найти адрес или точку",
+                "Начать с точки по умолчанию","Назад");
+            if(from<0 || from==2) return false;
+            var next=new Drive(world,true,engineRunning:false);
+            if(from==0) {
+                using(var dialog=new AddressDialog(world,next.X,next.Y,true,this,installed)) {
+                    if(dialog.ShowDialog(this)!=DialogResult.OK) return false;
+                    next.SetStart(dialog.StartRoad.Item1,dialog.StartRoad.Item2);
+                }
+            }
+            car=next;
+            speedWarnings=new SpeedWarnings();
+            speedWarnings.Update(car.SpeedLimit,0,0,false);
+            environment=new EnvironmentDirector(); environmentClock=0; sound.Environment=null;
+            discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=mergeNotice=barrierNotice=specialStopNotice=false; 
+            sound.Traffic=null;
+            sound.Verge=0;
+            pendingExitNotice=null; pendingSpeedCue=null; warningCueDelay=0;
+            lastGuidedTurn=-1; sceneClock=0; steeringCommands.Clear(); curveNotice=0; curveQuiet=0;
+            journey=new JourneyAnnouncements(world,car);
+            var screen=new TripScreen(driving,this);
+            trip=screen;
+            screen.KeyDown+=TripKeyDown;
+            screen.KeyUp+=(s,e)=>held.Remove(e.KeyCode);
+            screen.Deactivate+=(s,e)=>Pause(false);
+            screen.MenuChange+=open=>{ if(open) Pause(false); else Resume(); };
+            screen.MenuChoice+=TripMenuChoice;
+            screen.Shown+=(s,e)=>Resume();
+            screen.FormClosing+=(s,e)=>{ if(busy) { e.Cancel=true; return; } Pause(false); screen.ReleaseSurface(); };
+            screen.FormClosed+=(s,e)=>{ trip=null; Show(); home.Focus(); };
+            Hide(); screen.Show();
+            return true;
+        }
+        async void TripMenuChoice(int choice) {
+            if(busy || trip==null) return;
+            switch(choice) {
+                case 0: trip.SetMenu(false); break;
+                case 1: await Navigator(); break;
+                case 2: ShowSettings(); break;
+                case 3: ShowHelp(); break;
+                case 4: ShowLandmarks(); break;
+                case 5: ShowMapLocation(); break;
+                case 6: trip.Close(); break;
+            }
+        }
+        async Task Navigator() {
+            int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор","Построить маршрут к адресу","Подсказка маршрута",
+                "Перестроить маршрут","Очистить маршрут",
+                car.AutopilotActive ? "Выключить автопилот" : "Включить автопилот","Назад");
+            switch(chosen) {
+                case 0: await ChooseAddress(); break;
+                case 1: ReportRoute(); break;
+                case 2: await RebuildRoute(); break;
+                case 3: ClearRoute(); break;
+                case 4: ToggleAutopilot(); break;
+            }
+        }
+        void ToggleAutopilot() {
+            if(car==null || busy) return;
+            if(car.AutopilotActive) {
+                car.StopAutopilot();
+                Say("Автопилот выключен.",true,SpeechGroup.Vehicle);
+                return;
+            }
+            string error=car.EnableAutopilot();
+            if(error!=null) {
+                Say(error,true,SpeechGroup.Navigation);
+                return;
+            }
+            steeringCommands.Clear();
+            if(trip.MenuOpen) trip.SetMenu(false);
+            else if(paused) Resume();
+            Say("Автопилот включён. Для ручного управления нажмите клавишу вождения или P.",true,SpeechGroup.Vehicle);
+        }
+        string Toggle(bool value) { return value ? "включено" : "выключено"; }
+        void ShowSettings() {
+            Pause(false);
+            while(true) {
+                int chosen=ChoiceScreen.Choose(ActiveScreen,"Настройки",
+                    "Автоматические подсказки: "+Toggle(guides.Checked),
+                    "Звуковые эффекты: "+Toggle(audio.Checked),"Громкость: "+volume.Value+" процентов",
+                    "Звуки окружения: "+Toggle(environmentEnabled),"Озвучивание","Ориентиры","Дорожные предупреждения","Назад");
+                if(chosen<0 || chosen==7) return;
+                if(chosen==6) ShowWarningSettings();
+                if(chosen==5) ShowLandmarkSettings();
+                if(chosen==4) ShowSpeechSettings();
+                if(chosen==3) { environmentEnabled=!environmentEnabled; if(!environmentEnabled) sound.Environment=null; }
+                if(chosen==0) guides.Checked=!guides.Checked;
+                if(chosen==1) audio.Checked=!audio.Checked;
+                if(chosen==2) {
+                    var levels=Enumerable.Range(0,21).Select(i=>(object)(i*5+" процентов")).ToArray();
+                    int level=ChoiceScreen.Choose(ActiveScreen,"Громкость звуковых эффектов",levels);
+                    if(level>=0) volume.Value=level*5;
+                }
+            }
+        }
+        static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки"};
+        static readonly string[] warningModes={"Сигнал","Голос","Сигнал и голос","Выключено"};
+        bool WarningAudioAvailable { get { return audio.Checked && volume.Value>0; } }
+        void ShowWarningSettings() {
+            int selected=0;
+            while(true) {
+                var rows=warningLabels.Select((label,i)=>(object)(label+": "+warningModes[(int)speechSettings.Warning((WarningKind)i)]))
+                    .Concat(new object[] {"Безымянные дороги в автоматических объявлениях: "+
+                        Toggle(speechSettings.SpeakUnnamedJunctionRoads),"Назад"}).ToArray();
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Дорожные предупреждения",selected,rows);
+                if(selected<0 || selected==warningLabels.Length+1) return;
+                if(selected==warningLabels.Length) {
+                    speechSettings.SpeakUnnamedJunctionRoads=!speechSettings.SpeakUnnamedJunctionRoads;
+                    SaveSpeechSettings();
+                    continue;
+                }
+                var kind=(WarningKind)selected;
+                int mode=ChoiceScreen.ChooseAt(ActiveScreen,warningLabels[selected],(int)speechSettings.Warning(kind),
+                    warningModes.Cast<object>().ToArray());
+                if(mode<0) continue;
+                speechSettings.SetWarning(kind,(WarningMode)mode);
+                SaveSpeechSettings();
+            }
+        }
+        bool AlertWithSignal(WarningKind kind) {
+            var mode=speechSettings.Warning(kind);
+            return WarningAudioAvailable && (mode==WarningMode.Signal || mode==WarningMode.Both);
+        }
+        bool AlertWithVoice(WarningKind kind) {
+            var mode=speechSettings.Warning(kind);
+            return mode!=WarningMode.Off && (!WarningAudioAvailable || mode!=WarningMode.Signal);
+        }
+        static readonly string[] speechGroupLabels={
+            "Навигатор и маршрут","Дорожные предупреждения","Дорога, скорость и развилки",
+            "Ориентиры и окружение","Управление автомобилем и круиз","Карты и сообщения программы"
+        };
+        static readonly string[] speechChannelLabels={"Системный SAPI","NVDA","Без озвучивания"};
+        const string AutomaticVoice="Автоматически, русский при наличии";
+        void ShowSpeechSettings() {
+            int selected=0;
+            while(true) {
+                var voices=speech.Voices();
+                int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
+                string voiceLabel=current>0 ? voices[current-1].Name : AutomaticVoice;
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Озвучивание",selected,
+                    "Каналы вывода по типам сообщений","Голос SAPI: "+voiceLabel,
+                    "Скорость SAPI: "+speechSettings.Rate,"Громкость SAPI: "+speechSettings.Volume+" процентов",
+                    "Прослушать образец SAPI","Назад");
+                if(selected<0 || selected==5) return;
+                int choice;
+                switch(selected) {
+                    case 0: ShowSpeechChannels(); break;
+                    case 1:
+                        if(voices.Length==0) { ReportNoSapi(); break; }
+                        var labels=new[] {AutomaticVoice}.Concat(voices.Select(v=>v.Name+" — "+v.Culture.DisplayName)).ToArray();
+                        choice=ChoiceScreen.ChooseAt(ActiveScreen,"Голос SAPI",current,labels);
+                        if(choice>=0) { speechSettings.VoiceName=choice==0 ? "" : voices[choice-1].Name; SaveSpeechSettings(); }
+                        break;
+                    case 2:
+                        var rates=Enumerable.Range(-10,21).Select(v=>v==0 ? "0, обычная" : v.ToString("+0;-0")).ToArray();
+                        choice=ChoiceScreen.ChooseAt(ActiveScreen,"Скорость речи SAPI",speechSettings.Rate+10,rates);
+                        if(choice>=0) { speechSettings.Rate=choice-10; SaveSpeechSettings(); }
+                        break;
+                    case 3:
+                        var levels=Enumerable.Range(0,101).Select(v=>v+" процентов").ToArray();
+                        choice=ChoiceScreen.ChooseAt(ActiveScreen,"Громкость речи SAPI",speechSettings.Volume,levels);
+                        if(choice>=0) { speechSettings.Volume=choice; SaveSpeechSettings(); }
+                        break;
+                    case 4:
+                        if(!speech.SaySapi("Навигатор. Через двести метров поверните направо.",true)) ReportNoSapi();
+                        break;
+                }
+            }
+        }
+        void ShowSpeechChannels() {
+            int selected=0;
+            while(true) {
+                var labels=speechGroupLabels.Select((label,index)=>label+": "+
+                    speechChannelLabels[(int)speechSettings[(SpeechGroup)index]]).Concat(new[] {"Назад"}).ToArray();
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Каналы озвучивания",selected,labels);
+                if(selected<0 || selected==speechGroupLabels.Length) return;
+                var group=(SpeechGroup)selected;
+                int channel=ChoiceScreen.ChooseAt(ActiveScreen,speechGroupLabels[selected],(int)speechSettings[group],speechChannelLabels);
+                if(channel>=0) { speechSettings[group]=(SpeechChannel)channel; SaveSpeechSettings(); }
+            }
+        }
+        void ReportNoSapi() {
+            MessageBox.Show(ActiveScreen,"SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.","Озвучивание");
+        }
+        void SaveSpeechSettings() {
+            try { speechSettings.Save(speechSettingsPath); }
+            catch(IOException) { ReportSpeechSaveError(); }
+            catch(UnauthorizedAccessException) { ReportSpeechSaveError(); }
+        }
+        void ReportSpeechSaveError() {
+            MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Озвучивание");
+        }
+        void ShowHelp() {
+            Pause(false);
+            MessageBox.Show(ActiveScreen,HelpText,"Управление");
+        }
+
+
+        void Status(string message) {
+            if(System.Threading.Thread.CurrentThread.ManagedThreadId!=uiThread) {
+                if(!IsDisposed && IsHandleCreated) try { BeginInvoke(new Action<string>(Status),message); } catch(InvalidOperationException) {}
+                return;
+            }
+            if(trip==null && busy) home.AccessibleDescription=message;
+        }
+        void SpeakStatus(string message,SpeechGroup group=SpeechGroup.Status) {
+            if(IsDisposed || Disposing) return;
+            Status(message);
+
+            if(trip!=null) Say(message,true,group);
+            else if(speech.Say(group,message,true)==SpeechResult.Unavailable) MessageBox.Show(this,message,"Аудиодороги");
+        }
+        void SetBusy(bool value) {
+            busy=value;
+            if(trip!=null) trip.MenuLocked=value;
+            home.Enabled=!value;
+            if(!value && trip==null) home.Focus();
+        }
+        async Task<bool> WithMap(Func<Task<World>> job,string name) {
+            if(busy) return false;
+            Pause(false); SetBusy(true);
+            string message; bool success=false;
+
+            try {
+                var loaded=await job();
+                if(IsDisposed) return false;
+                world=loaded;
+                car=new Drive(world);
+                discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=false;  sceneClock=0;
+                lastGuidedTurn=-1;
+                driving.TabStop=true;
+                driving.Report("Поездка готова. Нажмите F5, чтобы начать.",false);
+                message=name+". Карта готова. Выберите «Начать поездку».";
+                success=true;
+            } catch(Exception ex) { message="Не удалось открыть карту. "+ex.Message; }
+            SetBusy(false);
+            SpeakStatus(message);
+            return success;
+        }
+        void ManageMaps() {
+            if(busy) return;
+            Pause(false);
+            try { new MapManager(root).Run(this); }
+            catch(IOException ex) { SpeakStatus("Не удалось открыть каталог карт. "+ex.Message); }
+            catch(UnauthorizedAccessException ex) { SpeakStatus("Нет доступа к каталогу карт. "+ex.Message); }
+        }
+        Task<bool> OpenCruiseCourse() { return WithMap(()=>Task.FromResult(Training.BuildCruiseCourse()),"Тренировка круиза"); }
+        Task<bool> OpenOpposingCourse() { return WithMap(()=>Task.FromResult(Training.BuildOpposingCourse()),"Встречные полосы"); }
+        Task<bool> OpenSoundTour() { return WithMap(()=>Task.FromResult(Training.BuildSoundTour()),"Звуковая экскурсия"); }
+        Task<bool> OpenRoadSounds() { return WithMap(()=>Task.FromResult(Training.BuildRoadSounds()),"Дорога с препятствиями"); }
+        Task<bool> OpenTraining() { return WithMap(()=>Task.FromResult(Training.Build()),"Учебный район"); }
+        Task<bool> OpenJunctionCourse() {
+            string file=Path.Combine(root,"junction-course.osm");
+            return WithMap(()=>Task.Run(()=>MapImport.Load(file,0,0,Status)),"Живые перекрёстки");
+        }
+        Task<bool> OpenDemo() {
+            string file=Path.Combine(root,"demo.osm");
+            return WithMap(()=>Task.Run(()=>MapImport.Load(new[] {file},55.753,37.604,Status,
+                new Dictionary<string,string> {{file,"right"}})),"Москва, пробная поездка");
+        }
+        async Task ChooseAddress() {
+            if(busy) return;
+            if(car==null) { SpeakStatus("Сначала откройте карты или учебный район."); return; }
+            Pause(false);
+            Spot selected;
+            using(var dialog=new AddressDialog(world,car.X,car.Y,false,this)) {
+                if(dialog.ShowDialog(ActiveScreen)!=DialogResult.OK) return;
+                selected=dialog.Address;
+            }
+            await BuildRoute(selected);
+        }
+        async Task RebuildRoute() {
+            if(busy) return;
+            if(car==null || car.Route==null) { ReportRoute(); return; }
+            await BuildRoute(car.Route.Address);
+        }
+        async Task BuildRoute(Spot address) {
+            Pause(false); SetBusy(true);
+            Status("Строю маршрут к адресу "+address.Address+".");
+
+            string message;
+            Road road=car.Lane; double offset=car.Offset; var turns=car.Turns;
+            try {
+                var planned=await Task.Run(()=>RoutePlan.Build(world,road,offset,address,turns));
+                if(IsDisposed) return;
+                if(planned==null) message="Маршрут не найден. Между текущей дорогой и адресом может не быть связного автомобильного пути.";
+                else {
+                    bool wasAuto=car.AutopilotActive;
+                    car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
+                    message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
+                }
+            } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
+            SetBusy(false); SpeakStatus(message,SpeechGroup.Navigation);
+        }
+        void ReportRoute() {
+            if(car==null) { SpeakStatus("Сначала откройте карты или учебный район.",SpeechGroup.Navigation); return; }
+            Say(car.Guidance(),true,SpeechGroup.Navigation);
+        }
+        void ClearRoute() {
+            if(busy || car==null) return;
+            car.SetRoute(null); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
+            Say("Маршрут очищен.",true,SpeechGroup.Navigation);
+        }
+
+        void Resume() {
+            if (busy || trip==null || trip.MenuOpen) return;
+            if (car==null) { SpeakStatus("Сначала откройте карты или учебный район."); return; }
+            driving.Focus();
+            paused = false;
+            clock.Restart(); timer.Start();
+            sound.Speed = (float)car.Speed;
+            sound.EngineRunning=car.EngineRunning;
+            sound.Surface = AudioMix.Classify(car.Lane.Surface);
+            sound.Context = car.Lane.Context;
+            sound.Grade=(float)car.Grade; sound.Roughness=(float)car.Roughness; sound.Train=(float)car.RoadControls.Train;
+            if(environmentEnabled) sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,0);
+            sound.Running = true;
+            if(!started) {
+                started=true;
+                Say(JourneyAnnouncements.RoadPosition(car)+" Двигатель выключен. Нажмите E для запуска.",true,SpeechGroup.Road);
+            } else Say("Поездка продолжена.",true);
+        }
+        void Pause(bool announce) {
+            held.Clear(); steeringCommands.Clear(); sound.Throttle = false;
+            if (paused) return;
+            paused = true; timer.Stop(); sound.Running = false; speech.Quiet();
+            if (announce) Say("Пауза.",true);
+        }
+        string Position() {
+            int bearing = (int)Math.Round((car.Heading*180/Math.PI+360)%360/45)%8;
+            var scene=sound.Environment;
+            string surrounding=scene==null ? "" : EnvironmentTags.Label(scene.Background)+". ";
+            string grade=Math.Abs(car.Grade)<0.012 ? "" : (car.Grade>0 ? "Подъём " : "Спуск ")+Math.Round(Math.Abs(car.Grade)*100)+" процентов. ";
+            string rough=car.Roughness>=0.45 ? "Неровная дорога. " : "";
+            int lane=car.PhysicalLane;
+            double relative=car.Lateral-car.Lane.Rules.Center(lane,car.Lane.HalfWidth);
+            string alignment=Math.Abs(relative)<0.32 ? (lane>0 ? "По центру полосы. " : "По центру дороги. ") :
+                Math.Round(Math.Abs(relative),1)+" метра "+(relative<0 ? "левее" : "правее")+(lane>0 ? " центра полосы. " : " центра дороги. ");
+            string flow=car.CurrentFlow==LaneFlow.Oncoming ? (car.EstimatedFlow ? "Вероятно, встречная сторона. " : "Встречная полоса. ")+
+                "Своя сторона "+(car.ReturnDirection>0 ? "справа. " : "слева. ") :
+                car.CurrentFlow==LaneFlow.Shared && !car.SharedTurn && !SpecialRoad.WholeReversible(car.Lane) ?
+                    "Общая полоса для обоих направлений. " : "";
+            return EngineStatus()+ " " + flow + car.LaneStatus() + car.Lane.Name + ". " + car.AccessStatus()+car.RoadGeometryStatus() +
+                RoadDescription(car.Lane.Context) + grade + rough + surrounding + SpeedRule.Unit(car.Speed*3.6) + ". " +
+                car.SpeedLimit.Describe()+" "+car.Lane.Rules.Describe(car.Lateral,car.Lane.HalfWidth)+" "+
+                (car.ChangingLane ? "Перестраиваемся. " : "")+
+                (car.AutopilotActive ? "Автопилот ведёт по маршруту." : CruiseStatus())+" "+
+                "Курс " + new[] {"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}[bearing] +
+                ". " + (car.Reverse ? "Задний ход. " : "") + alignment + "Проехали " + Math.Round(car.Travel) + " метров.";
+        }
+        string EngineStatus() {
+            return car.EngineRunning ? "Двигатель работает." : car.EngineStarting ? "Двигатель запускается." : "Двигатель выключен.";
+        }
+        void ToggleIgnition() {
+            switch(car.ToggleIgnition()) {
+                case IgnitionResult.Starting:
+                    sound.Play(Cue.EngineStart);
+                    if(!WarningAudioAvailable) Say("Запускаю двигатель.",true);
+                    break;
+                case IgnitionResult.Stopped:
+                    sound.EngineRunning=false;
+                    sound.Play(Cue.EngineStop);
+                    Say("Двигатель выключен.",true);
+                    break;
+                case IgnitionResult.Wait: Say("Дождитесь запуска двигателя.",true); break;
+                case IgnitionResult.Moving: Say("Чтобы переключить зажигание, остановите автомобиль.",true); break;
+            }
+        }
+        string CruiseStatus() {
+            return car.CruiseActive ? "Круиз: "+SpeedRule.Unit(car.CruiseTarget)+"." : "Круиз выключен.";
+        }
+        void ToggleCruise() {
+            if(!car.EngineRunning) { Say("Для круиза запустите двигатель клавишей E.",true); return; }
+            if(car.CurrentFlow==LaneFlow.Oncoming) { Say("Вернитесь на свою сторону, чтобы включить круиз.",true,SpeechGroup.Warning); return; }
+            bool already=car.CruiseActive;
+            bool active=car.ToggleCruise();
+            if(active || already) Say(CruiseStatus(),true);
+            else Say("Круиз включается только при движении вперёд.",true);
+        }
+        void ChangeCruise(double step) {
+            if(!car.CruiseActive) { Say("Сначала включите круиз клавишей F9.",true); return; }
+            double before=car.CruiseTarget;
+            car.AdjustCruise(step);
+            if(step>0 && Math.Abs(before-car.CruiseTarget)<0.001)
+                Say("Больше установить нельзя. "+CruiseStatus()+" "+car.SpeedLimit.Describe(),true);
+            else Say(CruiseStatus(),true);
+        }
+        static string RoadDescription(RoadContext context) {
+            if((context&RoadContext.Tunnel)!=0) return "В тоннеле. ";
+            if((context&RoadContext.Covered)!=0) return "На крытом участке. ";
+            if((context&RoadContext.Viaduct)!=0) return "На путепроводе. ";
+            if((context&RoadContext.Bridge)!=0) return "На мосту. ";
+            if((context&RoadContext.Ford)!=0) return "На броде. ";
+            if((context&RoadContext.EmbeddedRails)!=0) return "Рельсы в покрытии. ";
+            return "";
+        }
+        void Say(string message,bool interrupt,SpeechGroup group=SpeechGroup.Vehicle) {
+            var result=speech.Say(group,message,interrupt);
+            if(result==SpeechResult.Silent) return;
+            lastMessage=message;
+            lastMessageGroup=group;
+            driving.Report(message,false);
+            if(result==SpeechResult.Unavailable) driving.Report(message,true);
+            else if(result==SpeechResult.Nvda || (result==SpeechResult.Sapi && speechSettings.Volume>0)) {
+                double pace=result==SpeechResult.Sapi ? Math.Pow(1.12,speechSettings.Rate) : 1;
+                sound.Duck((int)Math.Max(700,Math.Min(24000,400+message.Length*65/pace)));
+            }
+        }
+
+        static bool NamedRoad(Road road) {
+            return !road.NameIsReference && !string.IsNullOrWhiteSpace(road.Name) && road.Name!="Безымянная дорога";
+        }
+        bool NotifyJunction(Tuple<Road,double> next) {
+            if(!guides.Checked || car.Reverse || next.Item2>45 || next.Item1==lastNotice) return false;
+            var mode=speechSettings.Warning(WarningKind.Junctions);
+            if(mode==WarningMode.Off) return false;
+            var left=car.JunctionExits(next.Item1,-1).ToArray();
+            var right=car.JunctionExits(next.Item1,1).ToArray();
+            if(left.Length==0 && right.Length==0) return false;
+            lastNotice=next.Item1;
+            bool sounded=AlertWithSignal(WarningKind.Junctions);
+            if(sounded) {
+                if(left.Length>0) sound.Play(Cue.JunctionSide,-1);
+                if(right.Length>0) sound.Play(Cue.JunctionSide,1,delayMs:left.Length>0 ? 170 : 0);
+            }
+            bool voiced=false;
+            if(mode==WarningMode.Voice || mode==WarningMode.Both) {
+                var descriptions=new[] { JunctionSideDescription(left,"Налево"), JunctionSideDescription(right,"Направо") }
+                    .Where(description=>description!="").ToArray();
+                if(descriptions.Length>0) {
+                    Say("Перекрёсток через "+Math.Round(next.Item2)+" м. "+string.Join(". ",descriptions)+".",false,SpeechGroup.Road);
+                    voiced=true;
+                }
+            }
+            return sounded || voiced;
+        }
+        string JunctionSideDescription(IEnumerable<Road> exits,string direction) {
+            var names=exits.Where(road=>speechSettings.SpeakUnnamedJunctionRoads || NamedRoad(road))
+                .Select(road=>NamedRoad(road) || road.NameIsReference ? road.Name : "безымянная дорога").Distinct().ToArray();
+            return names.Length==0 ? "" : direction+" — "+string.Join(", ",names);
+        }
+        string Junction(Tuple<Road,double> next) {
+            if (car.Reverse) return "Задний ход. До начала участка " + Math.Round(next.Item2) + " метров.";
+            var choices = car.Choices(next.Item1);
+            string special=car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.NearbyExitStatus();
+            bool restricted=Drive.HasRestrictedTurn(next.Item1,choices.Count);
+            if (choices.Count == 0) return special+(restricted ? "Дальнейшие манёвры с этого подхода запрещены. " : "Конец доступной дороги. ") +
+                "До перекрёстка "+Math.Round(next.Item2)+" метров.";
+            if (choices.Count == 1 && !restricted && car.MedianFor(next.Item1,choices[0])==null)
+                return special=="" ? "В пределах поиска развилка не найдена." : special;
+            var options=choices.GroupBy(r=>Drive.BranchSide(next.Item1,r)).Select(group=>
+                (group.Key<0 ? "Налево" : group.Key>0 ? "Направо" : "Прямо")+" — "+string.Join(", ",group.Select(r=>
+                    car.MedianFor(next.Item1,r)!=null ? "разворот через разделительный проезд" : r.Name).Distinct()));
+            var intended=car.IntendedBranch(next.Item1);
+            return special+"Развилка через "+Math.Round(next.Item2)+" метров. "+(restricted ? "Разрешённые манёвры. " : "")+string.Join(". ",options)+". "+
+                (intended==null ? "Сместитесь в сторону нужного поворота." : "При текущем положении: "+intended.Name+".");
+        }
+        void ShowLandmarkSettings() {
+            int selected=0;
+            while(true) {
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки ориентиров",selected,
+                    "Категории для озвучивания","Автоматические объявления: "+Toggle(landmarkSettings.Automatic),
+                    "Дальность автоматических объявлений: "+landmarkSettings.Range+" м",
+                    "Называть категорию: "+Toggle(landmarkSettings.Category),
+                    "Называть расстояние: "+Toggle(landmarkSettings.Distance),
+                    "Называть сторону: "+Toggle(landmarkSettings.Direction),
+                    "Сигнал при автоматическом объявлении: "+Toggle(landmarkSettings.Signal),"Назад");
+                if(selected<0 || selected==7) return;
+                switch(selected) {
+                    case 0: SelectLandmarkCategories(); continue;
+                    case 1: landmarkSettings.Automatic=!landmarkSettings.Automatic; break;
+                    case 2:
+                        var ranges=LandmarkSettings.AvailableRanges;
+                        int choice=ChoiceScreen.ChooseAt(ActiveScreen,"Дальность автоматических объявлений",
+                            Array.IndexOf(ranges,landmarkSettings.Range),ranges.Select(m=>(object)(m+" м")).ToArray());
+                        if(choice<0) continue;
+                        landmarkSettings.Range=ranges[choice]; break;
+                    case 3: landmarkSettings.Category=!landmarkSettings.Category; break;
+                    case 4: landmarkSettings.Distance=!landmarkSettings.Distance; break;
+                    case 5: landmarkSettings.Direction=!landmarkSettings.Direction; break;
+                    case 6: landmarkSettings.Signal=!landmarkSettings.Signal; break;
+                }
+                SaveLandmarkSettings();
+            }
+        }
+        void SelectLandmarkCategories() {
+            int selected=0;
+            var categories=LandmarkSettings.Categories;
+            while(true) {
+                var items=categories.Select(v=>(object)(LandmarkSettings.Label(v)+": "+Toggle(landmarkSettings.Includes(v))))
+                    .Concat(new object[] {"Назад"}).ToArray();
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Категории ориентиров",selected,items);
+                if(selected<0 || selected==categories.Length) return;
+                landmarkSettings.Toggle(categories[selected]);
+                SaveLandmarkSettings();
+            }
+        }
+        void SaveLandmarkSettings() {
+            try { landmarkSettings.Save(landmarkPath); }
+            catch(IOException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
+            catch(UnauthorizedAccessException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
+        }
+        void ShowLandmarks() {
+            const int radius=500;
+            var places=Nearby(true,radius).ToArray();
+            var labels=places.Select(p=>(object)DescribeLandmark(p,true)).Concat(new object[] {"Назад"}).ToArray();
+            string title=places.Length==0 ? "В пределах 500 м ориентиров нет" : "Ориентиры в пределах 500 м. Enter открывает теги OSM";
+            int chosen=0;
+            while((chosen=ChoiceScreen.ChooseAt(ActiveScreen,title,chosen,labels))>=0 && chosen<places.Length) {
+                var spot=places[chosen].Item1;
+                var tags=new List<object>();
+                if(spot.OsmId>0) tags.Add("Объект OSM: "+spot.OsmType+" "+spot.OsmId);
+                if(spot.Tags!=null)
+                    tags.AddRange(spot.Tags.OrderBy(t=>t.Key,StringComparer.Ordinal).Select(t=>(object)(t.Key+" = "+t.Value)));
+                if(spot.Tags==null || spot.Tags.Count==0) tags.Add("У ориентира нет тегов OSM.");
+                DetailScreen.Show(ActiveScreen,"Теги OSM — "+spot.Name,tags.Select(t=>t.ToString()));
+            }
+        }
+        void ShowMapLocation() {
+            if(car!=null) DetailScreen.Show(ActiveScreen,"Местоположение по карте",MapLocation.Describe(world,car));
+        }
+        IEnumerable<Tuple<Spot,double,double>> Nearby(bool includeLevels=false,int radius=250) {
+            double x=car.X, y=car.Y;
+            int level=RoadLinks.Level(car.Lane);
+            return world.Around(x,y,radius).Where(p=>!string.IsNullOrEmpty(p.Name) && (includeLevels || p.Level==level)).Select(p => {
+                double dx=p.X-x, dy=p.Y-y;
+                return Tuple.Create(p,Math.Sqrt(dx*dx+dy*dy),Drive.Angle(Math.Atan2(dx,dy)-car.Heading));
+            }).Where(p => p.Item2 <= radius).OrderBy(p => p.Item2);
+        }
+        string DescribeLandmark(Tuple<Spot,double,double> place,bool full) {
+            var fields=new List<string> {place.Item1.Name};
+            string category=LandmarkSettings.Label(LandmarkSettings.CategoryFor(place.Item1));
+            if((full || landmarkSettings.Category) && category!=place.Item1.Name) fields.Add(category);
+            if(full || landmarkSettings.Distance) fields.Add(Math.Round(place.Item2)+" м");
+            if(full || landmarkSettings.Direction) {
+                double angle=place.Item3;
+                fields.Add(Math.Abs(angle)>2.4 ? "позади" : angle< -0.55 ? "слева" : angle>0.55 ? "справа" : "впереди");
+                int level=RoadLinks.Level(car.Lane);
+                if(place.Item1.Level!=level) fields.Add(place.Item1.Level>level ? "выше" : "ниже");
+            }
+            return string.Join(", ",fields);
+        }
+        string Surroundings() {
+            var places=Nearby(true).Where(p=>landmarkSettings.Includes(LandmarkSettings.CategoryFor(p.Item1)))
+                .GroupBy(p=>p.Item1.Name).Select(g=>DescribeLandmark(g.First(),false)).Take(5).ToArray();
+            return places.Length>0 ? string.Join(". ",places)+"." : "В пределах 250 м нет ориентиров из включённых категорий.";
+        }
+        void Tick() {
+            double dt = Math.Min(0.10,clock.Elapsed.TotalSeconds);
+            clock.Restart();
+            int command=steeringCommands.Count==0 ? 0 : steeringCommands.Dequeue();
+            bool wasCruising=car.CruiseActive;
+            bool braking=held.Contains(Keys.S) || held.Contains(Keys.Space);
+            bool wasStarting=car.EngineStarting;
+            car.Tick(dt,held.Contains(Keys.W),held.Contains(Keys.S),held.Contains(Keys.Space),steerPressed:command);
+            sound.EngineRunning=car.EngineRunning;
+            if(wasStarting && car.EngineRunning) Say("Двигатель запущен.",false);
+            journey.Observe(car,dt);
+            if(car.AutopilotNotice!=null && !car.Arrived) Say(car.AutopilotNotice,true,SpeechGroup.Navigation);
+            if(car.ExitNotice!=null) pendingExitNotice=car.ExitNotice;
+            if(car.LaneRequested!=0) sound.Play(Cue.LaneRequest,car.LaneRequested*0.8f);
+            if(car.LaneCrossed!=0) sound.Play(Cue.LaneChange,car.LaneCrossed*0.72f);
+            if(car.LaneSettled!=0) sound.Play(Cue.LaneCenter,car.LaneSettled*0.38f);
+            if(car.SteeringRejected!=0) sound.Play(Cue.SteeringRejected,car.SteeringRejected*0.84f);
+            if(car.EnteredOncoming) sound.Play(Cue.Oncoming,-car.ReturnDirection*0.85f);
+            if(car.ReturnedToOwnLane) sound.Play(Cue.OwnLane,car.LaneCrossed*0.4f);
+            if(car.BranchSelected!=0) sound.Play(car.BranchSelected<0 ? Cue.TurnLeft : Cue.TurnRight,car.BranchSelected*0.9f);
+            if(car.WaitingForTurn && !forkNotice && !car.AutopilotActive)
+                Say(car.SharedTurn ? "Общая полоса только для поворота. Выберите разрешённый поворот или вернитесь в попутный ряд." :
+                    "Впереди нет прямого проезда. Нажмите A для поворота влево или D для поворота вправо.",true,SpeechGroup.Warning);
+            forkNotice=car.WaitingForTurn;
+            if(car.Edge && !edgeNotice) sound.Play(Cue.Edge,(car.NarrowEdge!=0 ? Math.Sign(car.NarrowEdge) : Math.Sign(car.Lateral))*0.85f);
+            edgeNotice=car.Edge;
+            if(!routeNotice && (car.Arrived || car.OffRoute)) {
+                routeNotice=true;
+                if(car.Arrived) sound.Play(Cue.Landmark);
+                Say(car.Arrived && car.AutopilotNotice!=null ? car.AutopilotNotice+" Вы прибыли." : car.Guidance(),true,SpeechGroup.Navigation);
+            }
+            sound.Speed=(float)car.Speed;
+            sound.Surface=AudioMix.Classify(car.Lane.Surface);
+            sound.Context=car.Lane.Context;
+            sound.Traffic=car.TrafficVoices;
+            sound.Roughness=(float)car.Roughness; sound.Grade=(float)car.Grade; sound.Train=(float)car.RoadControls.Train;
+            sound.LaneLine=(float)car.LaneLine; sound.TireSlip=(float)car.TireSlip;
+            sound.Verge=(float)car.ShoulderMix; sound.VergeSurface=car.ShoulderSurface; sound.GrassShoulder=car.GrassShoulder;
+            sound.Shoulder=car.NarrowEdge!=0 ? (float)car.NarrowEdge : car.Edge ? Math.Sign(car.Lateral) : 0;
+            if(car.CurveWarning==0) {
+                curveQuiet+=dt;
+                if(curveQuiet>1.6) curveNotice=0;
+            } else {
+                curveQuiet=0;
+                if(curveNotice!=car.CurveWarning) {
+                    curveNotice=car.CurveWarning;
+                    sound.Play(Cue.Curve,curveNotice*0.84f);
+                }
+            }
+            var roadControl=car.RoadControls;
+            var control=roadControl.Approach==null ? ControlKind.None : roadControl.Approach.Control.Kind;
+            WarningKind? controlKind=control==ControlKind.Signal ? WarningKind.TrafficLights :
+                control==ControlKind.Pedestrian ? WarningKind.PedestrianCrossings : (WarningKind?)null;
+            var controlNotice=!controlKind.HasValue || AlertWithVoice(controlKind.Value) ? roadControl.Notice : null;
+            bool controlSound=roadControl.Signal.HasValue && (!controlKind.HasValue || AlertWithSignal(controlKind.Value));
+            if(controlSound) sound.Play(roadControl.Signal.Value);
+            if(controlSound || car.Traffic.Alert || car.Traffic.Contact) warningCueDelay=0.48;
+            else warningCueDelay=Math.Max(0,warningCueDelay-dt);
+            if(car.RoadControls.Bell) sound.Play(Cue.RailBell);
+            if(car.GateOpeningSound) sound.Play(Cue.GateOpen);
+            bool newBarrier=car.BarrierContact && !barrierNotice;
+            barrierNotice=car.BarrierContact;
+            if(newBarrier) sound.Play(Cue.DividerContact,car.LaneLimit*0.75f);
+            if(car.Traffic.Alert) sound.Play(Cue.TrafficAlert);
+            if(car.Traffic.Contact) sound.Play(Cue.TrafficContact);
+            if(car.SpecialStop!=specialStopNotice) sound.Play(car.SpecialStop ? Cue.ControlWait : Cue.ControlClear);
+            else if(car.LaneSituation!=null) sound.Play(Cue.Junction);
+            specialStopNotice=car.SpecialStop;
+            foreach(var contact in car.Contacts) sound.Play(contact);
+            environmentClock+=dt;
+            if(environmentEnabled && environmentClock>=0.16) {
+                sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,environmentClock);
+                environmentClock=0;
+            }
+            sound.Throttle=car.AutopilotActive ? car.AutopilotAccelerating :
+                car.CruiseActive ? car.CruiseAccelerating : held.Contains(Keys.W) && !braking;
+            if (car.Blocked && !atEnd) {
+                atEnd = true;
+                sound.Play(Cue.RoadEnd);
+                Say("Конец проезда. Переключитесь на задний ход клавишей R или развернитесь клавишей U.",true,SpeechGroup.Warning);
+            } else if (car.Speed > 0.15) atEnd = false;
+            sceneClock += dt;
+            var warning=speedWarnings.Update(car.SpeedLimit,car.Speed*3.6,dt,car.CruiseLowered);
+            var speedEvent=speedWarnings.Event;
+            string speedNotice=null;
+            if(warning!=null) {
+                bool exceeded=speedEvent==SpeedWarningEvent.Exceeded;
+                var kind=exceeded ? WarningKind.Speeding : WarningKind.SpeedLimit;
+                if(AlertWithSignal(kind)) pendingSpeedCue=exceeded ? Cue.SpeedWarning : Cue.SpeedLimitChange;
+                if(AlertWithVoice(kind)) speedNotice=warning;
+            }
+            if(pendingSpeedCue.HasValue &&
+                (!AlertWithSignal(pendingSpeedCue==Cue.SpeedWarning ? WarningKind.Speeding : WarningKind.SpeedLimit) ||
+                pendingSpeedCue==Cue.SpeedWarning && car.Speed*3.6<=car.SpeedLimit.Kph+0.05)) pendingSpeedCue=null;
+            bool speedSound=pendingSpeedCue.HasValue && warningCueDelay==0;
+            if(speedSound) {
+                sound.Play(pendingSpeedCue.Value);
+                pendingSpeedCue=null;
+            }
+            if(speedNotice==null && car.CruiseLowered)
+                speedNotice="Круиз снижен до "+SpeedRule.Unit(car.CruiseTarget)+".";
+            bool newMerge=car.WaitingForMerge && !mergeNotice;
+            mergeNotice=car.WaitingForMerge;
+            var notices=new[] {car.Traffic.Alert || car.Traffic.Contact ? car.Traffic.Notice : null,
+                car.OncomingNotice,controlNotice,
+                car.LaneSituation,
+                newBarrier ? "Физический разделитель. Перестроение закрыто." : null,
+                car.TrafficLaneDenied ? "Соседняя полоса занята. Пропустите машину." : null,
+                car.MarkedCrossing && car.OncomingNotice==null ? "Пересечение сплошной разметки." : null,
+                newMerge ? "Полоса закончилась. Перестройтесь, когда соседняя полоса освободится." : null,
+                !car.Traffic.Alert && !car.Traffic.Contact ? car.Traffic.Notice : null,speedNotice}
+                .Where(message=>message!=null).ToArray();
+            if(notices.Length>0) {
+                Say(string.Join(" ",notices),true,SpeechGroup.Warning);
+                return;
+            }
+            if(controlSound || speedSound) return;
+            if(wasCruising && !car.CruiseActive && braking) {
+                Say("Круиз выключен тормозом.",true);
+                return;
+            }
+            if(pendingExitNotice!=null) {
+                if(car.Route==null) Say(pendingExitNotice,false,SpeechGroup.Road);
+                else if(pendingExitNotice.StartsWith("Продолжайте",StringComparison.Ordinal)) Say(car.Guidance(),false,SpeechGroup.Navigation);
+                pendingExitNotice=null;
+                return;
+            }
+            if(sceneClock>=0.25 && car.Speed<=0.4) {
+                var stoppedLocation=journey.Take();
+                if(stoppedLocation!=null) { Say(stoppedLocation,false,SpeechGroup.Road); return; }
+            }
+            if (sceneClock >= 0.25 && car.Speed > 0.4) {
+                sceneClock = 0;
+                bool junctionAlert=NotifyJunction(car.NextJunction());
+                double distance;
+                int maneuver=guides.Checked ? car.Maneuver(out distance,Math.Min(180,Math.Max(42,car.Speed*7))) : -1;
+                if(maneuver>=0 && maneuver!=lastGuidedTurn) {
+                    lastGuidedTurn=maneuver;
+                    if(!junctionAlert) sound.Play(Cue.Junction);
+                    Say(car.Guidance(),false,SpeechGroup.Navigation);
+                    return;
+                }
+                string location=journey.Take();
+                if(location!=null) {
+                    Say(location,false,SpeechGroup.Road);
+                    return;
+                }
+                if(junctionAlert) return;
+                if(landmarkSettings.Automatic) {
+                    var near=Nearby(false,landmarkSettings.Range).FirstOrDefault(p=>!discovered.Contains(p.Item1) &&
+                        landmarkSettings.Includes(LandmarkSettings.CategoryFor(p.Item1)));
+                    if(near!=null && discovered.Add(near.Item1)) {
+                        if(landmarkSettings.Signal) sound.Play(Cue.Landmark,(float)Math.Sin(near.Item3));
+                        Say(DescribeLandmark(near,false)+".",false,SpeechGroup.Surroundings);
+                    }
+                }
+            }
+        }
+        void TripKeyDown(object sender,KeyEventArgs e) {
+            if(trip==null || busy || e.Modifiers!=Keys.None || trip.ModifiersHeld()) return;
+            if(e.KeyCode==Keys.F1) { e.Handled=true; if(!trip.MenuOpen) trip.SetMenu(true); ShowHelp(); return; }
+            if(car==null || trip.MenuOpen) return;
+            if (e.KeyCode == Keys.F5 && !busy) {
+                e.Handled=true;
+                if (held.Add(Keys.F5)) {
+                    if (paused) Resume(); else Pause(true);
+                    held.Add(Keys.F5);
+                }
+                return;
+            }
+            if (!driving.Focused) return;
+            if(e.KeyCode==Keys.P) {
+                e.Handled=true;
+                if(held.Add(Keys.P)) {
+                    ToggleAutopilot();
+                    held.Add(Keys.P);
+                }
+                return;
+            }
+            if(car.AutopilotActive && (DriveField.MovementKey(e.KeyCode) || e.KeyCode==Keys.Space ||
+                e.KeyCode==Keys.R || e.KeyCode==Keys.U || e.KeyCode==Keys.F9)) {
+                car.StopAutopilot();
+                Say("Ручное управление.",true,SpeechGroup.Vehicle);
+            }
+            switch (e.KeyCode) {
+                case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(Position(),true,SpeechGroup.Road); return;
+                case Keys.F3: e.Handled=true; if (held.Add(e.KeyCode)) Say(Junction(car.NextJunction()),true,SpeechGroup.Road); return;
+                case Keys.F4: e.Handled=true; if (held.Add(e.KeyCode)) Say(Surroundings(),true,SpeechGroup.Surroundings); return;
+                case Keys.F7: e.Handled=true; if (held.Add(e.KeyCode) && lastMessage != "") Say(lastMessage,true,lastMessageGroup); return;
+                case Keys.F8: e.Handled=true; if(held.Add(e.KeyCode)) ReportRoute(); return;
+                case Keys.F10: e.Handled=true; if(held.Add(e.KeyCode))
+                    Say(car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.Traffic.Describe(car)+car.RoadControls.Describe(),true,SpeechGroup.Warning); return;
+                case Keys.F9:
+                    e.Handled=true; if(!paused && held.Add(e.KeyCode)) ToggleCruise(); return;
+                case Keys.PageUp: case Keys.PageDown:
+                    e.Handled=true; if(!paused && held.Add(e.KeyCode)) ChangeCruise(e.KeyCode==Keys.PageUp ? 5 : -5); return;
+                case Keys.F12: e.Handled=true; trip.SetMenu(true); ShowMapLocation(); return;
+                case Keys.F11: e.Handled=true; if(held.Add(e.KeyCode)) RebuildShortcut(); return;
+            }
+            if (paused) return;
+            switch (e.KeyCode) {
+                case Keys.Space: case Keys.S:
+                    if(held.Add(e.KeyCode) && car.CruiseActive) { car.CancelCruise(); Say("Круиз выключен тормозом.",true); }
+                    break;
+                case Keys.A: case Keys.D:
+                    if(held.Add(e.KeyCode) && steeringCommands.Count<8) steeringCommands.Enqueue(e.KeyCode==Keys.A ? -1 : 1);
+                    break;
+                case Keys.E:
+                    if(held.Add(Keys.E)) ToggleIgnition();
+                    break;
+                case Keys.W:
+                    if(held.Add(Keys.W) && !car.EngineRunning && !car.EngineStarting)
+                        Say("Чтобы тронуться, запустите двигатель клавишей E.",true);
+                    break;
+                case Keys.R:
+                    if (held.Add(e.KeyCode)) {
+                        if (car.Speed > 0.1) Say("Остановитесь для смены передачи.",true);
+                        else { car.Reverse = !car.Reverse; atEnd = false; sound.Play(Cue.Gear); Say(car.Reverse ? "Задний ход." : "Передний ход.",true); }
+                    }
+                    break;
+                case Keys.U:
+                    if (held.Add(e.KeyCode)) {
+                        bool turned = car.TurnAround();
+                        if (turned) { atEnd=false; lastNotice=null; }
+                        Say(turned ? "Разворот. " + Position() : "Для разворота нужна остановка на двусторонней дороге.",true);
+                    }
+                    break;
+                case Keys.F6: if (held.Add(e.KeyCode)) sound.Play(Cue.Horn); break;
+                default: return;
+            }
+            e.Handled=true;
+        }
+        async void RebuildShortcut() {
+            if(car.Route!=null) trip.SetMenu(true);
+            await RebuildRoute();
+        }
+    }
+
+    static class SpawnPosition {
+        public static bool Ask(IWin32Window parent, ref double lat, ref double lon,bool tile=false) {
+            using (var window = new Form { Text=tile ? "Участок карты по координатам" : "Старт на карте", Width=515, Height=205, MinimizeBox=false,
+                MaximizeBox=false, StartPosition=FormStartPosition.CenterParent }) {
+                var field = new TextBox { AccessibleName="Широта и долгота", Width=400 };
+                var ok = new Button { Text=tile ? "Скачать участок" : "Открыть карту" };
+                var cancel = new Button { Text="Отмена", DialogResult=DialogResult.Cancel };
+                var flow = new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, Padding=new Padding(10) };
+                window.Controls.Add(flow);
+                flow.Controls.Add(new Label { Text=tile ? "Широта и долгота через пробел, например 55,75 37,60." : "Широта и долгота через пробел. Пусто — старт в центре карты.", AutoSize=true });
+                flow.Controls.Add(field); flow.Controls.Add(ok); flow.Controls.Add(cancel);
+                window.AcceptButton=ok; window.CancelButton=cancel;
+                double a=0,b=0;
+                ok.Click += (s,e) => {
+                    var parts = field.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
+                    if ((tile || parts.Length != 0) && (parts.Length != 2 || !Parse(parts[0],90,out a) || !Parse(parts[1],180,out b))) {
+                        MessageBox.Show(window,"Введите, например, 55,75 37,60.","Проверьте координаты");
+                        field.Focus(); return;
+                    }
+                    window.DialogResult=DialogResult.OK;
+                };
+                bool accepted = window.ShowDialog(parent)==DialogResult.OK;
+                lat = field.Text.Trim()=="" ? double.NaN : a; lon=b;
+                return accepted;
+            }
+        }
+        public static bool TryCoordinates(string value,out double lat,out double lon) {
+            lat=lon=0;
+            var parts=value.Trim().Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
+            if(parts.Length==2 && Parse(parts[0],90,out lat) && Parse(parts[1],180,out lon)) return true;
+            parts=value.Split(',');
+            return parts.Length==2 && Parse(parts[0],90,out lat) && Parse(parts[1],180,out lon);
+        }
+        static bool Parse(string text,double limit,out double value) {
+            return double.TryParse(text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out value) && Math.Abs(value)<=limit;
+        }
+    }
+
+    static class Training {
+        public static World BuildOpposingCourse() {
+            var world=new World {Start=new Spot()};
+            world.Junctions.Add(world.Start);
+            Spot last=world.Start;
+            Action<int,long,string,bool> section=(length,id,name,restricted)=>{
+                var tags=new Dictionary<string,string> {{"lanes","4"},{"lanes:forward","2"},{"lanes:backward","2"},
+                    {"driving_side","right"},{"maxspeed","55"},{"divider",restricted ? "solid_line" : "dashed_line"}};
+                if(restricted) {
+                    tags.Add("overtaking","no");
+                    tags.Add("change:lanes:forward","not_left|yes");
+                    tags.Add("change:lanes:backward","not_left|yes");
+                }
+                var next=new Spot {Y=last.Y+length};
+                MapImport.Connect(last,next,name,"asphalt",0,6.5,id,traffic:TrafficRules.Read(tags,"secondary",0),
+                    forwardFeatures:RoadFeatures.Read(tags,0,true),backwardFeatures:RoadFeatures.Read(tags,0,false));
+                world.Junctions.Add(next); last=next;
+            };
+            section(280,510,"Учебный проспект",false);
+            section(270,510,"Учебный проспект",false);
+            section(450,511,"Участок с запретом обгона",true);
+            world.Index();
+            return world;
+        }
+        public static World BuildCruiseCourse() {
+            var world=new World { Start=new Spot() };
+            world.Junctions.Add(world.Start);
+            Spot last=world.Start;
+            Action<int,string,string,string> section=(length,name,limit,lanes)=>{
+                var next=new Spot { Y=last.Y+length };
+                var traffic=TrafficRules.Read(new Dictionary<string,string> {{"maxspeed",limit},{"lanes",lanes}},"primary",1);
+                MapImport.Connect(last,next,name,"asphalt",1,traffic.Forward.Total*1.625,traffic:traffic);
+                world.Junctions.Add(next); last=next;
+            };
+            section(390,"Начало испытательной дороги","60","2");
+            section(360,"Участок со сниженным лимитом","30","2");
+            section(600,"Четырёхполосный участок","80","4");
+            section(310,"Завершающий участок","40","3");
+            world.Addresses.Add(new Spot { Y=15,Street="Начало испытательной дороги",Address="Начало испытательной дороги 1" });
+            world.Index();
+            return world;
+        }
+        public static World BuildSoundTour() {
+            var world=new World();
+            world.Start=new Spot();
+            world.Junctions.Add(world.Start);
+            var last=world.Start;
+            Action<double,string,bool> road=(distance,name,highway)=>{
+                var point=new Spot { Y=last.Y+distance };
+                MapImport.Connect(last,point,name,"asphalt",0,3.25,0,RoadContext.Open,null,null,highway);
+                world.Junctions.Add(point); last=point;
+            };
+            road(430,"Загородная дорога",false);
+            road(390,"Поселковая улица",false);
+            road(880,"Городской проспект",false);
+            road(410,"Окружная автомагистраль",true);
+            world.Acoustics.AddSettlement(new Spot { Y=530 },Surrounding.Village,190);
+            AddTourZone(world,710,905,Surrounding.Woodland);
+            AddTourZone(world,905,1020,Surrounding.Residential);
+            AddTourZone(world,1020,1430,Surrounding.Urban);
+            AddTourZone(world,1430,1585,Surrounding.Industrial);
+            AddTourZone(world,1585,1700,Surrounding.Waterfront);
+            var sights=new[] {
+                new Spot { X=23,Y=200,Name="Ферма",Voice=PlaceVoice.Farm },
+                new Spot { X=-30,Y=385,Name="Церковь",Voice=PlaceVoice.Church },
+                new Spot { X=28,Y=565,Name="Школа",Voice=PlaceVoice.School },
+                new Spot { X=9,Y=650,Name="Амбулатория",Voice=PlaceVoice.Clinic },
+                new Spot { X=-20,Y=760,Name="Парк",Voice=PlaceVoice.Park },
+                new Spot { X=22,Y=865,Name="Спортивная площадка",Voice=PlaceVoice.Sport },
+                new Spot { X=-9,Y=1015,Name="Банк",Voice=PlaceVoice.Bank },
+                new Spot { X=8,Y=1070,Name="Банкомат",Voice=PlaceVoice.Atm },
+                new Spot { X=13,Y=1125,Name="Магазин",Voice=PlaceVoice.Shop },
+                new Spot { X=-24,Y=1210,Name="Рынок",Voice=PlaceVoice.Market },
+                new Spot { X=17,Y=1300,Name="Кафе",Voice=PlaceVoice.Cafe },
+                new Spot { X=-23,Y=1370,Name="Вокзал",Voice=PlaceVoice.Station },
+                new Spot { X=33,Y=1480,Name="Завод",Voice=PlaceVoice.Factory },
+                new Spot { X=-30,Y=1550,Name="Стройка",Voice=PlaceVoice.Works },
+                new Spot { X=16,Y=1625,Name="Река",Voice=PlaceVoice.Water },
+                new Spot { X=-10,Y=1680,Name="Заправка",Voice=PlaceVoice.Fuel }
+            };
+            world.Places.AddRange(sights);
+            world.Addresses.Add(new Spot { X=0,Y=10,Street="Загородная дорога",Address="Загородная дорога 1" });
+            world.Index();
+            return world;
+        }
+        static void AddTourZone(World world,double start,double end,Surrounding kind) {
+            var a=new Spot { X=-60,Y=start };
+            world.Acoustics.AddArea(new[] {a,new Spot { X=60,Y=start },new Spot { X=60,Y=end },
+                new Spot { X=-60,Y=end },a},kind,false);
+        }
+
+        public static World BuildRoadSounds() {
+            const string street="Испытательный проезд";
+            var world=new World();
+            world.Start=new Spot();
+            world.Junctions.Add(world.Start);
+            var last=world.Start;
+            Action<double,RoadContext,RoadImpact,string> section=(distance,context,impact,name)=>{
+                var point=new Spot { Y=last.Y+distance,Impact=impact,Name=name };
+                MapImport.Connect(last,point,street,"asphalt",0,3.25,0,context);
+                world.Junctions.Add(point);
+                if(name!=null) world.Places.Add(point);
+                last=point;
+            };
+            section(55,RoadContext.Open,RoadImpact.SpeedBump,"Лежачий полицейский");
+            section(36,RoadContext.Open,RoadImpact.Tram,"Трамвайные рельсы");
+            section(37,RoadContext.EmbeddedRails,RoadImpact.None,"Конец рельсов в покрытии");
+            section(42,RoadContext.Open,RoadImpact.Railway,"Железнодорожный переезд");
+            section(43,RoadContext.Open,RoadImpact.None,"Начало моста");
+            section(32,RoadContext.Bridge,RoadImpact.None,null);
+            section(41,RoadContext.Bridge,RoadImpact.None,"Конец моста");
+            section(38,RoadContext.Open,RoadImpact.None,"Начало путепровода");
+            section(47,RoadContext.Viaduct,RoadImpact.None,"Конец путепровода");
+            section(40,RoadContext.Open,RoadImpact.None,"Портал тоннеля");
+            section(65,RoadContext.Tunnel,RoadImpact.None,"Выход из тоннеля");
+            section(28,RoadContext.Open,RoadImpact.RumbleStrip,"Шумовая полоса");
+            section(35,RoadContext.Open,RoadImpact.CattleGrid,"Решётка для скота");
+            section(39,RoadContext.Open,RoadImpact.None,"Приподнятый переход");
+            section(12,RoadContext.RaisedTable,RoadImpact.None,null);
+            section(35,RoadContext.Open,RoadImpact.None,"Брод");
+            section(25,RoadContext.Ford,RoadImpact.None,"Другой берег");
+            section(55,RoadContext.Open,RoadImpact.None,"Конец испытательного проезда");
+            world.Addresses.Add(new Spot { Y=5,Street=street,Address=street+" 1" });
+            world.Addresses.Add(new Spot { Y=last.Y-5,Street=street,Address=street+" 2" });
+            world.Index();
+            return world;
+        }
+        public static World Build() {
+            var world = new World();
+            var points = new Spot[3,3];
+            for (int y=0;y<3;y++) for (int x=0;x<3;x++) {
+                var p = new Spot { X=x*130, Y=y*145 };
+                points[x,y]=p; world.Junctions.Add(p);
+                if (y>0) MapImport.Connect(points[x,y-1],p,new[] {"Садовая улица","Центральная улица","Вокзальная улица"}[x],x==2 ? "ground" : "asphalt",0);
+                if (x>0) MapImport.Connect(points[x-1,y],p,new[] {"Набережная","Парковый переулок","Площадь Маяка"}[y],y==1 ? "gravel" : y==2 ? "sett" : "asphalt",y==0 ? 1 : 0);
+            }
+            world.Start=points[1,0];
+            world.Start.Roads.Sort((a,b) => Math.Abs(a.Angle).CompareTo(Math.Abs(b.Angle)));
+            world.Places.AddRange(new[] {
+                new Spot { X=110,Y=81,Name="Кафе у канала",Voice=PlaceVoice.Cafe }, new Spot { X=238,Y=150,Name="Учебная заправка",Voice=PlaceVoice.Fuel },
+                new Spot { X=109,Y=224,Name="Городской сад",Voice=PlaceVoice.Park }, new Spot { X=275,Y=247,Name="Вокзал",Voice=PlaceVoice.Station },
+                new Spot { X=15,Y=220,Name="Старый маяк" }
+            });
+            world.Addresses.AddRange(new[] {
+                new Spot { X=132,Y=144,Street="Центральная улица",Address="Центральная улица 10, Учебный район" },
+                new Spot { X=256,Y=143,Street="Вокзальная улица",Address="Вокзальная улица 7, Учебный район" },
+                new Spot { X=9,Y=280,Street="Площадь Маяка",Address="Площадь Маяка 2, Учебный район" }
+            });
+            world.Index();
+            return world;
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

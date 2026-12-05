@@ -1,0 +1,838 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using System.Xml;
+
+namespace AudioDrive {
+    sealed class Spot {
+        public double X,Y;
+        public string Name, Address, Street, MapSource;
+        public Dictionary<string,string> Tags;
+        public long OsmId;
+        public string OsmType;
+        public RoadImpact Impact;
+        public RoadControl Control;
+        public string ExitSign,ExitRef;
+        public bool Choke,NarrowsAhead;
+        public double ChokeWidth;
+        public int PassingPriority;
+        public EntranceGate Gate;
+        public bool Entrance,LoweredKerb,GateSideOnly,HasLevel;
+        public int Level;
+        public bool NoRailCrossing;
+        public PlaceVoice Voice;
+        public double VoiceRadius;
+        public readonly List<Road> Roads=new List<Road>();
+    }
+    sealed class Road {
+        public Spot To;
+        public string Name, Surface;
+        public bool NameIsReference;
+        public long WayId;
+        public double Length, Angle, HalfWidth;
+        public double AxisStart,AxisEnd;
+        public double Axis(double offset) { return AxisStart+(AxisEnd-AxisStart)*Math.Max(0,Math.Min(1,offset/Length)); }
+        public bool Allowed, Motorway, ResidentialStreet;
+        public bool MappedForward;
+        public bool ReversibleForward;
+        public long ReversibleGroup;
+        public int TrafficSide,Layer;
+        public bool AtWayStart,WayEnd,HasLayer;
+        public RoadAccess Access;
+        public RoadContext Context;
+        public RoadImpact EndImpact;
+        public LaneRule Rules;
+        public Road Back;
+        public RoadFeatures Features;
+        public RoadControl Control;
+        public List<TurnPath> Turns;
+    }
+    sealed class World {
+        public readonly List<Spot> Junctions=new List<Spot>();
+        public readonly List<Spot> Places=new List<Spot>();
+        public readonly List<Spot> Addresses=new List<Spot>();
+        public readonly List<Spot> Entrances=new List<Spot>();
+        public Spot Start;
+        public MapLocation Location;
+        public readonly List<Spot> Localities=new List<Spot>();
+        public readonly List<AdministrativeArea> Administration=new List<AdministrativeArea>();
+        public readonly BarrierMap Barriers=new BarrierMap();
+        public readonly LevelScene Levels=new LevelScene();
+        public readonly AcousticMap Acoustics=new AcousticMap();
+        readonly Dictionary<Tuple<int,int>,List<Spot>> cells=new Dictionary<Tuple<int,int>,List<Spot>>();
+        readonly Dictionary<Tuple<int,int>,List<Spot>> addressCells=new Dictionary<Tuple<int,int>,List<Spot>>();
+        static int Cell(double value) { return (int)Math.Floor(value/250); }
+        public void Index() {
+            cells.Clear();
+            addressCells.Clear();
+            foreach(var spot in Places) AddTo(cells,spot);
+            foreach(var spot in Addresses) AddTo(addressCells,spot);
+        }
+        static void AddTo(Dictionary<Tuple<int,int>,List<Spot>> cells,Spot spot) {
+            var key=Tuple.Create(Cell(spot.X),Cell(spot.Y));
+            List<Spot> group;
+            if(!cells.TryGetValue(key,out group)) cells.Add(key,group=new List<Spot>());
+            group.Add(spot);
+        }
+        public IEnumerable<Spot> Around(double x,double y,double radius=250,bool placesOnly=true) {
+            var index=placesOnly ? cells : addressCells;
+            for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
+                for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
+                    List<Spot> group;
+                    if(index.TryGetValue(Tuple.Create(i,j),out group))
+                        foreach(var p in group) yield return p;
+                }
+        }
+    }
+
+    sealed class MapFileException : IOException {
+        public readonly string FilePath;
+        public MapFileException(string file,Exception cause) : base(Path.GetFileName(file)+": "+cause.Message,cause) { FilePath=file; }
+    }
+
+    sealed partial class MapImport {
+        sealed class Way {
+            public long Id;
+            public Dictionary<string,string> Tags;
+            public int File;
+            public long[] Nodes;
+            public string Name,Surface,Place,Address,Street;
+            public bool NameIsReference;
+            public int Direction, Layer,TrafficSide;
+            public RoadContext Context;
+            public WayTraffic Traffic;
+            public RoadFeatures Forward, Backward;
+            public double HalfWidth;
+            public bool Drive,Motorway,LinearZone,ResidentialStreet,Barrier;
+            public bool BarrierKerb,HasLayer;
+            public RoadAccess ForwardAccess,BackwardAccess;
+            public PlaceVoice Voice;
+            public Surrounding? Zone;
+        }
+        readonly List<Way> ways=new List<Way>();
+        readonly Dictionary<long,Spot> nodes=new Dictionary<long,Spot>();
+        readonly HashSet<long> extraNodes=new HashSet<long>();
+        readonly World world=new World();
+        readonly Dictionary<Tuple<long,int>,TrackKind> trackNodes=new Dictionary<Tuple<long,int>,TrackKind>();
+        readonly HashSet<Tuple<long,long,int>> tramSegments=new HashSet<Tuple<long,long,int>>();
+        readonly Dictionary<long,List<TurnRelation>> restrictions=new Dictionary<long,List<TurnRelation>>();
+        readonly HashSet<long> privateAccessNodes=new HashSet<long>();
+        double lat0,lon0,lonScale;
+        bool originSet;
+        int fileIndex;
+        string drivingSide;
+        string[] mapNames;
+
+        public static World Load(string file,double lat,double lon,Action<string> progress) {
+            return Load(new[] {file},lat,lon,progress);
+        }
+        public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null) {
+            files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var map=new MapImport();
+            map.mapNames=files.Select(file=>{
+                string label;
+                return labels!=null && labels.TryGetValue(file,out label) ? label : Path.GetFileName(file);
+            }).ToArray();
+            bool auto=double.IsNaN(lat);
+            if(!auto) map.Origin(lat,lon);
+            var clipped=new bool[files.Length];
+            for(int pass=-1;pass<2;pass++) for(int i=0;i<files.Length;i++) {
+                string file=files[i];
+                progress((pass<0 ? "Читаю границы и ориентиры: " : pass==0 ? "Читаю дороги: " : "Читаю координаты: ")+(i+1)+" из "+files.Length+". "+Path.GetFileName(file));
+                map.fileIndex=i;
+                map.drivingSide=null;
+                if(drivingSides!=null) drivingSides.TryGetValue(file,out map.drivingSide);
+                try {
+                    if(file.EndsWith(".pbf",StringComparison.OrdinalIgnoreCase)) {
+                        if(pass<0) clipped[i]=Pbf.IsClipped(file);
+                        map.ReadPbfFile(file,i,pass,clipped[i]);
+                    } else map.Xml(file,pass);
+                } catch(IOException ex) { throw new MapFileException(file,ex); }
+                  catch(InvalidDataException ex) { throw new MapFileException(file,ex); }
+                  catch(XmlException ex) { throw new MapFileException(file,ex); }
+                  catch(FormatException ex) { throw new MapFileException(file,ex); }
+                  catch(OverflowException ex) { throw new MapFileException(file,ex); }
+                  catch(ArgumentException ex) { throw new MapFileException(file,ex); }
+                  catch(IndexOutOfRangeException ex) { throw new MapFileException(file,ex); }
+                  catch(UnauthorizedAccessException ex) { throw new MapFileException(file,ex); }
+            }
+            progress("Соединяю дорожную сеть и адреса…");
+            return map.Build(auto);
+        }
+        void ReadPbfFile(string file,int i,int pass,bool clipped) {
+                    if(pass<0) {
+                        if(clipped) Pbf.Read(file,null,null,(id,members,tags)=>MapRelation(id,members.Select(m=>new OsmMember {
+                            Id=Scope(m.Id,i,m.Type==0 ? 30000000000L : 3000000000L),Type=m.Type,Role=m.Role }).ToArray(),tags));
+                        else Pbf.Read(file,null,null,MapRelation);
+                    } else if(clipped) {
+                        if(pass==0) Pbf.Read(file,null,(id,refs,tags)=>AddWay(Scope(id,i,3000000000L),refs.Select(n=>Scope(n,i,30000000000L)).ToArray(),tags),
+                            (id,members,tags)=>AddRestriction(id,members.Select(m=>new OsmMember {
+                                Id=Scope(m.Id,i,m.Type==0 ? 30000000000L : 3000000000L),Type=m.Type,Role=m.Role }).ToArray(),tags));
+                        else Pbf.Read(file,(id,a,b,tags)=>Node(Scope(id,i,30000000000L),a,b,tags),null);
+                    } else Pbf.Read(file,pass==0 ? null : (Action<long,double,double,Dictionary<string,string>>)Node,
+                        pass==0 ? (Action<long,long[],Dictionary<string,string>>)AddWay : null,
+                        pass==0 ? (Action<long,OsmMember[],Dictionary<string,string>>)AddRestriction : null);
+        }
+        // osm-cutter reserves separate numeric ranges for locally generated boundary IDs.
+        static long Scope(long id,int file,long firstSynthetic) {
+            return id<firstSynthetic ? id : -((file+1)*100000000000L+id);
+        }
+        void Origin(double lat,double lon) {
+            lat0=lat; lon0=lon; lonScale=Math.Max(0.01,Math.Cos(lat*Math.PI/180))*111195; originSet=true;
+            world.Location=new MapLocation(lat0,lon0,lonScale);
+        }
+        static string Get(Dictionary<string,string> tags,string key) {
+            string value;
+            return tags!=null && tags.TryGetValue(key,out value) ? value : "";
+        }
+        static string Name(Dictionary<string,string> tags) {
+            string russian=Get(tags,"name:ru");
+            return russian=="" ? Get(tags,"name") : russian;
+        }
+        static string Street(Dictionary<string,string> tags) {
+            string street=Get(tags,"addr:street");
+            return street=="" ? Get(tags,"addr:place") : street;
+        }
+        static string Address(Dictionary<string,string> tags) {
+            string number=Get(tags,"addr:housenumber"),street=Street(tags);
+            if(number=="" || street=="") return "";
+            string city=Get(tags,"addr:city");
+            if(city=="") city=Get(tags,"addr:town");
+            if(city=="") city=Get(tags,"addr:suburb");
+            return street+" "+number+(city=="" ? "" : ", "+city);
+        }
+        static string Place(Dictionary<string,string> tags,PlaceVoice voice) {
+            string type="";
+            foreach(var key in new[] {"amenity","shop","tourism","leisure","historic","natural","railway","building"}) {
+                type=Get(tags,key);
+                if(type!="") break;
+            }
+            if(type=="" && voice==PlaceVoice.None) {
+                if(Get(tags,"place")=="" && Get(tags,"man_made")=="" && Get(tags,"office")=="" &&
+                    Get(tags,"public_transport")=="" && Get(tags,"sport")=="") return "";
+                return Name(tags);
+            }
+            string name=Name(tags);
+            if(name!="") return name;
+            if(voice!=PlaceVoice.None) return EnvironmentTags.Label(voice);
+            switch(type) {
+                case "fuel": return "Заправка";
+                case "crossing": return "Переезд";
+                case "parking": return "Парковка";
+                case "park": return "Парк";
+                case "station": return "Станция";
+                case "cafe": return "Кафе";
+                default: return "";
+            }
+        }
+        void Node(long id,double lat,double lon,Dictionary<string,string> tags) {
+            if(!(Math.Abs(lat)<=90 && Math.Abs(lon)<=180))
+                throw new InvalidDataException("Некорректные координаты узла "+id+".");
+            Spot previous;
+            bool known=nodes.TryGetValue(id,out previous);
+            if(previous!=null) return;
+            var voice=EnvironmentTags.Voice(tags);
+            string place=Place(tags,voice),address=Address(tags);
+            Surrounding kind;
+            double radius=EnvironmentTags.Settlement(tags,out kind);
+            bool locality=MapLocation.IsLocality(tags);
+            string entrance=Get(tags,"entrance");
+            bool doorway=entrance!="" && entrance!="no" && entrance!="exit" && !RoadAccess.Restricted(RoadAccess.Access(tags));
+            if(!known && (place=="" && address=="" && radius==0 && !locality && !doorway || !extraNodes.Add(id))) return;
+            if(!originSet) Origin(lat,lon);
+            double delta=lon-lon0;
+            delta-=360*Math.Floor((delta+180)/360);
+            var spot=new Spot { X=delta*lonScale,Y=(lat-lat0)*111195,Name=place,Address=address,Street=Street(tags),Voice=voice,
+                Tags=place!="" || address!="" || locality ? tags : null,OsmId=id,OsmType="node",
+                MapSource=place!="" || address!="" ? mapNames[fileIndex] : null,
+                Impact=tags==null ? RoadImpact.None : RoadTags.AtNode(tags),NoRailCrossing=Get(tags,"crossing")=="no",
+                Choke=Get(tags,"traffic_calming")=="choker" || Get(tags,"traffic_calming")=="chicane" ||
+                    Get(tags,"traffic_calming")=="island" || Get(tags,"narrow")=="yes",
+                NarrowsAhead=Get(tags,"hazard")=="road_narrows",ChokeWidth=RoadFeatures.Width(tags),
+                PassingPriority=RoadFeatures.Priority(tags),
+                Gate=RoadAccess.Gate(tags),Entrance=doorway,LoweredKerb=RoadAccess.Lowered(tags),
+                GateSideOnly=privateAccessNodes.Contains(id),Level=RoadTags.Layer(tags),HasLevel=Get(tags,"layer")!="",
+                ExitRef=Get(tags,"highway")=="motorway_junction" ? Get(tags,"ref") : "",
+                Control=RoadControl.Read(tags),ExitSign=Get(tags,"highway")=="motorway_junction" ?
+                    string.Join(", ",new[] {Get(tags,"ref"),Get(tags,"destination"),Name(tags)}.Where(s=>s!="").Distinct()) : null };
+            if(known) nodes[id]=spot;
+            if(locality) world.Localities.Add(spot);
+            if(radius>0) world.Acoustics.AddSettlement(spot,kind,radius);
+            if(place!="") world.Places.Add(spot);
+            if(address!="") world.Addresses.Add(spot);
+            if(doorway) world.Entrances.Add(spot);
+        }
+        void AddWay(long id,long[] refs,Dictionary<string,string> tags) {
+            CaptureGeometry(id,refs,tags);
+            string highway=Get(tags,"highway");
+            string barrier=Get(tags,"barrier"),kerb=Get(tags,"kerb");
+            bool physical=barrier=="guard_rail" || barrier=="wall" || barrier=="fence" || barrier=="concrete_barrier" ||
+                barrier=="jersey_barrier" || barrier=="kerb" && kerb!="lowered" && kerb!="flush" && kerb!="no";
+            TrackKind track=RoadTags.Track(tags);
+            int layer=RoadTags.Layer(tags);
+            if(track!=TrackKind.None) {
+                for(int i=0;i<refs.Length;i++) {
+                    var key=Tuple.Create(refs[i],layer);
+                    TrackKind old;
+                    trackNodes.TryGetValue(key,out old);
+                    trackNodes[key]=old|track;
+                    if(i>0 && track==TrackKind.Tram) tramSegments.Add(Segment(refs[i-1],refs[i],layer));
+                }
+            }
+            bool drive=highway!="" && "|motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|".Contains("|"+highway+"|");
+            string access=RoadAccess.Access(tags);
+            if(drive && RoadAccess.Restricted(access)) {
+                drive=false;
+                if(highway=="service" && refs.Length>0) { privateAccessNodes.Add(refs[0]); privateAccessNodes.Add(refs[refs.Length-1]); }
+            }
+            if(Get(tags,"smoothness")=="impassable") drive=false;
+            var voice=EnvironmentTags.Voice(tags);
+            string place=Place(tags,voice),address=Address(tags);
+            bool linear;
+            var zone=EnvironmentTags.Zone(tags,out linear);
+            if(zone.HasValue && !linear && (refs.Length<4 || refs[0]!=refs[refs.Length-1])) zone=null;
+            if((!drive && !physical && place=="" && address=="" && !zone.HasValue) || refs.Length==0) return;
+            string one=Get(tags,"oneway");
+            int direction=one=="-1" ? -1 : one=="yes" || one=="1" || one=="true" ||
+                (one=="" && (highway=="motorway" || Get(tags,"junction")=="roundabout")) ? 1 : 0;
+            string name=Name(tags);
+            bool nameIsReference=name=="";
+            if(nameIsReference) name=Get(tags,"ref");
+            var forward=drive ? RoadFeatures.Read(tags,direction,true,drivingSide) : null;
+            var backward=drive ? RoadFeatures.Read(tags,direction,false,drivingSide) : null;
+            var traffic=drive ? TrafficRules.Read(tags,highway,direction,forward==null ? 0 : forward.LaneCount,
+                backward==null ? 0 : backward.LaneCount,drivingSide) : null;
+            string side=Get(tags,"driving_side");
+            if(side=="") side=drivingSide;
+            double width=RoadFeatures.Width(tags);
+            if(width<=0) {
+                int lanes=traffic==null ? 0 : traffic.Forward.Total;
+                if(lanes<1)
+                    lanes=direction==0 && highway!="service" && highway!="track" ? 2 : 1;
+                width=lanes*3.25;
+            }
+            var context=RoadTags.AlongWay(tags);
+            bool hasLayer=Get(tags,"layer")!="";
+            if(!hasLayer && physical && layer==0) layer=(context&RoadContext.Tunnel)!=0 ? -1 : RoadTags.Elevated(context) ? 1 : 0;
+            ways.Add(new Way { Id=id,Tags=place!="" || address!="" ? tags : null,File=fileIndex,Nodes=refs,Drive=drive,Barrier=physical,BarrierKerb=barrier=="kerb",HasLayer=hasLayer,
+                ForwardAccess=drive ? RoadAccess.Read(tags,direction,true,traffic.Forward,side) : null,
+                BackwardAccess=drive ? RoadAccess.Read(tags,direction,false,traffic.Backward,side) : null,
+                TrafficSide=side=="right" ? 1 : side=="left" ? -1 : 0,
+                Name=name=="" ? "Безымянная дорога" : name,NameIsReference=nameIsReference && name!="",
+                Place=place,Address=address,Street=Street(tags),Direction=direction,Surface=Get(tags,"surface"),HalfWidth=width/2,Layer=layer,Context=context,Voice=voice,Zone=zone,
+                Traffic=traffic,Forward=forward,Backward=backward,Motorway=EnvironmentTags.IsMotorway(tags),
+                ResidentialStreet=EnvironmentTags.IsResidentialStreet(tags),LinearZone=linear });
+            foreach(long reference in refs) nodes[reference]=null;
+        }
+        static Tuple<long,long,int> Segment(long a,long b,int layer) {
+            return Tuple.Create(Math.Min(a,b),Math.Max(a,b),layer);
+        }
+        RoadImpact Contact(Spot point,long id,int layer,RoadContext context) {
+            var impact=point.Impact;
+            if(point.NoRailCrossing || trackNodes.Count==0) return impact;
+            TrackKind tracks;
+            bool explicitRail=(impact&(RoadImpact.Railway|RoadImpact.Tram))!=0;
+            if(!trackNodes.TryGetValue(Tuple.Create(id,layer),out tracks)) return impact;
+            if(!explicitRail && (context&(RoadContext.Bridge|RoadContext.Viaduct|RoadContext.Tunnel|RoadContext.Covered|RoadContext.EmbeddedRails))!=0) return impact;
+            if((tracks&TrackKind.Railway)!=0) return impact|RoadImpact.Railway;
+            return (impact&~RoadImpact.Railway)|RoadImpact.Tram;
+        }
+        void JoinClippedEnds() {
+            var ends=new Dictionary<Tuple<long,long,long>,List<Tuple<int,Spot>>>();
+            const double radius=1.5;
+            foreach(var way in ways) {
+                if(way.Barrier)
+                    for(int i=1;i<way.Nodes.Length;i++) {
+                        var a=nodes[way.Nodes[i-1]]; var b=nodes[way.Nodes[i]];
+                        if(a!=null && b!=null) {
+                            if(way.BarrierKerb && (a.LoweredKerb || b.LoweredKerb)) {
+                                double length=Math.Sqrt(Square(a,b.X,b.Y));
+                                if(length<=0.05) continue;
+                                double start=a.LoweredKerb ? Math.Min(0.5,1.35/length) : 0;
+                                double end=b.LoweredKerb ? Math.Max(0.5,1-1.35/length) : 1;
+                                if(end>start) world.Barriers.Add(new Spot {X=a.X+(b.X-a.X)*start,Y=a.Y+(b.Y-a.Y)*start},
+                                    new Spot {X=a.X+(b.X-a.X)*end,Y=a.Y+(b.Y-a.Y)*end},way.Layer);
+                            } else world.Barriers.Add(a,b,way.Layer);
+                        }
+                    }
+                if(!way.Drive || way.Id<=0) continue;
+                foreach(long id in way.Nodes) {
+                    if(id>=0 || nodes[id]==null) continue;
+                    Spot point=nodes[id],match=null;
+                    long x=(long)Math.Floor(point.X/radius),y=(long)Math.Floor(point.Y/radius);
+                    for(long dx=-1;dx<=1 && match==null;dx++)
+                        for(long dy=-1;dy<=1 && match==null;dy++) {
+                            List<Tuple<int,Spot>> near;
+                            if(ends.TryGetValue(Tuple.Create(way.Id,x+dx,y+dy),out near))
+                                match=near.Where(item=>item.Item1!=way.File).Select(item=>item.Item2)
+                                    .FirstOrDefault(p=>Square(p,point.X,point.Y)<radius*radius);
+                        }
+                    if(match!=null) nodes[id]=match;
+                    var cell=Tuple.Create(way.Id,x,y);
+                    List<Tuple<int,Spot>> points;
+                    if(!ends.TryGetValue(cell,out points)) ends.Add(cell,points=new List<Tuple<int,Spot>>());
+                    points.Add(Tuple.Create(way.File,match??point));
+                }
+            }
+        }
+        World Build(bool auto) {
+            JoinClippedEnds();
+            var namedWays=new HashSet<long>();
+            var areas=new HashSet<long>();
+            foreach(var way in ways) {
+                if(way.Zone.HasValue && !areas.Contains(way.Id)) {
+                    var polygon=way.Nodes.Select(n=>nodes[n]).ToArray();
+                    if(polygon.All(p=>p!=null) && areas.Add(way.Id))
+                        world.Acoustics.AddArea(polygon,way.Zone.Value,way.LinearZone);
+                }
+                double x=0,y=0;
+                int count=0;
+                Spot prev=null;
+                long previousId=0;
+                double[] chain=PlacementChain(way);
+                int nodeIndex=0;
+                bool describe=(way.Place!="" || way.Address!="") && !namedWays.Contains(way.Id);
+                foreach(long id in way.Nodes) {
+                    Spot p=nodes[id];
+                    if(p!=null && describe) { x+=p.X; y+=p.Y; count++; }
+                    if(way.Drive && prev!=null && p!=null && !prev.Roads.Any(r=>r.To==p && r.WayId==way.Id)) {
+                        var context=way.Context;
+                        if(tramSegments.Count>0 && tramSegments.Contains(Segment(previousId,id,way.Layer))) context|=RoadContext.EmbeddedRails;
+                        int roads=prev.Roads.Count;
+                        Connect(prev,p,way.Name,way.Surface,way.Direction,way.HalfWidth,way.Id,context,
+                            Contact(prev,previousId,way.Layer,context),Contact(p,id,way.Layer,context),way.Motorway,way.ResidentialStreet,
+                            way.Traffic,way.Forward,way.Backward,way.TrafficSide,way.Layer);
+                        if(chain!=null && prev.Roads.Count>roads)
+                            ApplyPlacement(prev.Roads[roads],chain[nodeIndex-1],chain[nodeIndex]);
+                        if(prev.Roads.Count>roads) {
+                            var edge=prev.Roads[roads];
+                            edge.AtWayStart=edge.Back.WayEnd=nodeIndex==1;
+                            edge.WayEnd=edge.Back.AtWayStart=nodeIndex==way.Nodes.Length-1;
+                            edge.HasLayer=edge.Back.HasLayer=way.HasLayer;
+                            edge.NameIsReference=edge.Back.NameIsReference=way.NameIsReference;
+                            edge.Access=way.ForwardAccess; edge.Back.Access=way.BackwardAccess;
+                        }
+                    }
+                    prev=p; previousId=id; nodeIndex++;
+                }
+                if(count>0 && (way.Place!="" || way.Address!="") && namedWays.Add(way.Id)) {
+                    var p=new Spot { X=x/count,Y=y/count,Name=way.Place,Address=way.Address,Street=way.Street,Voice=way.Voice,
+                        Level=way.Layer,HasLevel=way.HasLayer,Tags=way.Tags,OsmId=way.Id,OsmType="way",MapSource=mapNames[way.File] };
+                    if(way.Voice!=PlaceVoice.None && count>=4) {
+                        double reach=way.Nodes.Select(n=>nodes[n]).Where(n=>n!=null).Max(n=>
+                            Math.Sqrt((n.X-p.X)*(n.X-p.X)+(n.Y-p.Y)*(n.Y-p.Y)));
+                        p.VoiceRadius=Math.Min(55,reach*0.27);
+                    }
+                    if(way.Place!="") world.Places.Add(p);
+                    if(way.Address!="") world.Addresses.Add(p);
+                }
+            }
+            world.Junctions.AddRange(nodes.Values.Where(p=>p!=null && p.Roads.Count>0).Distinct());
+            foreach(var point in world.Junctions) foreach(var road in point.Roads) {
+                if(RoadLinks.NodeApplies(road)) continue;
+                road.Control=null;
+                road.EndImpact&=~(RoadImpact.Railway|RoadImpact.Tram|RoadImpact.SpeedBump|RoadImpact.RaisedTable|
+                    RoadImpact.RumbleStrip|RoadImpact.CattleGrid);
+            }
+            world.Levels.Build(world);
+            SpecialRoad.GroupReversibleRoads(world);
+            ConnectRestrictions();
+            if(world.Junctions.Count==0) throw new InvalidDataException("В сборке карт нет автомобильных дорог.");
+            double cx=0,cy=0;
+            if(auto) {
+                cx=(world.Junctions.Min(p=>p.X)+world.Junctions.Max(p=>p.X))/2;
+                cy=(world.Junctions.Min(p=>p.Y)+world.Junctions.Max(p=>p.Y))/2;
+            }
+            world.Start=world.Junctions.Where(p=>p.Roads.Any(r=>r.Allowed))
+                .Aggregate((Spot)null,(best,p)=>best==null || Square(p,cx,cy)<Square(best,cx,cy) ? p : best);
+            BuildGeography();
+            world.Index();
+            return world;
+        }
+        static bool HasPlacement(RoadFeatures f) {
+            return f!=null && (f.Placement!="" || f.PlacementStart!="" || f.PlacementEnd!="");
+        }
+        double[] PlacementChain(Way way) {
+            if(!way.Drive || !HasPlacement(way.Forward) && !HasPlacement(way.Backward)) return null;
+            var chain=new double[way.Nodes.Length];
+            for(int i=1;i<chain.Length;i++) {
+                var a=nodes[way.Nodes[i-1]]; var b=nodes[way.Nodes[i]];
+                chain[i]=chain[i-1]+(a==null || b==null ? 0 : Math.Sqrt(Square(a,b.X,b.Y)));
+            }
+            double length=chain[chain.Length-1];
+            if(length>0) for(int i=1;i<chain.Length;i++) chain[i]/=length;
+            return chain;
+        }
+        static void ApplyPlacement(Road forward,double start,double end) {
+            var mapping=HasPlacement(forward.Features) ? forward : forward.Back;
+            var f=mapping.Features;
+            double a=RoadFeatures.PlacementOffset(f.PlacementStart=="" ? f.Placement : f.PlacementStart,mapping.Rules,mapping.HalfWidth);
+            double b=RoadFeatures.PlacementOffset(f.PlacementEnd=="" ? f.Placement : f.PlacementEnd,mapping.Rules,mapping.HalfWidth);
+            if(mapping!=forward) { double swap=-a; a=-b; b=swap; }
+            forward.AxisStart=a+(b-a)*start; forward.AxisEnd=a+(b-a)*end;
+            forward.Back.AxisStart=-forward.AxisEnd; forward.Back.AxisEnd=-forward.AxisStart;
+        }
+        static double Square(Spot p,double x,double y) { return (p.X-x)*(p.X-x)+(p.Y-y)*(p.Y-y); }
+        void AddRestriction(long id,OsmMember[] members,Dictionary<string,string> tags) {
+            if(Get(tags,"type")!="restriction" || Get(tags,"except").Split(';').Select(s=>s.Trim())
+                .Any(s=>s=="motorcar" || s=="motor_vehicle" || s=="vehicle")) return;
+            string kind=new[] {"restriction:motorcar","restriction:motor_vehicle","restriction:vehicle","restriction"}
+                .Select(key=>Get(tags,key)).FirstOrDefault(s=>s!="")??"";
+            if(!kind.StartsWith("no_",StringComparison.Ordinal) && !kind.StartsWith("only_",StringComparison.Ordinal)) return;
+            var via=members.Where(m=>m.Role=="via").ToArray();
+            bool viaNode=via.Length==1 && via[0].Type==0;
+            if(via.Length==0 || (!viaNode && via.Any(m=>m.Type!=1))) return;
+            foreach(var from in members.Where(m=>m.Role=="from" && m.Type==1))
+                foreach(var to in members.Where(m=>m.Role=="to" && m.Type==1)) {
+                    List<TurnRelation> incoming;
+                    if(!restrictions.TryGetValue(from.Id,out incoming)) restrictions.Add(from.Id,incoming=new List<TurnRelation>());
+                    incoming.Add(new TurnRelation { Id=id,From=from.Id,To=to.Id,Kind=kind,
+                        Node=viaNode ? via[0].Id : 0,Via=viaNode ? new long[0] : via.Select(m=>m.Id).ToArray() });
+                }
+        }
+        void ConnectRestrictions() {
+            if(restrictions.Count==0) return;
+            int pathId=0;
+            foreach(var spot in world.Junctions) foreach(var opposite in spot.Roads) {
+                Road incoming=opposite.Back;
+                List<TurnRelation> relations;
+                if(!incoming.Allowed || !restrictions.TryGetValue(incoming.WayId,out relations)) continue;
+                foreach(var rule in relations) {
+                    var paths=new List<Road[]>();
+                    if(rule.Node!=0) {
+                        Spot via;
+                        if(!nodes.TryGetValue(rule.Node,out via) || via!=spot) continue;
+                        foreach(var exit in spot.Roads.Where(r=>r.Allowed && r.WayId==rule.To && RoadLinks.Connects(incoming,r))) {
+                            bool uturn=rule.Kind.EndsWith("_u_turn",StringComparison.Ordinal);
+                            if(rule.From==rule.To && (exit==incoming.Back)!=uturn) continue;
+                            paths.Add(new[] {exit});
+                        }
+                    } else {
+                        foreach(var via in spot.Roads.Where(r=>r.Allowed && r!=incoming.Back && r.WayId==rule.Via[0] && RoadLinks.Connects(incoming,r)))
+                            TraceVia(via,rule,0,new List<Road>(),paths);
+                    }
+                    foreach(var exits in paths) {
+                        if(incoming.Turns==null) incoming.Turns=new List<TurnPath>();
+                        if(incoming.Turns.Any(p=>p.Relation==rule.Id && p.Exits.SequenceEqual(exits))) continue;
+                        incoming.Turns.Add(new TurnPath {Relation=rule.Id,Id=++pathId,Exits=exits,
+                            Only=rule.Kind.StartsWith("only_",StringComparison.Ordinal)});
+                    }
+                }
+            }
+        }
+        static void TraceVia(Road current,TurnRelation rule,int index,List<Road> prefix,List<Road[]> paths) {
+            if(prefix.Count>=160 || paths.Count>=24 || prefix.Contains(current)) return;
+            prefix.Add(current);
+            foreach(var next in current.To.Roads) {
+                if(!next.Allowed || next==current.Back || !RoadLinks.Connects(current,next)) continue;
+                if(index+1==rule.Via.Length && next.WayId==rule.To) {
+                    paths.Add(prefix.Concat(new[] {next}).ToArray());
+                } else if(index+1<rule.Via.Length && next.WayId==rule.Via[index+1]) {
+                    TraceVia(next,rule,index+1,prefix,paths);
+                } else if(next.WayId==current.WayId) TraceVia(next,rule,index,prefix,paths);
+            }
+            prefix.RemoveAt(prefix.Count-1);
+        }
+        static readonly WayTraffic TrainingRoadRules=TrafficRules.Read(null,"residential",0);
+        internal static void Connect(Spot a,Spot b,string name,string surface,int direction,double halfWidth=3.25,long way=0,
+            RoadContext context=RoadContext.Open,RoadImpact? atA=null,RoadImpact? atB=null,bool motorway=false,bool residentialStreet=false,
+            WayTraffic traffic=null,RoadFeatures forwardFeatures=null,RoadFeatures backwardFeatures=null,int trafficSide=0,int layer=0) {
+            double dx=b.X-a.X,dy=b.Y-a.Y,length=Math.Sqrt(dx*dx+dy*dy);
+            if(length<0.05) return;
+            var forward=new Road { To=b,Name=name,Surface=surface,Length=length,Angle=Math.Atan2(dx,dy),Allowed=direction>=0,HalfWidth=halfWidth,WayId=way,Context=context,Motorway=motorway,ResidentialStreet=residentialStreet };
+            var back=new Road { To=a,Name=name,Surface=surface,Length=length,Angle=Math.Atan2(-dx,-dy),Allowed=direction<=0,Back=forward,HalfWidth=halfWidth,WayId=way,Context=context,Motorway=motorway,ResidentialStreet=residentialStreet };
+            var rules=traffic??TrainingRoadRules;
+            forward.MappedForward=true;
+            forward.AtWayStart=forward.WayEnd=back.AtWayStart=back.WayEnd=true;
+            forward.Rules=rules.Forward; back.Rules=rules.Backward;
+            forward.Features=forwardFeatures; back.Features=backwardFeatures;
+            forward.Layer=back.Layer=layer; forward.TrafficSide=back.TrafficSide=trafficSide;
+            forward.Control=b.Control!=null && b.Control.Direction>=0 ? b.Control : null;
+            back.Control=a.Control!=null && a.Control.Direction<=0 ? a.Control : null;
+            forward.EndImpact=atB??b.Impact; back.EndImpact=atA??a.Impact;
+            forward.Back=back;
+            a.Roads.Add(forward); b.Roads.Add(back);
+        }
+        void Xml(string file,int pass) {
+            bool readWays=pass==0;
+            using(var reader=XmlReader.Create(file,new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit })) {
+                while(reader.Read()) {
+                    if(reader.NodeType!=XmlNodeType.Element) continue;
+                    bool relation=reader.Name=="relation";
+                    if(pass<0 ? !relation : readWays ? !relation && reader.Name!="way" : reader.Name!="node") continue;
+                    long id=XmlConvert.ToInt64(reader.GetAttribute("id"));
+                    double lat=pass!=1 ? 0 : XmlConvert.ToDouble(reader.GetAttribute("lat"));
+                    double lon=pass!=1 ? 0 : XmlConvert.ToDouble(reader.GetAttribute("lon"));
+                    var tags=new Dictionary<string,string>();
+                    var refs=readWays ? new List<long>() : null;
+                    var members=relation ? new List<OsmMember>() : null;
+                    using(var sub=reader.ReadSubtree()) {
+                        sub.Read();
+                        while(sub.Read()) {
+                            if(sub.NodeType!=XmlNodeType.Element) continue;
+                            if(sub.Name=="tag") tags[sub.GetAttribute("k")]=sub.GetAttribute("v");
+                            if(readWays && sub.Name=="nd") refs.Add(XmlConvert.ToInt64(sub.GetAttribute("ref")));
+                            if(relation && sub.Name=="member") {
+                                string type=sub.GetAttribute("type");
+                                members.Add(new OsmMember {Id=XmlConvert.ToInt64(sub.GetAttribute("ref")),Role=sub.GetAttribute("role"),
+                                    Type=type=="node" ? 0 : type=="way" ? 1 : 2});
+                            }
+                        }
+                    }
+                    if(relation && pass<0) MapRelation(id,members.ToArray(),tags);
+                    else if(relation) AddRestriction(id,members.ToArray(),tags);
+                    else if(readWays) AddWay(id,refs.ToArray(),tags); else Node(id,lat,lon,tags);
+                }
+            }
+        }
+    }
+
+
+    static class Pbf {
+        sealed class Wire {
+            readonly byte[] data;
+            int offset;
+            readonly int end;
+            public Wire(byte[] bytes) : this(bytes,0,bytes.Length) {}
+            Wire(byte[] bytes, int start, int length) { data = bytes; offset = start; end = start + length; }
+            public bool More { get { return offset < end; } }
+            public long Var() {
+                ulong value = 0;
+                for (int shift = 0; shift < 64 && More; shift += 7) {
+                    byte b = data[offset++];
+                    value |= ((ulong)b & 127) << shift;
+                    if (b < 128) return unchecked((long)value);
+                }
+                throw new InvalidDataException("Повреждённое число PBF.");
+            }
+            public Wire Child() {
+                long size = Var();
+                if (size < 0 || size > end-offset) throw new InvalidDataException("Повреждённое поле PBF.");
+                var result = new Wire(data, offset, (int)size);
+                offset += (int)size;
+                return result;
+            }
+            public Stream Stream() { return new MemoryStream(data, offset, end-offset, false); }
+            public string Str() { return Encoding.UTF8.GetString(data,offset,end-offset); }
+            public void Skip(int type) {
+                switch (type) {
+                    case 0: Var(); break;
+                    case 2: Child(); break;
+                    case 1: offset += 8; break;
+                    case 5: offset += 4; break;
+                    default: throw new InvalidDataException("Неизвестное поле PBF.");
+                }
+                if (offset > end) throw new EndOfStreamException();
+            }
+        }
+        static long Signed(long n) { return (long)((ulong)n >> 1) ^ -(n & 1); }
+        static void Packed(Wire source, int type, List<long> target) {
+            if (type == 0) { target.Add(source.Var()); return; }
+            var vals = source.Child();
+            while (vals.More) target.Add(vals.Var());
+        }
+        public static bool IsClipped(string file) {
+            using(var input=new BinaryReader(File.OpenRead(file))) {
+                var info=new Wire(Exact(input,System.Net.IPAddress.NetworkToHostOrder(input.ReadInt32()),65536));
+                string kind=""; int length=0;
+                while(info.More) {
+                    int tag=(int)info.Var();
+                    if(tag==10) kind=info.Child().Str();
+                    else if(tag==24) length=checked((int)info.Var());
+                    else info.Skip(tag&7);
+                }
+                if(kind!="OSMHeader") return false;
+                var header=Unpack(new Wire(Exact(input,length,32*1024*1024)));
+                while(header.More) {
+                    int tag=(int)header.Var();
+                    if(tag==130 && header.Child().Str().StartsWith("osm-cutter/",StringComparison.Ordinal)) return true;
+                    if(tag!=130) header.Skip(tag&7);
+                }
+                return false;
+            }
+        }
+        public static void Read(string file, Action<long,double,double,Dictionary<string,string>> node,
+            Action<long,long[],Dictionary<string,string>> way,Action<long,OsmMember[],Dictionary<string,string>> relation=null) {
+            bool header = false;
+            using (var input = new BinaryReader(File.OpenRead(file))) {
+                while (input.BaseStream.Position < input.BaseStream.Length) {
+                    int size = System.Net.IPAddress.NetworkToHostOrder(input.ReadInt32());
+                    var info = new Wire(Exact(input, size, 65536));
+                    string kind = "";
+                    int length = 0;
+                    while (info.More) {
+                        int tag = (int)info.Var();
+                        if (tag == 10) kind = info.Child().Str();
+                        else if (tag == 24) length = checked((int)info.Var());
+                        else info.Skip(tag & 7);
+                    }
+                    var blob = new Wire(Exact(input,length,32*1024*1024));
+                    if (kind == "OSMHeader") { header = true; continue; }
+                    if (!header) throw new InvalidDataException("Отсутствует заголовок OSM PBF.");
+                    if (kind == "OSMData") Block(Unpack(blob),node,way,relation);
+                }
+            }
+            if (!header) throw new InvalidDataException("Пустой файл PBF.");
+        }
+        static byte[] Exact(BinaryReader input, int size, int max) {
+            if (size <= 0 || size > max) throw new InvalidDataException("Недопустимый размер блока PBF.");
+            var bytes = input.ReadBytes(size);
+            if (bytes.Length != size) throw new EndOfStreamException();
+            return bytes;
+        }
+        static Wire Unpack(Wire blob) {
+            Wire compressed = null;
+            int size = 0;
+            while (blob.More) {
+                int tag = (int)blob.Var();
+                if (tag == 10) return blob.Child();
+                if (tag == 16) size = checked((int)blob.Var());
+                else if (tag == 26) compressed = blob.Child();
+                else blob.Skip(tag & 7);
+            }
+            if (compressed == null || size <= 0 || size > 32*1024*1024)
+                throw new InvalidDataException("Поддерживаются блоки PBF без сжатия или со сжатием zlib.");
+            using (var input = compressed.Stream()) {
+                if (input.Length < 6) throw new InvalidDataException("Неполный блок zlib.");
+                input.Position = 2;
+                using (var decoder = new BinaryReader(new DeflateStream(input,CompressionMode.Decompress))) {
+                    var bytes = Exact(decoder,size,32*1024*1024);
+                    if (decoder.BaseStream.ReadByte() != -1) throw new InvalidDataException("Неверный размер блока zlib.");
+                    return new Wire(bytes);
+                }
+            }
+        }
+        static void Block(Wire block, Action<long,double,double,Dictionary<string,string>> node,
+            Action<long,long[],Dictionary<string,string>> way,Action<long,OsmMember[],Dictionary<string,string>> relation) {
+            int scale = 100;
+            long lat0 = 0, lon0 = 0;
+            var strings = new List<string>();
+            var groups = new List<Wire>();
+            while (block.More) {
+                int tag = (int)block.Var();
+                switch (tag) {
+                    case 10:
+                        var table = block.Child();
+                        while (table.More) {
+                            int entry = (int)table.Var();
+                            if (entry == 10) strings.Add(table.Child().Str()); else table.Skip(entry & 7);
+                        }
+                        break;
+                    case 18: groups.Add(block.Child()); break;
+                    case 136: scale = checked((int)block.Var()); break;
+                    case 152: lat0 = block.Var(); break;
+                    case 160: lon0 = block.Var(); break;
+                    default: block.Skip(tag & 7); break;
+                }
+            }
+            foreach (var group in groups) while (group.More) {
+                int tag = (int)group.Var();
+                if (tag == 18 && node != null) Dense(group.Child(), strings, scale,lat0,lon0,node);
+                else if(tag==34 && relation!=null) Relation(group.Child(),strings,relation);
+                else if ((tag == 10 && node != null) || (tag == 26 && way != null))
+                    Entity(group.Child(), strings, scale,lat0,lon0,node,way);
+                else group.Skip(tag & 7);
+            }
+        }
+        static void Relation(Wire row,List<string> strings,Action<long,OsmMember[],Dictionary<string,string>> load) {
+            var keys=new List<long>(); var values=new List<long>();
+            var roles=new List<long>(); var ids=new List<long>(); var types=new List<long>();
+            long id=0;
+            while(row.More) {
+                int tag=(int)row.Var();
+                switch(tag>>3) {
+                    case 1: id=row.Var(); break;
+                    case 2: Packed(row,tag&7,keys); break;
+                    case 3: Packed(row,tag&7,values); break;
+                    case 8: Packed(row,tag&7,roles); break;
+                    case 9: Packed(row,tag&7,ids); break;
+                    case 10: Packed(row,tag&7,types); break;
+                    default: row.Skip(tag&7); break;
+                }
+            }
+            if(keys.Count!=values.Count || ids.Count!=types.Count || ids.Count!=roles.Count) return;
+            bool relevant=false;
+            for(int i=0;i<keys.Count;i++)
+                if(strings[(int)keys[i]]=="type") {
+                    string type=strings[(int)values[i]];
+                    relevant=type=="restriction" || type=="boundary" || type=="multipolygon";
+                    break;
+                }
+            if(!relevant) return;
+            var tags=new Dictionary<string,string>();
+            for(int i=0;i<keys.Count;i++) tags[strings[(int)keys[i]]]=strings[(int)values[i]];
+            long member=0;
+            var members=new OsmMember[ids.Count];
+            for(int i=0;i<ids.Count;i++) {
+                member+=Signed(ids[i]);
+                members[i]=new OsmMember {Id=member,Role=strings[(int)roles[i]],Type=(int)types[i]};
+            }
+            load(id,members,tags);
+        }
+        static void Entity(Wire row, List<string> strings, int scale, long lat0, long lon0,
+            Action<long,double,double,Dictionary<string,string>> node, Action<long,long[],Dictionary<string,string>> way) {
+            var keys = new List<long>(); var vals = new List<long>(); var ids = new List<long>();
+            long id = 0, lat = 0, lon = 0;
+            while (row.More) {
+                int tag = (int)row.Var(), field = tag >> 3;
+                if (field == 2) Packed(row,tag & 7,keys);
+                else if (field == 3) Packed(row,tag & 7,vals);
+                else if (way != null && field == 8) Packed(row,tag & 7,ids);
+                else if (tag == 8) id = way!=null ? row.Var() : Signed(row.Var());
+                else if (node != null && tag == 64) lat = Signed(row.Var());
+                else if (node != null && tag == 72) lon = Signed(row.Var());
+                else row.Skip(tag & 7);
+            }
+            var tags = new Dictionary<string,string>();
+            for (int i = 0; i < keys.Count; i++) tags[strings[(int)keys[i]]] = strings[(int)vals[i]];
+            if (way != null) {
+                long reference = 0;
+                way(id,ids.Select(i => reference += Signed(i)).ToArray(),tags);
+            } else node(id,(lat0 + scale*lat)*1e-9,(lon0 + scale*lon)*1e-9,tags);
+        }
+        static void Dense(Wire row, List<string> strings, int scale, long lat0, long lon0,
+            Action<long,double,double,Dictionary<string,string>> node) {
+            var ids = new List<long>(); var lats = new List<long>(); var lons = new List<long>(); var pairs = new List<long>();
+            while (row.More) {
+                int tag = (int)row.Var();
+                switch (tag >> 3) {
+                    case 1: Packed(row,tag & 7,ids); break;
+                    case 8: Packed(row,tag & 7,lats); break;
+                    case 9: Packed(row,tag & 7,lons); break;
+                    case 10: Packed(row,tag & 7,pairs); break;
+                    default: row.Skip(tag & 7); break;
+                }
+            }
+            long id = 0, lat = 0, lon = 0;
+            int k = 0;
+            for (int i = 0; i < ids.Count; i++) {
+                id += Signed(ids[i]); lat += Signed(lats[i]); lon += Signed(lons[i]);
+                Dictionary<string,string> tags = null;
+                if (k < pairs.Count && pairs[k] != 0) {
+                    tags = new Dictionary<string,string>();
+                    while (k < pairs.Count && pairs[k] != 0) {
+                        tags[strings[(int)pairs[k]]] = strings[(int)pairs[k+1]];
+                        k += 2;
+                    }
+                }
+                if (k < pairs.Count) k++;
+                node(id,(lat0+scale*lat)*1e-9,(lon0+scale*lon)*1e-9,tags);
+            }
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+

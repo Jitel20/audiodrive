@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+
+namespace AudioDrive {
+    [Flags]
+    enum RoadContext {
+        Open=0, Bridge=1, Viaduct=2, Tunnel=4, Covered=8, Ford=16, EmbeddedRails=32,
+        SpeedBump=64, RaisedTable=128, RumbleStrip=256, CattleGrid=512
+    }
+    [Flags]
+    enum RoadImpact {
+        None=0, Railway=1, Tram=2, SpeedBump=4, RaisedTable=8, RumbleStrip=16,
+        CattleGrid=32, Ford=64, BridgeJoint=128, ViaductJoint=256
+    }
+    [Flags]
+    enum TrackKind { None=0, Railway=1, Tram=2 }
+
+    struct RoadContact {
+        public readonly RoadImpact Impact;
+        public readonly double Speed;
+        public readonly bool Rear;
+        public RoadContact(RoadImpact impact,double speed,bool rear=false) { Impact=impact; Speed=speed; Rear=rear; }
+    }
+
+    static class RoadTags {
+        static string Get(Dictionary<string,string> tags,string key) {
+            string value;
+            return tags!=null && tags.TryGetValue(key,out value) ? value : "";
+        }
+        static bool Active(string value) { return value!="" && value!="no" && value!="proposed" && value!="construction"; }
+        public static int Layer(Dictionary<string,string> tags) {
+            int layer;
+            return int.TryParse(Get(tags,"layer"),out layer) ? layer : 0;
+        }
+        public static TrackKind Track(Dictionary<string,string> tags) {
+            if(Active(Get(tags,"bridge")) || Active(Get(tags,"tunnel"))) return TrackKind.None;
+            switch(Get(tags,"railway")) {
+                case "tram": return TrackKind.Tram;
+                case "rail": case "light_rail": case "narrow_gauge": return TrackKind.Railway;
+                default: return TrackKind.None;
+            }
+        }
+        public static RoadImpact AtNode(Dictionary<string,string> tags) {
+            RoadImpact impact=RoadImpact.None;
+            switch(Get(tags,"railway")) {
+                case "level_crossing": impact|=RoadImpact.Railway; break;
+                case "tram_level_crossing": impact|=RoadImpact.Tram; break;
+            }
+            if(Get(tags,"crossing")=="no") impact&=~(RoadImpact.Tram|RoadImpact.Railway);
+            if(Get(tags,"barrier")=="cattle_grid") impact|=RoadImpact.CattleGrid;
+            if(Active(Get(tags,"ford")) || Get(tags,"highway")=="ford") impact|=RoadImpact.Ford;
+            return impact|Calming(Get(tags,"traffic_calming"));
+        }
+        public static RoadContext AlongWay(Dictionary<string,string> tags) {
+            RoadContext context=RoadContext.Open;
+            string bridge=Get(tags,"bridge"),tunnel=Get(tags,"tunnel");
+            if(Active(bridge)) context|=bridge=="viaduct" || bridge=="flyover" ? RoadContext.Viaduct : RoadContext.Bridge;
+            if(Active(tunnel) && tunnel!="culvert" && tunnel!="building_passage") context|=RoadContext.Tunnel;
+            else if(tunnel=="building_passage" || Active(Get(tags,"covered"))) context|=RoadContext.Covered;
+            if(Active(Get(tags,"ford")) || Get(tags,"highway")=="ford") context|=RoadContext.Ford;
+            if(Active(Get(tags,"embedded_rails")) || Get(tags,"railway")=="tram") context|=RoadContext.EmbeddedRails;
+            if(Get(tags,"barrier")=="cattle_grid") context|=RoadContext.CattleGrid;
+            switch(Calming(Get(tags,"traffic_calming"))) {
+                case RoadImpact.SpeedBump: context|=RoadContext.SpeedBump; break;
+                case RoadImpact.RaisedTable: context|=RoadContext.RaisedTable; break;
+                case RoadImpact.RumbleStrip: context|=RoadContext.RumbleStrip; break;
+            }
+            return context;
+        }
+        static RoadImpact Calming(string value) {
+            switch(value) {
+                case "bump": case "hump": case "cushion": case "dip": case "double_dip": return RoadImpact.SpeedBump;
+                case "table": return RoadImpact.RaisedTable;
+                case "rumble_strip": case "rumble_strips": return RoadImpact.RumbleStrip;
+                default: return RoadImpact.None;
+            }
+        }
+        public static bool Elevated(RoadContext context) {
+            return (context&(RoadContext.Bridge|RoadContext.Viaduct))!=0;
+        }
+        public static RoadImpact Boundary(RoadContext previous,RoadContext next) {
+            RoadImpact impact=RoadImpact.None;
+            if(Elevated(previous)!=Elevated(next))
+                impact|=((previous|next)&RoadContext.Viaduct)!=0 ? RoadImpact.ViaductJoint : RoadImpact.BridgeJoint;
+            var entering=next&~previous;
+            if((entering&RoadContext.Ford)!=0) impact|=RoadImpact.Ford;
+            if((entering&RoadContext.SpeedBump)!=0) impact|=RoadImpact.SpeedBump;
+            if(((next^previous)&RoadContext.RaisedTable)!=0) impact|=RoadImpact.RaisedTable;
+            if((entering&RoadContext.RumbleStrip)!=0) impact|=RoadImpact.RumbleStrip;
+            if((entering&RoadContext.CattleGrid)!=0) impact|=RoadImpact.CattleGrid;
+            return impact;
+        }
+        public static double ComfortSpeed(RoadImpact impact) {
+            if((impact&RoadImpact.Ford)!=0) return 4.5;
+            if((impact&RoadImpact.SpeedBump)!=0) return 5.5;
+            if((impact&(RoadImpact.CattleGrid|RoadImpact.RaisedTable))!=0) return 8;
+            if((impact&RoadImpact.Railway)!=0) return 10;
+            if((impact&RoadImpact.Tram)!=0) return 13;
+            return double.PositiveInfinity;
+        }
+    }
+}
+

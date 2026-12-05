@@ -1,0 +1,205 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace AudioDrive {
+    sealed class MapManager {
+        sealed class Entry {
+            public string Country,Id,Name,TrafficCountry;
+            public Uri Source;
+            public override string ToString() { return Name; }
+        }
+        sealed class Country {
+            public string Code,Name;
+            public override string ToString() { return Name; }
+        }
+        readonly string folder,registry;
+        readonly Country[] countries;
+        readonly Entry[] entries;
+        readonly List<string> local;
+        public string[] Files { get { return local.ToArray(); } }
+        public Dictionary<string,string> Labels() { return local.ToDictionary(Path.GetFullPath,Label,StringComparer.OrdinalIgnoreCase); }
+        public Dictionary<string,string> DrivingSides() {
+            var left=new HashSet<string>(("AG AI AU BD BB BM BN BS BT BW CK CY DA DM FK FJ GB GD GG GY HK ID IE IM IN JE JM JP KE KI KN KY LC LK LS MO MS MT MU MV MW MY MZ NA NF NP NR NU NZ PG PK PN SB SC SG SH SR SZ TC TH TL TO TT TV TZ UG VC VG VI WS ZA ZM ZW").Split(' '));
+            var catalog=entries.ToDictionary(e=>e.Id,e=>e.TrafficCountry,StringComparer.OrdinalIgnoreCase);
+            var result=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string file in Files) {
+                string country;
+                if(catalog.TryGetValue(MapId(file),out country))
+                    result[Path.GetFullPath(file)]=left.Contains(country) ? "left" : "right";
+            }
+            return result;
+        }
+
+        public MapManager(string root) {
+            folder=Path.Combine(root,"Карты");
+            registry=Path.Combine(folder,"Внешние карты.txt");
+            local=Directory.Exists(folder) ? Directory.EnumerateFiles(folder).Where(IsMap).OrderBy(Path.GetFileName).ToList() : new List<string>();
+            if(File.Exists(registry)) {
+                foreach(var path in File.ReadAllLines(registry).Where(p=>Path.IsPathRooted(p) && IsMap(p) && File.Exists(p)))
+                    if(!local.Contains(path,StringComparer.OrdinalIgnoreCase)) local.Add(path);
+            }
+            countries=Read(root,"Countries.tsv",2).Where(t=>t[0]!="" && t[1]!="")
+                .GroupBy(t=>t[0],StringComparer.OrdinalIgnoreCase).Select(g=>new Country { Code=g.Key,Name=g.First()[1] })
+                .OrderBy(c=>c.Name).ToArray();
+            var catalog=new List<Entry>();
+            var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var row in Read(root,"Regions.tsv",4)) {
+                Uri source;
+                if(row[1]=="" || row[1]=="." || row[1]==".." || row[1].IndexOfAny(Path.GetInvalidFileNameChars())>=0 ||
+                    !Uri.TryCreate(row[3],UriKind.Absolute,out source) || source.Scheme!=Uri.UriSchemeHttps || !ids.Add(row[1])) continue;
+                catalog.Add(new Entry { Country=row[0],Id=row[1],Name=row[2],Source=source,
+                    TrafficCountry=row.Length>4 ? row[4] : row[0] });
+            }
+            entries=catalog.ToArray();
+        }
+        static IEnumerable<string[]> Read(string root,string name,int fields) {
+            string path=Path.Combine(root,name);
+            return File.Exists(path) ? File.ReadLines(path).Select(line=>line.Split('\t')).Where(line=>line.Length>=fields) : Enumerable.Empty<string[]>();
+        }
+        static bool IsMap(string path) {
+            return path.EndsWith(".osm",StringComparison.OrdinalIgnoreCase) || path.EndsWith(".pbf",StringComparison.OrdinalIgnoreCase);
+        }
+        static string MapId(string path) {
+            string id=Path.GetFileNameWithoutExtension(path);
+            return id.EndsWith(".osm",StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(id) : id;
+        }
+        public void Run(IWin32Window owner) {
+            while(true) {
+                int mode=ChoiceScreen.Choose(owner,"Управление картами","Скачать карту по стране и региону",
+                    "Добавить файлы с диска","Установленные карты ("+local.Count+")","Антарктида и территории вне списка стран","Назад");
+                switch(mode) {
+                    case 0: SelectDownload(owner); break;
+                    case 1: AddLocal(owner); break;
+                    case 2:
+                        DetailScreen.Show(owner,"Установленные карты",local.Count==0 ? new[] {"Нет загруженных карт."} : local.Select(Label));
+                        break;
+                    case 3: SelectRegion(owner,"ZZ","Антарктида и территории вне списка стран"); break;
+                    default: return;
+                }
+            }
+        }
+        void AddLocal(IWin32Window owner) {
+            using(var file=new OpenFileDialog { Multiselect=true,Title="Добавить файлы OpenStreetMap",
+                Filter="Карты OpenStreetMap|*.osm.pbf;*.pbf;*.osm" }) {
+                if(file.ShowDialog(owner)!=DialogResult.OK) return;
+                try {
+                    int count=Register(file.FileNames);
+                    if(count>0) MessageBox.Show(owner,"Добавлено карт: "+count+". Они доступны в меню «Начать поездку».","Карты");
+                } catch(IOException ex) { MessageBox.Show(owner,ex.Message,"Не удалось добавить карты"); }
+                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,ex.Message,"Не удалось добавить карты"); }
+            }
+        }
+        internal int Register(IEnumerable<string> files) {
+            var paths=files.Select(Path.GetFullPath).Where(p=>IsMap(p) && File.Exists(p))
+                .Except(local,StringComparer.OrdinalIgnoreCase).ToArray();
+            if(paths.Length==0) return 0;
+            Directory.CreateDirectory(folder);
+            var existing=File.Exists(registry) ? File.ReadAllLines(registry) : new string[0];
+            var temporary=registry+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {
+                File.WriteAllLines(temporary,existing.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase));
+                if(File.Exists(registry)) File.Replace(temporary,registry,null); else File.Move(temporary,registry);
+            } finally { if(File.Exists(temporary)) File.Delete(temporary); }
+            local.AddRange(paths);
+            return paths.Length;
+        }
+        string Label(string path) {
+            string id=MapId(path);
+            var match=entries.FirstOrDefault(e=>e.Id.Equals(id,StringComparison.OrdinalIgnoreCase));
+            return match==null ? Path.GetFileName(path) : match.Name;
+        }
+        void SelectDownload(IWin32Window owner) {
+            int choice=ChoiceScreen.Choose(owner,"Выбор страны",countries);
+            if(choice<0) return;
+            var country=countries[choice];
+            SelectRegion(owner,country.Code,country.Name);
+        }
+        void SelectRegion(IWin32Window owner,string code,string name) {
+            var regions=entries.Where(e=>e.Country==code).OrderBy(e=>e.Name).ToArray();
+            var options=regions.Cast<object>().Concat(new object[] {"Скачать участок по координатам","Добавить другой регион из файла","Назад"}).ToArray();
+            int region=ChoiceScreen.Choose(owner,"Регион: "+name,options);
+            if(region<0 || region>=regions.Length+2) return;
+            if(region==regions.Length+1) { AddLocal(owner); return; }
+            if(region==regions.Length) {
+                double lat=double.NaN,lon=0;
+                if(!SpawnPosition.Ask(owner,ref lat,ref lon,true)) return;
+                int y=Math.Min(89,(int)Math.Floor(lat)),x=lon>=180 ? -180 : (int)Math.Floor(lon);
+                string id=(y>=0 ? "N" : "S")+Math.Abs(y).ToString("D2")+(x>=0 ? "E" : "W")+Math.Abs(x).ToString("D3");
+                Install(owner,id,"Участок "+id,new Uri("https://osm.download.movisda.io/grid/"+id+"-latest.osm.pbf"));
+                return;
+            }
+            var entry=regions[region];
+            Install(owner,entry.Id,entry.Name,entry.Source);
+        }
+        void Install(IWin32Window owner,string id,string name,Uri source) {
+            string path=Path.Combine(folder,id+".pbf");
+            if(!File.Exists(path) && !DownloadScreen.Run(owner,name,source,path)) return;
+            if(!local.Contains(path,StringComparer.OrdinalIgnoreCase)) local.Add(path);
+            MessageBox.Show(owner,name+". Карта доступна в меню «Начать поездку».","Карты");
+        }
+        internal static Button ButtonFor(string text) { return new Button { Text=text,AutoSize=true }; }
+        internal static FlowLayoutPanel Buttons(params Control[] items) {
+            var panel=new FlowLayoutPanel { Dock=DockStyle.Fill,AutoSize=true };
+            panel.Controls.AddRange(items); return panel;
+        }
+        internal static void AddRow(TableLayoutPanel panel,Control item) {
+            int row=panel.RowCount++;
+            panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            panel.Controls.Add(item,0,row);
+        }
+    }
+
+    static class DownloadScreen {
+        public static bool Run(IWin32Window owner,string name,Uri source,string path) {
+            using(var cancel=new CancellationTokenSource())
+            using(var dialog=new Form { Text="Загрузка карты: "+name,Width=580,Height=155,StartPosition=FormStartPosition.CenterParent }) {
+                var status=new TextBox { AccessibleName="Ход загрузки",Dock=DockStyle.Top,ReadOnly=true,Text="Подключаюсь к источнику карты…" };
+                var stop=MapManager.ButtonFor("Отменить загрузку"); stop.Dock=DockStyle.Bottom;
+                dialog.Controls.Add(status); dialog.Controls.Add(stop);
+                bool running=true;
+                stop.Click+=(s,e)=>cancel.Cancel();
+                dialog.FormClosing+=(s,e)=>{ if(running) { e.Cancel=true; cancel.Cancel(); } };
+                dialog.Shown+=async (s,e)=>{
+                    try {
+                        var progress=new Progress<string>(value=>{ if(!status.IsDisposed) status.Text=value; });
+                        await Download(source,path,progress,cancel.Token);
+                        running=false;
+                        dialog.DialogResult=DialogResult.OK;
+                    } catch(OperationCanceledException) {
+                        running=false; dialog.DialogResult=DialogResult.Cancel;
+                    } catch(Exception ex) {
+                        running=false; MessageBox.Show(dialog,"Не удалось загрузить карту. "+ex.Message,"Загрузка");
+                        dialog.DialogResult=DialogResult.Cancel;
+                    }
+                };
+                return dialog.ShowDialog(owner)==DialogResult.OK;
+            }
+        }
+        internal static async Task Download(Uri source,string path,IProgress<string> progress,CancellationToken token) {
+            if(source.Scheme!=Uri.UriSchemeHttps) throw new InvalidDataException("Источник карты требует защищённого соединения.");
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string temp=path+"."+Guid.NewGuid().ToString("N")+".part";
+            try {
+                await Task.Run(()=>MapTransport.Copy(source,temp,progress,token),token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                using(var input=new BinaryReader(File.OpenRead(temp))) {
+                    int length=IPAddress.NetworkToHostOrder(input.ReadInt32());
+                    if(length<=0 || length>65536 || !System.Text.Encoding.ASCII.GetString(input.ReadBytes(length)).Contains("OSMHeader"))
+                        throw new InvalidDataException("Источник вернул данные другого формата.");
+                }
+                File.Move(temp,path);
+            } finally {
+                if(File.Exists(temp)) try { File.Delete(temp); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+        }
+    }
+}
+
+

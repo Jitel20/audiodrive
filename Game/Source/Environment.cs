@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AudioDrive {
+    enum Surrounding { Countryside, Village, Residential, Urban, Motorway, Woodland, Industrial, Waterfront }
+    enum PlaceVoice { None, Church, School, Bank, Atm, Factory, Shop, Market, Cafe, Station, Fuel, Park, Farm, Water, Works, Sport, Clinic }
+
+    static class EnvironmentTags {
+        static string Get(Dictionary<string,string> tags,string key) {
+            string value;
+            return tags!=null && tags.TryGetValue(key,out value) ? value : "";
+        }
+        public static bool IsMotorway(Dictionary<string,string> tags) {
+            string highway=Get(tags,"highway");
+            return highway=="motorway" || highway=="motorway_link" || highway=="trunk" || highway=="trunk_link";
+        }
+        public static bool IsResidentialStreet(Dictionary<string,string> tags) {
+            string highway=Get(tags,"highway");
+            return highway=="residential" || highway=="living_street";
+        }
+        public static PlaceVoice Voice(Dictionary<string,string> tags) {
+            if(tags==null || Get(tags,"disused")=="yes" || Get(tags,"abandoned")=="yes" || Get(tags,"indoor")=="yes") return PlaceVoice.None;
+            string amenity=Get(tags,"amenity"), building=Get(tags,"building"), leisure=Get(tags,"leisure");
+            string land=Get(tags,"landuse"), natural=Get(tags,"natural"), manMade=Get(tags,"man_made");
+            if(building=="church" || building=="cathedral" || building=="chapel" ||
+                (amenity=="place_of_worship" && Get(tags,"religion")=="christian")) return PlaceVoice.Church;
+            switch(amenity) {
+                case "school": case "kindergarten": case "college": case "university": return PlaceVoice.School;
+                case "bank": case "bank;atm": return PlaceVoice.Bank;
+                case "atm": return PlaceVoice.Atm;
+                case "marketplace": return PlaceVoice.Market;
+                case "cafe": case "restaurant": case "food_court": case "pub": return PlaceVoice.Cafe;
+                case "bus_station": case "ferry_terminal": return PlaceVoice.Station;
+                case "fuel": return PlaceVoice.Fuel;
+                case "hospital": case "clinic": return PlaceVoice.Clinic;
+                case "fountain": return PlaceVoice.Water;
+            }
+            string shop=Get(tags,"shop");
+            if(shop!="" && shop!="no" && shop!="vacant" && shop!="closed") return PlaceVoice.Shop;
+            if(building=="school" || building=="kindergarten" || leisure=="playground") return PlaceVoice.School;
+            if(manMade=="works" || building=="industrial" || Get(tags,"power")=="plant") return PlaceVoice.Factory;
+            if(Get(tags,"railway")=="station" || Get(tags,"railway")=="halt" || Get(tags,"public_transport")=="station") return PlaceVoice.Station;
+            switch(leisure) {
+                case "park": case "garden": case "nature_reserve": return PlaceVoice.Park;
+                case "pitch": case "stadium": case "sports_centre": return PlaceVoice.Sport;
+            }
+            if(land=="farmyard" || building=="barn" || building=="cowshed" || building=="stable") return PlaceVoice.Farm;
+            if(land=="construction" || building=="construction") return PlaceVoice.Works;
+            if(natural=="spring" || natural=="hot_spring" || Get(tags,"waterway")=="waterfall") return PlaceVoice.Water;
+            return PlaceVoice.None;
+        }
+        public static string Label(Surrounding zone) {
+            switch(zone) {
+                case Surrounding.Village: return "Посёлок";
+                case Surrounding.Residential: return "Жилой квартал";
+                case Surrounding.Urban: return "Городская улица";
+                case Surrounding.Motorway: return "Автомагистраль";
+                case Surrounding.Woodland: return "Лес или парк";
+                case Surrounding.Industrial: return "Промышленная зона";
+                case Surrounding.Waterfront: return "У воды";
+                default: return "Загородная местность";
+            }
+        }
+        public static string Label(PlaceVoice voice) {
+            switch(voice) {
+                case PlaceVoice.Church: return "Церковь";
+                case PlaceVoice.School: return "Учебное заведение";
+                case PlaceVoice.Bank: return "Банк";
+                case PlaceVoice.Atm: return "Банкомат";
+                case PlaceVoice.Factory: return "Промышленное предприятие";
+                case PlaceVoice.Shop: return "Магазин";
+                case PlaceVoice.Market: return "Рынок";
+                case PlaceVoice.Cafe: return "Кафе или ресторан";
+                case PlaceVoice.Station: return "Станция";
+                case PlaceVoice.Fuel: return "Заправка";
+                case PlaceVoice.Park: return "Парк";
+                case PlaceVoice.Farm: return "Ферма";
+                case PlaceVoice.Water: return "Вода";
+                case PlaceVoice.Works: return "Стройка";
+                case PlaceVoice.Sport: return "Спортивная площадка";
+                case PlaceVoice.Clinic: return "Медицинское учреждение";
+                default: return "";
+            }
+        }
+        public static Surrounding? Zone(Dictionary<string,string> tags,out bool linear) {
+            linear=false;
+            string use=Get(tags,"landuse"), natural=Get(tags,"natural"), water=Get(tags,"waterway");
+            if(natural=="water" || use=="reservoir" || natural=="coastline" || water=="river" || water=="canal" || water=="riverbank") {
+                linear=natural=="coastline" || water=="river" || water=="canal";
+                return Surrounding.Waterfront;
+            }
+            if(use=="forest" || natural=="wood" || Get(tags,"leisure")=="park") return Surrounding.Woodland;
+            if(use=="industrial" || use=="quarry" || use=="construction") return Surrounding.Industrial;
+            if(use=="commercial" || use=="retail") return Surrounding.Urban;
+            if(use=="residential") return Surrounding.Residential;
+            if(use=="farmland" || use=="meadow" || use=="farmyard" || use=="orchard") return Surrounding.Countryside;
+            return null;
+        }
+        public static double Settlement(Dictionary<string,string> tags,out Surrounding zone) {
+            zone=Surrounding.Village;
+            switch(Get(tags,"place")) {
+                case "hamlet": return 210;
+                case "village": return 440;
+                case "town": zone=Surrounding.Residential; return 850;
+                case "suburb": zone=Surrounding.Residential; return 550;
+                case "city": zone=Surrounding.Urban; return 1500;
+                default: return 0;
+            }
+        }
+    }
+
+    sealed class AcousticMap {
+        sealed class Area {
+            public Spot[] Points;
+            public double Left,Right,Bottom,Top,Radius;
+            public Surrounding Kind;
+            public bool Linear;
+            public int Rank {
+                get {
+                    if(Radius>0) return Kind==Surrounding.Village ? 2 : 1;
+                    switch(Kind) {
+                        case Surrounding.Waterfront: return 8;
+                        case Surrounding.Industrial: return 7;
+                        case Surrounding.Woodland: return 6;
+                        case Surrounding.Urban: return 5;
+                        case Surrounding.Residential: return 4;
+                        default: return 3;
+                    }
+                }
+            }
+            public bool Covers(double x,double y) {
+                if(x<Left || x>Right || y<Bottom || y>Top) return false;
+                if(Radius>0) return Square(x-Points[0].X,y-Points[0].Y)<Radius*Radius;
+                bool inside=false,water=Kind==Surrounding.Waterfront;
+                for(int i=1;i<Points.Length;i++) {
+                    var a=Points[i-1]; var b=Points[i];
+                    if(!Linear && (a.Y>y)!=(b.Y>y) && x<(b.X-a.X)*(y-a.Y)/(b.Y-a.Y)+a.X) inside=!inside;
+                    if(!water) continue;
+                    double dx=b.X-a.X,dy=b.Y-a.Y,length=Square(dx,dy);
+                    if(length<0.01) continue;
+                    double t=Math.Max(0,Math.Min(1,((x-a.X)*dx+(y-a.Y)*dy)/length));
+                    if(Square(x-a.X-t*dx,y-a.Y-t*dy)<=45*45) return true;
+                }
+                return inside;
+            }
+            static double Square(double x,double y) { return x*x+y*y; }
+        }
+        readonly Dictionary<Tuple<int,int>,List<Area>> cells=new Dictionary<Tuple<int,int>,List<Area>>();
+        readonly List<Area> large=new List<Area>();
+        static int Cell(double value) { return (int)Math.Floor(value/480); }
+
+        public void AddSettlement(Spot point,Surrounding kind,double radius) {
+            Add(new Area { Points=new[] {point},Radius=radius,Kind=kind,
+                Left=point.X-radius,Right=point.X+radius,Bottom=point.Y-radius,Top=point.Y+radius });
+        }
+        public void AddArea(Spot[] polygon,Surrounding kind,bool linear) {
+            if(polygon.Length<(linear ? 2 : 4)) return;
+            double margin=kind==Surrounding.Waterfront ? 45 : 0;
+            Add(new Area { Points=polygon,Kind=kind,Linear=linear,
+                Left=polygon.Min(p=>p.X)-margin,Right=polygon.Max(p=>p.X)+margin,
+                Bottom=polygon.Min(p=>p.Y)-margin,Top=polygon.Max(p=>p.Y)+margin });
+        }
+        void Add(Area area) {
+            int x0=Cell(area.Left),x1=Cell(area.Right),y0=Cell(area.Bottom),y1=Cell(area.Top);
+            if((long)(x1-x0+1)*(y1-y0+1)>100) { large.Add(area); return; }
+            for(int x=x0;x<=x1;x++) for(int y=y0;y<=y1;y++) {
+                var key=Tuple.Create(x,y);
+                List<Area> group;
+                if(!cells.TryGetValue(key,out group)) cells.Add(key,group=new List<Area>());
+                group.Add(area);
+            }
+        }
+        public Surrounding Here(double x,double y,bool motorway,bool residentialStreet=false) {
+            if(motorway) return Surrounding.Motorway;
+            List<Area> nearby;
+            cells.TryGetValue(Tuple.Create(Cell(x),Cell(y)),out nearby);
+            Area best=null;
+            foreach(var area in large) if((best==null || area.Rank>best.Rank) && area.Covers(x,y)) best=area;
+            if(nearby!=null) foreach(var area in nearby)
+                if((best==null || area.Rank>best.Rank) && area.Covers(x,y)) best=area;
+            if(best!=null && best.Kind==Surrounding.Residential && nearby!=null &&
+                nearby.Any(area=>area.Kind==Surrounding.Village && area.Covers(x,y))) return Surrounding.Village;
+            return best==null ? (residentialStreet ? Surrounding.Residential : Surrounding.Countryside) : best.Kind;
+        }
+    }
+
+    sealed class AudiblePlace {
+        public readonly Spot Spot;
+        public readonly float Gain,Pan,Muffle;
+        public readonly bool Loop;
+        public AudiblePlace(Spot spot,float gain,float pan,float muffle,bool loop) {
+            Spot=spot; Gain=gain; Pan=pan; Muffle=muffle; Loop=loop;
+        }
+    }
+    sealed class EnvironmentFrame {
+        public readonly Surrounding Background;
+        public readonly AudiblePlace[] Places;
+        public EnvironmentFrame(Surrounding background,AudiblePlace[] places) { Background=background; Places=places; }
+    }
+
+    sealed class EnvironmentDirector {
+        sealed class Profile {
+            public readonly double Radius,Seconds,Gap;
+            public readonly float Strength;
+            public bool Loop { get { return Seconds==0; } }
+            public Profile(double radius,double seconds,double gap,float strength) { Radius=radius; Seconds=seconds; Gap=gap; Strength=strength; }
+        }
+        static readonly Dictionary<PlaceVoice,Profile> profiles=new Dictionary<PlaceVoice,Profile> {
+            {PlaceVoice.Church,new Profile(180,5.0,28,0.85f)}, {PlaceVoice.School,new Profile(90,4.5,18,0.63f)},
+            {PlaceVoice.Bank,new Profile(33,2.7,15,0.47f)}, {PlaceVoice.Atm,new Profile(22,1.8,14,0.36f)},
+            {PlaceVoice.Factory,new Profile(145,0,0,0.77f)}, {PlaceVoice.Shop,new Profile(48,3.0,9,0.56f)},
+            {PlaceVoice.Market,new Profile(100,6.0,16,0.68f)}, {PlaceVoice.Cafe,new Profile(60,4.0,12,0.50f)},
+            {PlaceVoice.Station,new Profile(135,5.5,20,0.67f)}, {PlaceVoice.Fuel,new Profile(38,3.1,13,0.50f)},
+            {PlaceVoice.Park,new Profile(115,0,0,0.61f)}, {PlaceVoice.Farm,new Profile(130,5.0,18,0.69f)},
+            {PlaceVoice.Water,new Profile(105,0,0,0.64f)}, {PlaceVoice.Works,new Profile(125,0,0,0.64f)},
+            {PlaceVoice.Sport,new Profile(105,4.4,17,0.60f)}, {PlaceVoice.Clinic,new Profile(37,2.7,16,0.34f)}
+        };
+        readonly HashSet<Spot> visited=new HashSet<Spot>();
+        readonly Dictionary<PlaceVoice,double> readyAt=new Dictionary<PlaceVoice,double>();
+        double clock,cueUntil,nextCue;
+        Spot intermittent;
+
+        public EnvironmentFrame Sample(World world,double x,double y,double heading,Road road,double elapsed) {
+            clock+=elapsed;
+            var zone=world.Acoustics.Here(x,y,road.Motorway,road.ResidentialStreet);
+            double isolation=(road.Context&RoadContext.Tunnel)!=0 ? 0.10 : (road.Context&RoadContext.Covered)!=0 ? 0.48 : 1;
+            if(road.Motorway) isolation*=0.36;
+            var nearby=world.Around(x,y).Where(p=>p.Voice!=PlaceVoice.None)
+                .Select(p=>Evaluate(p,x,y,heading,isolation*(p.Level==RoadLinks.Level(road) ? 1 : 0.19)))
+                .Where(p=>p.Gain>0.008f)
+                .OrderByDescending(p=>p.Gain).ToArray();
+            var playing=nearby.Where(p=>p.Loop).GroupBy(p=>p.Spot.Voice).Select(g=>g.First()).Take(2).ToList();
+            if(clock>=cueUntil) intermittent=null;
+            if(intermittent==null && clock>=nextCue && isolation>=0.2) {
+                var next=nearby.FirstOrDefault(p=>p.Spot.Level==RoadLinks.Level(road) && !p.Loop &&
+                    p.Gain>0.39f*profiles[p.Spot.Voice].Strength && !visited.Contains(p.Spot) && Ready(p.Spot.Voice));
+                if(next!=null) {
+                    intermittent=next.Spot;
+                    visited.Add(intermittent);
+                    var profile=profiles[intermittent.Voice];
+                    cueUntil=clock+profile.Seconds;
+                    nextCue=cueUntil+1.0;
+                    readyAt[intermittent.Voice]=clock+profile.Gap;
+                }
+            }
+            var eventPosition=nearby.FirstOrDefault(p=>p.Spot==intermittent);
+            if(eventPosition!=null) playing.Add(eventPosition);
+            return new EnvironmentFrame(zone,playing.ToArray());
+        }
+        bool Ready(PlaceVoice kind) {
+            double at;
+            return !readyAt.TryGetValue(kind,out at) || clock>=at;
+        }
+        static AudiblePlace Evaluate(Spot spot,double x,double y,double heading,double isolation) {
+            var profile=profiles[spot.Voice];
+            double dx=spot.X-x,dy=spot.Y-y;
+            double distance=Math.Sqrt(dx*dx+dy*dy);
+            double ratio=Math.Min(1,Math.Max(0,distance-spot.VoiceRadius)/profile.Radius);
+            double angle=Drive.Angle(Math.Atan2(dx,dy)-heading);
+            float gain=(float)(profile.Strength*Math.Pow(1-ratio,1.55)*isolation*(Math.Abs(angle)>2.4 ? 0.78 : 1));
+            float pan=(float)(Math.Sin(angle)*0.86*Math.Min(1,distance/6));
+            return new AudiblePlace(spot,gain,pan,(float)ratio,profile.Loop);
+        }
+    }
+}
+
+

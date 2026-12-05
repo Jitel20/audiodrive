@@ -1,0 +1,6 @@
+Game/AudioDrive.exe
+Game/Карты/
+Game/*.ini
+Game/.updates/
+dist/
+.test-output/

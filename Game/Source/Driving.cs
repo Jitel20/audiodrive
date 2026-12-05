@@ -1,0 +1,948 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AudioDrive {
+    enum IgnitionResult { Starting, Stopped, Wait, Moving }
+
+    sealed partial class Drive {
+        const double CrankingTime=1.35;
+        double cranking;
+        public bool EngineRunning { get; private set; }
+        public bool EngineStarting { get { return cranking>0; } }
+        public IgnitionResult ToggleIgnition() {
+            if(EngineStarting) return IgnitionResult.Wait;
+            if(Speed>0.1) return IgnitionResult.Moving;
+            if(EngineRunning) {
+                EngineRunning=false;
+                accelerator=0;
+                CancelCruise();
+                StopAutopilot();
+                return IgnitionResult.Stopped;
+            }
+            cranking=CrankingTime;
+            return IgnitionResult.Starting;
+        }
+        public Spot From;
+        public Road Lane;
+        public double Offset, Speed, Travel, Lateral;
+        public bool Reverse, Blocked, Edge, WaitingForTurn;
+        public int Crossings;
+        public readonly List<RoadContact> Contacts=new List<RoadContact>(4);
+        public readonly RoadControlRun RoadControls=new RoadControlRun();
+        readonly BarrierMap barriers;
+        public readonly TrafficRun Traffic;
+        public double TrafficStation { get; private set; }
+        public bool BarrierContact { get; private set; }
+        public bool MarkedCrossing { get; private set; }
+        public bool TrafficLaneDenied { get; private set; }
+        public bool WaitingForMerge { get; private set; }
+        bool crossingPainted;
+        public TurnState Turns { get; private set; }
+        public double Grade { get { return Lane.Features==null ? 0 : Lane.Features.Grade*(Reverse ? -1 : 1); } }
+        public double Roughness { get { return Lane.Features==null ? 0 : Lane.Features.Roughness; } }
+        readonly Dictionary<RoadImpact,double> lastContact=new Dictionary<RoadImpact,double>();
+        readonly Queue<Tuple<RoadImpact,double>> rearAxle=new Queue<Tuple<RoadImpact,double>>();
+        bool previousReverse;
+        void BeginContacts() {
+            Contacts.Clear();
+            if(Reverse!=previousReverse) rearAxle.Clear();
+            previousReverse=Reverse;
+            while(rearAxle.Count>0 && rearAxle.Peek().Item2<=Travel) {
+                var axle=rearAxle.Dequeue();
+                Contacts.Add(new RoadContact(axle.Item1,Speed,true));
+            }
+        }
+        static readonly RoadImpact[] contactTypes=(RoadImpact[])Enum.GetValues(typeof(RoadImpact));
+        void Contact(RoadImpact combined) {
+            if(combined==RoadImpact.None || Speed<0.35) return;
+            foreach(var type in contactTypes) {
+                if(type==RoadImpact.None || (combined&type)==0) continue;
+                double previous;
+                if(lastContact.TryGetValue(type,out previous) && Travel-previous<2.25) continue;
+                lastContact[type]=Travel;
+                Contacts.Add(new RoadContact(type,Speed));
+                if(type!=RoadImpact.Ford) rearAxle.Enqueue(Tuple.Create(type,Travel+2.65));
+            }
+            double comfortable=RoadTags.ComfortSpeed(combined);
+            if(Speed>comfortable) Speed=Math.Max(comfortable,Speed*0.91);
+        }
+        double wheel, heading, accelerator, brakePressure, lateralSpeed, cornerSlip, slipDirection;
+        int selectedLane, requestedLane, previousSteer, branchSide, oncomingConfirmSide;
+        double oncomingConfirmTime;
+        bool requestedUnmarkedReturn;
+        Road oncomingConfirmRoad;
+        public int SteeringRejected { get; private set; }
+        Road branchApproach, branchExit, confirmedApproach, confirmedExit;
+        double confirmationTime;
+        public int LaneCrossed { get; private set; }
+        public int LaneSettled { get; private set; }
+        public int LaneRequested { get; private set; }
+        public int LaneLimit { get; private set; }
+        static int EstimatedSide(Road road) {
+            if(road.Rules.Total>0 || road.Features==null) return 0;
+            if(road.Features.UnmarkedSide!=0) return road.Features.UnmarkedSide;
+            return road.Features.Divider==RoadDivider.Physical && road.Back.Allowed ? road.TrafficSide : 0;
+        }
+        static double EstimatedHomeOffset(Road road) { return EstimatedSide(road)*Math.Min(1.6,road.HalfWidth*0.46); }
+        public bool EstimatedFlow { get { return EstimatedSide(Lane)!=0; } }
+        public LaneFlow CurrentFlow {
+            get {
+                int side=EstimatedSide(Lane);
+                if(side==0) return Lane.Rules.FlowAt(PhysicalLane);
+                double position=side*Lateral;
+                return Math.Abs(position)<0.34 ? LaneFlow.Unknown : position>0 ? LaneFlow.WithTraffic : LaneFlow.Oncoming;
+            }
+        }
+        public int ReturnDirection { get { return EstimatedFlow ? EstimatedSide(Lane) : Lane.Rules.ReturnDirection(PhysicalLane); } }
+        public string OncomingNotice { get; private set; }
+        public bool EnteredOncoming { get; private set; }
+        public bool ReturnedToOwnLane { get; private set; }
+        bool opposingEpisode, crossingRestricted;
+        double opposingWarningElapsed;
+        public int BranchSelected { get; private set; }
+        public int CurveWarning { get; private set; }
+        public double TireSlip { get { return Math.Min(1,cornerSlip); } }
+        public double LaneLine {
+            get {
+                int lane=PhysicalLane;
+                if(Reverse || lane<=0 || Speed<0.6) return 0;
+                var rules=Lane.Rules;
+                double width=Lane.HalfWidth*2/rules.Total;
+                double relative=Lateral-rules.Center(lane,Lane.HalfWidth);
+                int side=Math.Sign(relative);
+                if(side==0 || rules.CarriagewayLane(lane+side)==lane || Lane.Features==null ||
+                    !(Lane.Features.HasMarkings || Lane.Features.Change!=null ||
+                    CrossesCenter(Lane,Lateral,rules.Center(lane+side,Lane.HalfWidth)) &&
+                    (Lane.Features.Divider==RoadDivider.Dashed || Lane.Features.Divider==RoadDivider.Solid))) return 0;
+                return side*Math.Max(0,1-(width*0.5-Math.Abs(relative))/Math.Min(0.72,width*0.31));
+            }
+        }
+        public bool ChangingLane { get { return requestedLane>0; } }
+        const double ForwardTopSpeed=30;
+        public bool CruiseActive { get; private set; }
+        public bool CruiseLowered { get; private set; }
+        public bool CruiseAccelerating { get; private set; }
+        public double CruiseTarget { get; private set; }
+        public int PhysicalLane { get { return Math.Abs(ShoulderMix)>0.56 ? 0 : alignmentPending>0 && requestedLane==0 && selectedLane>0 ?
+            selectedLane : Lane.Rules.LaneAt(Lateral,Lane.HalfWidth); } }
+        public SpeedRule SpeedLimit { get { return Lane.Rules.LimitAt(PhysicalLane); } }
+        public double CruiseCeiling { get { return Math.Min(ForwardTopSpeed*3.6,SpeedLimit.Kph); } }
+        public bool ToggleCruise() {
+            if(CruiseActive) { CancelCruise(); return false; }
+            if(!EngineRunning || Reverse || Speed<1 || Arrived || WaitingForTurn || CurrentFlow==LaneFlow.Oncoming) return false;
+            CruiseActive=true;
+            CruiseTarget=Math.Min(CruiseCeiling,Math.Round(Speed*3.6,1));
+            return true;
+        }
+        public void AdjustCruise(double change) {
+            if(!CruiseActive) return;
+            CruiseTarget=Math.Min(CruiseCeiling,Math.Max(3,CruiseTarget+change));
+        }
+        public void CancelCruise() { CruiseActive=false; CruiseAccelerating=false; }
+        void BoundCruise() {
+            if(CruiseActive && CruiseTarget>CruiseCeiling) {
+                CruiseTarget=CruiseCeiling;
+                CruiseLowered=true;
+            }
+        }
+        double PreviewCruise() {
+            double target=CruiseTarget/3.6;
+            Road segment=Lane;
+            var turns=Turns;
+            double distance=Lane.Length-Offset,alignment=Lateral;
+            for(int i=0;i<40 && distance<160;i++) {
+                var next=Choose(segment,Choices(segment,turns));
+                if(next==null) break;
+                turns=turns.Advance(segment,next);
+                if(segment.Rules.Total<=0 || next.Rules.Total<=0)
+                    alignment*=Math.Cos(Angle(next.Angle-segment.Angle));
+                double capacity=UsableHalfWidth(next);
+                alignment=Math.Max(-capacity,Math.Min(capacity,alignment));
+                int lane=next.Rules.LaneAt(alignment,next.HalfWidth);
+                double limit=next.Rules.LimitAt(lane).Kph/3.6;
+                double brakingDistance=Math.Max(0,distance-Speed*0.9-2);
+                target=Math.Min(target,Math.Sqrt(limit*limit+7*brakingDistance));
+                distance+=next.Length;
+                segment=next;
+            }
+            return target;
+        }
+        public RoutePlan Route { get; private set; }
+        public int RouteIndex { get; private set; }
+        public bool Arrived { get; private set; }
+        public bool OffRoute { get; private set; }
+        public double X { get { return From.X+(Lane.To.X-From.X)*Offset/Lane.Length+Math.Cos(Lane.Angle)*(Lateral+Lane.Axis(Offset)); } }
+        public double Y { get { return From.Y+(Lane.To.Y-From.Y)*Offset/Lane.Length-Math.Sin(Lane.Angle)*(Lateral+Lane.Axis(Offset)); } }
+        public double Heading { get { return heading; } }
+
+        public Drive(World world,bool simulateTraffic=false,bool engineRunning=true) {
+            EngineRunning=engineRunning;
+            barriers=world.Barriers;
+            levels=world.Levels;
+            if(simulateTraffic) Traffic=new TrafficRun();
+            SetStart(world.Start.Roads.First(r=>r.Allowed),0);
+        }
+        public void SetStart(Road road,double offset) {
+            Lane=road; From=road.Back.To; Offset=Math.Max(0,Math.Min(road.Length,offset)); heading=road.Angle;
+            Turns=TurnState.Empty;
+            selectedLane=Lane.Rules.DrivingLane(Lane.Rules.FirstLane>0 ?
+                (Lane.Rules.FirstLane==1 && Lane.Rules.LastLane<Lane.Rules.Total ? Lane.Rules.FirstLane : Lane.Rules.LastLane)
+                : Lane.Rules.LaneAt(0,Lane.HalfWidth));
+            Lateral=selectedLane>0 ? Lane.Rules.Center(selectedLane,Lane.HalfWidth) : EstimatedHomeOffset(Lane);
+            requestedLane=previousSteer=branchSide=0; branchApproach=branchExit=null;
+            oncomingConfirmRoad=null; requestedUnmarkedReturn=false;
+            confirmedApproach=confirmedExit=null; confirmationTime=0;
+            ResetOpposingEpisode();
+            if(Traffic!=null) Traffic.Reset();
+            TrafficStation=0;
+            ResetSpecialLanes();
+            ResetRoadGeometry();
+            ResetAccess();
+            wheel=lateralSpeed=cornerSlip=0;
+        }
+        public static double Angle(double value) { return Math.Atan2(Math.Sin(value),Math.Cos(value)); }
+        public List<Road> Choices(Road incoming) {
+            var current=Lane;
+            var turns=Turns;
+            for(int i=0;current!=incoming && i<100;i++) {
+                var alternatives=Choices(current,turns);
+                if(alternatives.Count!=1) break;
+                var next=alternatives[0];
+                turns=turns.Advance(current,next);
+                current=next;
+            }
+            return Choices(incoming,incoming==current ? turns : TurnState.Empty);
+        }
+        List<Road> Choices(Road incoming,TurnState turns) {
+            return incoming.To.Roads.Where(r=>r!=incoming.Back && RoadLinks.Legal(incoming,r) && turns.Advance(incoming,r)!=null)
+                .OrderBy(r=>Angle(r.Angle-incoming.Angle)).ToList();
+        }
+        public void SetRoute(RoutePlan plan) {
+            StopAutopilot();
+            Route=plan; Arrived=false; OffRoute=false;
+            RouteIndex=plan!=null && plan.Roads[0]!=Lane ? -1 : 0;
+            exitSeries=null; exitScanDelay=0;
+            UpdateExitSeries(0);
+        }
+        static Road Continuation(Road incoming,IEnumerable<Road> candidates) {
+            if(IsRoundabout(incoming)) {
+                var circle=candidates.FirstOrDefault(IsRoundabout);
+                if(circle!=null) return circle;
+            }
+            return candidates.Where(r=>Math.Abs(Angle(r.Angle-incoming.Angle))<=0.28 ||
+                (incoming.WayId!=0 && r.WayId==incoming.WayId && Math.Abs(Angle(r.Angle-incoming.Angle))<0.75))
+                .OrderBy(r=>Math.Abs(Angle(r.Angle-incoming.Angle))).FirstOrDefault();
+        }
+        static bool IsRoundabout(Road road) { return road.Features!=null && road.Features.Roundabout; }
+        public static int BranchSide(Road incoming,Road outgoing) {
+            var candidates=incoming.To.Roads.Where(r=>r!=incoming.Back && RoadLinks.Legal(incoming,r));
+            return BranchSide(incoming,outgoing,Continuation(incoming,candidates));
+        }
+        static int BranchSide(Road incoming,Road outgoing,Road forward) {
+            if(outgoing==forward) return 0;
+            double delta=Angle(outgoing.Angle-incoming.Angle);
+            if(Math.Abs(delta)>0.28 || forward==null) return Math.Sign(delta);
+            return Math.Sign(Angle(outgoing.Angle-forward.Angle));
+        }
+        static double UsableHalfWidth(Road road) {
+            double laneWidth=road.Rules.Total<=0 ? 3.25 : 2*road.HalfWidth/road.Rules.Total;
+            return Math.Max(0.7,road.HalfWidth-Math.Min(0.75,laneWidth*0.28));
+        }
+        public int RoadPosition {
+            get {
+                double threshold=UsableHalfWidth(Lane)*0.37;
+                double offset=Lateral-EstimatedHomeOffset(Lane);
+                return offset< -threshold ? -1 : offset>threshold ? 1 : 0;
+            }
+        }
+        public IEnumerable<Road> JunctionExits(Road incoming,int side) {
+            return Choices(incoming).Where(exit=>BranchSide(incoming,exit)==side);
+        }
+        public Road IntendedBranch(Road incoming) { return Choose(incoming,Choices(incoming)); }
+        Road Choose(Road incoming,List<Road> choices) {
+            if(AutopilotActive && RouteIndex>=0 && !Reverse) return AutopilotChoice(incoming,choices);
+            if(incoming==Lane && SharedTurn && choices.Count>0) {
+                var straight=Continuation(incoming,choices);
+                if(choices.Count==1 && straight!=null && (SpecialRoad.SameCorridor(incoming,straight) ||
+                    straight.Features!=null && straight.Features.SharedTurnOnly && straight.Rules.Shared>0)) return straight;
+                var turns=choices.Where(r=>incoming.Features.SharedAllows(BranchSide(incoming,r,straight))).ToArray();
+                if(branchApproach==incoming && turns.Contains(branchExit)) return branchExit;
+                return turns.Length==1 ? turns[0] : null;
+            }
+            if(choices.Count<2) return choices.FirstOrDefault();
+            if(branchApproach==incoming && choices.Contains(branchExit) && CanUseTurn(incoming,branchSide))
+                return branchExit;
+            var continuation=Continuation(incoming,choices);
+            if(incoming.Features!=null && incoming.Rules.FirstLane>0) {
+                int lane=incoming.Rules.LaneAt(Lateral,incoming.HalfWidth);
+                var marked=choices.Where(r=>incoming.Features.LaneAllows(BranchSide(incoming,r,continuation),lane,
+                    incoming.Rules.FirstLane,incoming.Rules.Toward)==true).ToArray();
+                if(marked.Length==1) return marked[0];
+            }
+            int side=branchApproach==incoming ? branchSide : incoming.Rules.Total>0 ? 0 : RoadPosition;
+            if(side==0) return continuation;
+            var sideRoads=choices.Where(r=>BranchSide(incoming,r,continuation)==side)
+                .OrderBy(r=>Math.Abs(Angle(r.Angle-incoming.Angle))).ToArray();
+            if(sideRoads.Length==0) return continuation;
+            double fraction=Math.Abs(Lateral-EstimatedHomeOffset(Lane))/UsableHalfWidth(Lane);
+            int index=Math.Min(sideRoads.Length-1,(int)((fraction-0.37)/0.63*sideRoads.Length));
+            return sideRoads[Math.Max(0,index)];
+        }
+        public Tuple<Road,double> NextJunction() {
+            Road road=Lane;
+            var turns=Turns;
+            double distance=Lane.Length-Offset;
+            if(Reverse) return Tuple.Create(Lane.Back,Offset);
+            for(int i=0;i<100 && distance<=400;i++) {
+                var choices=Choices(road,turns);
+                if(choices.Count!=1 || HasRestrictedTurn(road,choices.Count) ||
+                    SpecialRoad.FindMedian(road,choices[0],turns)!=null) break;
+                turns=turns.Advance(road,choices[0]);
+                road=choices[0]; distance+=road.Length;
+            }
+            return Tuple.Create(road,distance);
+        }
+        public static bool HasRestrictedTurn(Road incoming,int allowed) {
+            return incoming.To.Roads.Count(r=>r.Allowed && r!=incoming.Back && RoadLinks.Connects(incoming,r))>allowed;
+        }
+        public string Guidance() {
+            if(Route==null) return "Маршрут не задан. Откройте «Навигатор» в меню поездки.";
+            if(Arrived) return "Вы прибыли.";
+            if(OffRoute) return "Вы отклонились от маршрута. F11 перестроит маршрут.";
+            if(RouteIndex<0) return "Маршрут начинается в обратном направлении. Остановитесь и развернитесь клавишей U.";
+            if(Reverse) return "Включите переднюю передачу для движения по маршруту.";
+            double distance;
+            int index=Maneuver(out distance,Double.PositiveInfinity);
+            if(index<0) {
+                string winding=PlannedCloseExit();
+                return winding!="" ? winding : "До цели примерно "+Math.Round(distance)+" м.";
+            }
+            var from=Route.Roads[index-1]; var to=Route.Roads[index];
+            int side=BranchSide(from,to);
+            string direction=side<0 ? "поверните налево" : side>0 ? "поверните направо" : "продолжайте прямо";
+            var median=MedianFor(from,to);
+            if(median!=null && Route.Roads.Skip(index).Take(median.Roads.Length).SequenceEqual(median.Roads))
+                direction="развернитесь";
+            else {
+                string close=PlannedCloseExit();
+                if(close!="") return close;
+                if(!IsRoundabout(from) && IsRoundabout(to)) {
+                    int exit=RoundaboutExit(index);
+                    direction=exit>0 ? "въезжайте на круг, съезд номер "+exit : "въезжайте на круг";
+                } else if(IsRoundabout(from) && !IsRoundabout(to)) direction="съезжайте с круга";
+            }
+            return "Через "+Math.Round(distance)+" м "+direction+".";
+        }
+
+        int RoundaboutExit(int start) {
+            int exits=0;
+            for(int i=start;i+1<Route.Roads.Length && IsRoundabout(Route.Roads[i]);i++) {
+                var road=Route.Roads[i];
+                if(road.To.Roads.Any(r=>r.Allowed && r!=road.Back && !IsRoundabout(r))) exits++;
+                if(!IsRoundabout(Route.Roads[i+1])) return exits;
+            }
+            return 0;
+        }
+        public int Maneuver(out double distance,double limit) {
+            distance=Route!=null && RouteIndex==Route.Roads.Length-1 ? Math.Max(0,Route.DestinationOffset-Offset) : Lane.Length-Offset;
+            if(Route==null || OffRoute || Arrived || RouteIndex<0 || Reverse) return -1;
+            var turns=Turns;
+            for(int i=RouteIndex+1;i<Route.Roads.Length && distance<=limit;i++) {
+                var from=Route.Roads[i-1]; var to=Route.Roads[i];
+                var options=Choices(from,turns);
+                if(IsRoundabout(from)!=IsRoundabout(to) || (to.Features!=null && to.Features.Exit && (from.Features==null || !from.Features.Exit))
+                    || SpecialRoad.WholeReversible(to) && !SpecialRoad.SameCorridor(from,to)
+                    || SpecialRoad.TwoPlusOne(to) && (!SpecialRoad.TwoPlusOne(from) || from.Rules.Toward!=to.Rules.Toward)
+                    || (from.WayId!=to.WayId && Math.Abs(Angle(to.Angle-from.Angle))>0.35)
+                    || options.Count>1 && (BranchSide(from,to)!=0 || from.Name!=to.Name || (from.Features!=null && from.Features.Turn!=null))) return i;
+                turns=turns.Advance(from,to)??TurnState.Empty;
+                distance+=i==Route.Roads.Length-1 ? Route.DestinationOffset : to.Length;
+            }
+            return -1;
+        }
+        double PreviewRoad(double limit,double grip) {
+            Road segment=Lane;
+            var turns=Turns;
+            double distance=Lane.Length-Offset;
+            for(int i=0;i<36 && distance<140;i++) {
+                var next=Choose(segment,Choices(segment,turns));
+                if(distance<110) {
+                    var impact=segment.EndImpact;
+                    if(next!=null) impact|=RoadTags.Boundary(segment.Context,next.Context);
+                    double comfort=RoadTags.ComfortSpeed(impact);
+                    limit=Math.Min(limit,Math.Sqrt(comfort*comfort+7.2*distance));
+                }
+                if(next==null) break;
+                double angle=Angle(next.Angle-segment.Angle);
+                if(CurveWarning==0 && Math.Abs(angle)>=0.18 && Speed>=5) {
+                    double safe=CornerSpeed(segment,next,Math.Abs(angle),grip);
+                    double warn=(Speed*Speed-safe*safe)/(2*3.1*grip)+Speed*0.9;
+                    if(Speed>safe+1.1 && distance<=Math.Max(7,warn)) CurveWarning=Math.Sign(angle);
+                }
+                turns=turns.Advance(segment,next);
+                segment=next; distance+=segment.Length;
+            }
+            return limit;
+        }
+        double Grip() {
+            double baseGrip;
+            switch(AudioMix.Classify(Lane.Surface)) {
+                case RoadSound.Gravel: baseGrip=0.78; break;
+                case RoadSound.Dirt: baseGrip=0.66; break;
+                case RoadSound.Paving: baseGrip=0.88; break;
+                default: baseGrip=1; break;
+            }
+            return baseGrip*(1-0.19*Roughness);
+        }
+        static double CornerSpeed(Road from,Road to,double angle,double grip) {
+            double span=Math.Min(22,(from.Length+to.Length)/2);
+            double radius=Math.Max(4,span/Math.Max(0.12,2*Math.Sin(angle/2)));
+            return Math.Min(27,Math.Sqrt(radius*9.81*grip*0.44));
+        }
+        static bool CrossesCenter(Road road,double from,double to) {
+            double axis=0;
+            var rules=road.Rules;
+            if(rules.FirstLane>0 && rules.Away>0 && rules.Shared==0) {
+                double half=road.HalfWidth/rules.Total;
+                axis=rules.FirstLane>1 ? rules.Center(rules.FirstLane,road.HalfWidth)-half :
+                    rules.Center(rules.LastLane,road.HalfWidth)+half;
+            }
+            return from<axis && to>=axis || from>axis && to<=axis;
+        }
+        double BarrierLimit(double from,double to) {
+            if(Math.Abs(to-from)<0.000001) return 1;
+            if(Lane.Features!=null && Lane.Features.Divider==RoadDivider.Physical && CrossesCenter(Lane,from,to)) return 0;
+            double center=Lane.Axis(Offset);
+            double x=From.X+Math.Sin(Lane.Angle)*Offset+Math.Cos(Lane.Angle)*(from+center);
+            double y=From.Y+Math.Cos(Lane.Angle)*Offset-Math.Sin(Lane.Angle)*(from+center);
+            return barriers.Limit(x,y,Math.Cos(Lane.Angle)*(to-from),-Math.Sin(Lane.Angle)*(to-from),RoadLinks.Level(Lane));
+        }
+        bool CanUseTurn(Road approach,int side) {
+            if(CurrentFlow==LaneFlow.Oncoming) return false;
+            if(approach.Features==null) return true;
+            if(approach==Lane && SharedTurn) return approach.Features.SharedAllows(side);
+            int lane=approach==Lane ? PhysicalLane : approach.Rules.LaneAt(Lateral,approach.HalfWidth);
+            return approach.Features.LaneAllows(side,lane,approach.Rules.FirstLane,approach.Rules.Toward)!=false;
+        }
+        void RequestLaneOrTurn(int side) {
+            if(side==0) return;
+            bool confirmed=oncomingConfirmRoad==Lane && oncomingConfirmSide==side && oncomingConfirmTime>0;
+            oncomingConfirmRoad=null;
+            if(!AutopilotActive && !Reverse && CurrentFlow!=LaneFlow.Oncoming && TrySelectBranch(side)) return;
+            if(branchApproach!=null && branchSide==-side) {
+                branchApproach=branchExit=null; branchSide=0;
+                manualExitSeries=null;
+            }
+            if(Lane.Rules.Total<=0) {
+                if(!Reverse && EstimatedFlow && CurrentFlow==LaneFlow.Oncoming && side==ReturnDirection) {
+                    requestedUnmarkedReturn=true;
+                    LaneRequested=side;
+                } else SteeringRejected=side;
+                return;
+            }
+            int lane=requestedLane>0 ? requestedLane : selectedLane;
+            int adjacent=Lane.Rules.CarriagewayLane(lane+side);
+            if(adjacent==lane || lane<=0 || requestedLane>0 && side!=Math.Sign(selectedLane-requestedLane)) {
+                SteeringRejected=side; return;
+            }
+            var flow=Lane.Rules.FlowAt(lane);
+            var targetFlow=Lane.Rules.FlowAt(adjacent);
+            double target=Lane.Rules.Center(adjacent,Lane.HalfWidth);
+            var features=Lane.Features;
+            bool painted=features!=null && (!features.CanChange(PhysicalLane,adjacent,Lane.Rules.FirstLane,Lane.Rules.Toward) ||
+                features.Divider==RoadDivider.Solid && CrossesCenter(Lane,Lateral,target));
+            if(targetFlow==LaneFlow.Oncoming && flow!=LaneFlow.Oncoming) {
+                bool allowed=!AutopilotActive && !Reverse && features!=null && !features.NoOvertaking && features.Divider!=RoadDivider.Physical && !painted;
+                if(!confirmed || !allowed) {
+                    SteeringRejected=side;
+                    if(allowed) { oncomingConfirmRoad=Lane; oncomingConfirmSide=side; oncomingConfirmTime=1.5; }
+                    return;
+                }
+            }
+            if(AutopilotActive && painted && flow!=LaneFlow.Oncoming) return;
+            var use=UseAt(Lane,adjacent);
+            if(use!=LaneUse.General) {
+                SpecialMessage("Соседняя "+RoadAccess.Label(use)+". Оставайтесь в попутном ряду.");
+                SteeringRejected=side; return;
+            }
+            if(!CanEnterSpecialLane(adjacent)) { SteeringRejected=side; return; }
+            if(BarrierLimit(Lateral,target)<1) { SteeringRejected=side; return; }
+            if(Traffic!=null && Traffic.Occupies(this,target)) { TrafficLaneDenied=true; return; }
+            crossingPainted=painted;
+            if(targetFlow==LaneFlow.Oncoming && painted) crossingRestricted=true;
+            requestedLane=adjacent;
+            alignmentPending=0;
+            LaneRequested=side;
+        }
+        bool TrySelectBranch(int side) {
+            if(SelectCloseExit(side)) return true;
+            var junction=NextJunction();
+            if(junction.Item2>65 || !CanUseTurn(junction.Item1,side)) return false;
+            var choices=Choices(junction.Item1);
+            var exits=choices.Where(r=>BranchSide(junction.Item1,r)==side)
+                .OrderBy(r=>Math.Abs(Angle(r.Angle-junction.Item1.Angle))).ToArray();
+            if(choices.Count<=1 || exits.Length==0) return false;
+            int current=branchApproach==junction.Item1 ? Array.IndexOf(exits,branchExit) : -1;
+            branchApproach=junction.Item1; branchSide=side;
+            branchExit=exits[(current+1)%exits.Length];
+            confirmedApproach=junction.Item1; confirmedExit=branchExit;
+            BranchSelected=side;
+            return true;
+        }
+
+        static double Approach(double value,double target,double amount) {
+            return value+Math.Max(-amount,Math.Min(amount,target-value));
+        }
+        void ConfirmLaneExit(double dt) {
+            confirmationTime-=dt;
+            if(confirmationTime>0 || Reverse || Lane.Rules.Total<=0 || Speed<0.35) return;
+            confirmationTime=0.18;
+            var junction=NextJunction();
+            if(junction.Item2>62 || junction.Item1.Features==null || junction.Item1.Features.Turn==null) return;
+            var choices=Choices(junction.Item1);
+            var exit=Choose(junction.Item1,choices);
+            if(choices.Count<=1 || exit==null || confirmedApproach==junction.Item1 && confirmedExit==exit) return;
+            confirmedApproach=junction.Item1; confirmedExit=exit;
+            int lane=junction.Item1.Rules.LaneAt(Lateral,junction.Item1.HalfWidth);
+            int side=BranchSide(junction.Item1,exit);
+            if(side!=0 && junction.Item1.Features.LaneAllows(side,lane,junction.Item1.Rules.FirstLane,junction.Item1.Rules.Toward)==true)
+                BranchSelected=side;
+        }
+        void Steer(double dt,int lateralInput,int pressed,bool brake,bool handbrake,bool canCreep) {
+            int oldLane=PhysicalLane;
+            double previous=Lateral;
+            double edge=UsableHalfWidth(Lane);
+            lastNarrowHalf=PassageHalf();
+            edge=Math.Min(edge,Math.Max(0.27,lastNarrowHalf-0.74));
+            double edgeLeft,edgeRight;
+            PassageEdges(edge,out edgeLeft,out edgeRight);
+            if(Math.Abs(edgeLeft-edge)<0.05 && Math.Abs(edgeRight-edge)<0.05) ShoulderBounds(edge,ref edgeLeft,ref edgeRight);
+            double slip=-slipDirection*cornerSlip;
+            bool returning=shoulderTarget!=0 && pressed== -shoulderTarget;
+            bool steeredShoulder=ShoulderSteering(dt,pressed,handbrake);
+            if(returning) pressed=0;
+            if(steeredShoulder) {
+                lateralSpeed=0; wheel=0;
+            } else if(Lane.Rules.Total>0) {
+                if(requestedLane==0 && alignmentPending<=0 && oldLane>0 && oldLane!=selectedLane)
+                    selectedLane=oldLane;
+                RequestLaneOrTurn(pressed);
+                if(requestedLane>0 && !CanEnterSpecialLane(requestedLane)) {
+                    requestedLane=0; selectedLane=oldLane; lateralSpeed=0;
+                }
+                if(requestedLane>0 && oldLane!=requestedLane && Traffic!=null &&
+                    Traffic.Occupies(this,Lane.Rules.Center(requestedLane,Lane.HalfWidth))) {
+                    requestedLane=0; selectedLane=oldLane; lateralSpeed=0; TrafficLaneDenied=true;
+                }
+                int targetLane=requestedLane>0 ? requestedLane : selectedLane;
+                double target=Lane.Rules.Center(targetLane,Lane.HalfWidth);
+                bool traveling=(Speed>0.25 || canCreep) && !handbrake;
+                double steeringSpeed=canCreep ? Math.Max(Speed,3.4) : Speed;
+                double error=target-Lateral;
+                double capacity=traveling ? Math.Min(2.2,steeringSpeed*0.64+0.18)/(1+steeringSpeed*0.025) : 0;
+                double wanted=Math.Max(-capacity,Math.Min(capacity,error*2.9));
+                lateralSpeed=Approach(lateralSpeed,wanted,dt*(traveling ? 4.8 : 9));
+                double bias=Math.Max(-1.2,Math.Min(1.2,slip));
+                double change=(traveling ? lateralSpeed+bias : 0)*dt;
+                if(Math.Abs(bias)<0.10 && Math.Sign(change)==Math.Sign(error) && Math.Abs(change)>Math.Abs(error)) {
+                    Lateral=target; lateralSpeed=0;
+                } else Lateral+=change;
+                double width=Lane.HalfWidth*2/Lane.Rules.Total;
+                int low=Math.Min(selectedLane,targetLane), high=Math.Max(selectedLane,targetLane);
+                double left=Lane.Rules.Center(low,Lane.HalfWidth)-width*0.5+0.05;
+                double right=Lane.Rules.Center(high,Lane.HalfWidth)+width*0.5-0.05;
+                if(alignmentPending<=0) Lateral=Math.Max(left,Math.Min(right,Lateral));
+                else if(traveling) {
+                    if(Math.Abs(Lateral-target)<0.19) alignmentPending=0;
+                    else alignmentPending=Math.Max(0,alignmentPending-dt);
+                }
+                if(requestedLane>0 && Math.Abs(Lateral-target)<0.075 && Math.Abs(lateralSpeed)<0.33) {
+                    LaneSettled=Math.Sign(requestedLane-selectedLane);
+                    selectedLane=requestedLane; requestedLane=0;
+                }
+                wheel=Approach(wheel,Math.Max(-1,Math.Min(1,lateralSpeed/1.8)),dt*4);
+            } else {
+                requestedLane=0;
+                RequestLaneOrTurn(pressed);
+                if(requestedUnmarkedReturn && !Reverse && !handbrake && Speed>0.25) {
+                    double target=EstimatedHomeOffset(Lane);
+                    Lateral=Approach(Lateral,target,dt*Math.Min(1.65,Speed*0.52));
+                    if(Math.Abs(target-Lateral)<0.05) requestedUnmarkedReturn=false;
+                }
+                wheel=Approach(wheel,lateralInput,dt*(lateralInput==0 ? 6 : 4));
+                double moving=canCreep ? Math.Max(Speed,3.4) : Speed;
+                if(!handbrake) Lateral+=(wheel*Math.Min(2.3,moving*0.34)*(Reverse ? -1 : 1)+slip)*dt;
+            }
+            Lateral=Math.Max(-edgeLeft,Math.Min(edgeRight,Lateral));
+            double barrierLimit=BarrierLimit(previous,Lateral);
+            if(barrierLimit<1) {
+                Lateral=previous+(Lateral-previous)*barrierLimit;
+                BarrierContact=true; requestedLane=0; lateralSpeed=0;
+            }
+            int current=PhysicalLane;
+            if(requestedLane>0 && oldLane>0 && current!=oldLane) {
+                LaneCrossed=Math.Sign(current-oldLane);
+                if(crossingPainted) { MarkedCrossing=true; crossingPainted=false; }
+            }
+            if(Lane.Features!=null && Lane.Features.Divider==RoadDivider.Solid && CrossesCenter(Lane,previous,Lateral))
+                MarkedCrossing=true;
+            double clearanceLeft=Lateral+edgeLeft, clearanceRight=edgeRight-Lateral;
+            Edge=Math.Min(clearanceLeft,clearanceRight)<0.08;
+            NarrowEdge=lastNarrowHalf<Lane.HalfWidth-0.19 || IsNarrowWay(Lane) || activePassage==Lane ||
+                Math.Min(edgeLeft,edgeRight)<edge-0.09 ?
+                (clearanceRight<clearanceLeft ? 1 : -1)*Math.Max(0,Math.Min(1,1-Math.Min(clearanceLeft,clearanceRight)/0.87)) : 0;
+            cornerSlip=Math.Max(0,cornerSlip-dt*(brake || handbrake ? 1.65 : 0.63));
+            ShoulderChanged();
+        }
+        void CarryAlignment(Road next,double angle) {
+            int old=PhysicalLane;
+            var nextRules=next.Rules;
+            var widening=AddedLanes(Lane,next);
+            double projected=(Lateral+Lane.AxisEnd)*Math.Cos(angle)-next.AxisStart;
+            bool sameStrip=Lane.Rules.Total>0 && Lane.Rules.Total==nextRules.Total &&
+                Lane.Rules.DrivingFirstLane==nextRules.DrivingFirstLane && Lane.Rules.LastLane==nextRules.LastLane &&
+                Lane.Rules.Reversible==nextRules.Reversible &&
+                (Lane.WayId==next.WayId || Math.Abs(angle)<=0.28);
+            if(widening!=null && Lane.Rules.FlowAt(old)==LaneFlow.WithTraffic) {
+                int intent=requestedLane;
+                selectedLane=widening.Carry(Lane,next,old);
+                requestedLane=intent>0 && Lane.Rules.FlowAt(intent)==LaneFlow.WithTraffic ? widening.Carry(Lane,next,intent) : 0;
+                if(requestedLane==selectedLane) requestedLane=0;
+                Lateral=projected; alignmentPending=2.6;
+            } else if(!sameStrip) {
+                double offset=projected;
+                int position=nextRules.LaneAt(offset,next.HalfWidth);
+                bool continuing=Lane.WayId!=0 && Lane.WayId==next.WayId || Math.Abs(angle)<=0.28;
+                if(EstimatedSide(next)!=0 && (!continuing || !EstimatedFlow && PhysicalLane<=0))
+                    offset=EstimatedHomeOffset(next);
+                selectedLane=continuing && (CurrentFlow==LaneFlow.Oncoming || CurrentFlow==LaneFlow.Shared) ?
+                    nextRules.CarriagewayLane(position) : nextRules.DrivingLane(position);
+                requestedLane=0; lateralSpeed=0;
+                alignmentPending=0;
+                double laneCenter=nextRules.Center(selectedLane,next.HalfWidth);
+                double laneRadius=selectedLane>0 ? next.HalfWidth/nextRules.Total*0.89 : next.HalfWidth;
+                Lateral=selectedLane>0 ? Math.Max(laneCenter-laneRadius,Math.Min(laneCenter+laneRadius,offset)) : offset;
+            } else {
+                Lateral=projected;
+                if(requestedLane>0 && next.Features!=null && !next.Features.CanChange(old,requestedLane,nextRules.FirstLane,nextRules.Toward)) {
+                    crossingPainted=true;
+                    if(nextRules.FlowAt(requestedLane)==LaneFlow.Oncoming) crossingRestricted=true;
+                }
+            }
+            var drop=TrafficRun.Drop(Lane,next,0);
+            if(drop!=null && Lane.Rules.FlowAt(old)==LaneFlow.WithTraffic) {
+                selectedLane=drop.Carry(old); requestedLane=0;
+                Lateral=nextRules.Center(selectedLane,next.HalfWidth);
+            } else if(widening==null && SpecialRoad.TwoPlusOne(Lane) && SpecialRoad.TwoPlusOne(next) && nextRules.Toward>Lane.Rules.Toward &&
+                Lane.Rules.FlowAt(old)==LaneFlow.WithTraffic) {
+                bool left=next.TrafficSide<0 || next.TrafficSide==0 && nextRules.FirstLane==1;
+                selectedLane=left ? nextRules.FirstLane : nextRules.LastLane;
+                requestedLane=0; Lateral=nextRules.Center(selectedLane,next.HalfWidth);
+            }
+            double width=UsableHalfWidth(next);
+            if(widening==null) Lateral=Math.Max(-width,Math.Min(width,Lateral));
+            if(branchApproach==Lane) { branchApproach=branchExit=null; branchSide=0; }
+            if(confirmedApproach==Lane) confirmedApproach=confirmedExit=null;
+        }
+
+        void UpdateControls(double dt,bool stopping) {
+            Road road=Reverse ? Lane.Back : Lane;
+            double distance=Reverse ? Offset : Lane.Length-Offset;
+            var turns=Turns;
+            for(int i=0;road.Control==null && !Reverse && i<72 && distance<155;i++) {
+                var next=Choose(road,Choices(road,turns));
+                if(next==null || next==Lane) break;
+                turns=turns.Advance(road,next);
+                road=next; distance+=road.Length;
+            }
+            bool inReach=road.Control!=null && distance<155;
+            RoadControls.Update(inReach ? road : null,distance,Speed,dt,stopping);
+            if(inReach && RoadControls.Blocks(road) && distance<=Speed*Speed/9+18) CancelCruise();
+        }
+        public void Tick(double dt,bool gas,bool brake,bool handbrake,int lateralInput=0,int steerPressed=0) {
+            if(EngineStarting) {
+                cranking=Math.Max(0,cranking-dt);
+                if(!EngineStarting) EngineRunning=true;
+            }
+            PrepareAutopilot();
+            double prior=Travel;
+            Move(dt,gas,brake,handbrake,lateralInput,steerPressed);
+            TrafficStation+=(Travel-prior)*(Reverse ? -1 : 1);
+            ReportLaneRisk(dt);
+            FinishAutopilotTick(dt,Travel-prior);
+        }
+        void UpdateTraffic(double dt) {
+            if(Traffic==null) return;
+            var path=Traffic.Path;
+            path.Clear();
+            double distance=-Offset;
+            var road=Lane;
+            var turns=Turns;
+            for(int i=0;i<85 && distance<170;i++) {
+                path.Add(new TrafficLeg {Road=road,Start=distance});
+                var next=Choose(road,Choices(road,turns));
+                if(next==null || next==Lane) break;
+                turns=turns.Advance(road,next);
+                distance+=road.Length; road=next;
+            }
+            Traffic.Update(this,dt);
+        }
+        void ResetOpposingEpisode() {
+            opposingEpisode=crossingRestricted=EnteredOncoming=ReturnedToOwnLane=false;
+            opposingWarningElapsed=0; OncomingNotice=null;
+        }
+        void ReportLaneRisk(double dt) {
+            EnteredOncoming=ReturnedToOwnLane=false; OncomingNotice=null;
+            if(CurrentFlow==LaneFlow.Oncoming) {
+                bool wasCruising=CruiseActive;
+                CancelCruise();
+                opposingWarningElapsed+=dt;
+                if(!opposingEpisode || opposingWarningElapsed>=7) {
+                    EnteredOncoming=!opposingEpisode;
+                    opposingEpisode=true; opposingWarningElapsed=0;
+                    string side=ReturnDirection>0 ? "вправо" : "влево";
+                    string marking=!EnteredOncoming ? "" : crossingRestricted ? "Разметка запрещает пересечение. " :
+                        Lane.Features!=null && Lane.Features.NoOvertaking ? "На участке запрещён обгон. " : "";
+                    OncomingNotice=(EstimatedFlow ? "Вероятно, вы на встречной стороне. " : "Встречная полоса. ")+
+                        "Вернитесь "+side+" на свою сторону. "+marking+
+                        (wasCruising ? "Круиз выключен." : "");
+                }
+            } else if(CurrentFlow!=LaneFlow.Shared && !(EstimatedFlow && CurrentFlow==LaneFlow.Unknown)) {
+                ReturnedToOwnLane=opposingEpisode && CurrentFlow==LaneFlow.WithTraffic;
+                opposingEpisode=false; opposingWarningElapsed=0;
+                if(requestedLane<=0) crossingRestricted=false;
+            }
+        }
+        void Move(double dt,bool gas,bool brake,bool handbrake,int lateralInput,int steerPressed) {
+            gas=gas && EngineRunning;
+            BeginContacts();
+            BarrierContact=MarkedCrossing=TrafficLaneDenied=WaitingForMerge=false;
+            LaneCrossed=LaneSettled=LaneRequested=LaneLimit=BranchSelected=SteeringRejected=0;
+            oncomingConfirmTime=Math.Max(0,oncomingConfirmTime-dt);
+            CurveWarning=0;
+            int pressed=steerPressed!=0 ? steerPressed : lateralInput!=previousSteer ? lateralInput : 0;
+            previousSteer=lateralInput;
+            UpdateControls(dt,AutopilotActive || !gas || brake || handbrake);
+            UpdateTraffic(dt);
+            ObserveSpecialLanes(dt);
+            ExitNotice=null;
+            ObserveRoadGeometry(dt);
+            ObserveAccess(dt);
+            CruiseLowered=false;
+            if(brake || handbrake || Reverse || Arrived || Traffic!=null && Traffic.Alert) CancelCruise();
+            BoundCruise();
+            double limit=Reverse ? 5.5 : ForwardTopSpeed;
+            double grip=Grip();
+            var outside=RoadShoulder(Math.Sign(Lateral));
+            double offRoad=Math.Abs(ShoulderMix);
+            if(offRoad>0.12 && outside!=null) {
+                grip*=1-offRoad*(outside.Soft ? 0.40 : 0.24);
+                if(outside.Soft) limit=Math.Min(limit,9.5);
+            }
+            if(!Reverse && (AudioMix.Classify(Lane.Surface)==RoadSound.Gravel || AudioMix.Classify(Lane.Surface)==RoadSound.Dirt)) limit=13;
+            if((Lane.Context&RoadContext.Ford)!=0) limit=Math.Min(limit,4.5);
+            if(Roughness>0) limit=Math.Min(limit,ForwardTopSpeed*(1-0.77*Roughness));
+            if(!Reverse && Speed>4) limit=PreviewRoad(limit,grip);
+            var narrowing=Reverse || Traffic==null ? null : Traffic.Narrowing;
+            if(narrowing!=null) limit=Math.Min(limit,Math.Sqrt(5.4*Math.Max(0,narrowing.Distance-1.6)));
+            if(upcomingPassage!=null && !upcomingPassage.SignOnly)
+                limit=Math.Min(limit,Math.Sqrt((upcomingPassage.Single ? 36 : 105)+6.3*upcomingPassage.Distance));
+            if(SingleLaneThroat(Lane)) limit=Math.Min(limit,7.2);
+            else if(activePassage==Lane || IsNarrowWay(Lane)) limit=Math.Min(limit,11.5);
+            if(!double.IsPositiveInfinity(gateDistance)) limit=Math.Min(limit,Math.Sqrt(6.4*Math.Max(0,gateDistance-1.65)));
+            if(!Reverse && !OffRoute && Route!=null && RouteIndex==Route.Roads.Length-1)
+                limit=Math.Min(limit,Math.Sqrt(2+8*Math.Max(0,Route.DestinationOffset-Offset)));
+            double autoTarget=AutopilotActive ? AutopilotGoal(limit,grip,dt,out pressed) : 0;
+            if(AutopilotActive) {
+                gas=autoTarget>Speed+0.08;
+                brake=false; handbrake=false;
+            }
+            brakePressure=Approach(brakePressure,brake ? 1 : 0,dt*(brake ? 3.8 : 7));
+            accelerator=Approach(accelerator,gas && !brake && !handbrake ? 1 : 0,dt*(gas ? 4 : 5.5));
+            double pull=3.55*(1-Math.Min(1,Speed/Math.Max(0.1,limit)));
+            double coast=0.42+0.027*Speed+0.00125*Speed*Speed+Roughness*0.48;
+            double rate=accelerator*pull-(1-accelerator)*coast;
+            if(CruiseActive) {
+                double target=Math.Min(limit,PreviewCruise());
+                rate=Math.Max(-6,Math.Min(2.6,(target-Speed)*2.8));
+                if(target<Speed && Speed+rate*dt<target) rate=(target-Speed)/dt;
+                if(target>Speed && Speed+rate*dt>target) rate=(target-Speed)/dt;
+            }
+            if(AutopilotActive) {
+                rate=Math.Max(-6*grip,Math.Min(2.65,(autoTarget-Speed)*3.4));
+                if(dt>0 && (autoTarget-Speed)*(autoTarget-Speed-rate*dt)<0) rate=(autoTarget-Speed)/dt;
+                AutopilotAccelerating=rate>0.15;
+                if(autoTarget==0 && Speed<0.035) Speed=0;
+            } else rate-=9.81*Grade*(CruiseActive ? 0.17 : 1);
+            if(brake) rate=Math.Min(0,rate)-7.5*grip*brakePressure;
+            else if(!gas) rate-=7.5*grip*brakePressure;
+            if(handbrake) rate=Math.Min(0,rate)-10.5*grip;
+            rate-=cornerSlip*(0.65+brakePressure*0.7);
+            if(outside!=null && offRoad>0) rate-=offRoad*(outside.Soft ? 1.75 : 0.67);
+            if(Speed>limit) rate=Math.Min(rate,-Math.Min(5,2+(Speed-limit)*2));
+            CruiseAccelerating=CruiseActive && rate>0.18;
+            if(!EngineRunning && Speed<=0.1) Speed=0;
+            else Speed=Math.Max(0,Speed+rate*dt);
+            var immediate=Reverse || Lane.Length-Offset>12 ? null : Choices(Lane);
+            double stopLine=Math.Max(0,Lane.Length-2.5);
+            bool needsSide=immediate!=null && (immediate.Count>1 || SharedTurn && immediate.Count>0) && Choose(Lane,immediate)==null;
+            bool behindTraffic=Traffic!=null && Traffic.ForwardRoom(this)<1.4;
+            Steer(dt,lateralInput,pressed,brake,handbrake,
+                (needsSide || behindTraffic || narrowing!=null && narrowing.Distance<4) && gas && !brake && !handbrake ||
+                AutopilotActive && (ChangingLane || pressed!=0) && !Reverse);
+            ConfirmLaneExit(dt);
+            BoundCruise();
+            WaitingForTurn=needsSide && Choose(Lane,immediate)==null && Offset+Speed*dt>=stopLine;
+            if(WaitingForTurn) {
+                double creep=Math.Max(0,stopLine-Offset);
+                Offset+=creep; Travel+=creep; Speed=0; Blocked=false; CancelCruise(); return;
+            }            if(Edge && Speed>8) Speed=Math.Max(8,Speed-3*dt);
+            heading=Angle(heading+Angle(Lane.Angle+wheel*0.15-heading)*Math.Min(1,dt*(3+Speed/5)));
+            double remaining=Speed*dt;
+            bool stopForMerge=false, stopForVehicle=false,stopForSpecial=false;
+            if(!Reverse && Traffic!=null) {
+                double room=Traffic.ForwardRoom(this);
+                if(room<remaining) { remaining=room; stopForVehicle=true; }
+                if(narrowing!=null && narrowing.Ends(narrowing.Road.Rules.LaneAt(Lateral,narrowing.Road.HalfWidth))) {
+                    double end=Math.Max(0,narrowing.Distance-1.6);
+                    if(end<=remaining+0.001 && end<room) { remaining=end; stopForMerge=true; stopForVehicle=false; }
+                }
+            }
+            if(!Reverse && !double.IsPositiveInfinity(gateDistance)) {
+                double clearance=Math.Max(0,gateDistance-1.65);
+                if(remaining>=clearance && !stopForVehicle && !stopForMerge) {
+                    remaining=clearance; stopForSpecial=true;
+                }
+            }
+            Blocked=false;
+            if(Arrived && gas && !Reverse) { Speed=0; return; }
+            if(Arrived && Reverse && remaining>0) SetRoute(null);
+            while(remaining>0) {
+                bool finalEdge=!Reverse && !OffRoute && Route!=null && RouteIndex==Route.Roads.Length-1;
+                double finish=finalEdge ? Route.DestinationOffset : Lane.Length;
+                double room=Reverse ? Offset : Math.Max(0,finish-Offset);
+                if(!Reverse && finish>=Lane.Length-0.001 && room<=remaining+2) {
+                    var nextRoad=Choose(Lane,Choices(Lane));
+                    bool autoUnsafe=AutopilotActive && !finalEdge &&
+                        (nextRoad==null || !AutopilotLaneAllows(Lane,BranchSide(Lane,nextRoad),PhysicalLane));
+                    if(autoUnsafe || nextRoad!=null && (WholeWayBlocked(Lane,nextRoad) || MedianExitBlocked(nextRoad) ||
+                        SharedTurnBlocked(nextRoad,room) || PassageBlocks(Lane,nextRoad) || SpecialTrafficBlocks(nextRoad,room))) {
+                        double clearance=Math.Max(0,room-1.65);
+                        if(autoUnsafe && nextRoad==null && remaining>=clearance) autopilotFault="Дальнейший проезд по маршруту недоступен.";
+                        if(remaining>=clearance) {
+                            remaining=clearance; stopForSpecial=true; stopForVehicle=stopForMerge=false;
+                        }
+                    }
+                }
+                var controlled=Reverse ? Lane.Back : Lane;
+                double line=Math.Min(1.4,Lane.Length*0.45);
+                if(RoadControls.Blocks(controlled)) {
+                    double untilLine=Math.Max(0,(Reverse ? Offset : Lane.Length-Offset)-line);
+                    if(remaining>=untilLine && room>=untilLine) {
+                        Offset+=Reverse ? -untilLine : untilLine;
+                        Travel+=untilLine; Speed=0; CancelCruise();
+                        RoadControls.ReachedLine(controlled);
+                        break;
+                    }
+                }
+                double moved=Math.Min(room,remaining);
+                Offset+=Reverse ? -moved : moved;
+                remaining-=moved;
+                Travel+=moved;
+                if(moved>0 && moved>=room-0.000001 && (!finalEdge || finish>=Lane.Length-0.001)) {
+                    RoadControls.Passed(controlled);
+                    double before=Speed;
+                    Contact(Reverse ? Lane.Back.EndImpact : Lane.EndImpact);
+                    if(before>0) remaining*=Speed/before;
+                }
+                if(finalEdge && Offset>=finish-0.001) {
+                    Offset=finish; Arrived=true; Speed=0; CancelCruise(); break;
+                }
+                if(remaining<=0) break;
+                var choices=Reverse ? null : Choices(Lane);
+                var next=Reverse ? null : Choose(Lane,choices);
+                if(next==null) {
+                    WaitingForTurn=choices!=null && choices.Count>1;
+                    Blocked=!WaitingForTurn; Speed=0; CancelCruise(); break;
+                }
+                if(choices.Count>1) Crossings++;
+                var beforeTurn=Turns;
+                Turns=Turns.Advance(Lane,next);
+                ContinueMedian(Lane,next,beforeTurn);
+                double beforeBoundary=Speed;
+                Contact(RoadTags.Boundary(Lane.Context,next.Context));
+                if(beforeBoundary>0) remaining*=Speed/beforeBoundary;
+                double angle=Angle(next.Angle-Lane.Angle),turn=Math.Abs(angle);
+                double cornerSpeed=CornerSpeed(Lane,next,turn,grip);
+                if(turn>=0.18 && Speed>cornerSpeed+0.7) {
+                    slipDirection=Math.Sign(angle);
+                    cornerSlip=Math.Max(cornerSlip,Math.Min(1.35,(Speed-cornerSpeed)/Math.Max(4,cornerSpeed*0.65)));
+                }
+                if(Route!=null && !OffRoute) {
+                    if(RouteIndex>=0 && RouteIndex+1<Route.Roads.Length && next==Route.Roads[RouteIndex+1]) RouteIndex++;
+                    else OffRoute=true;
+                }
+                PassedExit(Lane,next);
+                CarryPassage(next);
+                CarryAlignment(next,angle);
+                ApproachPublicGate(Lane,next);
+                From=Lane.To; Lane=next; Offset=0;
+                BoundCruise();
+            }
+            if(stopForMerge || stopForVehicle || stopForSpecial) {
+                if(stopForVehicle) Traffic.Hit(Speed);
+                Speed=0; CancelCruise();
+                WaitingForMerge=stopForMerge;
+                SpecialStop=stopForSpecial;
+            }
+        }
+        public static bool CanTurnAround(Road lane,double offset,TurnState turns) {
+            return lane.Back.Allowed && !SpecialRoad.WholeReversible(lane) &&
+                !(lane.Features!=null && lane.Features.Divider==RoadDivider.Physical) &&
+                (lane.Length-offset>=1.55 || turns.Advance(lane,lane.Back)!=null);
+        }
+        public bool TurnAround() {
+            if(Speed>0.1 || !CanTurnAround(Lane,Offset,Turns)) return false;
+            rearAxle.Clear(); CancelCruise();
+            Turns=TurnState.Empty;
+            From=Lane.To; Offset=Lane.Length-Offset; Lane=Lane.Back;
+            Lateral=-Lateral; heading=Lane.Angle; Reverse=false; wheel=0;
+            selectedLane=Lane.Rules.DrivingLane(PhysicalLane);
+            if(selectedLane>0) Lateral=Lane.Rules.Center(selectedLane,Lane.HalfWidth);
+            else if(EstimatedFlow) Lateral=EstimatedHomeOffset(Lane);
+            requestedLane=previousSteer=branchSide=0; branchApproach=branchExit=null;
+            oncomingConfirmRoad=null; requestedUnmarkedReturn=false;
+            confirmedApproach=confirmedExit=null; confirmationTime=0;
+            lateralSpeed=cornerSlip=0;
+            ResetOpposingEpisode();
+            if(Traffic!=null) Traffic.Reset();
+            ResetSpecialLanes();
+            ResetRoadGeometry();
+            ResetAccess();
+            if(Arrived) SetRoute(null);
+            if(Route!=null) {
+                if(RouteIndex<0 && Lane==Route.Roads[0]) RouteIndex=0;
+                else OffRoute=true;
+            }
+            return true;
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

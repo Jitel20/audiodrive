@@ -1,0 +1,35 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $versionLine = Select-String 'Game/Source/Updates.cs' -Pattern 'VersionText="([0-9.]+)"'
+          $version = $versionLine.Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and application version differ.' }
+          Set-Content 'Game/UpdateRepository.txt' $env:GITHUB_REPOSITORY -Encoding ascii
+          ./Tests/Run.ps1
+          ./Game/Source/Build.ps1
+          New-Item -ItemType Directory -Force dist/AudioDrive | Out-Null
+          Copy-Item Game/* dist/AudioDrive -Recurse
+          Compress-Archive -LiteralPath dist/AudioDrive -DestinationPath "dist/AudioDrive-$version-Windows-x64.zip"
+      - name: Publish tagged release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = (Get-ChildItem dist -Filter '*.zip').FullName
+          gh release create $env:GITHUB_REF_NAME $archive --generate-notes --verify-tag
+          if ($LASTEXITCODE) { throw 'GitHub release publication failed.' }

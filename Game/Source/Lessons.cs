@@ -1,0 +1,155 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace AudioDrive {
+    sealed class GameSoundLesson : Form {
+        sealed class Sample {
+            public readonly string Label;
+            public readonly Action<DrivingSound> Play;
+            public Sample(string label,Cue cue,float pan=0) { Label=label; Play=s=>s.Play(cue,pan,true); }
+            public Sample(string label,RoadImpact impact) { Label=label; Play=s=>s.Play(new RoadContact(impact,13),true); }
+            public override string ToString() { return Label; }
+        }
+
+        static readonly Sample[] samples={
+            new Sample("Светофор: красный, остановитесь или ждите",Cue.SignalRed),
+            new Sample("Светофор: жёлтый, приготовьтесь остановиться",Cue.SignalYellow),
+            new Sample("Светофор: зелёный",Cue.SignalGreen),
+            new Sample("Пешеходный переход впереди",Cue.CrossingAhead),
+            new Sample("Пешеходный переход занят, уступите",Cue.CrossingWait),
+            new Sample("Пешеходный переход освободился",Cue.CrossingClear),
+            new Sample("Превышение скорости",Cue.SpeedWarning),
+            new Sample("Изменился лимит скорости",Cue.SpeedLimitChange),
+            new Sample("Предупреждение о другом препятствии или необходимости ждать",Cue.ControlWait),
+            new Sample("Препятствие освободилось, ожидание закончилось",Cue.ControlClear),
+            new Sample("Звонок активного железнодорожного переезда",Cue.RailBell),
+            new Sample("Колёса пересекают железнодорожные рельсы",RoadImpact.Railway),
+            new Sample("Колёса пересекают трамвайные рельсы",RoadImpact.Tram),
+            new Sample("Стык на мосту",RoadImpact.BridgeJoint),
+            new Sample("Лежачий полицейский",RoadImpact.SpeedBump),
+            new Sample("Шумовая полоса",RoadImpact.RumbleStrip),
+            new Sample("Открывается шлагбаум",Cue.GateOpen),
+            new Sample("Нужна повышенная осторожность, впереди изгиб слева",Cue.Curve,-.84f),
+            new Sample("Команда перестроения вправо принята",Cue.LaneRequest,.8f),
+            new Sample("Пересечение границы полосы справа",Cue.LaneChange,.72f),
+            new Sample("Машина по центру новой полосы справа",Cue.LaneCenter,.38f),
+            new Sample("Манёвр вправо отклонён: край дороги или встречная полоса",Cue.SteeringRejected,.84f),
+            new Sample("Край проезда справа",Cue.Edge,.85f),
+            new Sample("Выезд на встречную полосу слева",Cue.Oncoming,-.85f),
+            new Sample("Возврат на свою полосу",Cue.OwnLane,.4f),
+            new Sample("Контакт с разделителем",Cue.DividerContact),
+            new Sample("Опасное сближение с машиной",Cue.TrafficAlert),
+            new Sample("Контакт с машиной",Cue.TrafficContact),
+            new Sample("Выбрана левая ветка",Cue.TurnLeft,-.9f),
+            new Sample("Выбрана правая ветка",Cue.TurnRight,.9f),
+            new Sample("Перекрёсток, разрешён поворот налево",Cue.JunctionSide,-1),
+            new Sample("Перекрёсток, разрешён поворот направо",Cue.JunctionSide,1),
+            new Sample("Манёвр навигатора",Cue.Junction),
+            new Sample("Ориентир рядом или прибытие",Cue.Landmark),
+            new Sample("Конец проезда",Cue.RoadEnd),
+            new Sample("Запуск двигателя",Cue.EngineStart),
+            new Sample("Остановка двигателя",Cue.EngineStop),
+            new Sample("Смена передачи",Cue.Gear),
+            new Sample("Клаксон",Cue.Horn)
+        };
+
+        readonly DrivingSound sound;
+        readonly ListBox list=new ListBox {Dock=DockStyle.Fill,AccessibleName="Звуки игры. Enter воспроизводит звук, Escape закрывает список"};
+        GameSoundLesson(DrivingSound sound,IMenuSound menuSound) {
+            this.sound=sound;
+            Text="Изучить звуки игры"; Size=new Size(690,440); StartPosition=FormStartPosition.CenterParent;
+            list.Items.AddRange(samples);
+            list.SelectedIndex=0;
+            MenuFeedback.Bind(list,menuSound);
+            list.DoubleClick+=(s,e)=>PlaySelected();
+            Controls.Add(list);
+            Shown+=(s,e)=>list.Focus();
+        }
+        void PlaySelected() {
+            var sample=list.SelectedItem as Sample;
+            if(sample!=null) sample.Play(sound);
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.Escape) { Close(); return true; }
+            if(key==Keys.Enter) {
+                if((message.LParam.ToInt64() & (1L<<30))==0) PlaySelected();
+                return true;
+            }
+            return base.ProcessCmdKey(ref message,key);
+        }
+        public static void Show(IWin32Window owner,DrivingSound sound) {
+            using(var lesson=new GameSoundLesson(sound,owner as IMenuSound)) lesson.ShowDialog(owner);
+        }
+    }
+
+    sealed class KeyboardLesson : Form {
+        const string Instructions="Нажмите клавишу, чтобы узнать её назначение. Команды игры здесь не выполняются. Escape закрывает обучение.";
+        static readonly Dictionary<Keys,string> commands=new Dictionary<Keys,string> {
+            {Keys.E,"E. Запускает или глушит двигатель на остановленном автомобиле."},
+            {Keys.W,"W. Газ. Удерживайте для разгона."},
+            {Keys.S,"S. Рабочий тормоз. Отменяет круиз-контроль."},
+            {Keys.A,"A. Одним нажатием выберите доступный поворот влево или перестройтесь на соседнюю левую полосу."},
+            {Keys.D,"D. Одним нажатием выберите доступный поворот вправо или перестройтесь на соседнюю правую полосу."},
+            {Keys.Space,"Пробел. Ручной тормоз. Отменяет круиз-контроль."},
+            {Keys.P,"P. Включает или выключает автопилот по построенному маршруту. Клавиша вождения возвращает ручное управление."},
+            {Keys.R,"R. Переключение между передним и задним ходом после остановки."},
+            {Keys.U,"U. Разворот. Остановитесь на дороге с двусторонним движением."},
+            {Keys.Tab,"Таб. В поездке открывает или закрывает меню поездки. В диалогах перемещает фокус."},
+            {Keys.Enter,"Энтер. Выбирает пункт меню, подтверждает действие или запускает поиск."},
+            {Keys.Up,"Стрелка вверх. Предыдущий пункт меню."},
+            {Keys.Down,"Стрелка вниз. Следующий пункт меню."},
+            {Keys.F1,"F1. Открывает справку. "+Instructions},
+            {Keys.F2,"F2. Сообщает скорость, лимит, текущую дорогу, полосу и круиз-контроль."},
+            {Keys.F3,"F3. Описывает ближайшую развилку и варианты поворота."},
+            {Keys.F4,"F4. Озвучивает краткую сводку по ближайшим ориентирам."},
+            {Keys.F5,"F5. Пауза или продолжение поездки."},
+            {Keys.F6,"F6. Клаксон."},
+            {Keys.F7,"F7. Повторяет последнее голосовое сообщение."},
+            {Keys.F8,"F8. Повторяет указание навигатора."},
+            {Keys.F9,"F9. Включает или выключает круиз-контроль."},
+            {Keys.F10,"F10. Описывает ближайший светофор, переход, знак или переезд и дорожную обстановку."},
+            {Keys.F11,"F11. Перестраивает маршрут к текущему пункту назначения."},
+            {Keys.F12,"F12. Открывает местоположение по загруженной карте и ставит поездку на паузу."},
+            {Keys.PageUp,"Пейдж ап. Увеличивает заданную скорость круиза на пять километров в час, в пределах лимита."},
+            {Keys.PageDown,"Пейдж даун. Уменьшает заданную скорость круиза на пять километров в час."}
+        };
+        readonly Action<string> announce;
+        readonly TextBox description=new TextBox { Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,AccessibleName="Назначение клавиши" };
+
+
+        public KeyboardLesson(Action<string> announce) {
+            this.announce=announce;
+            Text="Изучить клавиши управления"; Size=new Size(680,290); StartPosition=FormStartPosition.CenterParent;
+            KeyPreview=true;
+            description.Text=Instructions;
+            Controls.Add(description);
+            Shown+=(s,e)=>description.Focus();
+
+        }
+        void DescribeKey(Keys key,Message input) {
+            if((input.LParam.ToInt64() & (1L<<30))!=0) return;
+            string message;
+            if(!commands.TryGetValue(key,out message)) message=key+". Для этой клавиши нет отдельной команды игры.";
+            description.Text=message;
+            description.Select(0,0);
+            announce(message);
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.Escape) { Close(); return true; }
+            if(key==Keys.Tab || key==Keys.Enter || commands.ContainsKey(key)) {
+                DescribeKey(key,message); return true;
+            }
+            return base.ProcessCmdKey(ref message,key);
+        }
+        protected override bool ProcessKeyPreview(ref Message message) {
+            var key=(Keys)message.WParam.ToInt32();
+            if(message.Msg==0x0100 && ModifierKeys==Keys.None && key!=Keys.Insert && key!=Keys.CapsLock) {
+                DescribeKey(key,message);
+                return true;
+            }
+            return base.ProcessKeyPreview(ref message);
+        }
+    }
+}

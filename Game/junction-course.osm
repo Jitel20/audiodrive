@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="AudioDrive">
+  <node id="1" lat="0.0000000" lon="0.0000000"/>
+  <node id="2" lat="0.0009982" lon="0.0000000">
+    <tag k="highway" v="stop"/>
+    <tag k="direction" v="forward"/>
+  </node>
+  <node id="3" lat="0.0021134" lon="0.0000000">
+    <tag k="highway" v="traffic_signals"/>
+  </node>
+  <node id="4" lat="0.0030757" lon="0.0000000">
+    <tag k="highway" v="crossing"/>
+    <tag k="crossing" v="uncontrolled"/>
+  </node>
+  <node id="5" lat="0.0039120" lon="0.0000000">
+    <tag k="highway" v="give_way"/>
+    <tag k="direction" v="forward"/>
+  </node>
+  <node id="6" lat="0.0050452" lon="0.0000000">
+    <tag k="railway" v="level_crossing"/>
+    <tag k="crossing:barrier" v="full"/>
+    <tag k="crossing:light" v="yes"/>
+    <tag k="crossing:bell" v="yes"/>
+  </node>
+  <node id="7" lat="0.0059355" lon="0.0000000"/>
+  <node id="8" lat="0.0065650" lon="0.0000000"/>
+  <node id="9" lat="0.0074644" lon="0.0000000"/>
+  <node id="10" lat="0.0065650" lon="0.0010522"/>
+  <node id="11" lat="0.0065650" lon="0.0020684"/>
+  <node id="12" lat="0.0063042" lon="0.0023023"/>
+  <node id="13" lat="0.0065650" lon="0.0025721"/>
+  <node id="14" lat="0.0068258" lon="0.0023023"/>
+  <node id="15" lat="0.0058096" lon="0.0023023"/>
+  <node id="16" lat="0.0065650" lon="0.0034174"/>
+  <node id="17" lat="0.0065650" lon="0.0040649"/>
+  <node id="18" lat="0.0066370" lon="0.0039390">
+    <tag k="addr:street" v="Финишная улица"/>
+    <tag k="addr:housenumber" v="1"/>
+  </node>
+  <node id="19" lat="0.0050452" lon="-0.0011242"/>
+  <node id="20" lat="0.0050452" lon="0.0011242"/>
+  <node id="21" lat="0.0000899" lon="0.0000360">
+    <tag k="addr:street" v="Стартовая улица"/>
+    <tag k="addr:housenumber" v="1"/>
+  </node>
+  <node id="22" lat="0.0021134" lon="-0.0005576"/>
+  <node id="23" lat="0.0021134" lon="0.0005576"/>
+  <way id="101">
+    <nd ref="1"/>
+    <nd ref="2"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Стартовая улица"/>
+  </way>
+  <way id="102">
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Сигнальная улица"/>
+  </way>
+  <way id="103">
+    <nd ref="3"/>
+    <nd ref="4"/>
+    <nd ref="5"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Школьная улица"/>
+  </way>
+  <way id="104">
+    <nd ref="5"/>
+    <nd ref="6"/>
+    <nd ref="7"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Дорога к переезду"/>
+    <tag k="smoothness" v="bad"/>
+    <tag k="incline" v="5%"/>
+  </way>
+  <way id="105">
+    <nd ref="7"/>
+    <nd ref="8"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Проспект развязки"/>
+    <tag k="oneway" v="yes"/>
+    <tag k="lanes" v="2"/>
+    <tag k="turn:lanes" v="through|right"/>
+    <tag k="change:lanes" v="not_right|not_left"/>
+    <tag k="destination:lanes" v="Северная улица|Кольцо"/>
+  </way>
+  <way id="106">
+    <nd ref="8"/>
+    <nd ref="9"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Северная улица"/>
+    <tag k="oneway" v="yes"/>
+  </way>
+  <way id="107">
+    <nd ref="8"/>
+    <nd ref="10"/>
+    <nd ref="11"/>
+    <tag k="highway" v="motorway_link"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Съезд к кольцу"/>
+    <tag k="oneway" v="yes"/>
+    <tag k="destination" v="Кольцо"/>
+  </way>
+  <way id="108">
+    <nd ref="11"/>
+    <nd ref="12"/>
+    <nd ref="13"/>
+    <nd ref="14"/>
+    <nd ref="11"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Учебное кольцо"/>
+    <tag k="junction" v="roundabout"/>
+  </way>
+  <way id="109">
+    <nd ref="12"/>
+    <nd ref="15"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Южный съезд"/>
+    <tag k="oneway" v="yes"/>
+  </way>
+  <way id="110">
+    <nd ref="13"/>
+    <nd ref="16"/>
+    <nd ref="17"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Финишная улица"/>
+    <tag k="incline" v="-4%"/>
+    <tag k="smoothness" v="intermediate"/>
+    <tag k="oneway" v="yes"/>
+  </way>
+  <way id="111">
+    <nd ref="19"/>
+    <nd ref="6"/>
+    <nd ref="20"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="railway" v="rail"/>
+  </way>
+  <way id="112">
+    <nd ref="22"/>
+    <nd ref="3"/>
+    <nd ref="23"/>
+    <tag k="highway" v="residential"/>
+    <tag k="surface" v="asphalt"/>
+    <tag k="maxspeed" v="40"/>
+    <tag k="name" v="Поперечная улица"/>
+  </way>
+  <relation id="200">
+    <member type="way" ref="105" role="from"/>
+    <member type="node" ref="8" role="via"/>
+    <member type="way" ref="107" role="to"/>
+    <tag k="type" v="restriction"/>
+    <tag k="restriction" v="only_right_turn"/>
+  </relation>
+</osm>

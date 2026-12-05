@@ -1,0 +1,206 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace AudioDrive {
+    sealed class RoutePlan {
+        public readonly Spot Address;
+        public readonly Road[] Roads;
+        public readonly double DestinationOffset;
+        public readonly bool AtEntrance;
+        RoutePlan(Spot address,Road[] roads,double offset,bool entrance) { Address=address; Roads=roads; DestinationOffset=offset; AtEntrance=entrance; }
+
+        public static IEnumerable<Spot> Search(World world,string query,double x,double y) {
+            var words=Words(query).Distinct().ToArray();
+            if(words.Length==0) return Enumerable.Empty<Spot>();
+            return world.Addresses.Where(p=>{
+                var keys=Words(p.Address);
+                return words.All(w=>keys.Any(k=>char.IsDigit(w[0]) ? k==w : k.StartsWith(w,StringComparison.Ordinal)));
+            }).OrderBy(p=>Square(p,x,y)).Take(35);
+        }
+        public static IEnumerable<Spot> SearchStart(World world,string query) {
+            var words=Words(query).Distinct().ToArray();
+            if(words.Length==0) return Enumerable.Empty<Spot>();
+            return world.Addresses.Concat(world.Places).Distinct().Where(p=>{
+                string extra=string.Join(" ",new[]{"addr:city","addr:town","addr:village","addr:suburb","addr:district","addr:state",
+                    "addr:province","addr:region","addr:postcode","name","name:ru","alt_name","official_name"}.Select(k=>MapLocation.Tag(p.Tags,k)));
+                var keys=Words(p.Address+" "+p.Name+" "+extra);
+                return words.All(w=>keys.Any(k=>char.IsDigit(w[0]) ? k==w : k.StartsWith(w,StringComparison.Ordinal)));
+            }).Take(70);
+        }
+        static string[] Words(string text) {
+            return Regex.Split((text??"").ToLowerInvariant().Replace('ё','е'),@"[^\p{L}\p{N}/-]+")
+                .Where(w=>w.Any(char.IsLetterOrDigit) && w!="дом" && w!="город" && w!="г" && w!="д" && w!="ул" && w!="улица").ToArray();
+        }
+        static string StreetKey(string name) { return string.Join(" ",Words(name).OrderBy(w=>w)); }
+        static double Square(Spot p,double x,double y) { return (p.X-x)*(p.X-x)+(p.Y-y)*(p.Y-y); }
+
+        sealed class Target {
+            public Road Edge;
+            public double Offset,X,Y,Distance,Penalty;
+            public bool AtEntrance,OnStreet;
+        }
+        static List<Target> Targets(World world,Spot address) {
+            var targets=new List<Target>();
+            var streetMatches=new Dictionary<string,bool>();
+            var entrances=world.Entrances.Where(p=>p.Level==address.Level && Square(p,address.X,address.Y)<43*43)
+                .OrderBy(p=>Square(p,address.X,address.Y)).Take(8).ToArray();
+            string streetKey=StreetKey(address.Street);
+            foreach(var point in world.Junctions) {
+                if(Square(point,address.X,address.Y)>850*850 && point.Roads.All(r=>r.Length<350)) continue;
+                foreach(var edge in point.Roads) {
+                    if(!edge.Allowed || edge.Back.Allowed && !edge.MappedForward) continue;
+                    if(address.HasLevel && RoadLinks.Level(edge)!=address.Level) continue;
+                    bool service=edge.Access!=null && edge.Access.Service;
+                    var target=Project(point,edge,address.X,address.Y);
+                    if(target.Distance>500*500) continue;
+                    if(service) foreach(var entrance in entrances) {
+                        var at=Project(point,edge,entrance.X,entrance.Y);
+                        if(at.Distance>13*13) continue;
+                        double distance=Square(address,at.X,at.Y);
+                        if(distance>70*70) continue;
+                        at.Distance=distance; at.AtEntrance=true;
+                        target=at; break;
+                    }
+                    bool street;
+                    if(!streetMatches.TryGetValue(edge.Name,out street)) {
+                        street=streetKey!="" && StreetKey(edge.Name)==streetKey;
+                        streetMatches.Add(edge.Name,street);
+                    }
+                    bool ground=RoadLinks.Level(edge)==address.Level;
+                    double proximity=Math.Sqrt(target.Distance);
+                    target.AtEntrance=target.AtEntrance || service && proximity<35 && ground;
+                    target.OnStreet=street && ground;
+                    target.Penalty=proximity*3.4+(ground ? 0 : 500)+(target.AtEntrance ? 0 : service ? 39 : street ? 82 : 125);
+                    if(edge.Access!=null && edge.Access.Local && proximity>65) continue;
+                    targets.Add(target);
+                }
+            }
+            var ordered=targets.OrderBy(t=>t.Penalty).ToArray();
+            var result=ordered.Take(13).ToList();
+            foreach(var candidate in ordered.Where(t=>t.OnStreet).Take(8)
+                .Concat(ordered.Where(t=>t.Edge.Access==null || !t.Edge.Access.Service).Take(5)))
+                if(!result.Contains(candidate)) result.Add(candidate);
+            return result;
+        }
+        static Target Project(Spot point,Road edge,double x,double y) {
+            double dx=edge.To.X-point.X,dy=edge.To.Y-point.Y;
+            double fraction=Math.Max(0,Math.Min(1,((x-point.X)*dx+(y-point.Y)*dy)/(edge.Length*edge.Length)));
+            double offset=edge.Length*fraction;
+            if(edge.To.Gate==EntranceGate.Closed) offset=Math.Min(offset,Math.Max(0,edge.Length-2.8));
+            if(point.Gate==EntranceGate.Closed && edge.Back.Allowed) offset=Math.Max(offset,Math.Min(edge.Length,2.8));
+            fraction=offset/edge.Length;
+            double px=point.X+dx*fraction,py=point.Y+dy*fraction;
+            return new Target {Edge=edge,Offset=offset,X=px,Y=py,Distance=(px-x)*(px-x)+(py-y)*(py-y)};
+        }
+        public static Tuple<Road,double> StartAt(World world,Spot address) {
+            var target=Targets(world,address).OrderBy(t=>t.Penalty).FirstOrDefault();
+            return target==null ? null : Tuple.Create(target.Edge,target.Offset);
+        }
+        static bool Local(Road road) { return road.Access!=null && road.Access.Local; }
+        static void LocalGroup(Road seed,HashSet<Road> edges) {
+            if(!Local(seed) || !edges.Add(seed)) return;
+            var queue=new Queue<Road>();
+            queue.Enqueue(seed);
+            while(queue.Count>0) {
+                var road=queue.Dequeue();
+                foreach(var point in new[] {road.To,road.Back.To}) foreach(var next in point.Roads) {
+                    if(Local(next) && edges.Add(next)) queue.Enqueue(next);
+                }
+            }
+        }
+
+        sealed class Entry {
+            public Spot Point;
+            public double Score,Cost;
+            public long Order;
+            public Road Edge;
+            public TurnState Turns;
+            public Entry Previous;
+            public Target Goal;
+            public double Arrival;
+        }
+        public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null) {
+            var targets=Targets(world,address);
+            if(targets.Count==0) return null;
+            turnState=turnState??TurnState.Empty;
+            var preferred=targets.Where(target=>target.OnStreet && target.Distance<=180*180 ||
+                target.AtEntrance && target.Distance<=55*55).ToList();
+            if(preferred.Count>0 && preferred.Count<targets.Count) {
+                var plan=FindRoute(current,offset,address,turnState,preferred);
+                if(plan!=null) return plan;
+            }
+            return FindRoute(current,offset,address,turnState,targets);
+        }
+        static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets) {
+            var starts=new HashSet<Road>(); LocalGroup(current,starts);
+            var destinations=new HashSet<Road>();
+            var goalRoads=new Dictionary<Road,Target>();
+            foreach(var target in targets) {
+                goalRoads[target.Edge]=target;
+                if(target.Edge.Back.Allowed) goalRoads[target.Edge.Back]=target;
+                LocalGroup(target.Edge,destinations);
+            }
+            bool reverse=Drive.CanTurnAround(current,offset,turnState);
+            var queue=new SortedSet<Entry>(Comparer<Entry>.Create((a,b)=>{
+                int compare=a.Score.CompareTo(b.Score);
+                return compare==0 ? a.Order.CompareTo(b.Order) : compare;
+            }));
+            var best=new Dictionary<Tuple<Road,string,bool>,Entry>();
+            long order=0;
+            Action<Spot,double,Road,TurnState,Entry,Target,double> visit=(p,cost,edge,turns,previous,target,arrival)=>{
+                var key=Tuple.Create(edge,turns.Key,target!=null);
+                Entry old;
+                if(best.TryGetValue(key,out old)) {
+                    if(old.Cost<=cost) return;
+                    queue.Remove(old);
+                }
+                double remaining=target!=null ? 0 : targets.Min(t=>Math.Sqrt(Square(p,t.X,t.Y))+t.Penalty);
+                var entry=new Entry {Point=p,Cost=cost,Score=cost+remaining,Order=order++,
+                    Edge=edge,Turns=turns,Previous=previous,Goal=target,Arrival=arrival};
+                best[key]=entry; queue.Add(entry);
+            };
+            Target direct;
+            if(goalRoads.TryGetValue(current,out direct)) {
+                double arrival=direct.Edge==current ? direct.Offset : current.Length-direct.Offset;
+                if(arrival>=offset-0.01) visit(null,Math.Max(0,arrival-offset)+direct.Penalty,current,turnState,null,direct,arrival);
+            }
+            if(reverse && goalRoads.TryGetValue(current.Back,out direct)) {
+                double arrival=direct.Edge==current.Back ? direct.Offset : current.Length-direct.Offset;
+                if(arrival>=current.Length-offset-0.01)
+                    visit(null,Math.Max(0,arrival-current.Length+offset)+direct.Penalty+12,current.Back,TurnState.Empty,null,direct,arrival);
+            }
+            visit(current.To,current.Length-offset,current,turnState,null,null,0);
+            if(reverse) visit(current.Back.To,offset+12,current.Back,TurnState.Empty,null,null,0);
+            while(queue.Count>0) {
+                var next=queue.Min;
+                queue.Remove(next);
+                if(next.Goal!=null) {
+                    var result=new List<Road>();
+                    for(var item=next;item!=null;item=item.Previous) result.Add(item.Edge);
+                    result.Reverse();
+                    return new RoutePlan(address,result.ToArray(),next.Arrival,next.Goal.AtEntrance);
+                }
+                foreach(var edge in next.Point.Roads) {
+                    if(edge==next.Edge.Back || !RoadLinks.Legal(next.Edge,edge)) continue;
+                    if(Local(edge) && !starts.Contains(edge) && !destinations.Contains(edge)) continue;
+                    if(Local(next.Edge) && !starts.Contains(next.Edge) && !Local(edge)) continue;
+                    var turns=next.Turns.Advance(next.Edge,edge);
+                    if(turns==null) continue;
+                    double cost=next.Cost+(SpecialRoad.WholeReversible(edge) && !SpecialRoad.SameCorridor(next.Edge,edge) ? 85 : 0);
+                    if(edge.Access!=null && edge.Access.Service) cost+=edge.Length*0.14;
+                    Target target;
+                    if(goalRoads.TryGetValue(edge,out target)) {
+                        double arrival=edge==target.Edge ? target.Offset : edge.Length-target.Offset;
+                        visit(null,cost+arrival+target.Penalty,edge,turns,next,target,arrival);
+                    }
+                    visit(edge.To,cost+edge.Length,edge,turns,next,null,0);
+                }
+            }
+            return null;
+        }
+    }
+}
+
+

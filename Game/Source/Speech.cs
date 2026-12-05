@@ -1,0 +1,148 @@
+﻿using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Speech.Synthesis;
+
+namespace AudioDrive {
+    enum SpeechGroup { Navigation, Warning, Road, Surroundings, Vehicle, Status }
+    enum SpeechChannel { Sapi, Nvda, Silent }
+    enum SpeechResult { Sapi, Nvda, Silent, Unavailable }
+
+    enum WarningKind { TrafficLights, PedestrianCrossings, Speeding, SpeedLimit, Junctions }
+    enum WarningMode { Signal, Voice, Both, Off }
+
+    sealed class SpeechSettings {
+        readonly WarningMode[] warnings=new WarningMode[Enum.GetValues(typeof(WarningKind)).Length];
+        public WarningMode Warning(WarningKind kind) { return warnings[(int)kind]; }
+        public void SetWarning(WarningKind kind,WarningMode mode) { warnings[(int)kind]=mode; }
+        readonly SpeechChannel[] channels={SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Sapi,
+            SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Nvda};
+        public bool SpeakUnnamedJunctionRoads=true;
+        public string VoiceName="";
+        public int Rate;
+        public int Volume=100;
+        public SpeechChannel this[SpeechGroup group] {
+            get { return channels[(int)group]; }
+            set { channels[(int)group]=value; }
+        }
+        public static SpeechSettings Load(string path) {
+            var settings=new SpeechSettings();
+            try {
+                foreach(string line in File.ReadAllLines(path)) {
+                    int separator=line.IndexOf('=');
+                    if(separator<0) continue;
+                    string key=line.Substring(0,separator), value=line.Substring(separator+1);
+                    int number;
+                    SpeechGroup group;
+                    SpeechChannel channel;
+                    WarningKind warning;
+                    WarningMode mode;
+                    bool speakUnnamed;
+                    if(key.StartsWith("Warning.",StringComparison.Ordinal) &&
+                        Enum.TryParse(key.Substring(8),out warning) && Enum.IsDefined(typeof(WarningKind),warning) &&
+                        Enum.TryParse(value,out mode) && Enum.IsDefined(typeof(WarningMode),mode)) settings.SetWarning(warning,mode);
+                    else if(key=="SpeakUnnamedJunctionRoads" && bool.TryParse(value,out speakUnnamed)) settings.SpeakUnnamedJunctionRoads=speakUnnamed;
+                    else if(key=="Voice") settings.VoiceName=value;
+                    else if(key=="Rate" && int.TryParse(value,out number) && number>=-10 && number<=10) settings.Rate=number;
+                    else if(key=="Volume" && int.TryParse(value,out number) && number>=0 && number<=100) settings.Volume=number;
+                    else if(Enum.TryParse(key,out group) && Enum.IsDefined(typeof(SpeechGroup),group)
+                        && Enum.TryParse(value,out channel) && Enum.IsDefined(typeof(SpeechChannel),channel)) settings[group]=channel;
+                }
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            return settings;
+        }
+        public void Save(string path) {
+            var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"Rate="+Rate.ToString(CultureInfo.InvariantCulture),
+                "Volume="+Volume.ToString(CultureInfo.InvariantCulture)};
+            string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {
+                File.WriteAllLines(temporary,lines.Concat(Enum.GetValues(typeof(SpeechGroup)).Cast<SpeechGroup>()
+                    .Select(group=>group+"="+this[group]))
+                    .Concat(Enum.GetValues(typeof(WarningKind)).Cast<WarningKind>().Select(kind=>"Warning."+kind+"="+Warning(kind))));
+                if(File.Exists(path)) File.Replace(temporary,path,null);
+                else File.Move(temporary,path);
+            } finally { File.Delete(temporary); }
+        }
+    }
+
+    sealed class Speech : IDisposable {
+        [DllImport("nvdaControllerClient.dll", CallingConvention=CallingConvention.StdCall)] static extern int nvdaController_testIfRunning();
+        [DllImport("nvdaControllerClient.dll", CallingConvention=CallingConvention.StdCall)] static extern int nvdaController_cancelSpeech();
+        [DllImport("nvdaControllerClient.dll", CharSet=CharSet.Unicode, CallingConvention=CallingConvention.StdCall)] static extern int nvdaController_speakText(string text);
+        readonly SpeechSettings settings;
+        SpeechSynthesizer voice;
+        string selectedVoice;
+        bool missingLibrary;
+
+        public Speech(SpeechSettings settings) { this.settings=settings; }
+
+        public SpeechResult Say(SpeechGroup group,string text,bool interrupt) {
+            switch(settings[group]) {
+                case SpeechChannel.Silent: return SpeechResult.Silent;
+                case SpeechChannel.Nvda:
+                    if(SayNvda(text,interrupt)) return SpeechResult.Nvda;
+                    return SaySapi(text,interrupt) ? SpeechResult.Sapi : SpeechResult.Unavailable;
+                default:
+                    if(SaySapi(text,interrupt)) return SpeechResult.Sapi;
+                    return SayNvda(text,interrupt) ? SpeechResult.Nvda : SpeechResult.Unavailable;
+            }
+        }
+        bool SayNvda(string text,bool interrupt) {
+            if(!missingLibrary) try {
+                if(nvdaController_testIfRunning()==0) {
+                    if(interrupt) nvdaController_cancelSpeech();
+                    return nvdaController_speakText(text)==0;
+                }
+            } catch(DllNotFoundException) { missingLibrary=true; }
+              catch(EntryPointNotFoundException) { missingLibrary=true; }
+              catch(BadImageFormatException) { missingLibrary=true; }
+            return false;
+        }
+        SpeechSynthesizer Synthesizer() {
+            if(voice==null) voice=new SpeechSynthesizer();
+            return voice;
+        }
+        public VoiceInfo[] Voices() {
+            try {
+                return Synthesizer().GetInstalledVoices().Where(v=>v.Enabled).Select(v=>v.VoiceInfo)
+                    .OrderBy(v=>v.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
+            } catch(InvalidOperationException) { return new VoiceInfo[0]; }
+              catch(COMException) { return new VoiceInfo[0]; }
+        }
+        public bool SaySapi(string text,bool interrupt) {
+            try {
+                var synth=Synthesizer();
+                if(interrupt) synth.SpeakAsyncCancelAll();
+                if(selectedVoice!=settings.VoiceName) {
+                    var voices=Voices();
+                    var selected=voices.FirstOrDefault(v=>v.Name==settings.VoiceName)
+                        ?? voices.FirstOrDefault(v=>v.Culture.TwoLetterISOLanguageName=="ru");
+                    if(selected==null && voices.Length==0) return false;
+                    if(selected==null && selectedVoice!=null) {
+                        Dispose();
+                        synth=Synthesizer();
+                    } else if(selected!=null) synth.SelectVoice(selected.Name);
+                    selectedVoice=settings.VoiceName;
+                }
+                synth.Rate=settings.Rate;
+                synth.Volume=settings.Volume;
+                synth.SpeakAsync(text);
+                return true;
+            } catch(InvalidOperationException) { return false; }
+              catch(ArgumentException) { return false; }
+              catch(COMException) { return false; }
+        }
+        public void Quiet() {
+            if(voice==null) return;
+            try { voice.SpeakAsyncCancelAll(); }
+            catch(InvalidOperationException) {} catch(COMException) {}
+        }
+        public void Dispose() {
+            if(voice==null) return;
+            voice.Dispose(); voice=null; selectedVoice=null;
+        }
+    }
+}
+
