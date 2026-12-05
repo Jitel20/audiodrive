@@ -175,8 +175,9 @@ namespace AudioDrive {
             }
             base.WndProc(ref message);
         }
-        public bool ModifiersHeld() {
-            return ModifierKeys!=Keys.None || capsHeld || insertHeld ||
+        public bool ModifiersHeld(bool allowShift=false) {
+            var modifiers=allowShift ? ModifierKeys&~Keys.Shift : ModifierKeys;
+            return modifiers!=Keys.None || capsHeld || insertHeld ||
                 GetAsyncKeyState((int)Keys.CapsLock)<0 || GetAsyncKeyState((int)Keys.Insert)<0;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
@@ -186,7 +187,7 @@ namespace AudioDrive {
                 return true;
             }
             if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
-            if(!MenuOpen && driving.Focused && (key==Keys.F9 || key==Keys.F10 || key==Keys.F12 || key==Keys.PageUp || key==Keys.PageDown)) {
+            if(!MenuOpen && driving.Focused && (key==Keys.F9 || key==Keys.F10 || key==Keys.L || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
                 var keyEvent=new KeyEventArgs(key);
                 OnKeyDown(keyEvent);
                 return keyEvent.Handled;

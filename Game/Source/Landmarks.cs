@@ -123,12 +123,14 @@ namespace AudioDrive {
             double dx=spot.X-x,dy=spot.Y-y;
             return Math.Sqrt(dx*dx+dy*dy);
         }
-        public static string[] Describe(World world,Drive car) {
+        public static string[] Describe(World world,Drive car,bool includeCoordinates=true) {
             double x=car.X,y=car.Y;
             int level=RoadLinks.Level(car.Lane);
             var rows=new List<string>();
-            if(world.Location!=null) rows.Add("Координаты WGS 84, широта и долгота: "+world.Location.Coordinates(x,y));
-            else rows.Add("У этой учебной карты нет географических координат.");
+            if(includeCoordinates) {
+                if(world.Location!=null) rows.Add("Координаты WGS 84, широта и долгота: "+world.Location.Coordinates(x,y));
+                else rows.Add("У этой учебной карты нет географических координат.");
+            }
             rows.Add("Текущая дорога: "+car.Lane.Name);
             if(level!=0) rows.Add("Уровень дороги по карте: "+level);
             var areas=world.Administration.Where(a=>a.Contains(x,y)).OrderBy(a=>a.Level).ToArray();

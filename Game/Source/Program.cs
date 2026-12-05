@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D выбирает доступный поворот в эту сторону или соседнюю полосу. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, H — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, F12 — местоположение по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D выбирает доступный поворот в эту сторону или соседнюю полосу. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, H — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -963,7 +963,8 @@ namespace AudioDrive {
             }
         }
         void TripKeyDown(object sender,KeyEventArgs e) {
-            if(trip==null || busy || e.Modifiers!=Keys.None || trip.ModifiersHeld()) return;
+            bool fullLocation=e.KeyData==(Keys.Shift|Keys.L);
+            if(trip==null || busy || (!fullLocation && e.Modifiers!=Keys.None) || trip.ModifiersHeld(fullLocation)) return;
             if(e.KeyCode==Keys.F1) { e.Handled=true; if(!trip.MenuOpen) trip.SetMenu(true); ShowHelp(); return; }
             if(car==null || trip.MenuOpen) return;
             if (e.KeyCode == Keys.F5 && !busy) {
@@ -1000,7 +1001,13 @@ namespace AudioDrive {
                     e.Handled=true; if(!paused && held.Add(e.KeyCode)) ToggleCruise(); return;
                 case Keys.PageUp: case Keys.PageDown:
                     e.Handled=true; if(!paused && held.Add(e.KeyCode)) ChangeCruise(e.KeyCode==Keys.PageUp ? 5 : -5); return;
-                case Keys.F12: e.Handled=true; trip.SetMenu(true); ShowMapLocation(); return;
+                case Keys.L:
+                    e.Handled=true;
+                    if(held.Add(Keys.L)) {
+                        if(fullLocation) { trip.SetMenu(true); ShowMapLocation(); }
+                        else Say(string.Join(". ",MapLocation.Describe(world,car,false))+".",true,SpeechGroup.Road);
+                    }
+                    return;
                 case Keys.F11: e.Handled=true; if(held.Add(e.KeyCode)) RebuildShortcut(); return;
             }
             if (paused) return;

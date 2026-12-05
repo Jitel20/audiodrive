@@ -111,7 +111,8 @@ namespace AudioDrive {
             {Keys.F9,"F9. Включает или выключает круиз-контроль."},
             {Keys.F10,"F10. Описывает ближайший светофор, переход, знак или переезд и дорожную обстановку."},
             {Keys.F11,"F11. Перестраивает маршрут к текущему пункту назначения."},
-            {Keys.F12,"F12. Открывает местоположение по загруженной карте и ставит поездку на паузу."},
+            {Keys.L,"L. Сообщает местоположение без координат. Поездка продолжается."},
+            {Keys.Shift|Keys.L,"Shift плюс L. Открывает полный отчёт по карте и ставит поездку на паузу."},
             {Keys.PageUp,"Пейдж ап. Увеличивает заданную скорость круиза на пять километров в час, в пределах лимита."},
             {Keys.PageDown,"Пейдж даун. Уменьшает заданную скорость круиза на пять километров в час."}
         };
@@ -145,8 +146,10 @@ namespace AudioDrive {
         }
         protected override bool ProcessKeyPreview(ref Message message) {
             var key=(Keys)message.WParam.ToInt32();
-            if(message.Msg==0x0100 && ModifierKeys==Keys.None && key!=Keys.Insert && key!=Keys.CapsLock) {
-                DescribeKey(key,message);
+            var shortcut=key|ModifierKeys;
+            if(message.Msg==0x0100 && (commands.ContainsKey(shortcut) ||
+                ModifierKeys==Keys.None && key!=Keys.Insert && key!=Keys.CapsLock)) {
+                DescribeKey(shortcut,message);
                 return true;
             }
             return base.ProcessKeyPreview(ref message);
