@@ -149,7 +149,7 @@ static class AutopilotLaneSmoke {
         });
         Check(car.Arrived && car.Lane==done,"crosses a road with no lane-count data");
     }
-    static void Main() {
+    static void Main(string[] args) {
         SegmentedApproach();
         Reduction(2,1,false,null,null,false);
         Reduction(3,1,false,null,null,false);
@@ -160,6 +160,7 @@ static class AutopilotLaneSmoke {
         ExitLaneSplitsOff();
         LockedStartDetour();
         ReservedAndUnmarkedLanes();
+        TrainingMapSmoke.Run(args[0]);
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
 }

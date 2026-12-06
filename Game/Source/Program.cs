@@ -62,6 +62,7 @@ namespace AudioDrive {
 
         readonly ListBox home=new ListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
         TripScreen trip;
+        bool trainingTrip;
         IWin32Window ActiveScreen { get { return trip==null ? (IWin32Window)this : trip; } }
         public GameWindow() {
             landmarkPath=Path.Combine(root,"LandmarkSettings.ini");
@@ -150,33 +151,14 @@ namespace AudioDrive {
         async Task ShowTraining() {
             int selected=0;
             while(!IsDisposed) {
-                selected=ChoiceScreen.ChooseAt(this,"Обучение",selected,"Тренировочные поездки",
+                selected=ChoiceScreen.ChooseAt(this,"Обучение",selected,"Учебная карта",
                     "Изучить звуки игры","Изучить клавиши управления","Назад");
                 if(selected<0 || selected==3) return;
-                if(selected==0 && await ShowTrainingTrips()) return;
+                if(selected==0 && await OpenTraining() && OpenTrip(training:true)) return;
                 if(selected==1) ShowGameSounds();
                 if(selected==2) using(var lesson=new KeyboardLesson(message=>speech.Say(SpeechGroup.Requested,message,true)))
                     lesson.ShowDialog(this);
             }
-        }
-        async Task<bool> ShowTrainingTrips() {
-            var entries=new[] {
-                Tuple.Create("Учебный район",(Func<Task<bool>>)OpenTraining),
-                Tuple.Create("Дорога с препятствиями",(Func<Task<bool>>)OpenRoadSounds),
-                Tuple.Create("Звуковая экскурсия",(Func<Task<bool>>)OpenSoundTour),
-                Tuple.Create("Тренировка круиза",(Func<Task<bool>>)OpenCruiseCourse),
-                Tuple.Create("Живые перекрёстки",(Func<Task<bool>>)OpenJunctionCourse),
-                Tuple.Create("Встречные полосы",(Func<Task<bool>>)OpenOpposingCourse),
-                Tuple.Create("Москва: пробная карта",(Func<Task<bool>>)OpenDemo)
-            };
-            var labels=entries.Select(e=>e.Item1).Concat(new[] {"Назад"}).ToArray();
-            int selected=0;
-            while(!IsDisposed) {
-                selected=ChoiceScreen.ChooseAt(this,"Тренировочные поездки",selected,labels);
-                if(selected<0 || selected==entries.Length) return false;
-                if(await entries[selected].Item2() && OpenTrip()) return true;
-            }
-            return false;
         }
         void ShowGameSounds() {
             if(!WarningAudioAvailable) {
@@ -233,18 +215,27 @@ namespace AudioDrive {
                 OpenTrip(true);
             } catch(Exception ex) { SpeakStatus("Не удалось открыть загруженные карты. "+ex.Message); }
         }
-        bool OpenTrip(bool installed=false) {
+        bool OpenTrip(bool installed=false,bool training=false) {
             if(busy || trip!=null || IsDisposed || world==null) return false;
-            int from=ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки","Найти адрес или точку",
-                "Начать с точки по умолчанию","Назад");
-            if(from<0 || from==2) return false;
+            var options=new List<string> {"Найти адрес или точку","Начать с точки по умолчанию"};
+            if(training) options.Add("Выбрать учебную точку");
+            options.Add("Назад");
+            int from=ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки",options.ToArray());
+            if(from<0 || from==options.Count-1) return false;
             var next=new Drive(world,engineRunning:false);
             if(from==0) {
                 using(var dialog=new AddressDialog(world,next.X,next.Y,true,this,installed)) {
                     if(dialog.ShowDialog(this)!=DialogResult.OK) return false;
                     next.SetStart(dialog.StartRoad.Item1,dialog.StartRoad.Item2);
                 }
+            } else if(training && from==2) {
+                var point=ChooseTrainingPoint(true);
+                if(point==null) return false;
+                var start=RoutePlan.StartAt(world,point);
+                if(start==null) return false;
+                next.SetStart(start.Item1,start.Item2);
             }
+            trainingTrip=training;
             car=next;
             speedWarnings=new SpeedWarnings();
             speedWarnings.Update(car.SpeedLimit,0,0,false);
@@ -282,15 +273,23 @@ namespace AudioDrive {
             }
         }
         async Task Navigator() {
-            int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор","Построить маршрут к адресу или месту","Подсказка маршрута",
+            var options=new List<string> {"Построить маршрут к адресу или месту","Подсказка маршрута",
                 "Перестроить маршрут","Очистить маршрут",
-                car.AutopilotActive ? "Выключить автопилот" : "Включить автопилот","Назад");
+                car.AutopilotActive ? "Выключить автопилот" : "Включить автопилот"};
+            if(trainingTrip) options.Add("Учебные точки");
+            options.Add("Назад");
+            int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор",options.ToArray());
             switch(chosen) {
                 case 0: await ChooseAddress(); break;
                 case 1: ReportRoute(); break;
                 case 2: await RebuildRoute(); break;
                 case 3: ClearRoute(); break;
                 case 4: ToggleAutopilot(); break;
+                case 5:
+                    if(!trainingTrip) break;
+                    var point=ChooseTrainingPoint(false);
+                    if(point!=null) await BuildRoute(point);
+                    break;
             }
         }
         void ToggleAutopilot() {
@@ -494,7 +493,7 @@ namespace AudioDrive {
                 lastGuidedTurn=-1;
                 driving.TabStop=true;
                 driving.Report("Поездка готова. Нажмите F5, чтобы начать.",false);
-                message=name+". Карта готова. Выберите «Начать поездку».";
+                message=name+" готова. Выберите стартовую точку.";
                 success=true;
             } catch(Exception ex) { message="Не удалось открыть карту. "+ex.Message; }
             SetBusy(false);
@@ -508,19 +507,15 @@ namespace AudioDrive {
             catch(IOException ex) { SpeakStatus("Не удалось открыть каталог карт. "+ex.Message); }
             catch(UnauthorizedAccessException ex) { SpeakStatus("Нет доступа к каталогу карт. "+ex.Message); }
         }
-        Task<bool> OpenCruiseCourse() { return WithMap(()=>Task.FromResult(Training.BuildCruiseCourse()),"Тренировка круиза"); }
-        Task<bool> OpenOpposingCourse() { return WithMap(()=>Task.FromResult(Training.BuildOpposingCourse()),"Встречные полосы"); }
-        Task<bool> OpenSoundTour() { return WithMap(()=>Task.FromResult(Training.BuildSoundTour()),"Звуковая экскурсия"); }
-        Task<bool> OpenRoadSounds() { return WithMap(()=>Task.FromResult(Training.BuildRoadSounds()),"Дорога с препятствиями"); }
-        Task<bool> OpenTraining() { return WithMap(()=>Task.FromResult(Training.Build()),"Учебный район"); }
-        Task<bool> OpenJunctionCourse() {
+        Task<bool> OpenTraining() {
             string file=Path.Combine(root,"junction-course.osm");
-            return WithMap(()=>Task.Run(()=>MapImport.Load(file,0,0,Status)),"Живые перекрёстки");
+            return WithMap(()=>Task.Run(()=>Training.BuildMap(file,Status)),"Учебная карта");
         }
-        Task<bool> OpenDemo() {
-            string file=Path.Combine(root,"demo.osm");
-            return WithMap(()=>Task.Run(()=>MapImport.Load(new[] {file},55.753,37.604,Status,
-                new Dictionary<string,string> {{file,"right"}})),"Москва, пробная поездка");
+        Spot ChooseTrainingPoint(bool start) {
+            var points=Training.CoursePoints(world,start).ToArray();
+            var labels=points.Select(point=>point.Name).Concat(new[] {"Назад"}).ToArray();
+            int chosen=ChoiceScreen.Choose(ActiveScreen,start ? "Старт на учебной карте" : "Учебные точки",labels);
+            return chosen>=0 && chosen<points.Length ? points[chosen] : null;
         }
         async Task ChooseAddress() {
             if(busy) return;
@@ -1132,10 +1127,88 @@ namespace AudioDrive {
     }
 
     static class Training {
+        public static World BuildMap(string junctionFile,Action<string> status) {
+            var world=MapImport.Load(junctionFile,0,0,status);
+            var junctionStart=world.Start;
+            var junctionEnd=world.Junctions.Where(p=>p.Roads.Any(road=>road.Name=="Финишная улица")).OrderByDescending(p=>p.X).First();
+            world.Location=null;
+
+            var city=AddNeighborhood(world,900);
+            var obstacles=AddRoadSounds(world,new Spot {X=1850});
+            var cruise=AddCruiseCourse(world,new Spot {X=2800});
+            var opposing=AddOpposingCourse(world,new Spot {X=3750});
+            var tour=AddSoundTour(world,new Spot {X=4700});
+
+            ConnectDistricts(world,new[] {junctionStart,city.Item1,obstacles.Item1,cruise.Item1,opposing.Item1,tour.Item1},
+                new[] {junctionEnd,city.Item2,obstacles.Item2,cruise.Item2,opposing.Item2,tour.Item2});
+            MarkCourse(world,"Живые перекрёстки",junctionStart,junctionEnd);
+            MarkCourse(world,"Учебный район",city.Item1,city.Item2);
+            MarkCourse(world,"Дорога с препятствиями",obstacles.Item1,obstacles.Item2);
+            MarkCourse(world,"Тренировка круиза",cruise.Item1,cruise.Item2);
+            MarkCourse(world,"Встречные полосы",opposing.Item1,opposing.Item2);
+            MarkCourse(world,"Звуковая экскурсия",tour.Item1,tour.Item2);
+
+            world.Start=city.Item1;
+            world.Index();
+            return world;
+        }
+
+        static void ConnectDistricts(World world,Spot[] south,Spot[] north) {
+            var linkRules=TrafficRules.Read(new Dictionary<string,string> {{"lanes","2"},{"driving_side","right"},{"maxspeed","60"}},"secondary",0);
+            const double west=-300,east=5050,southY=-260,northY=2320;
+            var sw=new Spot {X=west,Y=southY};
+            var se=new Spot {X=east,Y=southY};
+            var nw=new Spot {X=west,Y=northY};
+            var ne=new Spot {X=east,Y=northY};
+            world.Junctions.AddRange(new[]{sw,se,nw,ne});
+            MapImport.Connect(sw,nw,"Западная объездная", "asphalt",0,3.25,9003,traffic:linkRules);
+            MapImport.Connect(se,ne,"Восточная объездная", "asphalt",0,3.25,9004,traffic:linkRules);
+            AddCollector(world,south,sw,se,"Южная объездная",9001,linkRules);
+            AddCollector(world,north,nw,ne,"Северная объездная",9002,linkRules);
+        }
+
+        static void AddCollector(World world,Spot[] anchors,Spot first,Spot end,string name,long id,WayTraffic rules) {
+            var previous=first;
+            for(int i=0;i<anchors.Length;i++) {
+                var junction=new Spot {X=anchors[i].X,Y=first.Y};
+                world.Junctions.Add(junction);
+                MapImport.Connect(previous,junction,name,"asphalt",0,3.25,id,traffic:rules);
+                MapImport.Connect(junction,anchors[i],"Связующий проезд","asphalt",0,3.25,id*10+i,traffic:rules);
+                previous=junction;
+            }
+            MapImport.Connect(previous,end,name,"asphalt",0,3.25,id,traffic:rules);
+        }
+
+        static void MarkCourse(World world,string name,Spot start,Spot end) {
+            var first=start.Roads.First(road=>road.Allowed && road.Name!="Связующий проезд");
+            var last=end.Roads.First(road=>road.Name!="Связующий проезд");
+            MarkCoursePoint(world,name+", старт",start,first.To,true);
+            MarkCoursePoint(world,name+", финиш",end,last.To,false);
+        }
+
+        public static IEnumerable<Spot> CoursePoints(World world,bool startsOnly) {
+            return world.NamedPlaces.Where(point=>{
+                string kind=MapLocation.Tag(point.Tags,"training");
+                return kind=="start" || !startsOnly && kind=="finish";
+            });
+        }
+        static void MarkCoursePoint(World world,string name,Spot anchor,Spot inside,bool start) {
+            double dx=inside.X-anchor.X,dy=inside.Y-anchor.Y;
+            double fraction=Math.Min(0.25,12/Math.Sqrt(dx*dx+dy*dy));
+            var marker=new Spot {X=anchor.X+dx*fraction,Y=anchor.Y+dy*fraction,Name=name,
+                Tags=new Dictionary<string,string> {{"name",name},{"training",start ? "start" : "finish"}}};
+            world.Places.Add(marker);
+            world.NamedPlaces.Add(marker);
+        }
         public static World BuildOpposingCourse() {
             var world=new World {Start=new Spot()};
-            world.Junctions.Add(world.Start);
-            Spot last=world.Start;
+            AddOpposingCourse(world,world.Start);
+            world.Index();
+            return world;
+        }
+        static Tuple<Spot,Spot> AddOpposingCourse(World world,Spot start) {
+            world.Junctions.Add(start);
+            Spot last=start;
             Action<int,long,string,bool> section=(length,id,name,restricted)=>{
                 var tags=new Dictionary<string,string> {{"lanes","4"},{"lanes:forward","2"},{"lanes:backward","2"},
                     {"driving_side","right"},{"maxspeed","55"},{"divider",restricted ? "solid_line" : "dashed_line"}};
@@ -1144,7 +1217,7 @@ namespace AudioDrive {
                     tags.Add("change:lanes:forward","not_left|yes");
                     tags.Add("change:lanes:backward","not_left|yes");
                 }
-                var next=new Spot {Y=last.Y+length};
+                var next=new Spot {X=last.X,Y=last.Y+length};
                 MapImport.Connect(last,next,name,"asphalt",0,6.5,id,traffic:TrafficRules.Read(tags,"secondary",0),
                     forwardFeatures:RoadFeatures.Read(tags,0,true),backwardFeatures:RoadFeatures.Read(tags,0,false));
                 world.Junctions.Add(next); last=next;
@@ -1152,15 +1225,19 @@ namespace AudioDrive {
             section(280,510,"Учебный проспект",false);
             section(270,510,"Учебный проспект",false);
             section(450,511,"Участок с запретом обгона",true);
+            return Tuple.Create(start,last);
+        }
+        public static World BuildCruiseCourse() {
+            var world=new World {Start=new Spot()};
+            AddCruiseCourse(world,world.Start);
             world.Index();
             return world;
         }
-        public static World BuildCruiseCourse() {
-            var world=new World { Start=new Spot() };
-            world.Junctions.Add(world.Start);
-            Spot last=world.Start;
+        static Tuple<Spot,Spot> AddCruiseCourse(World world,Spot start) {
+            world.Junctions.Add(start);
+            Spot last=start;
             Action<int,string,string,string> section=(length,name,limit,lanes)=>{
-                var next=new Spot { Y=last.Y+length };
+                var next=new Spot { X=last.X,Y=last.Y+length };
                 var traffic=TrafficRules.Read(new Dictionary<string,string> {{"maxspeed",limit},{"lanes",lanes}},"primary",1);
                 MapImport.Connect(last,next,name,"asphalt",1,traffic.Forward.Total*1.625,traffic:traffic);
                 world.Junctions.Add(next); last=next;
@@ -1169,17 +1246,20 @@ namespace AudioDrive {
             section(360,"Участок со сниженным лимитом","30","2");
             section(600,"Четырёхполосный участок","80","4");
             section(310,"Завершающий участок","40","3");
-            world.Addresses.Add(new Spot { Y=15,Street="Начало испытательной дороги",Address="Начало испытательной дороги 1" });
+            world.Addresses.Add(new Spot { X=start.X,Y=15,Street="Начало испытательной дороги",Address="Начало испытательной дороги 1" });
+            return Tuple.Create(start,last);
+        }
+        public static World BuildSoundTour() {
+            var world=new World {Start=new Spot()};
+            AddSoundTour(world,world.Start);
             world.Index();
             return world;
         }
-        public static World BuildSoundTour() {
-            var world=new World();
-            world.Start=new Spot();
-            world.Junctions.Add(world.Start);
-            var last=world.Start;
+        static Tuple<Spot,Spot> AddSoundTour(World world,Spot start) {
+            world.Junctions.Add(start);
+            var last=start;
             Action<double,string,bool> road=(distance,name,highway)=>{
-                var point=new Spot { Y=last.Y+distance };
+                var point=new Spot { X=last.X,Y=last.Y+distance };
                 MapImport.Connect(last,point,name,"asphalt",0,3.25,0,RoadContext.Open,null,null,highway);
                 world.Junctions.Add(point); last=point;
             };
@@ -1187,12 +1267,12 @@ namespace AudioDrive {
             road(390,"Поселковая улица",false);
             road(880,"Городской проспект",false);
             road(410,"Окружная автомагистраль",true);
-            world.Acoustics.AddSettlement(new Spot { Y=530 },Surrounding.Village,190);
-            AddTourZone(world,710,905,Surrounding.Woodland);
-            AddTourZone(world,905,1020,Surrounding.Residential);
-            AddTourZone(world,1020,1430,Surrounding.Urban);
-            AddTourZone(world,1430,1585,Surrounding.Industrial);
-            AddTourZone(world,1585,1700,Surrounding.Waterfront);
+            world.Acoustics.AddSettlement(new Spot { X=start.X,Y=530 },Surrounding.Village,190);
+            AddTourZone(world,start.X,710,905,Surrounding.Woodland);
+            AddTourZone(world,start.X,905,1020,Surrounding.Residential);
+            AddTourZone(world,start.X,1020,1430,Surrounding.Urban);
+            AddTourZone(world,start.X,1430,1585,Surrounding.Industrial);
+            AddTourZone(world,start.X,1585,1700,Surrounding.Waterfront);
             var sights=new[] {
                 new Spot { X=23,Y=200,Name="Ферма",Voice=PlaceVoice.Farm },
                 new Spot { X=-30,Y=385,Name="Церковь",Voice=PlaceVoice.Church },
@@ -1211,25 +1291,29 @@ namespace AudioDrive {
                 new Spot { X=16,Y=1625,Name="Река",Voice=PlaceVoice.Water },
                 new Spot { X=-10,Y=1680,Name="Заправка",Voice=PlaceVoice.Fuel }
             };
+            foreach(var sight in sights) sight.X+=start.X;
             world.Places.AddRange(sights);
-            world.Addresses.Add(new Spot { X=0,Y=10,Street="Загородная дорога",Address="Загородная дорога 1" });
-            world.Index();
-            return world;
+            world.Addresses.Add(new Spot { X=start.X,Y=10,Street="Загородная дорога",Address="Загородная дорога 1" });
+            return Tuple.Create(start,last);
         }
-        static void AddTourZone(World world,double start,double end,Surrounding kind) {
-            var a=new Spot { X=-60,Y=start };
-            world.Acoustics.AddArea(new[] {a,new Spot { X=60,Y=start },new Spot { X=60,Y=end },
-                new Spot { X=-60,Y=end },a},kind,false);
+        static void AddTourZone(World world,double x,double start,double end,Surrounding kind) {
+            var a=new Spot { X=x-60,Y=start };
+            world.Acoustics.AddArea(new[] {a,new Spot { X=x+60,Y=start },new Spot { X=x+60,Y=end },
+                new Spot { X=x-60,Y=end },a},kind,false);
         }
 
         public static World BuildRoadSounds() {
+            var world=new World {Start=new Spot()};
+            AddRoadSounds(world,world.Start);
+            world.Index();
+            return world;
+        }
+        static Tuple<Spot,Spot> AddRoadSounds(World world,Spot start) {
             const string street="Испытательный проезд";
-            var world=new World();
-            world.Start=new Spot();
-            world.Junctions.Add(world.Start);
-            var last=world.Start;
+            world.Junctions.Add(start);
+            var last=start;
             Action<double,RoadContext,RoadImpact,string> section=(distance,context,impact,name)=>{
-                var point=new Spot { Y=last.Y+distance,Impact=impact,Name=name };
+                var point=new Spot { X=last.X,Y=last.Y+distance,Impact=impact,Name=name };
                 MapImport.Connect(last,point,street,"asphalt",0,3.25,0,context);
                 world.Junctions.Add(point);
                 if(name!=null) world.Places.Add(point);
@@ -1253,34 +1337,36 @@ namespace AudioDrive {
             section(35,RoadContext.Open,RoadImpact.None,"Брод");
             section(25,RoadContext.Ford,RoadImpact.None,"Другой берег");
             section(55,RoadContext.Open,RoadImpact.None,"Конец испытательного проезда");
-            world.Addresses.Add(new Spot { Y=5,Street=street,Address=street+" 1" });
-            world.Addresses.Add(new Spot { Y=last.Y-5,Street=street,Address=street+" 2" });
+            world.Addresses.Add(new Spot { X=start.X,Y=5,Street=street,Address=street+" 1" });
+            world.Addresses.Add(new Spot { X=start.X,Y=last.Y-5,Street=street,Address=street+" 2" });
+            return Tuple.Create(start,last);
+        }
+        public static World Build() {
+            var world=new World();
+            world.Start=AddNeighborhood(world,0).Item1;
             world.Index();
             return world;
         }
-        public static World Build() {
-            var world = new World();
+        static Tuple<Spot,Spot> AddNeighborhood(World world,double xOffset) {
             var points = new Spot[3,3];
             for (int y=0;y<3;y++) for (int x=0;x<3;x++) {
-                var p = new Spot { X=x*130, Y=y*145 };
+                var p = new Spot { X=xOffset+x*130, Y=y*145 };
                 points[x,y]=p; world.Junctions.Add(p);
                 if (y>0) MapImport.Connect(points[x,y-1],p,new[] {"Садовая улица","Центральная улица","Вокзальная улица"}[x],x==2 ? "ground" : "asphalt",0);
                 if (x>0) MapImport.Connect(points[x-1,y],p,new[] {"Набережная","Парковый переулок","Площадь Маяка"}[y],y==1 ? "gravel" : y==2 ? "sett" : "asphalt",y==0 ? 1 : 0);
             }
-            world.Start=points[1,0];
-            world.Start.Roads.Sort((a,b) => Math.Abs(a.Angle).CompareTo(Math.Abs(b.Angle)));
+            points[1,0].Roads.Sort((a,b) => Math.Abs(a.Angle).CompareTo(Math.Abs(b.Angle)));
             world.Places.AddRange(new[] {
-                new Spot { X=110,Y=81,Name="Кафе у канала",Voice=PlaceVoice.Cafe }, new Spot { X=238,Y=150,Name="Учебная заправка",Voice=PlaceVoice.Fuel },
-                new Spot { X=109,Y=224,Name="Городской сад",Voice=PlaceVoice.Park }, new Spot { X=275,Y=247,Name="Вокзал",Voice=PlaceVoice.Station },
-                new Spot { X=15,Y=220,Name="Старый маяк" }
+                new Spot { X=xOffset+110,Y=81,Name="Кафе у канала",Voice=PlaceVoice.Cafe }, new Spot { X=xOffset+238,Y=150,Name="Учебная заправка",Voice=PlaceVoice.Fuel },
+                new Spot { X=xOffset+109,Y=224,Name="Городской сад",Voice=PlaceVoice.Park }, new Spot { X=xOffset+275,Y=247,Name="Вокзал",Voice=PlaceVoice.Station },
+                new Spot { X=xOffset+15,Y=220,Name="Старый маяк" }
             });
             world.Addresses.AddRange(new[] {
-                new Spot { X=132,Y=144,Street="Центральная улица",Address="Центральная улица 10, Учебный район" },
-                new Spot { X=256,Y=143,Street="Вокзальная улица",Address="Вокзальная улица 7, Учебный район" },
-                new Spot { X=9,Y=280,Street="Площадь Маяка",Address="Площадь Маяка 2, Учебный район" }
+                new Spot { X=xOffset+132,Y=144,Street="Центральная улица",Address="Центральная улица 10, Учебный район" },
+                new Spot { X=xOffset+256,Y=143,Street="Вокзальная улица",Address="Вокзальная улица 7, Учебный район" },
+                new Spot { X=xOffset+9,Y=280,Street="Площадь Маяка",Address="Площадь Маяка 2, Учебный район" }
             });
-            world.Index();
-            return world;
+            return Tuple.Create(points[1,0],points[1,2]);
         }
     }
 }
