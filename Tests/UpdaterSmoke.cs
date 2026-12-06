@@ -15,20 +15,22 @@ static class UpdaterSmoke {
         string announced=null;
         var instance=BindingFlags.NonPublic|BindingFlags.Instance;
         using(var offer=(UpdateOffer)Activator.CreateInstance(typeof(UpdateOffer),instance,null,
-            new object[]{new Updates.Release {tag_name="v100.0"},false},null)) {
+            new object[]{new Updates.Release {tag_name="v100.0",body="Первое изменение\nВторое изменение"},false},null)) {
             var controls=(Control[])typeof(UpdateOffer).GetField("stops",instance).GetValue(offer);
-            Check(controls.Length==3 && controls[0] is ListBox && controls[1] is Button && controls[2] is Button,
+            Check(controls.Length==4 && controls[0] is ListBox && controls[1] is ListBox && controls[2] is Button && controls[3] is Button,
                 "version line and native confirmation and decline buttons");
             Check(((ListBox)controls[0]).Items[0].ToString().Contains("v100.0"),"version line contains offered version");
-            Check(((Button)controls[1]).DialogResult==DialogResult.OK && ((Button)controls[2]).DialogResult==DialogResult.Cancel,
+            Check(((Button)controls[2]).DialogResult==DialogResult.OK && ((Button)controls[3]).DialogResult==DialogResult.Cancel,
                 "confirmation and decline results");
             offer.ActiveControl=controls[0];
             var handler=typeof(UpdateOffer).GetMethod("ProcessCmdKey",instance);
             var message=Message.Create(IntPtr.Zero,0x100,(IntPtr)Keys.Down,IntPtr.Zero);
-            Check((bool)handler.Invoke(offer,new object[]{message,Keys.Down}) && offer.ActiveControl==controls[1],"down to confirm");
-            Check((bool)handler.Invoke(offer,new object[]{message,Keys.Down}) && offer.ActiveControl==controls[2],"down to decline");
+            Check((bool)handler.Invoke(offer,new object[]{message,Keys.Down}) && offer.ActiveControl==controls[1],"down to visible release notes");
+            Check((bool)handler.Invoke(offer,new object[]{message,Keys.Down}) && offer.ActiveControl==controls[1] && ((ListBox)controls[1]).SelectedIndex==1,"down reads next change");
+            Check((bool)handler.Invoke(offer,new object[]{message,Keys.Down}) && offer.ActiveControl==controls[2],"down to confirm");
+            Check((bool)handler.Invoke(offer,new object[]{message,Keys.Down}) && offer.ActiveControl==controls[3],"down to decline");
             Check((bool)handler.Invoke(offer,new object[]{message,Keys.Down}) && offer.ActiveControl==controls[0],"down wraps to version");
-            Check((bool)handler.Invoke(offer,new object[]{message,Keys.Up}) && offer.ActiveControl==controls[2],"up wraps to decline");
+            Check((bool)handler.Invoke(offer,new object[]{message,Keys.Up}) && offer.ActiveControl==controls[3],"up wraps to decline");
         }
         using(var dialog=(UpdateProgress)Activator.CreateInstance(typeof(UpdateProgress),instance,null,
             new object[]{args[0],new Updates.Release(),(Action<string>)(message=>announced=message)},null)) {

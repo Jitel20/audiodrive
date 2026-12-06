@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.36";
+        public const string VersionText="0.37";
         const string RepositoryFile="UpdateRepository.txt";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
             "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm","UpdateRepository.txt"};
@@ -232,49 +232,41 @@ namespace AudioDrive {
         readonly Button install=new Button {Text="Обновить и перезапустить",Dock=DockStyle.Top};
         readonly Button later=new Button {Text="Отказаться от обновления",Dock=DockStyle.Top};
         readonly Control[] stops;
-        readonly Updates.Release release;
+        readonly ListBox notes=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true,AccessibleName="Список изменений"};
 
         UpdateOffer(Updates.Release release,bool hasTrip) {
-            this.release=release;
             Text="Доступно обновление";
-            Size=new Size(720,180); StartPosition=FormStartPosition.CenterParent;
-            versionInfo.AccessibleName="Новая версия. Enter открывает список изменений";
+            Size=new Size(720,360); StartPosition=FormStartPosition.CenterParent;
+            versionInfo.AccessibleName="Новая версия";
             versionInfo.HorizontalScrollbar=true;
             versionInfo.Items.Add("Доступна версия "+release.tag_name+". Установлена версия "+Updates.VersionText+
                 (hasTrip ? ". Текущая поездка завершится при обновлении." : "."));
             versionInfo.SelectedIndex=0;
             install.DialogResult=DialogResult.OK; later.DialogResult=DialogResult.Cancel;
-            stops=new Control[]{versionInfo,install,later};
-            for(int i=stops.Length-1;i>=0;i--) {
-                stops[i].TabIndex=i;
-                Controls.Add(stops[i]);
-            }
+            notes.Items.AddRange(FormatNotes(release.body).Split(new[]{"\r\n"},StringSplitOptions.RemoveEmptyEntries));
+            notes.SelectedIndex=0;
+            install.Dock=later.Dock=DockStyle.Bottom;
+            stops=new Control[]{versionInfo,notes,install,later};
+            for(int i=0;i<stops.Length;i++) stops[i].TabIndex=i;
+            Controls.AddRange(new Control[]{notes,install,later,versionInfo});
             CancelButton=later;
             Shown+=(s,e)=>versionInfo.Focus();
-            versionInfo.DoubleClick+=(s,e)=>ShowNotes();
-        }
-        void ShowNotes() {
-            using(var dialog=new Form {Text="Список изменений "+release.tag_name,
-                Size=new Size(660,450),StartPosition=FormStartPosition.CenterParent}) {
-                var notes=new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
-                    AccessibleName="Список изменений",Text=FormatNotes(release.body)};
-                var close=new Button {Text="Назад",Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel};
-                dialog.Controls.Add(notes); dialog.Controls.Add(close);
-                dialog.CancelButton=close;
-                dialog.Shown+=(s,e)=>{ notes.Focus(); notes.Select(0,0); };
-                dialog.ShowDialog(this);
-            }
-            versionInfo.Focus();
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(key==Keys.Up || key==Keys.Down) {
                 int current=Array.IndexOf(stops,ActiveControl);
                 if(current<0) current=0;
-                ActiveControl=stops[(current+(key==Keys.Down ? 1 : stops.Length-1))%stops.Length];
-                return true;
-            }
-            if(versionInfo.Focused && (key==Keys.Enter || key==Keys.Space)) {
-                ShowNotes();
+                int step=key==Keys.Down ? 1 : -1;
+                if(ActiveControl==notes) {
+                    int row=notes.SelectedIndex+step;
+                    if(row>=0 && row<notes.Items.Count) {
+                        notes.SelectedIndex=row;
+                        return true;
+                    }
+                }
+                var target=stops[(current+step+stops.Length)%stops.Length];
+                if(target==notes) notes.SelectedIndex=step>0 ? 0 : notes.Items.Count-1;
+                ActiveControl=target;
                 return true;
             }
             return base.ProcessCmdKey(ref message,key);

@@ -3,23 +3,37 @@ using System.Collections.Generic;
 using System.Linq;
 
 namespace AudioDrive {
-    enum IgnitionResult { Starting, Stopped, Wait, Moving }
+    enum IgnitionResult { Starting, Stopped, Wait, Moving, NoFuel }
 
     sealed partial class Drive {
         const double CrankingTime=1.35;
+        public const double FuelCapacity=50;
+        double fuelLiters=FuelCapacity;
+        public double FuelLiters { get { return fuelLiters; } }
+        public bool OutOfFuel { get { return FuelLiters<=0; } }
         double cranking;
+
+        public bool RefillEmptyTank() {
+            if(!OutOfFuel || Speed>0.1) return false;
+            fuelLiters=FuelCapacity;
+            return true;
+        }
+        void StopEngine() {
+            EngineRunning=false;
+            accelerator=0;
+            CancelCruise();
+            StopAutopilot();
+        }
         public bool EngineRunning { get; private set; }
         public bool EngineStarting { get { return cranking>0; } }
         public IgnitionResult ToggleIgnition() {
             if(EngineStarting) return IgnitionResult.Wait;
             if(Speed>0.1) return IgnitionResult.Moving;
             if(EngineRunning) {
-                EngineRunning=false;
-                accelerator=0;
-                CancelCruise();
-                StopAutopilot();
+                StopEngine();
                 return IgnitionResult.Stopped;
             }
+            if(OutOfFuel) return IgnitionResult.NoFuel;
             cranking=CrankingTime;
             return IgnitionResult.Starting;
         }
@@ -661,16 +675,33 @@ namespace AudioDrive {
             if(inReach && RoadControls.Blocks(road) && distance<=Speed*Speed/9+18) CancelCruise();
         }
         public void Tick(double dt,bool gas,bool brake,bool handbrake,int lateralInput=0,int steerPressed=0) {
+            double runningTime=EngineRunning ? dt : EngineStarting ? Math.Max(0,dt-cranking) : 0;
             if(EngineStarting) {
                 cranking=Math.Max(0,cranking-dt);
                 if(!EngineStarting) EngineRunning=true;
             }
             PrepareAutopilot();
-            double prior=Travel;
+            double prior=Travel, initialSpeed=Speed;
+            bool powered=gas || CruiseActive || AutopilotActive;
             Move(dt,gas,brake,handbrake,lateralInput,steerPressed);
             TrafficStation+=(Travel-prior)*(Reverse ? -1 : 1);
             ReportLaneRisk(dt);
             FinishAutopilotTick(dt,Travel-prior);
+            if(runningTime>0) ConsumeFuel(runningTime,Travel-prior,initialSpeed,powered,brake || handbrake);
+        }
+        void ConsumeFuel(double seconds,double distance,double initialSpeed,bool powered,bool braking) {
+            double speed=(initialSpeed+Speed)*0.5;
+            double liters=0.75*seconds/3600;
+            // Overrun fuel cut-off at road speeds when the engine is not delivering power.
+            bool underLoad=powered && !braking && (accelerator>0.08 || CruiseActive || AutopilotActive);
+            if(!underLoad && speed>6 && Speed<initialSpeed) liters=0;
+            if(underLoad) {
+                double roadLoad=0.039+0.000043*speed*speed+Roughness*0.030+Math.Max(0,Grade)*0.72;
+                liters+=distance*roadLoad/1000;
+                liters+=Math.Max(0,Speed*Speed-initialSpeed*initialSpeed)*0.00009;
+            }
+            fuelLiters=Math.Max(0,FuelLiters-liters);
+            if(OutOfFuel) StopEngine();
         }
         void UpdateTraffic(double dt) {
             if(Traffic==null) return;

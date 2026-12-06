@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D выбирает доступный поворот в эту сторону или соседнюю полосу. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, H — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D выбирает доступный поворот в эту сторону или соседнюю полосу. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -620,6 +620,7 @@ namespace AudioDrive {
                     sound.Play(Cue.EngineStop);
                     Say("Двигатель выключен.",true);
                     break;
+                case IgnitionResult.NoFuel: Say("Бак пуст. Нажмите Shift+F, чтобы пополнить его.",true,SpeechGroup.Requested); break;
                 case IgnitionResult.Wait: Say("Дождитесь запуска двигателя.",true); break;
                 case IgnitionResult.Moving: Say("Чтобы переключить зажигание, остановите автомобиль.",true); break;
             }
@@ -809,8 +810,13 @@ namespace AudioDrive {
             bool wasCruising=car.CruiseActive;
             bool braking=held.Contains(Keys.S) || held.Contains(Keys.Space);
             bool wasStarting=car.EngineStarting;
+            bool hadFuel=!car.OutOfFuel;
             car.Tick(dt,held.Contains(Keys.W),held.Contains(Keys.S),held.Contains(Keys.Space),steerPressed:command);
             sound.EngineRunning=car.EngineRunning;
+            if(hadFuel && car.OutOfFuel) {
+                sound.Play(Cue.EngineStop);
+                Say("Топливо закончилось. Двигатель заглох. Остановитесь и нажмите Shift+F.",true,SpeechGroup.Requested);
+            }
             if(wasStarting && car.EngineRunning) Say("Двигатель запущен.",false);
             journey.Observe(car,dt);
             if(car.AutopilotNotice!=null && !car.Arrived) Say(car.AutopilotNotice,true,SpeechGroup.Navigation);
@@ -962,7 +968,9 @@ namespace AudioDrive {
         }
         void TripKeyDown(object sender,KeyEventArgs e) {
             bool fullLocation=e.KeyData==(Keys.Shift|Keys.L);
-            if(trip==null || busy || (!fullLocation && e.Modifiers!=Keys.None) || trip.ModifiersHeld(fullLocation)) return;
+            bool refill=e.KeyData==(Keys.Shift|Keys.F);
+            bool allowShift=fullLocation || refill;
+            if(trip==null || busy || (!allowShift && e.Modifiers!=Keys.None) || trip.ModifiersHeld(allowShift)) return;
             if(e.KeyCode==Keys.F1) { e.Handled=true; if(!trip.MenuOpen) trip.SetMenu(true); ShowHelp(); return; }
             if(car==null || trip.MenuOpen) return;
             if (e.KeyCode == Keys.F5 && !busy) {
@@ -988,6 +996,21 @@ namespace AudioDrive {
                 Say("Ручное управление.",true,SpeechGroup.Vehicle);
             }
             switch (e.KeyCode) {
+                case Keys.F:
+                    e.Handled=true;
+                    if(held.Add(Keys.F)) {
+                        if(refill) {
+                            Say(car.RefillEmptyTank() ? "Бак пополнен. Для запуска двигателя нажмите E." :
+                                car.OutOfFuel ? "Остановитесь, чтобы пополнить бак." :
+                                "Пополнение доступно, когда бак пуст.",true,SpeechGroup.Requested);
+                        } else {
+                            string level=car.OutOfFuel ? "Бак пуст." :
+                                "Остаток топлива: "+(car.FuelLiters<0.1 ? "меньше 0,1" : car.FuelLiters.ToString("0.#"))+
+                                " л из "+Drive.FuelCapacity+" л, "+Math.Max(1,(int)Math.Round(car.FuelLiters/Drive.FuelCapacity*100))+" процентов.";
+                            Say(level,true,SpeechGroup.Requested);
+                        }
+                    }
+                    return;
                 case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(Position(),true,SpeechGroup.Requested); return;
                 case Keys.F3: e.Handled=true; if (held.Add(e.KeyCode)) Say(Junction(car.NextJunction()),true,SpeechGroup.Requested); return;
                 case Keys.F4: e.Handled=true; if (held.Add(e.KeyCode)) Say(Surroundings(),true,SpeechGroup.Requested); return;
@@ -1020,7 +1043,7 @@ namespace AudioDrive {
                     if(held.Add(Keys.E)) ToggleIgnition();
                     break;
                 case Keys.W:
-                    if(held.Add(Keys.W) && !car.EngineRunning && !car.EngineStarting)
+                    if(held.Add(Keys.W) && !car.OutOfFuel && !car.EngineRunning && !car.EngineStarting)
                         Say("Чтобы тронуться, запустите двигатель клавишей E.",true);
                     break;
                 case Keys.R:
