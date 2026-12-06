@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace AudioDrive {
     sealed class LevelScene {
         const int CellSize=65;
-        readonly Dictionary<long,List<Road>> cells=new Dictionary<long,List<Road>>();
+        readonly Dictionary<long,List<Road>> cells=new Dictionary<long,List<Road>>(World.GridComparer);
         static int Cell(double n) { return (int)Math.Floor(n/CellSize); }
         public void Build(World world) {
             foreach(var point in world.Junctions) foreach(var road in point.Roads)

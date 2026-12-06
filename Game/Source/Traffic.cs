@@ -7,9 +7,9 @@ namespace AudioDrive {
             public double X,Y,DX,DY;
             public int Layer;
         }
-        readonly Dictionary<long,List<Segment>> sections=new Dictionary<long,List<Segment>>();
+        readonly Dictionary<long,List<Segment>> sections=new Dictionary<long,List<Segment>>(World.GridComparer);
         static int Cell(double coord) { return (int)Math.Floor(coord/24); }
-        public void Add(Spot from,Spot to,int layer) {
+        public void Add(GeoPoint from,GeoPoint to,int layer) {
             double dx=to.X-from.X,dy=to.Y-from.Y;
             int pieces=Math.Max(1,(int)Math.Ceiling(Math.Max(Math.Abs(dx),Math.Abs(dy))/20));
             if(pieces>1500) return;

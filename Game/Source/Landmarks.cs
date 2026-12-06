@@ -71,9 +71,9 @@ namespace AudioDrive {
     sealed class AdministrativeArea {
         public readonly string Name;
         public readonly int Level;
-        readonly Spot[][] outer,inner;
+        readonly GeoPoint[][] outer,inner;
         readonly double left,right,bottom,top;
-        public AdministrativeArea(string name,int level,Spot[][] outer,Spot[][] inner) {
+        public AdministrativeArea(string name,int level,GeoPoint[][] outer,GeoPoint[][] inner) {
             Name=name; Level=level; this.outer=outer; this.inner=inner;
             var points=outer.SelectMany(r=>r).ToArray();
             left=points.Min(p=>p.X); right=points.Max(p=>p.X);
@@ -83,7 +83,7 @@ namespace AudioDrive {
             return x>=left && x<=right && y>=bottom && y<=top &&
                 outer.Any(r=>Inside(r,x,y)) && !inner.Any(r=>Inside(r,x,y));
         }
-        static bool Inside(Spot[] ring,double x,double y) {
+        static bool Inside(GeoPoint[] ring,double x,double y) {
             bool inside=false;
             for(int i=1;i<ring.Length;i++) {
                 var a=ring[i-1]; var b=ring[i];
@@ -193,7 +193,7 @@ namespace AudioDrive {
             geometry[key]=refs;
             foreach(long node in refs) if(!nodes.ContainsKey(node)) nodes.Add(node,null);
         }
-        Spot[][] Rings(int file,long[] members) {
+        GeoPoint[][] Rings(int file,long[] members) {
             var links=new Dictionary<long,List<int>>();
             var parts=new long[members.Length][];
             for(int i=0;i<members.Length;i++) {
@@ -207,7 +207,7 @@ namespace AudioDrive {
                 }
             }
             var used=new bool[parts.Length];
-            var rings=new List<Spot[]>();
+            var rings=new List<GeoPoint[]>();
             for(int i=0;i<parts.Length;i++) {
                 if(used[i]) continue;
                 var ring=new List<long>(parts[i]);
@@ -222,7 +222,7 @@ namespace AudioDrive {
                     ring.AddRange((part[0]==end ? part : part.Reverse()).Skip(1));
                 }
                 var points=ring.Select(n=>nodes[n]).ToArray();
-                if(points.Length<4 || points.Any(p=>p==null)) return null;
+                if(points.Length<4 || points.Any(p=>p==null || p==RoadPending)) return null;
                 rings.Add(points);
             }
             return rings.ToArray();

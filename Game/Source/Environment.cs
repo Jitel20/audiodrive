@@ -112,7 +112,7 @@ namespace AudioDrive {
 
     sealed class AcousticMap {
         sealed class Area {
-            public Spot[] Points;
+            public GeoPoint[] Points;
             public double Left,Right,Bottom,Top,Radius;
             public Surrounding Kind;
             public bool Linear;
@@ -146,7 +146,7 @@ namespace AudioDrive {
             }
             static double Square(double x,double y) { return x*x+y*y; }
         }
-        readonly Dictionary<long,List<Area>> cells=new Dictionary<long,List<Area>>();
+        readonly Dictionary<long,List<Area>> cells=new Dictionary<long,List<Area>>(World.GridComparer);
         readonly List<Area> large=new List<Area>();
         static int Cell(double value) { return (int)Math.Floor(value/480); }
 
@@ -154,7 +154,7 @@ namespace AudioDrive {
             Add(new Area { Points=new[] {point},Radius=radius,Kind=kind,
                 Left=point.X-radius,Right=point.X+radius,Bottom=point.Y-radius,Top=point.Y+radius });
         }
-        public void AddArea(Spot[] polygon,Surrounding kind,bool linear) {
+        public void AddArea(GeoPoint[] polygon,Surrounding kind,bool linear) {
             if(polygon.Length<(linear ? 2 : 4)) return;
             double margin=kind==Surrounding.Waterfront ? 45 : 0;
             Add(new Area { Points=polygon,Kind=kind,Linear=linear,
