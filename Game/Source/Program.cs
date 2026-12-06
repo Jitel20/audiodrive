@@ -277,7 +277,7 @@ namespace AudioDrive {
             }
         }
         async Task Navigator() {
-            int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор","Построить маршрут к адресу","Подсказка маршрута",
+            int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор","Построить маршрут к адресу или месту","Подсказка маршрута",
                 "Перестроить маршрут","Очистить маршрут",
                 car.AutopilotActive ? "Выключить автопилот" : "Включить автопилот","Назад");
             switch(chosen) {
@@ -534,14 +534,14 @@ namespace AudioDrive {
         }
         async Task BuildRoute(Spot address) {
             Pause(false); SetBusy(true);
-            Status("Строю маршрут к адресу "+address.Address+".");
+            Status("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".");
 
             string message;
             Road road=car.Lane; double offset=car.Offset; var turns=car.Turns;
             try {
                 var planned=await Task.Run(()=>RoutePlan.Build(world,road,offset,address,turns));
                 if(IsDisposed) return;
-                if(planned==null) message="Маршрут не найден. Между текущей дорогой и адресом может не быть связного автомобильного пути.";
+                if(planned==null) message="Маршрут не найден. Между текущей дорогой и выбранной точкой может не быть связного автомобильного пути.";
                 else {
                     bool wasAuto=car.AutopilotActive;
                     car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;

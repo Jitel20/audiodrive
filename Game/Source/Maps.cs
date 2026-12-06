@@ -70,6 +70,18 @@ namespace AudioDrive {
         public readonly List<Spot> Junctions=new List<Spot>();
         public readonly List<Spot> Places=new List<Spot>();
         public readonly List<Spot> Addresses=new List<Spot>();
+        public readonly List<Spot> NamedPlaces=new List<Spot>();
+        public readonly Dictionary<string,List<StreetNames>> StreetAliases=new Dictionary<string,List<StreetNames>>(StringComparer.Ordinal);
+        public readonly Dictionary<long,StreetNames> RoadAliases=new Dictionary<long,StreetNames>();
+
+        public void AddStreetNames(long way,StreetNames street) {
+            RoadAliases[way]=street;
+            foreach(var key in street.Names.Select(RoutePlan.StreetKey).Where(k=>k!="").Distinct()) {
+                List<StreetNames> entries;
+                if(!StreetAliases.TryGetValue(key,out entries)) StreetAliases.Add(key,entries=new List<StreetNames>());
+                entries.Add(street);
+            }
+        }
         public readonly List<Spot> Entrances=new List<Spot>();
         public Spot Start;
         public MapLocation Location;
@@ -128,7 +140,8 @@ namespace AudioDrive {
             public Dictionary<string,string> Tags;
             public int File;
             public long[] Nodes;
-            public string Name,Surface,Place,Address,Street;
+            public string Name,Surface,Place,Address,Street,SearchName;
+            public StreetNames Aliases;
             public bool NameIsReference;
             public int Direction, Layer,TrafficSide;
             public RoadContext Context;
@@ -238,11 +251,20 @@ namespace AudioDrive {
         }
         static string Street(Dictionary<string,string> tags) {
             string street=Get(tags,"addr:street");
-            return street=="" ? Get(tags,"addr:place") : street;
+            if(street=="") street=Get(tags,"addr:place");
+            if(street=="") street=Get(tags,"addr:street:ru");
+            if(street=="") street=Get(tags,"addr:place:ru");
+            if(street=="" && tags!=null) foreach(var tag in tags)
+                if((tag.Key.StartsWith("addr:street:",StringComparison.Ordinal) ||
+                    tag.Key.StartsWith("addr:place:",StringComparison.Ordinal)) && !string.IsNullOrWhiteSpace(tag.Value))
+                    return tag.Value;
+            return street;
         }
         static string Address(Dictionary<string,string> tags) {
-            string number=Get(tags,"addr:housenumber"),street=Street(tags);
-            if(number=="" || street=="") return "";
+            string number=Get(tags,"addr:housenumber");
+            if(number=="") return "";
+            string street=Street(tags);
+            if(street=="") return "";
             string city=Get(tags,"addr:city");
             if(city=="") city=Get(tags,"addr:town");
             if(city=="") city=Get(tags,"addr:suburb");
@@ -290,24 +312,25 @@ namespace AudioDrive {
                 return;
             }
             var voice=EnvironmentTags.Voice(tags);
-            string place=Place(tags,voice),address=Address(tags);
+            string place=Place(tags,voice),address=Address(tags),searchName=MapNames.First(tags);
             Surrounding kind;
             double radius=EnvironmentTags.Settlement(tags,out kind);
             bool locality=MapLocation.IsLocality(tags);
             string entrance=Get(tags,"entrance");
             bool doorway=entrance!="" && entrance!="no" && entrance!="exit" && !RoadAccess.Restricted(RoadAccess.Access(tags));
-            if(!known && (place=="" && address=="" && radius==0 && !locality && !doorway || !extraNodes.Add(id))) return;
+            if(!known && (place=="" && searchName=="" && address=="" && radius==0 && !locality && !doorway || !extraNodes.Add(id))) return;
             if(!originSet) Origin(lat,lon);
             double delta=lon-lon0;
             delta-=360*Math.Floor((delta+180)/360);
-            if(!roadNode && place=="" && address=="" && radius==0 && !locality && !doorway) {
+            if(!roadNode && place=="" && searchName=="" && address=="" && radius==0 && !locality && !doorway) {
                 nodes[id]=new GeoPoint {X=delta*lonScale,Y=(lat-lat0)*111195,LoweredKerb=RoadAccess.Lowered(tags)};
                 return;
             }
-            var spot=new Spot { X=delta*lonScale,Y=(lat-lat0)*111195,Name=place,Address=address,Street=Street(tags),Voice=voice,
-                Tags=place!="" || address!="" || locality ? new Dictionary<string,string>(tags) : null,
-                OsmId=place!="" || address!="" || locality ? id : 0,OsmType=place!="" || address!="" || locality ? "node" : null,
-                MapSource=place!="" || address!="" ? mapNames[fileIndex] : null,
+            bool tagged=place!="" || searchName!="" || address!="" || locality;
+            var spot=new Spot { X=delta*lonScale,Y=(lat-lat0)*111195,Name=searchName=="" ? place : searchName,Address=address,Street=tagged ? Street(tags) : "",Voice=voice,
+                Tags=tagged ? new Dictionary<string,string>(tags) : null,
+                OsmId=tagged ? id : 0,OsmType=tagged ? "node" : null,
+                MapSource=tagged ? mapNames[fileIndex] : null,
                 Impact=tags==null ? RoadImpact.None : RoadTags.AtNode(tags),NoRailCrossing=Get(tags,"crossing")=="no",
                 Choke=Get(tags,"traffic_calming")=="choker" || Get(tags,"traffic_calming")=="chicane" ||
                     Get(tags,"traffic_calming")=="island" || Get(tags,"narrow")=="yes",
@@ -322,6 +345,7 @@ namespace AudioDrive {
             if(locality) world.Localities.Add(spot);
             if(radius>0) world.Acoustics.AddSettlement(spot,kind,radius);
             if(place!="") world.Places.Add(spot);
+            if(searchName!="") world.NamedPlaces.Add(spot);
             if(address!="") world.Addresses.Add(spot);
             if(doorway) world.Entrances.Add(spot);
         }
@@ -351,14 +375,15 @@ namespace AudioDrive {
             if(Get(tags,"smoothness")=="impassable") drive=false;
             var voice=EnvironmentTags.Voice(tags);
             string place=Place(tags,voice),address=Address(tags);
+            string searchName=highway=="" || place!="" || Get(tags,"area")=="yes" ? MapNames.First(tags) : "";
             bool linear;
             var zone=EnvironmentTags.Zone(tags,out linear);
             if(zone.HasValue && !linear && (refs.Length<4 || refs[0]!=refs[refs.Length-1])) zone=null;
-            if((!drive && !physical && place=="" && address=="" && !zone.HasValue) || refs.Length==0) return;
+            if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue) || refs.Length==0) return;
             string one=Get(tags,"oneway");
             int direction=one=="-1" ? -1 : one=="yes" || one=="1" || one=="true" ||
                 (one=="" && (highway=="motorway" || Get(tags,"junction")=="roundabout")) ? 1 : 0;
-            string name=Name(tags);
+            string name=drive ? MapNames.First(tags) : Name(tags);
             bool nameIsReference=name=="";
             if(nameIsReference) name=Get(tags,"ref");
             var forward=drive ? RoadFeatures.Read(tags,direction,true,drivingSide) : null;
@@ -384,12 +409,19 @@ namespace AudioDrive {
                     hasClippedNodes|=reference<0;
                 } else if(!nodes.ContainsKey(reference)) nodes.Add(reference,null);
             }
-            ways.Add(new Way { Id=id,HasClippedNodes=hasClippedNodes,Tags=place!="" || address!="" ? tags : null,File=fileIndex,Nodes=refs,Drive=drive,Barrier=physical,BarrierKerb=barrier=="kerb",HasLayer=hasLayer,
+            StreetNames aliases=null;
+            if(drive && !nameIsReference && tags.Keys.Any(k=>k!="name" && MapNames.IsName(k))) {
+                var names=tags.Where(t=>MapNames.IsName(t.Key)).SelectMany(t=>t.Value.Split(';'))
+                    .Select(n=>n.Trim()).Where(n=>n.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if(names.Length>1) aliases=new StreetNames(names);
+            }
+            ways.Add(new Way { Id=id,HasClippedNodes=hasClippedNodes,Aliases=aliases,SearchName=searchName,
+                Tags=place!="" || searchName!="" || address!="" ? tags : null,File=fileIndex,Nodes=refs,Drive=drive,Barrier=physical,BarrierKerb=barrier=="kerb",HasLayer=hasLayer,
                 ForwardAccess=drive ? RoadAccess.Read(tags,direction,true,traffic.Forward,side) : null,
                 BackwardAccess=drive ? RoadAccess.Read(tags,direction,false,traffic.Backward,side) : null,
                 TrafficSide=side=="right" ? 1 : side=="left" ? -1 : 0,
                 Name=name=="" ? "Безымянная дорога" : name,NameIsReference=nameIsReference && name!="",
-                Place=place,Address=address,Street=Street(tags),Direction=direction,Surface=Get(tags,"surface"),HalfWidth=width/2,Layer=layer,Context=context,Voice=voice,Zone=zone,
+                Place=place,Address=address,Street=place!="" || searchName!="" || address!="" ? Street(tags) : "",Direction=direction,Surface=Get(tags,"surface"),HalfWidth=width/2,Layer=layer,Context=context,Voice=voice,Zone=zone,
                 Traffic=traffic==null ? null : new WayTraffic(ReuseRule(traffic.Forward),ReuseRule(traffic.Backward)),Forward=forward,Backward=backward,Motorway=EnvironmentTags.IsMotorway(tags),
                 ResidentialStreet=EnvironmentTags.IsResidentialStreet(tags),LinearZone=linear });
         }
@@ -469,7 +501,7 @@ namespace AudioDrive {
                     if(polygon.All(p=>p!=null && p!=RoadPending) && areas.Add(way.Id))
                         world.Acoustics.AddArea(polygon,way.Zone.Value,way.LinearZone);
                 }
-                bool describe=(way.Place!="" || way.Address!="") && !namedWays.Contains(way.Id);
+                bool describe=(way.Place!="" || way.SearchName!="" || way.Address!="") && !namedWays.Contains(way.Id);
                 if(!way.Drive && !describe) continue;
                 double x=0,y=0;
                 int count=0;
@@ -480,6 +512,7 @@ namespace AudioDrive {
                 foreach(long id in way.Nodes) {
                     var point=nodes[id];
                     GeoPoint p=point==RoadPending ? null : point;
+                    if(p!=null && way.Aliases!=null) way.Aliases.Include(p);
                     if(p!=null && describe) { x+=p.X; y+=p.Y; count++; }
                     if(way.Drive && prev!=null && p!=null && !HasSegment((Spot)prev,(Spot)p,way.Id)) {
                         var context=way.Context;
@@ -502,8 +535,9 @@ namespace AudioDrive {
                     }
                     prev=p; previousId=id; nodeIndex++;
                 }
-                if(count>0 && (way.Place!="" || way.Address!="") && namedWays.Add(way.Id)) {
-                    var p=new Spot { X=x/count,Y=y/count,Name=way.Place,Address=way.Address,Street=way.Street,Voice=way.Voice,
+                if(way.Aliases!=null) world.AddStreetNames(way.Id,way.Aliases);
+                if(count>0 && describe && namedWays.Add(way.Id)) {
+                    var p=new Spot { X=x/count,Y=y/count,Name=way.SearchName=="" ? way.Place : way.SearchName,Address=way.Address,Street=way.Street,Voice=way.Voice,
                         Level=way.Layer,HasLevel=way.HasLayer,Tags=way.Tags,OsmId=way.Id,OsmType="way",MapSource=mapNames[way.File] };
                     if(way.Voice!=PlaceVoice.None && count>=4) {
                         double reach=way.Nodes.Select(n=>nodes[n]).Where(n=>n!=null && n!=RoadPending).Max(n=>
@@ -511,6 +545,7 @@ namespace AudioDrive {
                         p.VoiceRadius=Math.Min(55,reach*0.27);
                     }
                     if(way.Place!="") world.Places.Add(p);
+                    if(way.SearchName!="") world.NamedPlaces.Add(p);
                     if(way.Address!="") world.Addresses.Add(p);
                 }
             }

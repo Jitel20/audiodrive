@@ -1,9 +1,61 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AudioDrive {
+    static class MapNames {
+        public static bool IsName(string key) {
+            if(key=="name" || key=="alt_name" || key=="official_name" || key=="loc_name" || key=="short_name")
+                return true;
+            if(!key.StartsWith("name:",StringComparison.Ordinal) && !key.StartsWith("alt_name:",StringComparison.Ordinal) &&
+                !key.StartsWith("official_name:",StringComparison.Ordinal) && !key.StartsWith("loc_name:",StringComparison.Ordinal) &&
+                !key.StartsWith("short_name:",StringComparison.Ordinal)) return false;
+            int colon=key.IndexOf(':');
+            // BCP 47 language subtags use hyphens. Exclude name metadata such as etymology and pronunciation.
+            return key.Length-colon>2 && key.IndexOf(':',colon+1)<0 &&
+                !key.EndsWith(":etymology",StringComparison.Ordinal) && !key.EndsWith(":pronunciation",StringComparison.Ordinal) &&
+                !key.EndsWith(":signed",StringComparison.Ordinal) && !key.EndsWith(":prefix",StringComparison.Ordinal) &&
+                !key.EndsWith(":suffix",StringComparison.Ordinal);
+        }
+        public static string First(Dictionary<string,string> tags) {
+            if(tags==null) return "";
+            string value=MapLocation.Tag(tags,"name:ru");
+            if(string.IsNullOrWhiteSpace(value)) value=MapLocation.Tag(tags,"name");
+            if(!string.IsNullOrWhiteSpace(value)) return value;
+            foreach(var tag in tags)
+                if(IsName(tag.Key) && !string.IsNullOrWhiteSpace(tag.Value)) return tag.Value;
+            return "";
+        }
+        public static bool IsAddressPart(string key) {
+            if(!key.StartsWith("addr:",StringComparison.Ordinal)) return false;
+            int translation=key.IndexOf(':',5);
+            if(translation>=0) key=key.Substring(0,translation);
+            switch(key) {
+                case "addr:street": case "addr:place": case "addr:city": case "addr:town": case "addr:village":
+                case "addr:suburb": case "addr:district": case "addr:state": case "addr:province":
+                case "addr:region": case "addr:postcode": case "addr:country": case "addr:hamlet":
+                    return true;
+                default: return false;
+            }
+        }
+    }
+
+    sealed class StreetNames {
+        public readonly string[] Names;
+        double minX=double.PositiveInfinity,minY=double.PositiveInfinity,maxX=double.NegativeInfinity,maxY=double.NegativeInfinity;
+
+        public StreetNames(string[] names) { Names=names; }
+        public void Include(GeoPoint point) {
+            minX=Math.Min(minX,point.X); minY=Math.Min(minY,point.Y);
+            maxX=Math.Max(maxX,point.X); maxY=Math.Max(maxY,point.Y);
+        }
+        public bool Near(Spot point) {
+            const double margin=250;
+            return point.X>=minX-margin && point.X<=maxX+margin && point.Y>=minY-margin && point.Y<=maxY+margin;
+        }
+    }
     sealed class RoutePlan {
         public readonly Spot Address;
         public readonly Road[] Roads;
@@ -12,28 +64,124 @@ namespace AudioDrive {
         RoutePlan(Spot address,Road[] roads,double offset,bool entrance) { Address=address; Roads=roads; DestinationOffset=offset; AtEntrance=entrance; }
 
         public static IEnumerable<Spot> Search(World world,string query,double x,double y) {
-            var words=Words(query).Distinct().ToArray();
-            if(words.Length==0) return Enumerable.Empty<Spot>();
-            return world.Addresses.Where(p=>{
-                var keys=Words(p.Address);
-                return words.All(w=>keys.Any(k=>char.IsDigit(w[0]) ? k==w : k.StartsWith(w,StringComparison.Ordinal)));
-            }).OrderBy(p=>Square(p,x,y)).Take(35);
+            return SearchPoints(world,query,x,y,35);
         }
         public static IEnumerable<Spot> SearchStart(World world,string query) {
+            return SearchPoints(world,query,world.Start==null ? 0 : world.Start.X,world.Start==null ? 0 : world.Start.Y,70,true);
+        }
+        static IEnumerable<Spot> SearchPoints(World world,string query,double x,double y,int limit,bool includeUnnamed=false) {
             var words=Words(query).Distinct().ToArray();
             if(words.Length==0) return Enumerable.Empty<Spot>();
-            return world.Addresses.Concat(world.Places).Distinct().Where(p=>{
-                string extra=string.Join(" ",new[]{"addr:city","addr:town","addr:village","addr:suburb","addr:district","addr:state",
-                    "addr:province","addr:region","addr:postcode","name","name:ru","alt_name","official_name"}.Select(k=>MapLocation.Tag(p.Tags,k)));
-                var keys=Words(p.Address+" "+p.Name+" "+extra);
-                return words.All(w=>keys.Any(k=>char.IsDigit(w[0]) ? k==w : k.StartsWith(w,StringComparison.Ordinal)));
-            }).Take(70);
+            var search=new PointSearch(world,words);
+            return Matches(world,search,includeUnnamed).OrderByDescending(result=>result.Item2)
+                .ThenBy(result=>Square(result.Item1,x,y)).Take(limit).Select(result=>result.Item1);
+        }
+        static IEnumerable<Tuple<Spot,int>> Matches(World world,PointSearch search,bool includeUnnamed) {
+            foreach(var point in world.Addresses.Concat(world.NamedPlaces.Where(p=>p.Address==""))) {
+                int rank=search.Rank(point);
+                if(rank>0) yield return Tuple.Create(point,rank);
+            }
+            if(includeUnnamed) foreach(var point in world.Places)
+                if(point.Address=="" && search.LabelMatches(point.Name) && MapNames.First(point.Tags)=="")
+                    yield return Tuple.Create(point,1);
         }
         static string[] Words(string text) {
-            return Regex.Split((text??"").ToLowerInvariant().Replace('ё','е'),@"[^\p{L}\p{N}/-]+")
+            return Regex.Split((text??"").Normalize().ToLowerInvariant().Replace('ё','е'),@"[^\p{L}\p{M}\p{N}/-]+")
                 .Where(w=>w.Any(char.IsLetterOrDigit) && w!="дом" && w!="город" && w!="г" && w!="д" && w!="ул" && w!="улица").ToArray();
         }
-        static string StreetKey(string name) { return string.Join(" ",Words(name).OrderBy(w=>w)); }
+        internal static string StreetKey(string name) {
+            return string.Join(" ",Words(name).OrderBy(w=>w,StringComparer.Ordinal));
+        }
+
+        sealed class PointSearch {
+            readonly World world;
+            readonly string[] words;
+            readonly bool[] matches;
+            readonly string exactName;
+            readonly Dictionary<string,List<StreetNames>> streets=new Dictionary<string,List<StreetNames>>(StringComparer.OrdinalIgnoreCase);
+
+            public PointSearch(World world,string[] words) {
+                this.world=world;
+                this.words=words;
+                matches=new bool[words.Length];
+                exactName=string.Join(" ",words);
+            }
+            static bool WordCharacter(char value) {
+                return char.IsLetterOrDigit(value) || value=='-' || value=='/' ||
+                    CharUnicodeInfo.GetUnicodeCategory(value)==UnicodeCategory.NonSpacingMark;
+            }
+            static bool ContainsWord(string text,string word) {
+                if(text.IndexOf('ё')>=0 || text.IndexOf('Ё')>=0) text=text.Replace('ё','е').Replace('Ё','Е');
+                int start=0;
+                while(start<=text.Length-word.Length) {
+                    int found=text.IndexOf(word,start,StringComparison.OrdinalIgnoreCase);
+                    if(found<0) return false;
+                    int end=found+word.Length;
+                    if((found==0 || !WordCharacter(text[found-1])) &&
+                        (!char.IsDigit(word[0]) || end==text.Length || !WordCharacter(text[end]))) return true;
+                    start=found+1;
+                }
+                return false;
+            }
+            bool Add(string text) {
+                if(string.IsNullOrEmpty(text)) return false;
+                bool all=true;
+                for(int i=0;i<words.Length;i++) {
+                    bool found=ContainsWord(text,words[i]);
+                    matches[i]|=found;
+                    all&=found;
+                }
+                return all;
+            }
+            bool Complete() {
+                for(int i=0;i<matches.Length;i++) if(!matches[i]) return false;
+                return true;
+            }
+            static int NameRank(Spot point,int rank) {
+                string transit=MapLocation.Tag(point.Tags,"public_transport");
+                bool stop=transit=="platform" || transit=="stop_position" ||
+                    MapLocation.Tag(point.Tags,"highway")=="bus_stop" || MapLocation.Tag(point.Tags,"railway")=="tram_stop";
+                return stop ? 2 : rank;
+            }
+            static int AddressRank(Spot point) {
+                return point.Address!="" && MapLocation.Tag(point.Tags,"building")!="" ? 3 : 2;
+            }
+            public bool LabelMatches(string name) { return words.All(w=>ContainsWord(name,w)); }
+            public int Rank(Spot point) {
+                Array.Clear(matches,0,matches.Length);
+                if(point.Tags!=null && point.Name!="") {
+                    foreach(var tag in point.Tags) {
+                        if(!MapNames.IsName(tag.Key) || !Add(tag.Value)) continue;
+                        if(string.Equals(tag.Value,exactName,StringComparison.OrdinalIgnoreCase) ||
+                            Words(tag.Value).SequenceEqual(words)) return NameRank(point,4);
+                    }
+                    if(Complete()) return NameRank(point,3);
+                }
+                Add(point.Address);
+                if(Complete()) return AddressRank(point);
+                if(point.Tags!=null) foreach(var tag in point.Tags)
+                    if(MapNames.IsAddressPart(tag.Key)) Add(tag.Value);
+                if(Complete()) return AddressRank(point);
+                if(point.Street=="") return 0;
+                List<StreetNames> aliases;
+                if(!streets.TryGetValue(point.Street,out aliases)) {
+                    List<StreetNames> recorded;
+                    aliases=world.StreetAliases.TryGetValue(StreetKey(point.Street),out recorded)
+                        ? recorded.Where(a=>a.Names.Any(n=>words.Any(w=>ContainsWord(n,w)))).ToList() : null;
+                    streets.Add(point.Street,aliases);
+                }
+                if(aliases==null) return 0;
+                foreach(var street in aliases) {
+                    if(!street.Near(point)) continue;
+                    foreach(string name in street.Names) {
+                        int index=0;
+                        while(index<words.Length && (matches[index] || ContainsWord(name,words[index]))) index++;
+                        if(index==words.Length) return AddressRank(point);
+                    }
+                }
+                return 0;
+            }
+        }
         static double Square(Spot p,double x,double y) { return (p.X-x)*(p.X-x)+(p.Y-y)*(p.Y-y); }
 
         sealed class Target {
@@ -43,7 +191,7 @@ namespace AudioDrive {
         }
         static List<Target> Targets(World world,Spot address) {
             var targets=new List<Target>();
-            var streetMatches=new Dictionary<string,bool>();
+            var streetMatches=new Dictionary<long,bool>();
             var entrances=world.Entrances.Where(p=>p.Level==address.Level && Square(p,address.X,address.Y)<43*43)
                 .OrderBy(p=>Square(p,address.X,address.Y)).Take(8).ToArray();
             string streetKey=StreetKey(address.Street);
@@ -64,9 +212,12 @@ namespace AudioDrive {
                         target=at; break;
                     }
                     bool street;
-                    if(!streetMatches.TryGetValue(edge.Name,out street)) {
+                    if(!streetMatches.TryGetValue(edge.WayId,out street)) {
                         street=streetKey!="" && StreetKey(edge.Name)==streetKey;
-                        streetMatches.Add(edge.Name,street);
+                        StreetNames aliases;
+                        if(streetKey!="" && !street && world.RoadAliases.TryGetValue(edge.WayId,out aliases))
+                            street=aliases.Names.Any(n=>StreetKey(n)==streetKey);
+                        streetMatches.Add(edge.WayId,street);
                     }
                     bool ground=RoadLinks.Level(edge)==address.Level;
                     double proximity=Math.Sqrt(target.Distance);

@@ -14,27 +14,27 @@ namespace AudioDrive {
         public Spot Address { get; private set; }
         public Tuple<Road,double> StartRoad { get; private set; }
         public AddressDialog(World world,double x,double y,bool start=false,IMenuSound sound=null,bool allMaps=false) {
-            Text=start ? (allMaps ? "Старт по загруженным картам" : "Стартовая точка") : "Маршрут к адресу";
+            Text=start ? (allMaps ? "Старт по загруженным картам" : "Стартовая точка") : "Маршрут к адресу или месту";
             StartPosition=FormStartPosition.CenterParent;
             MinimumSize=new Size(590,330); Size=new Size(680,370);
-            var query=new TextBox { AccessibleName=start ? "Адрес, название места или координаты" : "Улица и номер дома, при необходимости город",Dock=DockStyle.Fill };
-            var results=new ListBox { AccessibleName=start ? "Найденные стартовые точки" : "Найденные адреса",Height=135,Dock=DockStyle.Fill };
+            var query=new TextBox { AccessibleName=start ? "Адрес, название места или координаты" : "Адрес или название места",Dock=DockStyle.Fill };
+            var results=new ListBox { AccessibleName=start ? "Найденные стартовые точки" : "Найденные места и адреса",Height=135,Dock=DockStyle.Fill };
             MenuFeedback.Bind(results,sound);
             var status=new TextBox { AccessibleName="Результат поиска",ReadOnly=true,Dock=DockStyle.Fill };
-            var search=MapManager.ButtonFor(start ? "Найти точку" : "Найти адрес");
+            var search=MapManager.ButtonFor("Найти");
             var route=MapManager.ButtonFor(start ? "Начать здесь" : "Построить маршрут"); route.Enabled=false;
             var cancel=MapManager.ButtonFor("Отмена"); cancel.DialogResult=DialogResult.Cancel;
             var panel=new TableLayoutPanel { ColumnCount=1,Dock=DockStyle.Fill,Padding=new Padding(12) };
             Controls.Add(panel);
             MapManager.AddRow(panel,new Label { Text=start ?
                 (world.Location==null ? "Введите адрес или название ориентира." : "Введите адрес, название места или широту и долготу через пробел.") :
-                "Введите улицу и номер. Для уточнения добавьте город, если он указан в карте.",AutoSize=true });
+                "Введите адрес или слово из названия места, например «библиотека».",AutoSize=true });
             MapManager.AddRow(panel,query);
             MapManager.AddRow(panel,MapManager.Buttons(search));
             MapManager.AddRow(panel,results);
             MapManager.AddRow(panel,status);
             MapManager.AddRow(panel,MapManager.Buttons(route,cancel));
-            status.Text=start ? "Можно искать адреса и ориентиры." : "Доступно адресных объектов: "+world.Addresses.Count+".";
+            status.Text="Поиск по названиям и их переводам в загруженных картах.";
             AcceptButton=search; CancelButton=cancel;
             query.KeyDown+=(s,e)=>{ if(e.KeyCode==Keys.Down && results.Items.Count>0) { results.Focus(); e.SuppressKeyPress=true; } };
             query.Enter+=(s,e)=>AcceptButton=search;
@@ -44,14 +44,15 @@ namespace AudioDrive {
                 if(String.IsNullOrWhiteSpace(query.Text)) { query.Focus(); return; }
                 search.Enabled=query.Enabled=route.Enabled=false;
                 string text=query.Text;
-                status.Text=start ? "Ищу стартовую точку…" : "Ищу адрес в открытых картах…";
+                status.Text=start ? "Ищу стартовую точку…" : "Ищу адрес или место в загруженных картах…";
                 try {
                     var matches=await Task.Run(()=>{
                         double lat,lon;
                         var points=start && world.Location!=null && SpawnPosition.TryCoordinates(text,out lat,out lon) ?
                             new[] {world.Location.Point(lat,lon)} : start ? RoutePlan.SearchStart(world,text) : RoutePlan.Search(world,text,x,y);
                         return points.Select(p=>{
-                            string label=string.IsNullOrEmpty(p.Address) ? p.Name : p.Address;
+                                                        string name=MapNames.First(p.Tags);
+                            string label=p.Address=="" ? p.Name : name=="" ? p.Address : name+". "+p.Address;
                             if(allMaps && !string.IsNullOrEmpty(p.MapSource)) label+=". Карта: "+p.MapSource;
                             if(start && world.Location!=null) label+=". Координаты: "+world.Location.Coordinates(p.X,p.Y);
                             if(!start) label+=". "+Math.Round(MapLocation.Distance(p,x,y))+" метров по прямой";
@@ -61,7 +62,7 @@ namespace AudioDrive {
                     if(IsDisposed) return;
                     results.Items.Clear(); results.Items.AddRange(matches);
                     status.Text=matches.Length==0 ? (start ? "Точек не найдено. Попробуйте уточнить запрос или ввести координаты." :
-                        "Адресов не найдено. Проверьте улицу и номер.") : "Найдено вариантов: "+matches.Length+".";
+                        "Ничего не найдено. Попробуйте другое название или уточните адрес.") : "Найдено вариантов: "+matches.Length+".";
                     if(matches.Length>0) { results.SelectedIndex=0; route.Enabled=true; results.Focus(); }
                     else status.Focus();
                 } catch(Exception ex) {
