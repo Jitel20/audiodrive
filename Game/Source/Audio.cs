@@ -44,6 +44,7 @@ namespace AudioDrive {
         double idlePosition, pullPosition, rollPosition, windPosition, filteredWind;
         double trainPosition,trainLevel,roughnessLevel,filteredRoughness;
         double lineLevel,slipLevel,shoulderLevel,tireTexture;
+        double lanePan,laneGain,lanePhase;
         readonly short[] menuMusic;
         int musicSample;
         double musicLevel;
@@ -82,7 +83,7 @@ namespace AudioDrive {
                 {Cue.Gear,MakeCue(460,325)},
                 {Cue.Junction,MakeCue(490,650)}, {Cue.JunctionSide,MakeCue(705)}, {Cue.Landmark,MakeCue(800,1050)},
                 {Cue.RoadEnd,MakeCue(410,285,205)}, {Cue.Edge,MakeCue(240,260)},
-                {Cue.SpeedWarning,MakeCue(880,880,650)}, {Cue.SpeedLimitChange,MakeCue(580,580)}, {Cue.LaneChange,MakeCue(530)},
+                {Cue.SpeedWarning,MakeCue(880,880,650)}, {Cue.SpeedLimitChange,MakeCue(580,580)}, {Cue.LaneChange,ReadWave(folder,"lane-crossing")},
                 {Cue.ControlWait,MakeCue(392,294)}, {Cue.ControlClear,MakeCue(523,698)}, {Cue.RailBell,ReadWave(folder,"rail-bell")},
                 {Cue.SignalRed,MakeCue(435,315)}, {Cue.SignalYellow,MakeCue(540,440,540)}, {Cue.SignalGreen,MakeCue(435,625)},
                 {Cue.CrossingAhead,MakeCue(1150,1150)}, {Cue.CrossingWait,MakeCue(1150,1150,460)},
@@ -237,12 +238,14 @@ namespace AudioDrive {
         public void Render(short[] output,bool running,bool muted,bool speaking,RoadSound surface,float velocity,bool gas,float volume,
             RoadContext context=RoadContext.Open,EnvironmentFrame scene=null,float roughness=0,float grade=0,float train=0,
             float laneLine=0,float tireSlip=0,float shoulder=0,TrafficVoice[] traffic=null,
-            float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0) {
+            float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0) {
             ambience.Select(running && !muted ? scene : null);
             SelectTraffic(running && !muted ? traffic : null);
             if(muted) effects.Clear();
             else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
             double targetCabin=running && !muted ? 1 : 0;
+            double targetLanePan=running && !muted ? Math.Max(-1,Math.Min(1,lanePosition)) : 0;
+            double targetLaneGain=390*SmoothRamp((Math.Abs(targetLanePan)-0.13)/0.87);
             double targetSpeed=running ? Math.Max(0,Math.Min(31,velocity)) : 0;
             double targetThrottle=gas && running ? Math.Max(0.58,Math.Min(1.32,1+grade*4)) : 0;
             double targetSpeech=speaking ? 0.33 : 1;
@@ -306,6 +309,15 @@ namespace AudioDrive {
                 vergeNoise*=SmoothRamp(speed/8)*speechLevel*cabinLevel*0.72;
                 left+=vergeNoise*(vergePan>0 ? 0.22 : 1);
                 right+=vergeNoise*(vergePan<0 ? 0.22 : 1);
+                lanePan+=(targetLanePan-lanePan)*0.0026;
+                laneGain+=(targetLaneGain-laneGain)*0.0012;
+                if(laneGain>0.1) {
+                    lanePhase+=510.0/Rate;
+                    if(lanePhase>=1) lanePhase-=1;
+                    double tone=Math.Sin(2*Math.PI*lanePhase)*laneGain*speechLevel*cabinLevel;
+                    left+=tone*(1-Math.Max(0,lanePan));
+                    right+=tone*(1+Math.Min(0,lanePan));
+                }
                 lineLevel+=(laneLine-lineLevel)*0.0011;
                 slipLevel+=(tireSlip-slipLevel)*0.00072;
                 shoulderLevel+=(shoulder-shoulderLevel)*0.00072;
@@ -393,7 +405,7 @@ namespace AudioDrive {
         long speakingUntil;
         public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic;
         public volatile float MusicVolume;
-        public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder;
+        public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
         public volatile RoadSound Surface;
         public volatile RoadSound VergeSurface;
         public volatile float Verge;
@@ -443,7 +455,7 @@ namespace AudioDrive {
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
-                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Traffic,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0);
+                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Traffic,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0,LanePosition);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;

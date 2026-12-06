@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D выбирает доступный поворот в эту сторону или соседнюю полосу. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -811,7 +811,8 @@ namespace AudioDrive {
             bool braking=held.Contains(Keys.S) || held.Contains(Keys.Space);
             bool wasStarting=car.EngineStarting;
             bool hadFuel=!car.OutOfFuel;
-            car.Tick(dt,held.Contains(Keys.W),held.Contains(Keys.S),held.Contains(Keys.Space),steerPressed:command);
+            int steering=(held.Contains(Keys.D) ? 1 : 0)-(held.Contains(Keys.A) ? 1 : 0);
+            car.Tick(dt,held.Contains(Keys.W),held.Contains(Keys.S),held.Contains(Keys.Space),steering,command);
             sound.EngineRunning=car.EngineRunning;
             if(hadFuel && car.OutOfFuel) {
                 sound.Play(Cue.EngineStop);
@@ -823,7 +824,7 @@ namespace AudioDrive {
             if(car.ExitNotice!=null) pendingExitNotice=car.ExitNotice;
             if(car.LaneRequested!=0) sound.Play(Cue.LaneRequest,car.LaneRequested*0.8f);
             if(car.LaneCrossed!=0) sound.Play(Cue.LaneChange,car.LaneCrossed*0.72f);
-            if(car.LaneSettled!=0) sound.Play(Cue.LaneCenter,car.LaneSettled*0.38f);
+            if(car.LaneSettled!=0) sound.Play(Cue.LaneCenter);
             if(car.SteeringRejected!=0) sound.Play(Cue.SteeringRejected,car.SteeringRejected*0.84f);
             if(car.EnteredOncoming) sound.Play(Cue.Oncoming,-car.ReturnDirection*0.85f);
             if(car.ReturnedToOwnLane) sound.Play(Cue.OwnLane,car.LaneCrossed*0.4f);
@@ -844,6 +845,7 @@ namespace AudioDrive {
             sound.Context=car.Lane.Context;
             sound.Traffic=car.TrafficVoices;
             sound.Roughness=(float)car.Roughness; sound.Grade=(float)car.Grade; sound.Train=(float)car.RoadControls.Train;
+            sound.LanePosition=(float)car.LanePosition;
             sound.LaneLine=(float)car.LaneLine; sound.TireSlip=(float)car.TireSlip;
             sound.Verge=(float)car.ShoulderMix; sound.VergeSurface=car.ShoulderSurface; sound.GrassShoulder=car.GrassShoulder;
             sound.Shoulder=car.NarrowEdge!=0 ? (float)car.NarrowEdge : car.Edge ? Math.Sign(car.Lateral) : 0;

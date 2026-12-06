@@ -175,6 +175,9 @@ https://freesound.org/people/RyanKingArt/sounds/620077/
 
 Фрагменты обработаны и приведены к WAV PCM 22 050 Гц, моно, 16 бит.
 
+lane-crossing.wav — pluck_001.ogg из Interface Sounds, Kenney (CC0 1.0).
+https://kenney.nl/assets/interface-sounds
+
 steering-rejected.wav — error_001.ogg из Interface Sounds, Kenney (CC0 1.0).
 Фильтрация, короткое затухание и перевод в WAV PCM.
 https://kenney.nl/assets/interface-sounds

@@ -83,7 +83,8 @@ namespace AudioDrive {
         }
         double wheel, heading, accelerator, brakePressure, lateralSpeed, cornerSlip, slipDirection;
         int selectedLane, requestedLane, previousSteer, branchSide, oncomingConfirmSide;
-        double oncomingConfirmTime;
+        double oncomingConfirmTime,laneCenterHold;
+        int blockedSteering;
         bool requestedUnmarkedReturn;
         Road oncomingConfirmRoad;
         public int SteeringRejected { get; private set; }
@@ -117,6 +118,19 @@ namespace AudioDrive {
         public int BranchSelected { get; private set; }
         public int CurveWarning { get; private set; }
         public double TireSlip { get { return Math.Min(1,cornerSlip); } }
+        public double LanePosition {
+            get {
+                int lane=PhysicalLane;
+                if(lane<=0 || Speed<0.25) return 0;
+                double center=Lane.Rules.Center(lane,Lane.HalfWidth);
+                double offset=Lateral-center;
+                int side=Math.Sign(offset);
+                double radius=Lane.HalfWidth/Lane.Rules.Total;
+                if(side!=0 && Lane.Rules.CarriagewayLane(lane+side)==lane)
+                    radius=Math.Max(0.1,Math.Min(radius,UsableHalfWidth(Lane)-side*center));
+                return Math.Max(-1,Math.Min(1,offset/radius));
+            }
+        }
         public double LaneLine {
             get {
                 int lane=PhysicalLane;
@@ -204,7 +218,8 @@ namespace AudioDrive {
                 (Lane.Rules.FirstLane==1 && Lane.Rules.LastLane<Lane.Rules.Total ? Lane.Rules.FirstLane : Lane.Rules.LastLane)
                 : Lane.Rules.LaneAt(0,Lane.HalfWidth));
             Lateral=selectedLane>0 ? Lane.Rules.Center(selectedLane,Lane.HalfWidth) : EstimatedHomeOffset(Lane);
-            requestedLane=previousSteer=branchSide=0; branchApproach=branchExit=null;
+            requestedLane=previousSteer=branchSide=blockedSteering=0; branchApproach=branchExit=null;
+            laneCenterHold=0;
             oncomingConfirmRoad=null; requestedUnmarkedReturn=false;
             confirmedApproach=confirmedExit=null; confirmationTime=0;
             ResetOpposingEpisode();
@@ -439,11 +454,11 @@ namespace AudioDrive {
             int lane=approach==Lane ? PhysicalLane : approach.Rules.LaneAt(Lateral,approach.HalfWidth);
             return approach.Features.LaneAllows(side,lane,approach.Rules.FirstLane,approach.Rules.Toward)!=false;
         }
-        void RequestLaneOrTurn(int side) {
+        void RequestLaneOrTurn(int side,bool nearBranch=false) {
             if(side==0) return;
             bool confirmed=oncomingConfirmRoad==Lane && oncomingConfirmSide==side && oncomingConfirmTime>0;
             oncomingConfirmRoad=null;
-            if(!AutopilotActive && !Reverse && CurrentFlow!=LaneFlow.Oncoming && TrySelectBranch(side)) return;
+            if(!AutopilotActive && !Reverse && CurrentFlow!=LaneFlow.Oncoming && TrySelectBranch(side,nearBranch)) return;
             if(branchApproach!=null && branchSide==-side) {
                 branchApproach=branchExit=null; branchSide=0;
                 manualExitSeries=null;
@@ -489,10 +504,10 @@ namespace AudioDrive {
             alignmentPending=0;
             LaneRequested=side;
         }
-        bool TrySelectBranch(int side) {
-            if(SelectCloseExit(side)) return true;
+        bool TrySelectBranch(int side,bool nearOnly) {
             var junction=NextJunction();
-            if(junction.Item2>65 || !CanUseTurn(junction.Item1,side)) return false;
+            if((!nearOnly || junction.Item2<=32) && SelectCloseExit(side)) return true;
+            if(junction.Item2>(nearOnly ? 32 : 65) || !CanUseTurn(junction.Item1,side)) return false;
             var choices=Choices(junction.Item1);
             var exits=choices.Where(r=>BranchSide(junction.Item1,r)==side)
                 .OrderBy(r=>Math.Abs(Angle(r.Angle-junction.Item1.Angle))).ToArray();
@@ -526,6 +541,8 @@ namespace AudioDrive {
         void Steer(double dt,int lateralInput,int pressed,bool brake,bool handbrake,bool canCreep) {
             int oldLane=PhysicalLane;
             double previous=Lateral;
+            laneCenterHold=Math.Max(0,laneCenterHold-dt);
+            if(lateralInput!=blockedSteering) blockedSteering=0;
             double edge=UsableHalfWidth(Lane);
             lastNarrowHalf=PassageHalf();
             edge=Math.Min(edge,Math.Max(0.27,lastNarrowHalf-0.74));
@@ -535,37 +552,65 @@ namespace AudioDrive {
             double slip=-slipDirection*cornerSlip;
             bool returning=shoulderTarget!=0 && pressed== -shoulderTarget;
             bool steeredShoulder=ShoulderSteering(dt,pressed,handbrake);
-            if(returning) pressed=0;
+            if(returning) { pressed=0; lateralInput=0; }
             if(steeredShoulder) {
                 lateralSpeed=0; wheel=0;
             } else if(Lane.Rules.Total>0) {
                 if(requestedLane==0 && alignmentPending<=0 && oldLane>0 && oldLane!=selectedLane)
                     selectedLane=oldLane;
-                RequestLaneOrTurn(pressed);
+                bool traveling=(Speed>0.25 || canCreep) && !handbrake;
+                double halfLane=Lane.HalfWidth/Lane.Rules.Total;
+                if(AutopilotActive) RequestLaneOrTurn(pressed);
+                else {
+                    if(requestedLane>0 && lateralInput==Math.Sign(selectedLane-requestedLane)) {
+                        if(oldLane>0) selectedLane=oldLane;
+                        requestedLane=0; lateralSpeed=0;
+                    }
+                    if(requestedLane==0 && pressed!=0 && WaitingForTurn && !Reverse && TrySelectBranch(pressed,true))
+                        blockedSteering=pressed;
+                    if(requestedLane==0 && traveling && alignmentPending<=0 && laneCenterHold<=0 &&
+                        lateralInput!=0 && blockedSteering!=lateralInput) {
+                        double center=Lane.Rules.Center(selectedLane,Lane.HalfWidth);
+                        double boundary=lateralInput<0 ? Math.Max(center-halfLane,-edgeLeft) : Math.Min(center+halfLane,edgeRight);
+                        if((boundary-Lateral)*lateralInput<=0.10) {
+                            RequestLaneOrTurn(lateralInput,true);
+                            if(requestedLane==0) blockedSteering=lateralInput;
+                        }
+                    }
+                }
+                if(requestedLane>0 && !AutopilotActive) {
+                    double center=Lane.Rules.Center(requestedLane,Lane.HalfWidth);
+                    if(center< -edgeLeft-0.07 || center>edgeRight+0.07) {
+                        SteeringRejected=blockedSteering=lateralInput;
+                        requestedLane=0; selectedLane=oldLane; lateralSpeed=0;
+                    }
+                }
                 if(requestedLane>0 && !CanEnterSpecialLane(requestedLane)) {
+                    blockedSteering=lateralInput;
                     requestedLane=0; selectedLane=oldLane; lateralSpeed=0;
                 }
                 if(requestedLane>0 && oldLane!=requestedLane && Traffic!=null &&
                     Traffic.Occupies(this,Lane.Rules.Center(requestedLane,Lane.HalfWidth))) {
+                    blockedSteering=lateralInput;
                     requestedLane=0; selectedLane=oldLane; lateralSpeed=0; TrafficLaneDenied=true;
                 }
                 int targetLane=requestedLane>0 ? requestedLane : selectedLane;
                 double target=Lane.Rules.Center(targetLane,Lane.HalfWidth);
-                bool traveling=(Speed>0.25 || canCreep) && !handbrake;
                 double steeringSpeed=canCreep ? Math.Max(Speed,3.4) : Speed;
-                double error=target-Lateral;
                 double capacity=traveling ? Math.Min(2.2,steeringSpeed*0.64+0.18)/(1+steeringSpeed*0.025) : 0;
-                double wanted=Math.Max(-capacity,Math.Min(capacity,error*2.9));
-                lateralSpeed=Approach(lateralSpeed,wanted,dt*(traveling ? 4.8 : 9));
+                bool align=AutopilotActive || requestedLane>0 || alignmentPending>0 || laneCenterHold>0;
+                double error=target-Lateral;
+                double wanted=align ? Math.Max(-capacity,Math.Min(capacity,error*2.9)) :
+                    blockedSteering!=0 ? 0 : lateralInput*capacity*(Reverse ? 0.7 : 1);
+                lateralSpeed=Approach(lateralSpeed,wanted,dt*(traveling ? (wanted==0 ? 8 : 4.8) : 9));
                 double bias=Math.Max(-1.2,Math.Min(1.2,slip));
                 double change=(traveling ? lateralSpeed+bias : 0)*dt;
-                if(Math.Abs(bias)<0.10 && Math.Sign(change)==Math.Sign(error) && Math.Abs(change)>Math.Abs(error)) {
+                if(align && Math.Abs(bias)<0.10 && Math.Sign(change)==Math.Sign(error) && Math.Abs(change)>Math.Abs(error)) {
                     Lateral=target; lateralSpeed=0;
                 } else Lateral+=change;
-                double width=Lane.HalfWidth*2/Lane.Rules.Total;
                 int low=Math.Min(selectedLane,targetLane), high=Math.Max(selectedLane,targetLane);
-                double left=Lane.Rules.Center(low,Lane.HalfWidth)-width*0.5+0.05;
-                double right=Lane.Rules.Center(high,Lane.HalfWidth)+width*0.5-0.05;
+                double left=Lane.Rules.Center(low,Lane.HalfWidth)-halfLane+0.05;
+                double right=Lane.Rules.Center(high,Lane.HalfWidth)+halfLane-0.05;
                 if(alignmentPending<=0) Lateral=Math.Max(left,Math.Min(right,Lateral));
                 else if(traveling) {
                     if(Math.Abs(Lateral-target)<0.19) alignmentPending=0;
@@ -573,7 +618,9 @@ namespace AudioDrive {
                 }
                 if(requestedLane>0 && Math.Abs(Lateral-target)<0.075 && Math.Abs(lateralSpeed)<0.33) {
                     LaneSettled=Math.Sign(requestedLane-selectedLane);
+                    Lateral=target; lateralSpeed=0;
                     selectedLane=requestedLane; requestedLane=0;
+                    laneCenterHold=0.26;
                 }
                 wheel=Approach(wheel,Math.Max(-1,Math.Min(1,lateralSpeed/1.8)),dt*4);
             } else {
@@ -592,10 +639,10 @@ namespace AudioDrive {
             double barrierLimit=BarrierLimit(previous,Lateral);
             if(barrierLimit<1) {
                 Lateral=previous+(Lateral-previous)*barrierLimit;
-                BarrierContact=true; requestedLane=0; lateralSpeed=0;
+                BarrierContact=true; requestedLane=0; lateralSpeed=0; blockedSteering=lateralInput;
             }
             int current=PhysicalLane;
-            if(requestedLane>0 && oldLane>0 && current!=oldLane) {
+            if(oldLane>0 && current>0 && current!=oldLane && alignmentPending<=0) {
                 LaneCrossed=Math.Sign(current-oldLane);
                 if(crossingPainted) { MarkedCrossing=true; crossingPainted=false; }
             }
@@ -942,7 +989,8 @@ namespace AudioDrive {
             selectedLane=Lane.Rules.DrivingLane(PhysicalLane);
             if(selectedLane>0) Lateral=Lane.Rules.Center(selectedLane,Lane.HalfWidth);
             else if(EstimatedFlow) Lateral=EstimatedHomeOffset(Lane);
-            requestedLane=previousSteer=branchSide=0; branchApproach=branchExit=null;
+            requestedLane=previousSteer=branchSide=blockedSteering=0; branchApproach=branchExit=null;
+            laneCenterHold=0;
             oncomingConfirmRoad=null; requestedUnmarkedReturn=false;
             confirmedApproach=confirmedExit=null; confirmationTime=0;
             lateralSpeed=cornerSlip=0;
