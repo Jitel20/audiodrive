@@ -72,10 +72,8 @@ namespace AudioDrive {
         public readonly List<Spot> Addresses=new List<Spot>();
         public readonly List<Spot> NamedPlaces=new List<Spot>();
         public readonly Dictionary<string,List<StreetNames>> StreetAliases=new Dictionary<string,List<StreetNames>>(StringComparer.Ordinal);
-        public readonly Dictionary<long,StreetNames> RoadAliases=new Dictionary<long,StreetNames>();
 
-        public void AddStreetNames(long way,StreetNames street) {
-            RoadAliases[way]=street;
+        public void AddStreetNames(StreetNames street) {
             foreach(var key in street.Names.Select(RoutePlan.StreetKey).Where(k=>k!="").Distinct()) {
                 List<StreetNames> entries;
                 if(!StreetAliases.TryGetValue(key,out entries)) StreetAliases.Add(key,entries=new List<StreetNames>());
@@ -535,7 +533,7 @@ namespace AudioDrive {
                     }
                     prev=p; previousId=id; nodeIndex++;
                 }
-                if(way.Aliases!=null) world.AddStreetNames(way.Id,way.Aliases);
+                if(way.Aliases!=null) world.AddStreetNames(way.Aliases);
                 if(count>0 && describe && namedWays.Add(way.Id)) {
                     var p=new Spot { X=x/count,Y=y/count,Name=way.SearchName=="" ? way.Place : way.SearchName,Address=way.Address,Street=way.Street,Voice=way.Voice,
                         Level=way.Layer,HasLevel=way.HasLayer,Tags=way.Tags,OsmId=way.Id,OsmType="way",MapSource=mapNames[way.File] };

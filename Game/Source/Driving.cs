@@ -361,7 +361,7 @@ namespace AudioDrive {
         }
         public string Guidance() {
             if(Route==null) return "Маршрут не задан. Откройте «Навигатор» в меню поездки.";
-            if(Arrived) return "Вы прибыли.";
+            if(Arrived) return Route.ApproachNote=="" ? "Вы прибыли." : "Вы прибыли к месту остановки. "+Route.ApproachNote;
             if(OffRoute) return "Вы отклонились от маршрута. F11 перестроит маршрут.";
             if(RouteIndex<0) return "Маршрут начинается в обратном направлении. Остановитесь и развернитесь клавишей U.";
             if(Reverse) return "Включите переднюю передачу для движения по маршруту.";
@@ -859,7 +859,8 @@ namespace AudioDrive {
             if(SingleLaneThroat(Lane)) limit=Math.Min(limit,7.2);
             else if(activePassage==Lane || IsNarrowWay(Lane)) limit=Math.Min(limit,11.5);
             if(!double.IsPositiveInfinity(gateDistance)) limit=Math.Min(limit,Math.Sqrt(6.4*Math.Max(0,gateDistance-1.65)));
-            if(!Reverse && !OffRoute && Route!=null && RouteIndex==Route.Roads.Length-1)
+            bool finalTarget=!Reverse && !OffRoute && Route!=null && RouteIndex==Route.Roads.Length-1;
+            if(finalTarget)
                 limit=Math.Min(limit,Math.Sqrt(2+8*Math.Max(0,Route.DestinationOffset-Offset)));
             double autoTarget=AutopilotActive ? AutopilotGoal(limit,grip,dt,out pressed) : 0;
             if(AutopilotActive) {
@@ -903,7 +904,7 @@ namespace AudioDrive {
             }
             var immediate=Reverse || Lane.Length-Offset>12 ? null : Choices(Lane);
             double stopLine=Math.Max(0,Lane.Length-2.5);
-            bool needsSide=immediate!=null && (immediate.Count>1 || SharedTurn && immediate.Count>0) && Choose(Lane,immediate)==null;
+            bool needsSide=!finalTarget && immediate!=null && (immediate.Count>1 || SharedTurn && immediate.Count>0) && Choose(Lane,immediate)==null;
             bool behindTraffic=Traffic!=null && Traffic.ForwardRoom(this)<1.4;
             Steer(dt,lateralInput,pressed,brake,handbrake,
                 (needsSide || behindTraffic || narrowing!=null && narrowing.Distance<4) && gas && !brake && !handbrake ||

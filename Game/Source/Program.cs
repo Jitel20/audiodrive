@@ -542,11 +542,11 @@ namespace AudioDrive {
             try {
                 var planned=await Task.Run(()=>RoutePlan.Build(world,road,offset,address,turns));
                 if(IsDisposed) return;
-                if(planned==null) message="Маршрут не найден. Между текущей дорогой и выбранной точкой может не быть связного автомобильного пути.";
+                if(planned==null) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
                 else {
                     bool wasAuto=car.AutopilotActive;
                     car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
-                    message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
+                    message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
                 }
             } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
             SetBusy(false); SpeakStatus(message,SpeechGroup.Requested);
@@ -870,7 +870,7 @@ namespace AudioDrive {
             if(!routeNotice && (car.Arrived || car.OffRoute)) {
                 routeNotice=true;
                 if(car.Arrived) sound.Play(Cue.Landmark);
-                Say(car.Arrived && car.AutopilotNotice!=null ? car.AutopilotNotice+" Вы прибыли." : car.Guidance(),true,SpeechGroup.Navigation);
+                Say(car.Arrived && car.AutopilotNotice!=null ? car.AutopilotNotice+" "+car.Guidance() : car.Guidance(),true,SpeechGroup.Navigation);
             }
             sound.Speed=(float)car.Speed;
             sound.Surface=AudioMix.Classify(car.Lane.Surface);
