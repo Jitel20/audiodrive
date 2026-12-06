@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AudioDrive;
+
+static class AutopilotLaneSmoke {
+    static void Check(bool condition,string message) {
+        if(!condition) throw new Exception(message);
+    }
+    static Road Edge(World map,Spot from,Spot to,long id,int lanes,string turn=null,string change=null,double halfWidth=0) {
+        if(!map.Junctions.Contains(from)) map.Junctions.Add(from);
+        if(!map.Junctions.Contains(to)) map.Junctions.Add(to);
+        var tags=new Dictionary<string,string>{{"lanes",lanes.ToString()},{"maxspeed","60"}};
+        if(turn!=null) tags.Add("turn:lanes",turn);
+        if(change!=null) tags.Add("change:lanes",change);
+        MapImport.Connect(from,to,"Test road","asphalt",1,halfWidth>0 ? halfWidth : lanes*1.625,id,
+            traffic:TrafficRules.Read(tags,"primary",1),forwardFeatures:RoadFeatures.Read(tags,1,true));
+        return from.Roads.Last();
+    }
+    static Drive Begin(World map,double x,double y) {
+        var drive=new Drive(map);
+        var route=RoutePlan.Build(map,drive.Lane,drive.Offset,new Spot{X=x,Y=y,Address="Destination"});
+        Check(route!=null,"route exists");
+        drive.SetRoute(route);
+        Check(drive.EnableAutopilot()==null,"autopilot starts");
+        return drive;
+    }
+    static void Run(Drive drive,Action<Drive> inspect) {
+        for(int i=0;i<8000 && drive.AutopilotActive;i++) {
+            drive.Tick(0.03,false,false,false);
+            Check(!drive.OffRoute && drive.CurrentFlow!=LaneFlow.Oncoming,"stays on route and off opposing lanes");
+            inspect(drive);
+        }
+    }
+
+    static void SegmentedApproach() {
+        var start=new Spot();
+        var beforeSolid=new Spot{Y=12};
+        var bend=new Spot{Y=42};
+        var fork=new Spot{Y=90};
+        var map=new World{Start=start};
+        var flexible=Edge(map,start,beforeSolid,10,2,"left|through");
+        var solid=Edge(map,beforeSolid,bend,10,2,"left|through","no|no");
+        solid.AxisStart=solid.AxisEnd=-1.8;
+        Edge(map,bend,fork,10,2,"left|through","no|no",2.5);
+        Edge(map,fork,new Spot{Y=200},11,2);
+        var exit=Edge(map,fork,new Spot{X=-140,Y=90},12,1);
+        var car=Begin(map,-110,90);
+        int crossings=0;
+        Run(car,drive=>{
+            if(drive.LaneCrossed!=0) crossings++;
+            if(drive.Lane.WayId==10 && drive.Lane!=flexible)
+                Check(drive.PhysicalLane==1,"prepares on the short legal segment and keeps lane through shape points");
+            Check(!drive.MarkedCrossing,"does not finish the manoeuvre across the solid divider");
+        });
+        Check(car.Arrived && car.Lane==exit && crossings==1,"one deliberate lane change, then correct turn");
+    }
+
+    static void Reduction(int before,int after,bool startsLeft,string marks,string change,bool blocked) {
+        var a=new Spot(); var b=new Spot{Y=105}; var c=new Spot{Y=170}; var d=new Spot{Y=280};
+        var map=new World{Start=a};
+        var approach=Edge(map,a,b,1,before,change:change);
+        Edge(map,b,c,2,before,marks,change);
+        var narrow=Edge(map,c,d,3,after);
+        Edge(map,d,new Spot{Y=410},4,after);
+        var car=Begin(map,0,375);
+        if(startsLeft) car.Lateral=approach.Rules.Center(1,approach.HalfWidth);
+        bool passed=false;
+        int shifts=0;
+        Run(car,drive=>{
+            if(drive.LaneCrossed!=0) shifts++;
+            if(drive.Lane==narrow) passed=true;
+        });
+        if(blocked)
+            Check(!car.AutopilotActive && !passed && car.AutopilotNotice!=null &&
+                car.AutopilotNotice.Contains("Нет разрешённого перестроения"),"prohibited merge stops with a reason");
+        else Check(passed && car.Arrived && shifts>=before-after,"completes the required lane reductions");
+    }
+
+    static void TwoPlusOne() {
+        var first=new Spot(); var split=new Spot{Y=120}; var swap=new Spot{Y=240};
+        var end=new Spot{Y=360};
+        var map=new World{Start=first};
+        var nodes=new[]{first,split,swap,end};
+        var ways=new Road[3];
+        map.Junctions.AddRange(nodes);
+        for(int i=0;i<ways.Length;i++) {
+            var tags=new Dictionary<string,string>{{"lanes","3"},{"lanes:forward",i==1 ? "1" : "2"},
+                {"lanes:backward",i==1 ? "2" : "1"},{"maxspeed","60"},{"overtaking","no"}};
+            MapImport.Connect(nodes[i],nodes[i+1],"2+1","asphalt",0,4.875,i+20,
+                traffic:TrafficRules.Read(tags,"primary",0,drivingSide:"right"));
+            ways[i]=nodes[i].Roads.Last();
+        }
+        var car=Begin(map,0,330);
+        var seen=new HashSet<Road>();
+        Run(car,drive=>{
+            seen.Add(drive.Lane);
+            Check(drive.CurrentFlow==LaneFlow.WithTraffic,"stays in the permitted direction at a 2+1 swap");
+        });
+        Check(car.Arrived && seen.Count==3,"drives both 2+1 changes");
+    }
+
+    static void ExitLaneSplitsOff() {
+        var start=new Spot(); var split=new Spot{Y=95};
+        var map=new World{Start=start};
+        var approach=Edge(map,start,split,35,3,"left|left|none");
+        var through=Edge(map,split,new Spot{Y=260},36,2);
+        var exit=Edge(map,split,new Spot{X=-110,Y=210},37,2);
+        var drop=LaneNarrowing.Drop(approach,through,0);
+        Check(drop!=null && drop.Side==-1,"turn-only lanes split off on their marked side");
+        Check(LaneNarrowing.Drop(approach,exit,0)==null,"a turn onto a narrower road is not a lane drop");
+        var car=Begin(map,0,235);
+        Run(car,_=>{});
+        Check(car.Arrived && car.Lane==through,"continues in the through lane while the exit separates");
+    }
+
+    static void LockedStartDetour() {
+        var start=new Spot(); var fork=new Spot{Y=100}; var around=new Spot{Y=220};
+        var reconnect=new Spot{X=100,Y=100};
+        var map=new World{Start=start};
+        var origin=Edge(map,start,fork,40,2,"through|right","no|no");
+        var straight=Edge(map,fork,around,41,2);
+        var shortcut=Edge(map,fork,reconnect,42,1);
+        Edge(map,around,new Spot{X=100,Y=220},43,1);
+        Edge(map,map.Junctions.Last(),reconnect,44,1);
+        Edge(map,reconnect,new Spot{X=240,Y=100},45,1);
+        var target=new Spot{X=225,Y=100,Address="Detour"};
+        var route=RoutePlan.Build(map,origin,0,target,startLane:1);
+        Check(route!=null && route.Roads.Contains(straight) && !route.Roads.Contains(shortcut),
+            "navigator avoids a turn unavailable from the locked starting lane");
+        var car=new Drive(map);
+        car.SetRoute(route);
+        Check(car.EnableAutopilot()==null,"detour autopilot enabled");
+        Run(car,_=>{});
+        Check(car.Arrived,"detour succeeds");
+    }
+    static void ReservedAndUnmarkedLanes() {
+        var start=new Spot(); var end=new Spot{Y=90}; var unmarkedEnd=new Spot{Y=170};
+        var map=new World{Start=start};
+        var reserved=Edge(map,start,end,51,2);
+        reserved.Access=new RoadAccess {Lanes=new[]{LaneUse.General,LaneUse.Bus}};
+        MapImport.Connect(end,unmarkedEnd,"Unmarked","asphalt",0,3.25,52);
+        map.Junctions.Add(unmarkedEnd);
+        var done=Edge(map,unmarkedEnd,new Spot{Y=250},53,1);
+        var car=Begin(map,0,230);
+        Check(car.PhysicalLane==1,"start picks the general lane");
+        Run(car,drive=>{
+            if(drive.Lane==reserved) Check(drive.PhysicalLane==1,"does not enter the reserved lane");
+        });
+        Check(car.Arrived && car.Lane==done,"crosses a road with no lane-count data");
+    }
+    static void Main() {
+        SegmentedApproach();
+        Reduction(2,1,false,null,null,false);
+        Reduction(3,1,false,null,null,false);
+        Reduction(2,1,false,"through|merge_to_left","yes|no",false);
+        Reduction(2,1,true,"merge_to_right|through","no|yes",false);
+        Reduction(2,1,false,null,"no|no",true);
+        TwoPlusOne();
+        ExitLaneSplitsOff();
+        LockedStartDetour();
+        ReservedAndUnmarkedLanes();
+        Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
+    }
+}

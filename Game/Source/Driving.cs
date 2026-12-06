@@ -237,6 +237,7 @@ namespace AudioDrive {
             selectedLane=Lane.Rules.DrivingLane(Lane.Rules.FirstLane>0 ?
                 (Lane.Rules.FirstLane==1 && Lane.Rules.LastLane<Lane.Rules.Total ? Lane.Rules.FirstLane : Lane.Rules.LastLane)
                 : Lane.Rules.LaneAt(0,Lane.HalfWidth));
+            selectedLane=StartingLane(Lane,selectedLane);
             Lateral=selectedLane>0 ? Lane.Rules.Center(selectedLane,Lane.HalfWidth) : EstimatedHomeOffset(Lane);
             requestedLane=previousSteer=branchSide=blockedSteering=0; branchApproach=branchExit=null;
             laneCenterHold=0;
@@ -248,6 +249,18 @@ namespace AudioDrive {
             ResetRoadGeometry();
             ResetAccess();
             wheel=lateralSpeed=cornerSlip=0;
+        }
+        static int StartingLane(Road road,int preferred) {
+            if(preferred<=0) return preferred;
+            int best=preferred,bestPenalty=int.MaxValue;
+            for(int lane=road.Rules.DrivingFirstLane;lane<=road.Rules.LastLane;lane++) {
+                if(UseAt(road,lane)!=LaneUse.General) continue;
+                bool turnOnly=road.Features!=null &&
+                    road.Features.LaneAllows(0,lane,road.Rules.FirstLane,road.Rules.Toward)==false;
+                int penalty=Math.Abs(lane-preferred)+(turnOnly ? road.Rules.Total : 0);
+                if(penalty<bestPenalty) { best=lane; bestPenalty=penalty; }
+            }
+            return best;
         }
         public static double Angle(double value) { return Math.Atan2(Math.Sin(value),Math.Cos(value)); }
         public List<Road> Choices(Road incoming) {
@@ -511,8 +524,7 @@ namespace AudioDrive {
                 }
             }
             bool indicatedMerge=AutopilotActive && narrowing!=null && narrowing.Road==Lane && narrowing.Distance<=12 &&
-                side==-narrowing.Side && flow==LaneFlow.WithTraffic && targetFlow==LaneFlow.WithTraffic &&
-                features!=null && features.MergeSide(Lane.Rules.Toward)==narrowing.Side;
+                IsIndicatedMerge(Lane,narrowing,lane,adjacent);
             if(AutopilotActive && painted && flow!=LaneFlow.Oncoming && !indicatedMerge) return;
             var use=UseAt(Lane,adjacent);
             if(use!=LaneUse.General) {
@@ -683,7 +695,13 @@ namespace AudioDrive {
                 Lane.Rules.DrivingFirstLane==nextRules.DrivingFirstLane && Lane.Rules.LastLane==nextRules.LastLane &&
                 Lane.Rules.Reversible==nextRules.Reversible &&
                 (Lane.WayId==next.WayId || Math.Abs(angle)<=0.28);
-            if(widening!=null && Lane.Rules.FlowAt(old)==LaneFlow.WithTraffic) {
+            if(AutopilotActive && !sameStrip && widening==null && requestedLane==0 && nextRules.Total>0) {
+                int carry=CarriedAutopilotLane(Lane,next,old,angle);
+                selectedLane=carry; lateralSpeed=0; alignmentPending=0;
+                double center=nextRules.Center(carry,next.HalfWidth);
+                double radius=next.HalfWidth/nextRules.Total*0.89;
+                Lateral=Math.Max(center-radius,Math.Min(center+radius,projected));
+            } else if(widening!=null && Lane.Rules.FlowAt(old)==LaneFlow.WithTraffic) {
                 int intent=requestedLane;
                 selectedLane=widening.Carry(Lane,next,old);
                 requestedLane=intent>0 && Lane.Rules.FlowAt(intent)==LaneFlow.WithTraffic ? widening.Carry(Lane,next,intent) : 0;
@@ -703,6 +721,10 @@ namespace AudioDrive {
                 double laneRadius=selectedLane>0 ? next.HalfWidth/nextRules.Total*0.89 : next.HalfWidth;
                 Lateral=selectedLane>0 ? Math.Max(laneCenter-laneRadius,Math.Min(laneCenter+laneRadius,offset)) : offset;
             } else {
+                if(AutopilotActive && old>0) {
+                    double oldCenter=Lane.Rules.Center(old,Lane.HalfWidth);
+                    projected=nextRules.Center(old,next.HalfWidth)+(Lateral-oldCenter)*next.HalfWidth/Lane.HalfWidth;
+                }
                 Lateral=projected;
                 if(requestedLane>0 && next.Features!=null && !next.Features.CanChange(old,requestedLane,nextRules.FirstLane,nextRules.Toward)) {
                     crossingPainted=true;
@@ -911,8 +933,10 @@ namespace AudioDrive {
                 double room=Reverse ? Offset : Math.Max(0,finish-Offset);
                 if(!Reverse && finish>=Lane.Length-0.001 && room<=remaining+2) {
                     var nextRoad=Choose(Lane,Choices(Lane));
+                    var drop=AutopilotActive && nextRoad!=null ? LaneNarrowing.Drop(Lane,nextRoad,room) : null;
                     bool autoUnsafe=AutopilotActive && !finalEdge &&
-                        (nextRoad==null || !AutopilotLaneAllows(Lane,BranchSide(Lane,nextRoad),PhysicalLane));
+                        (nextRoad==null || !AutopilotLaneAllows(Lane,nextRoad,PhysicalLane) ||
+                         drop!=null && drop.Ends(PhysicalLane) || AutopilotHoldsLaneChange(nextRoad,requestedLane));
                     if(autoUnsafe || !finalEdge && (AccessBlocked(Lane,nextRoad) || nextRoad!=null && WholeWayBlocked(Lane,nextRoad))) {
                         double clearance=Math.Max(0,room-1.65);
                         if(autoUnsafe && nextRoad==null && remaining>=clearance) autopilotFault="Дальнейший проезд по маршруту недоступен.";

@@ -543,9 +543,9 @@ namespace AudioDrive {
             Status("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".");
 
             string message;
-            Road road=car.Lane; double offset=car.Offset; var turns=car.Turns;
+            Road road=car.Lane; double offset=car.Offset; var turns=car.Turns; int lane=car.PhysicalLane;
             try {
-                var planned=await Task.Run(()=>RoutePlan.Build(world,road,offset,address,turns));
+                var planned=await Task.Run(()=>RoutePlan.Build(world,road,offset,address,turns,lane));
                 if(IsDisposed) return;
                 if(planned==null) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
                 else {

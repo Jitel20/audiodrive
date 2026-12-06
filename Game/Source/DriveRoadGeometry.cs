@@ -47,7 +47,7 @@ namespace AudioDrive {
         double alignmentPending;
         double lastNarrowHalf;
         Road expansionAnnounced,activePassage,announcedLaneDrop;
-        LaneNarrowing narrowing,upcomingLaneDrop;
+        LaneNarrowing narrowing;
         static bool SameLaneLayout(Road a,Road b) {
             return a.Rules.Total==b.Rules.Total && a.Rules.FirstLane==b.Rules.FirstLane &&
                 a.Rules.LastLane==b.Rules.LastLane && a.Rules.Reversible==b.Rules.Reversible;
@@ -152,19 +152,20 @@ namespace AudioDrive {
             return half;
         }
         void ObserveRoadGeometry(double dt) {
-            upcomingPassage=null; narrowing=upcomingLaneDrop=null;
+            upcomingPassage=null; narrowing=null;
             if(Reverse) return;
             var road=Lane;
             var turns=Turns;
             double distance=Lane.Length-Offset;
-            bool sawExpansion=false,carryLanes=true;
+            bool sawExpansion=false,carryLanes=true,foundLaneDrop=false;
             for(int i=0;i<65 && distance<131;i++) {
                 if(upcomingPassage==null) upcomingPassage=MappedBarrierPassage(road,distance)??PointPassage(road,road.To,distance);
                 var next=Choose(road,Choices(road,turns));
                 if(next==null) break;
-                if(carryLanes && upcomingLaneDrop==null) {
-                    upcomingLaneDrop=LaneNarrowing.Drop(road,next,distance);
-                    if(upcomingLaneDrop!=null && upcomingLaneDrop.Ends(PhysicalLane)) narrowing=upcomingLaneDrop;
+                if(carryLanes && !foundLaneDrop) {
+                    var drop=LaneNarrowing.Drop(road,next,distance);
+                    foundLaneDrop=drop!=null;
+                    if(foundLaneDrop && drop.Ends(PhysicalLane)) narrowing=drop;
                 }
                 carryLanes=carryLanes && SameLaneLayout(road,next) && Math.Abs(Angle(next.Angle-road.Angle))<=0.45;
                 if(upcomingPassage==null) upcomingPassage=WayPassage(road,next,distance);
@@ -253,7 +254,7 @@ namespace AudioDrive {
         void ResetRoadGeometry() {
             alignmentPending=exitScanDelay=0; upcomingPassage=passageAnnounced=mappedPassage=null;
             lastNarrowHalf=double.PositiveInfinity;
-            expansionAnnounced=activePassage=announcedLaneDrop=null; narrowing=upcomingLaneDrop=null;
+            expansionAnnounced=activePassage=announcedLaneDrop=null; narrowing=null;
             exitSeries=manualExitSeries=null; ExitNotice=null; NarrowEdge=0;
         }
         void UpdateExitSeries(double dt) {

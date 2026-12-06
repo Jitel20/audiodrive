@@ -258,14 +258,17 @@ namespace AudioDrive {
             public Target Goal;
             public double Arrival;
         }
-        public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null) {
+        public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null,int startLane=0) {
             var targets=Targets(world,address,MaxApproachDistance);
             if(targets.Count==0) return null;
             turnState=turnState??TurnState.Empty;
             double nearest=Math.Sqrt(targets.Min(target=>target.DistanceSquared));
             var preferred=targets.Where(target=>target.DistanceSquared<=(nearest+0.05)*(nearest+0.05)).ToList();
-            var plan=FindRoute(current,offset,address,turnState,preferred);
-            return plan??(preferred.Count<targets.Count ? FindRoute(current,offset,address,turnState,targets) : null);
+            var lockedLanes=new HashSet<Road>();
+            for(var road=current;road!=null && !Drive.CanLeaveStartingLane(road,startLane) &&
+                lockedLanes.Count<100 && lockedLanes.Add(road);road=Drive.NextLockedLaneRoad(road,startLane)) {}
+            var plan=FindRoute(current,offset,address,turnState,preferred,lockedLanes,startLane);
+            return plan??(preferred.Count<targets.Count ? FindRoute(current,offset,address,turnState,targets,lockedLanes,startLane) : null);
         }
         static bool MayReach(Road current,bool reverse,List<Target> targets) {
             // A small reverse search can rule out isolated roads before searching the whole network.
@@ -287,7 +290,7 @@ namespace AudioDrive {
             }
             return seen.Count>=probeLimit;
         }
-        static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets) {
+        static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,HashSet<Road> lockedLanes,int startLane) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             if(!MayReach(current,reverse,targets)) return null;
             var starts=new HashSet<Road>(); LocalGroup(current,starts);
@@ -340,6 +343,7 @@ namespace AudioDrive {
                 }
                 foreach(var edge in next.Point.Roads) {
                     if(edge==next.Edge.Back || !RoadLinks.Legal(next.Edge,edge)) continue;
+                    if(lockedLanes.Contains(next.Edge) && !Drive.LockedLaneCanFollow(next.Edge,edge,startLane)) continue;
                     if(Local(edge) && !starts.Contains(edge) && !destinations.Contains(edge)) continue;
                     if(Local(next.Edge) && !starts.Contains(next.Edge) && !Local(edge)) continue;
                     var turns=next.Turns.Advance(next.Edge,edge);

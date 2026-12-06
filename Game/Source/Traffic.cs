@@ -1,4 +1,4 @@
-﻿using System;
+﻿﻿using System;
 using System.Collections.Generic;
 
 namespace AudioDrive {
@@ -72,7 +72,14 @@ namespace AudioDrive {
             if(from.Rules.FirstLane<=0 || to.Rules.FirstLane<=0 || to.Rules.Toward<1 || from.Rules.Toward<=to.Rules.Toward ||
                 Math.Abs(Drive.Angle(to.Angle-from.Angle))>0.45 ||
                 to.Features!=null && to.Features.Exit && (from.Features==null || !from.Features.Exit)) return null;
+            bool fork=from.To.Roads.Exists(road=>road!=to && road!=from.Back && RoadLinks.Legal(from,road));
+            if(fork && Drive.BranchSide(from,to)!=0) return null;
             int side=from.Features==null ? 0 : from.Features.MergeSide(from.Rules.Toward);
+            if(side==0 && fork && from.Features!=null) {
+                bool leavesLeft=from.Features.LaneAllows(0,from.Rules.FirstLane,from.Rules.FirstLane,from.Rules.Toward)==false;
+                bool leavesRight=from.Features.LaneAllows(0,from.Rules.LastLane,from.Rules.FirstLane,from.Rules.Toward)==false;
+                if(leavesLeft!=leavesRight) side=leavesLeft ? -1 : 1;
+            }
             if(side==0) {
                 bool left=from.TrafficSide<0 || from.TrafficSide==0 && from.Rules.FirstLane==1 && from.Rules.Away>0;
                 bool exchange=SpecialRoad.TwoPlusOne(from) && SpecialRoad.TwoPlusOne(to);

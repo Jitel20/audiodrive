@@ -10,3 +10,12 @@ $test = Join-Path $PSScriptRoot 'UpdaterSmoke.cs'
 if ($LASTEXITCODE) { throw 'Updater test compilation failed.' }
 & $exe $testRoot
 if ($LASTEXITCODE) { throw 'Updater test failed.' }
+
+$speech = Get-ChildItem (Join-Path $env:WINDIR 'Microsoft.NET/assembly/GAC_MSIL/System.Speech') -Filter System.Speech.dll -Recurse | Select-Object -First 1 -ExpandProperty FullName
+$gameSources = Get-ChildItem (Join-Path $root 'Game/Source') -Filter '*.cs' | Select-Object -ExpandProperty FullName
+$laneTest = Join-Path $PSScriptRoot 'AutopilotLaneSmoke.cs'
+$laneExe = Join-Path $testRoot 'AutopilotLaneSmoke.exe'
+& $csc /nologo /platform:x64 /optimize+ /main:AutopilotLaneSmoke "/out:$laneExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Accessibility.dll "/reference:$speech" $gameSources $laneTest
+if ($LASTEXITCODE) { throw 'Autopilot test compilation failed.' }
+& $laneExe
+if ($LASTEXITCODE) { throw 'Autopilot test failed.' }
