@@ -39,7 +39,7 @@ namespace AudioDrive {
                 "Дорога без названия." : "Вы находитесь на "+name+".";
             return location+" Движетесь "+Directions[bearing]+".";
         }
-        public void Observe(Drive car,double elapsed) {
+        public bool Observe(Drive car,double elapsed) {
             if(road!=car.Lane) {
                 bool namedChange=!string.Equals(road.Name,car.Lane.Name,StringComparison.CurrentCultureIgnoreCase);
                 bool unnamedTurn=car.Lane.Name=="Безымянная дорога" && road.WayId!=car.Lane.WayId &&
@@ -47,19 +47,19 @@ namespace AudioDrive {
                 if(namedChange || unnamedTurn) pending.Add(RoadPosition(car));
                 road=car.Lane;
             }
-            if(areas.Count==0) return;
+            if(areas.Count==0) return false;
             untilSample-=elapsed;
             sinceCandidate+=elapsed;
-            if(untilSample>0) return;
+            if(untilSample>0) return false;
             untilSample=0.22;
             double x,y;
             Center(car,out x,out y);
-            if(candidate==null && Math.Abs(x-lastX)+Math.Abs(y-lastY)<0.05) return;
+            if(candidate==null && Math.Abs(x-lastX)+Math.Abs(y-lastY)<0.05) return false;
             lastX=x; lastY=y;
             var next=At(x,y);
-            if(SignatureMatches(next,current)) { candidate=null; return; }
-            if(candidate==null || !SignatureMatches(next,candidate)) { candidate=next; sinceCandidate=0; return; }
-            if(sinceCandidate<0.45) return;
+            if(SignatureMatches(next,current)) { candidate=null; return false; }
+            if(candidate==null || !SignatureMatches(next,candidate)) { candidate=next; sinceCandidate=0; return false; }
+            if(sinceCandidate<0.45) return false;
             var entered=next.Where(area=>!current.Any(old=>SameArea(area,old))).Select(area=>"«"+area.Name+"»");
             var left=current.Where(area=>!next.Any(now=>SameArea(area,now)) &&
                 !next.Any(now=>now.Level==area.Level)).Select(area=>"«"+area.Name+"»");
@@ -67,6 +67,7 @@ namespace AudioDrive {
             if(origins!="") pending.Add("Вы покинули территорию "+origins+".");
             if(destinations!="") pending.Add("Вы пересекли границу. Текущая территория: "+destinations+".");
             current=next; candidate=null;
+            return origins!="" || destinations!="";
         }
         static bool SignatureMatches(AdministrativeArea[] a,AdministrativeArea[] b) {
             return a.Length==b.Length && !a.Where((area,i)=>!SameArea(area,b[i])).Any();

@@ -170,3 +170,6 @@ engine-start.wav, engine-stop.wav — Small gasoline engine (Peugeot 107), Josep
 https://bigsoundbank.com/small-gasoline-engine-s0966.html
 
 menu-music.wav — Background Music.wav, файл, предоставленный для проекта. Стерео WAV PCM, 22050 Гц, обработаны края записи.
+update-found.wav — Update.ogg, предоставлен для проекта. Стерео WAV PCM, 22 050 Гц, 16 бит.
+area-changed.wav — change area.ogg, предоставлен для проекта. Моно WAV PCM, 22 050 Гц, 16 бит.
+junction.wav — Crossing.ogg, предоставлен для проекта. Моно WAV PCM, 22 050 Гц, 16 бит.

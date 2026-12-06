@@ -39,6 +39,7 @@ namespace AudioDrive {
             new Sample("Перекрёсток, разрешён поворот налево",Cue.JunctionSide,-1),
             new Sample("Перекрёсток, разрешён поворот направо",Cue.JunctionSide,1),
             new Sample("Манёвр навигатора",Cue.Junction),
+            new Sample("Пересечение административной границы",Cue.AreaChanged),
             new Sample("Ориентир рядом или прибытие",Cue.Landmark),
             new Sample("Конец проезда",Cue.RoadEnd)
         };

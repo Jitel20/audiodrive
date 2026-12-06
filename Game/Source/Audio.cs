@@ -10,12 +10,13 @@ namespace AudioDrive {
     enum Cue { Menu, Start, Horn, TurnLeft, TurnRight, Gear, Junction, Landmark, RoadEnd, Edge, SpeedWarning, LaneChange,
         ControlWait, ControlClear, RailBell, LaneRequest, LaneCenter, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
-        CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, EngineStart, EngineStop }
+        CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, EngineStart, EngineStop, UpdateFound, AreaChanged }
 
     sealed class AudioMix {
         public const int Rate = 22050;
         sealed class Effect {
             public short[] Samples;
+            public int Channels=1;
             public double Position,Step=1,Envelope=1;
             public float Pan, Gain;
             public bool InMenu,Infrastructure,Releasing,Preview;
@@ -67,11 +68,12 @@ namespace AudioDrive {
             surroundings=new[] {ReadWave(folder,"bridge-air"),ReadWave(folder,"tunnel-bed"),
                 ReadWave(folder,"embedded-rails"),ReadWave(folder,"ford-bed")};
             var turnTone = MakeCue(480,560);
+            var junction=ReadWave(folder,"junction");
             clips = new Dictionary<Cue,short[]> {
                 {Cue.Menu,ReadWave(folder,"menu")}, {Cue.MenuMove,ReadWave(folder,"menu-move")}, {Cue.Start,ReadWave(folder,"start")},
                 {Cue.Horn,ReadWave(folder,"horn")}, {Cue.TurnLeft,turnTone}, {Cue.TurnRight,turnTone},
                 {Cue.Gear,MakeCue(460,325)},
-                {Cue.Junction,MakeCue(490,650)}, {Cue.JunctionSide,MakeCue(705)}, {Cue.Landmark,MakeCue(800,1050)},
+                {Cue.Junction,junction}, {Cue.JunctionSide,junction}, {Cue.Landmark,MakeCue(800,1050)},
                 {Cue.RoadEnd,MakeCue(410,285,205)}, {Cue.Edge,MakeCue(240,260)},
                 {Cue.SpeedWarning,MakeCue(880,880,650)}, {Cue.SpeedLimitChange,MakeCue(580,580)}, {Cue.LaneChange,ReadWave(folder,"lane-crossing")},
                 {Cue.ControlWait,MakeCue(392,294)}, {Cue.ControlClear,MakeCue(523,698)}, {Cue.RailBell,ReadWave(folder,"rail-bell")},
@@ -82,7 +84,8 @@ namespace AudioDrive {
                 {Cue.Oncoming,MakeCue(380,640,380)}, {Cue.OwnLane,MakeCue(460,650)},
                 {Cue.DividerContact,ReadWave(folder,"divider-contact")}, {Cue.GateOpen,ReadWave(folder,"gate-open")},
                 {Cue.SteeringRejected,ReadWave(folder,"steering-rejected")},
-                {Cue.EngineStart,ReadWave(folder,"engine-start")}, {Cue.EngineStop,ReadWave(folder,"engine-stop")}
+                {Cue.EngineStart,ReadWave(folder,"engine-start")}, {Cue.EngineStop,ReadWave(folder,"engine-stop")},
+                {Cue.UpdateFound,ReadWave(folder,"update-found",2)}, {Cue.AreaChanged,ReadWave(folder,"area-changed")}
             };
         }
         internal static RoadSound Classify(string surface) {
@@ -136,10 +139,12 @@ namespace AudioDrive {
             if(samples.Length==0) return;
             if(preview) foreach(var effect in effects) if(effect.Preview) effect.Releasing=true;
             if(effects.Count>=8) return;
-            float gain=cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
+            bool update=cue==Cue.UpdateFound;
+            float gain=update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
                 cue==Cue.LaneRequest || cue==Cue.LaneChange || cue==Cue.LaneCenter ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected || cue==Cue.JunctionSide ? 0.24f : 0.42f;
-            effects.Add(new Effect { Samples=samples, Pan=pan, Gain=gain, Position=-delayMs*Rate/1000.0, Preview=preview, InMenu=preview || cue==Cue.Menu || cue==Cue.MenuMove });
+            effects.Add(new Effect { Samples=samples,Channels=update ? 2 : 1,Pan=pan,Gain=gain,
+                Position=-delayMs*Rate/1000.0,Preview=preview,InMenu=preview || update || cue==Cue.Menu || cue==Cue.MenuMove });
         }
         public void Play(RoadContact contact,bool preview=false) {
             short[] samples;
@@ -276,15 +281,20 @@ namespace AudioDrive {
                         else effect.Position++;
                         continue;
                     }
-                    int sample=(int)effect.Position;
-                    int after=Math.Min(sample+1,effect.Samples.Length-1);
-                    double value=effect.Samples[sample]+(effect.Samples[after]-effect.Samples[sample])*(effect.Position-sample);
+                    int frame=(int)effect.Position;
+                    int frames=effect.Samples.Length/effect.Channels;
+                    int sample=frame*effect.Channels;
+                    int after=Math.Min(frame+1,frames-1)*effect.Channels;
+                    double fraction=effect.Position-frame;
+                    double leftValue=effect.Samples[sample]+(effect.Samples[after]-effect.Samples[sample])*fraction;
+                    double rightValue=effect.Channels==1 ? leftValue :
+                        effect.Samples[sample+1]+(effect.Samples[after+1]-effect.Samples[sample+1])*fraction;
                     effect.Position+=effect.Step;
                     if(effect.Releasing) effect.Envelope=Math.Max(0,effect.Envelope-0.005);
-                    value*=effect.Gain*effect.Envelope*(effect.Infrastructure ? 0.24+0.76*speechLevel : speaking ? 0.73 : 1);
-                    left+=value*(effect.Pan>0 ? 1-effect.Pan : 1);
-                    right+=value*(effect.Pan<0 ? 1+effect.Pan : 1);
-                    if(effect.Position>=effect.Samples.Length || effect.Envelope<=0) effects.RemoveAt(j);
+                    double gain=effect.Gain*effect.Envelope*(effect.Infrastructure ? 0.24+0.76*speechLevel : speaking ? 0.73 : 1);
+                    left+=leftValue*gain*(effect.Pan>0 ? 1-effect.Pan : 1);
+                    right+=rightValue*gain*(effect.Pan<0 ? 1+effect.Pan : 1);
+                    if(effect.Position>=frames || effect.Envelope<=0) effects.RemoveAt(j);
                 }
                 musicLevel+=(menuMusicVolume-musicLevel)*0.0008;
                 double musicLeft=0,musicRight=0;

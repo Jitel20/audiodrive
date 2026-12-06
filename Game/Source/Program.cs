@@ -128,6 +128,7 @@ namespace AudioDrive {
                     if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.","Обновления");
                     return;
                 }
+                sound.Play(Cue.UpdateFound);
                 if(!UpdateOffer.Confirm(ActiveScreen,release,trip!=null)) return;
                 accepted=true;
                 SetBusy(true);
@@ -710,7 +711,7 @@ namespace AudioDrive {
             bool sounded=AlertWithSignal(WarningKind.Junctions);
             if(sounded) {
                 if(left.Length>0) sound.Play(Cue.JunctionSide,-1);
-                if(right.Length>0) sound.Play(Cue.JunctionSide,1,delayMs:left.Length>0 ? 170 : 0);
+                if(right.Length>0) sound.Play(Cue.JunctionSide,1,delayMs:left.Length>0 ? 1040 : 0);
             }
             bool voiced=false;
             if(mode==WarningMode.Voice || mode==WarningMode.Both) {
@@ -850,7 +851,7 @@ namespace AudioDrive {
                 Say("Топливо закончилось. Двигатель заглох. Остановитесь и нажмите Shift+F.",true,SpeechGroup.Requested);
             }
             if(wasStarting && car.EngineRunning) Say("Двигатель запущен.",false);
-            journey.Observe(car,dt);
+            if(journey.Observe(car,dt)) sound.Play(Cue.AreaChanged);
             if(car.AutopilotNotice!=null && !car.Arrived) Say(car.AutopilotNotice,true,SpeechGroup.Navigation);
             if(car.ExitNotice!=null) pendingExitNotice=car.ExitNotice;
             if(car.LaneRequested!=0) sound.Play(Cue.LaneRequest,car.LaneRequested*0.8f);
