@@ -22,8 +22,12 @@ namespace AudioDrive {
         public AmbientAudio(string folder) {
             var contexts=(Surrounding[])Enum.GetValues(typeof(Surrounding));
             beds=new Player[contexts.Length];
-            foreach(var zone in contexts)
-                beds[(int)zone]=new Player(AudioMix.ReadWave(folder,"amb-"+zone.ToString().ToLowerInvariant()),true);
+            foreach(var zone in contexts) {
+                string track=zone==Surrounding.Village ? "amb-countryside" :
+                    zone==Surrounding.Urban ? "amb-residential" : "amb-"+zone.ToString().ToLowerInvariant();
+                var samples=zone==Surrounding.Motorway ? new short[0] : AudioMix.ReadWave(folder,track);
+                beds[(int)zone]=new Player(samples,true);
+            }
             var kinds=(PlaceVoice[])Enum.GetValues(typeof(PlaceVoice));
             placeSamples=new short[kinds.Length][];
             foreach(var kind in kinds)

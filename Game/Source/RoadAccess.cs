@@ -145,9 +145,6 @@ namespace AudioDrive {
             return use==LaneUse.Bus ? "автобусная полоса" : use==LaneUse.Bicycle ? "велосипедная полоса" :
                 use==LaneUse.Tram ? "трамвайная полоса" : "обычная полоса";
         }
-        public static string Vehicle(LaneUse use) {
-            return use==LaneUse.Bus ? "автобус" : use==LaneUse.Bicycle ? "велосипедист" : "трамвай";
-        }
     }
     static class RoadLinks {
         public static int Level(Road road) {

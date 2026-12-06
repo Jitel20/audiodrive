@@ -34,7 +34,6 @@ namespace AudioDrive {
             new Sample("Край проезда справа",Cue.Edge,.85f),
             new Sample("Выезд на встречную полосу слева",Cue.Oncoming,-.85f),
             new Sample("Возврат на свою полосу",Cue.OwnLane,.4f),
-            new Sample("Опасное сближение с машиной",Cue.TrafficAlert),
             new Sample("Выбрана левая ветка",Cue.TurnLeft,-.9f),
             new Sample("Выбрана правая ветка",Cue.TurnRight,.9f),
             new Sample("Перекрёсток, разрешён поворот налево",Cue.JunctionSide,-1),

@@ -280,7 +280,6 @@ namespace AudioDrive {
         public bool Blocking { get; private set; }
         public Road Approach { get { return approach; } }
         public double Distance { get { return distance; } }
-        public bool SignalIsRed { get { return approach!=null && approach.Control.Kind==ControlKind.Signal && Blocking && !passed; } }
         public string Notice { get; private set; }
         public Cue? Signal { get; private set; }
         public bool Bell { get; private set; }
@@ -310,7 +309,7 @@ namespace AudioDrive {
                     Blocking=phase>=16;
                     if(yellow && !(announced && !previousClosed && distance<Math.Max(2,speed*speed/11))) Blocking=true;
                     break;
-                case ControlKind.Yield: Blocking=phase>=19 && phase<24; break;
+                case ControlKind.Yield: Blocking=false; break;
                 case ControlKind.Pedestrian: Blocking=control.Signalized ? phase>=16 : phase>=20 && phase<24; break;
                 case ControlKind.Railway:
                     Blocking=phase>=33 && phase<49;
@@ -352,7 +351,7 @@ namespace AudioDrive {
             switch(approach.Control.Kind) {
                 case ControlKind.Signal: return yellow ? "Жёлтый." : Blocking ? "Красный." : "Зелёный.";
                 case ControlKind.Stop: return Blocking ? "Полностью остановитесь перед стоп-линией." : "Остановка засчитана. Можно продолжить.";
-                case ControlKind.Yield: return Blocking ? "Пропустите поперечный транспорт." : "Поперечный проезд свободен.";
+                case ControlKind.Yield: return "Снизьте скорость перед перекрёстком.";
                 case ControlKind.Pedestrian: return Blocking ? "Пропустите пешеходов." : "Переход свободен.";
                 default:
                     return Blocking ? (approach.Control.Barrier ? "Шлагбаум закрыт. " : "")+

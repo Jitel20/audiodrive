@@ -17,7 +17,6 @@ namespace AudioDrive {
             public Spot Point;
             public double Distance,Half,Offset;
             public bool Single,SignOnly,Geometry,Closed;
-            public int Priority;
             public bool Same(Passage other) {
                 return other!=null && Geometry==other.Geometry && (Point!=null ? Point==other.Point : other.Point==null &&
                     (Road==other.Road || Road.WayId!=0 && Road.WayId==other.Road.WayId));
@@ -45,13 +44,11 @@ namespace AudioDrive {
             public bool FirstPassed;
         }
 
-        double alignmentPending, roadEventTime;
+        double alignmentPending;
         double lastNarrowHalf;
-        Road expansionAnnounced,activePassage;
-        Passage upcomingPassage, passageAnnounced, occupiedPassage;
-        double passageWaitUntil, passageOpenedUntil;
-        bool passageBusy;
-        TrafficVoice passageVoice;
+        Road expansionAnnounced,activePassage,announcedLaneDrop;
+        LaneNarrowing narrowing;
+        Passage upcomingPassage, passageAnnounced, mappedPassage;
         ExitSeries exitSeries,manualExitSeries;
         double exitScanDelay;
         public string ExitNotice { get; private set; }
@@ -99,27 +96,25 @@ namespace AudioDrive {
             if(!shorterWidth && (!IsNarrowWay(to) || IsNarrowWay(from) && (from.WayId==to.WayId ||
                 Math.Abs(NarrowHalf(from)-NarrowHalf(to))<0.35))) return null;
             double half=NarrowHalf(to);
-            int priority=to.Features==null ? 0 : to.Features.PassingPriority;
-            return new Passage {Road=to,Distance=distance,Half=half,Priority=priority,
+            return new Passage {Road=to,Distance=distance,Half=half,
                 Single=to.Back.Allowed && !SpecialRoad.WholeReversible(to) &&
-                    (half<2.24 || to.Rules.Total==1 || priority!=0 && half<2.75)};
+                    (half<2.24 || to.Rules.Total==1 || to.Features!=null && to.Features.PassingPriority!=0 && half<2.75)};
         }
         static Passage PointPassage(Road road,Spot point,double distance) {
             if(!point.Choke && !point.NarrowsAhead || !RoadLinks.NodeApplies(point==road.To ? road : road.Back)) return null;
             double half=point.ChokeWidth>0 ? point.ChokeWidth/2 :
                 Math.Min(road.HalfWidth,Math.Max(1.35,road.HalfWidth*0.69));
-            int priority=point.PassingPriority*(road.MappedForward ? 1 : -1);
-            return new Passage {Road=road,Point=point,Distance=distance,Half=half,Priority=priority,
+            return new Passage {Road=road,Point=point,Distance=distance,Half=half,
                 SignOnly=!point.Choke,Single=point.Choke && road.Back.Allowed &&
-                    (priority!=0 || half<2.24 || road.Rules.Total==1)};
+                    (point.PassingPriority!=0 || half<2.24 || road.Rules.Total==1)};
         }
         Passage MappedBarrierPassage(Road road,double lengthFromEnd) {
             double begin=road==Lane ? Offset : 0;
-            if(occupiedPassage!=null && occupiedPassage.Geometry && occupiedPassage.Road==road &&
-                occupiedPassage.Offset>=begin && occupiedPassage.Offset<road.Length)
-                return new Passage {Road=road,Distance=lengthFromEnd-road.Length+occupiedPassage.Offset,
-                    Offset=occupiedPassage.Offset,Geometry=true,Half=occupiedPassage.Half,
-                    Single=occupiedPassage.Single,Closed=occupiedPassage.Closed};
+            if(mappedPassage!=null && mappedPassage.Geometry && mappedPassage.Road==road &&
+                mappedPassage.Offset>=begin && mappedPassage.Offset<road.Length)
+                return new Passage {Road=road,Distance=lengthFromEnd-road.Length+mappedPassage.Offset,
+                    Offset=mappedPassage.Offset,Geometry=true,Half=mappedPassage.Half,
+                    Single=mappedPassage.Single,Closed=mappedPassage.Closed};
             double first=Math.Max(1,Math.Ceiling((begin+0.7)/12)*12);
             if(first>=road.Length && road.Length-begin>0.35) first=(road.Length+begin)*0.5;
             for(double offset=first;offset<road.Length &&
@@ -153,7 +148,7 @@ namespace AudioDrive {
             return half;
         }
         void ObserveRoadGeometry(double dt) {
-            roadEventTime+=dt; passageVoice=null; upcomingPassage=null;
+            upcomingPassage=null; narrowing=null;
             if(Reverse) return;
             var road=Lane;
             var turns=Turns;
@@ -163,6 +158,10 @@ namespace AudioDrive {
                 if(upcomingPassage==null) upcomingPassage=MappedBarrierPassage(road,distance)??PointPassage(road,road.To,distance);
                 var next=Choose(road,Choices(road,turns));
                 if(next==null) break;
+                if(narrowing==null) {
+                    var drop=LaneNarrowing.Drop(road,next,distance);
+                    if(drop!=null && drop.Ends(road.Rules.LaneAt(Lateral,road.HalfWidth))) narrowing=drop;
+                }
                 if(upcomingPassage==null) upcomingPassage=WayPassage(road,next,distance);
                 var widening=AddedLanes(road,next);
                 if(!sawExpansion && widening!=null && distance<125 &&
@@ -177,65 +176,32 @@ namespace AudioDrive {
                 turns=turns.Advance(road,next);
                 distance+=next.Length; road=next;
             }
+            if(narrowing!=null && narrowing.Road!=announcedLaneDrop) SpecialMessage(LaneDropStatus());
+            announcedLaneDrop=narrowing==null ? null : narrowing.Road;
             ObservePassage();
             UpdateExitSeries(dt);
         }
         void ObservePassage() {
             var passage=upcomingPassage;
-            if(passage==null) { passageBusy=false; occupiedPassage=null; passageAnnounced=null; return; }
+            if(passage==null) { mappedPassage=passageAnnounced=null; return; }
             if(!passage.Same(passageAnnounced)) {
                 passageAnnounced=passage;
                 SpecialMessage("Сужение через "+Math.Round(passage.Distance)+" метров. "+
                     (passage.SignOnly ? "" : passage.Closed ? "Проезд слишком узок для машины." :
-                        passage.Single ? "Проезд по очереди." : "Следите за краями полосы."));
+                        passage.Single ? "Проезд шириной в одну полосу." : "Следите за краями полосы."));
             }
-            if(passage.Closed) {
-                occupiedPassage=passage;
-                if(passage.Distance<gateDistance) { gateRoad=null; gateDistance=passage.Distance; }
-                passageBusy=false;
-                return;
-            }
-            if(!passage.Single || passage.Distance>42) { passageBusy=false; return; }
-            if(passage.Geometry && passage.Same(occupiedPassage) && Lane==occupiedPassage.Road &&
-                Offset>occupiedPassage.Offset+0.2) {
-                passageBusy=false;
-                return;
-            }
-            if(!passage.Same(occupiedPassage)) {
-                occupiedPassage=passage;
-                passageWaitUntil=roadEventTime+(passage.Priority>0 ? 2.4 : 6.0);
-                passageOpenedUntil=passageWaitUntil+14;
-                passageBusy=false;
-            }
-            if(roadEventTime>passageOpenedUntil && passage.Distance>4) {
-                passageWaitUntil=roadEventTime+5.7;
-                passageOpenedUntil=passageWaitUntil+14;
-            }
-            bool busy=roadEventTime<passageWaitUntil;
-            if(busy!=passageBusy) {
-                SpecialMessage(busy ? "В сужении встречная машина. Уступите." : "Встречная машина проехала. Сужение свободно.");
-                passageBusy=busy;
-            }
-            double side=passage.Road.TrafficSide<0 ? 1 : -1;
-            if(!busy) {
-                double after=roadEventTime-passageWaitUntil;
-                if(after<2.1) passageVoice=new TrafficVoice {Id=-19,Gain=(float)(0.23*(1-after/2.1)/(1+passage.Distance*0.034)),
-                    Pan=(float)(side*0.72),Speed=8.2f,Doppler=0.94f,Clarity=0.45f};
-                return;
-            }
-            if(passage.Distance<gateDistance) { gateRoad=null; gateDistance=passage.Distance; }
-            double range=passage.Distance+Math.Max(0,passageWaitUntil-roadEventTime)*6.2;
-            passageVoice=new TrafficVoice {Id=-19,Gain=(float)(0.69/(1+range*0.055)),Pan=(float)(side*0.52),
-                Speed=8.2f,Doppler=1.045f,Clarity=0.71f};
+            mappedPassage=passage.Geometry ? passage : null;
+            if(passage.Closed && passage.Distance<gateDistance) { gateRoad=null; gateDistance=passage.Distance; }
         }
-        bool PassageBlocks(Road current,Road next) {
-            return passageBusy && upcomingPassage!=null && !upcomingPassage.Geometry &&
-                (upcomingPassage.Point==current.To || upcomingPassage.Point==null && upcomingPassage.Road==next);
+        string LaneDropStatus() {
+            return narrowing==null ? "" : (narrowing.Side>0 ? "Правая" : "Левая")+" полоса заканчивается через "+
+                Math.Round(narrowing.Distance)+" метров. Перестройтесь "+(narrowing.Side>0 ? "влево. " : "вправо. ");
         }
         public string RoadGeometryStatus() {
+            if(narrowing!=null) return LaneDropStatus();
             if(upcomingPassage!=null)
                 return "Сужение через "+Math.Round(upcomingPassage.Distance)+" метров. "+
-                    (passageBusy ? "Встречная машина в проезде. " : "");
+                    (upcomingPassage.Closed ? "Проезд слишком узок для машины. " : "");
             return lastNarrowHalf<Lane.HalfWidth-0.30 || IsNarrowWay(Lane) || activePassage==Lane ? "Узкий участок дороги. " : "";
         }
         void CarryPassage(Road next) {
@@ -280,9 +246,9 @@ namespace AudioDrive {
                 (option.Label=="" ? "" : ", "+option.Label);
         }
         void ResetRoadGeometry() {
-            alignmentPending=exitScanDelay=0; upcomingPassage=passageAnnounced=occupiedPassage=null;
+            alignmentPending=exitScanDelay=0; upcomingPassage=passageAnnounced=mappedPassage=null;
             lastNarrowHalf=double.PositiveInfinity;
-            passageBusy=false; passageVoice=null; expansionAnnounced=activePassage=null;
+            expansionAnnounced=activePassage=announcedLaneDrop=null; narrowing=null;
             exitSeries=manualExitSeries=null; ExitNotice=null; NarrowEdge=0;
         }
         void UpdateExitSeries(double dt) {
@@ -306,10 +272,10 @@ namespace AudioDrive {
                 });
                 if(target==null) continue;
                 if(exitSeries!=null && exitSeries.Target.Link==target.Link) {
-                    exitSeries.TargetStation=TrafficStation+target.Distance;
+                    exitSeries.TargetStation=RoadStation+target.Distance;
                     return;
                 }
-                exitSeries=new ExitSeries {Options=options.ToArray(),Target=target,TargetStation=TrafficStation+target.Distance};
+                exitSeries=new ExitSeries {Options=options.ToArray(),Target=target,TargetStation=RoadStation+target.Distance};
                 return;
             }
             exitSeries=null;
@@ -333,16 +299,16 @@ namespace AudioDrive {
         }
         string PlannedCloseExit() {
             var series=exitSeries;
-            if(series==null || series.TargetStation<TrafficStation-0.2) return "";
+            if(series==null || series.TargetStation<RoadStation-0.2) return "";
             int index=Array.IndexOf(series.Options,series.Target);
-            return "Через "+Math.Round(Math.Max(0,series.TargetStation-TrafficStation))+" м "+ExitOrdinal(index)+
+            return "Через "+Math.Round(Math.Max(0,series.TargetStation-RoadStation))+" м "+ExitOrdinal(index)+
                 " съезд "+(series.Target.Side<0 ? "налево." : "направо.");
         }
         public string NearbyExitStatus() {
             if(manualExitSeries!=null && manualExitSeries.FirstPassed) {
                 int chosen=Array.IndexOf(manualExitSeries.Options,manualExitSeries.Target);
                 return "Выбран "+ExitName(manualExitSeries.Target,chosen)+", "+
-                    Math.Round(Math.Max(0,manualExitSeries.TargetStation-TrafficStation))+" метров. ";
+                    Math.Round(Math.Max(0,manualExitSeries.TargetStation-RoadStation))+" метров. ";
             }
             if(exitSeries!=null && exitSeries.FirstPassed) return PlannedCloseExit()+" ";
             foreach(int side in new[] {-1,1}) {
@@ -362,7 +328,7 @@ namespace AudioDrive {
             var option=nearby[chosen];
             branchApproach=option.Approach; branchExit=option.Link; branchSide=side;
             confirmedApproach=option.Approach; confirmedExit=option.Link;
-            manualExitSeries=new ExitSeries {Options=nearby.ToArray(),Target=option,TargetStation=TrafficStation+option.Distance};
+            manualExitSeries=new ExitSeries {Options=nearby.ToArray(),Target=option,TargetStation=RoadStation+option.Distance};
             BranchSelected=side;
             ExitNotice="Выбран "+ExitName(option,chosen)+"."+(chosen>0 && nearby[0].Approach!=option.Approach ?
                 " До первого съезда держитесь полосы для движения прямо." : "");

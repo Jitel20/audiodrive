@@ -9,7 +9,7 @@ namespace AudioDrive {
     enum RoadSound { Asphalt, Gravel, Dirt, Paving }
     enum Cue { Menu, Start, Horn, TurnLeft, TurnRight, Gear, Junction, Landmark, RoadEnd, Edge, SpeedWarning, LaneChange,
         ControlWait, ControlClear, RailBell, LaneRequest, LaneCenter, Curve, Oncoming, OwnLane, MenuMove,
-        TrafficAlert, TrafficContact, DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
+        DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, EngineStart, EngineStop }
 
     sealed class AudioMix {
@@ -20,14 +20,7 @@ namespace AudioDrive {
             public float Pan, Gain;
             public bool InMenu,Infrastructure,Releasing,Preview;
         }
-        sealed class TrafficEmitter {
-            public int Id;
-            public TrafficVoice Target;
-            public double Gain,Pan,Speed,Pitch=1,Clarity=0.7,RunningPosition,IdlePosition,DetailPosition,Filtered;
-            public LaneUse Use;
-        }
-        readonly List<TrafficEmitter> trafficEmitters=new List<TrafficEmitter>(8);
-        readonly short[] bikeRoll,busRoll,tramRoll,grassRoll;
+        readonly short[] grassRoll;
         readonly double[] vergePosition=new double[4],vergeLevels=new double[4];
         double vergePan,vergeGrass,vergeGrassPosition;
         readonly short[] engineIdle, enginePull, engineRoll, cabinWind, passingTrain;
@@ -58,9 +51,6 @@ namespace AudioDrive {
             engineRoll = ReadWave(folder,"engine-roll");
             cabinWind = ReadWave(folder,"cabin-wind");
             passingTrain=ReadWave(folder,"passing-train");
-            bikeRoll=ReadWave(folder,"traffic-bike");
-            busRoll=ReadWave(folder,"traffic-bus");
-            tramRoll=ReadWave(folder,"traffic-tram");
             grassRoll=ReadWave(folder,"shoulder-grass");
             roads = new[] { ReadWave(folder,"asphalt"), ReadWave(folder,"gravel"), ReadWave(folder,"dirt"), ReadWave(folder,"paving") };
             var bridgeJoint=ReadWave(folder,"bridge-joint");
@@ -90,7 +80,6 @@ namespace AudioDrive {
                 {Cue.CrossingClear,MakeCue(925)},
                 {Cue.LaneRequest,MakeCue(355)}, {Cue.LaneCenter,MakeCue(650,738)}, {Cue.Curve,MakeCue(560,420)},
                 {Cue.Oncoming,MakeCue(380,640,380)}, {Cue.OwnLane,MakeCue(460,650)},
-                {Cue.TrafficAlert,MakeCue(635,420,635)}, {Cue.TrafficContact,ReadWave(folder,"traffic-contact")},
                 {Cue.DividerContact,ReadWave(folder,"divider-contact")}, {Cue.GateOpen,ReadWave(folder,"gate-open")},
                 {Cue.SteeringRejected,ReadWave(folder,"steering-rejected")},
                 {Cue.EngineStart,ReadWave(folder,"engine-start")}, {Cue.EngineStop,ReadWave(folder,"engine-stop")}
@@ -187,60 +176,11 @@ namespace AudioDrive {
             return idle*0.24*(1-moving)*(1-0.55*load)
                 +pull*0.38*load+roll*0.26*moving*(1-0.57*load);
         }
-        void SelectTraffic(TrafficVoice[] voices) {
-            for(int i=trafficEmitters.Count-1;i>=0;i--) {
-                var emitter=trafficEmitters[i];
-                if(emitter.Target==null && emitter.Gain<0.0001) trafficEmitters.RemoveAt(i);
-                else emitter.Target=null;
-            }
-            if(voices==null) return;
-            foreach(var voice in voices) {
-                var emitter=trafficEmitters.Find(e=>e.Id==voice.Id);
-                if(emitter==null) {
-                    if(trafficEmitters.Count>=12) continue;
-                    emitter=new TrafficEmitter {Id=voice.Id,RunningPosition=engineRoll.Length==0 ? 0 :
-                        Math.Abs(voice.Id*1787L)%engineRoll.Length,IdlePosition=engineIdle.Length==0 ? 0 : Math.Abs(voice.Id*913L)%engineIdle.Length,
-                        Use=voice.Use};
-                    trafficEmitters.Add(emitter);
-                }
-                emitter.Target=voice;
-            }
-        }
-        void AddTraffic(ref double left,ref double right) {
-            foreach(var e in trafficEmitters) {
-                var target=e.Target;
-                e.Gain+=((target==null ? 0 : target.Gain)-e.Gain)*0.00065;
-                if(e.Gain<0.00004) continue;
-                if(target!=null) {
-                    e.Pan+=(target.Pan-e.Pan)*0.00073;
-                    e.Speed+=(target.Speed-e.Speed)*0.00055;
-                    e.Pitch+=(target.Doppler-e.Pitch)*0.00073;
-                    e.Clarity+=(target.Clarity-e.Clarity)*0.00060;
-                }
-                double moving=SmoothRamp(e.Speed/8);
-                double noise;
-                switch(e.Use) {
-                    case LaneUse.Bus: noise=Loop(busRoll,ref e.DetailPosition,e.Pitch*(0.88+0.26*moving)); break;
-                    case LaneUse.Tram: noise=Loop(tramRoll,ref e.DetailPosition,e.Pitch*(0.84+0.22*moving)); break;
-                    case LaneUse.Bicycle: noise=Loop(bikeRoll,ref e.DetailPosition,e.Pitch*(0.71+0.53*moving))*1.12; break;
-                    default:
-                        double idle=Loop(engineIdle,ref e.IdlePosition,e.Pitch*0.94);
-                        double roll=Loop(engineRoll,ref e.RunningPosition,e.Pitch*(0.86+0.16*moving));
-                        noise=idle*(1-moving)*0.66+roll*moving;
-                        break;
-                }
-                e.Filtered+=(noise-e.Filtered)*(0.035+0.55*e.Clarity);
-                double value=e.Filtered*e.Gain*cabinLevel*(0.22+0.78*speechLevel);
-                left+=value*(1-Math.Max(0,e.Pan));
-                right+=value*(1+Math.Min(0,e.Pan));
-            }
-        }
         public void Render(short[] output,bool running,bool muted,bool speaking,RoadSound surface,float velocity,bool gas,float volume,
             RoadContext context=RoadContext.Open,EnvironmentFrame scene=null,float roughness=0,float grade=0,float train=0,
-            float laneLine=0,float tireSlip=0,float shoulder=0,TrafficVoice[] traffic=null,
+            float laneLine=0,float tireSlip=0,float shoulder=0,
             float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0) {
             ambience.Select(running && !muted ? scene : null);
-            SelectTraffic(running && !muted ? traffic : null);
             if(muted) effects.Clear();
             else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
             double targetCabin=running && !muted ? 1 : 0;
@@ -329,7 +269,6 @@ namespace AudioDrive {
                 left+=shoulderLevel<0 ? -noise*shoulderLevel*0.68 : 0;
                 right+=shoulderLevel>0 ? noise*shoulderLevel*0.68 : 0;
                 ambience.Add(ref left,ref right,speechLevel,1-0.77*surroundLevel[1]-0.18*coveredLevel);
-                AddTraffic(ref left,ref right);
                 for(int j=effects.Count-1;j>=0;j--) {
                     var effect=effects[j];
                     if(effect.Position<0) {
@@ -412,7 +351,6 @@ namespace AudioDrive {
         public volatile bool GrassShoulder;
         public volatile RoadContext Context;
         public volatile EnvironmentFrame Environment;
-        public volatile TrafficVoice[] Traffic;
         public DrivingSound() {
             folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Audio");
             worker=new Thread(Run) { IsBackground=true };
@@ -455,7 +393,7 @@ namespace AudioDrive {
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
-                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Traffic,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0,LanePosition);
+                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0,LanePosition);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;

@@ -86,7 +86,6 @@ namespace AudioDrive {
         public readonly List<Spot> Localities=new List<Spot>();
         public readonly List<AdministrativeArea> Administration=new List<AdministrativeArea>();
         public readonly BarrierMap Barriers=new BarrierMap();
-        public readonly LevelScene Levels=new LevelScene();
         public readonly AcousticMap Acoustics=new AcousticMap();
         readonly Dictionary<long,List<Spot>> cells=new Dictionary<long,List<Spot>>(GridComparer);
         readonly Dictionary<long,List<Spot>> addressCells=new Dictionary<long,List<Spot>>(GridComparer);
@@ -561,7 +560,6 @@ namespace AudioDrive {
             SpecialRoad.GroupReversibleRoads(world);
             ConnectRestrictions();
             nodes=null; restrictions.Clear();
-            world.Levels.Build(world);
             if(world.Junctions.Count==0) throw new InvalidDataException("В сборке карт нет автомобильных дорог.");
             double cx=0,cy=0;
             if(auto) {

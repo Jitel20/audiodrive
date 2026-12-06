@@ -96,7 +96,7 @@ namespace AudioDrive {
             double distance=Lane.Length-Offset;
             double lookahead=Math.Max(150,Speed*Speed/4+35);
             if(CurrentFlow==LaneFlow.Oncoming) steer=ReturnDirection;
-            var drop=Traffic==null ? null : Traffic.Narrowing;
+            var drop=narrowing;
             if(drop!=null && drop.Distance<Math.Max(38,Speed*6) &&
                 drop.Ends(drop.Road.Rules.LaneAt(Lateral,drop.Road.HalfWidth))) steer=-drop.Side;
             bool laneBlocked=false;
@@ -127,8 +127,6 @@ namespace AudioDrive {
                 double line=Math.Min(1.4,RoadControls.Approach.Length*0.45);
                 target=Math.Min(target,BrakingTarget(0,RoadControls.Distance-line-0.14));
             }
-            if(Traffic!=null)
-                target=Traffic.Alert ? 0 : Math.Min(target,BrakingTarget(0,Traffic.ForwardRoom(this)-1.8-Speed*0.55));
             if(drop!=null && drop.Ends(drop.Road.Rules.LaneAt(Lateral,drop.Road.HalfWidth)))
                 target=Math.Min(target,BrakingTarget(0,drop.Distance-2.0));
             if(laneBlocked && Speed<0.3) autopilotWait+=dt;

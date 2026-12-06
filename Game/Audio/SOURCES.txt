@@ -86,17 +86,8 @@ https://creativecommons.org/publicdomain/zero/1.0/
 amb-countryside.wav — Countryside #2.
 https://bigsoundbank.com/campaign-2-s0898.html
 
-amb-village.wav — Village, City Center #2.
-https://bigsoundbank.com/village-city-center-2-s1347.html
-
 amb-residential.wav и poi-park.wav — City garden atmosphere.
 https://bigsoundbank.com/city-garden-atmosphere-s2457.html
-
-amb-urban.wav — City Center of Nogent le Rotrou, France #2.
-https://bigsoundbank.com/centre-ville-de-nogent-le-rotrou-france-2-s3189.html
-
-amb-motorway.wav — Highway.
-https://bigsoundbank.com/highway-s0122.html
 
 amb-woodland.wav — Forest: On the Edge.
 https://bigsoundbank.com/forest-on-the-edge-s0905.html
@@ -156,20 +147,12 @@ https://freesound.org/people/PostProdDog/sounds/591236/
 
 ЗАПИСИ ДЛЯ ВЕРСИИ 0.19, CC0 1.0
 
-traffic-bike.wav — Bicycle Pedalling Rolling Braking_01, Rudmer_Rotteveel.
-https://freesound.org/people/Rudmer_Rotteveel/sounds/719482/
-traffic-bus.wav — Bus Engine Idling, bikesnbassboi.
-https://freesound.org/people/bikesnbassboi/sounds/540398/
-traffic-tram.wav — Tram9, robloxgott.
-https://freesound.org/people/robloxgott/sounds/772600/
 shoulder-grass.wav — grass rustling.wav, instinctual777.
 https://freesound.org/people/instinctual777/sounds/636945/
 rail-bell.wav — Railroad crossing bell - Albi-madeleine, Sadiquecat.
 https://freesound.org/people/Sadiquecat/sounds/753073/
 gate-open.wav — irongate2.WAV, viaaico2013.
 https://freesound.org/people/viaaico2013/sounds/263532/
-traffic-contact.wav — Metal Impact, BennettFilmTeacher.
-https://freesound.org/people/BennettFilmTeacher/sounds/523788/
 divider-contact.wav — Metal Impact, RyanKingArt.
 https://freesound.org/people/RyanKingArt/sounds/620077/
 

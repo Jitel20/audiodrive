@@ -233,7 +233,7 @@ namespace AudioDrive {
             int from=ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки","Найти адрес или точку",
                 "Начать с точки по умолчанию","Назад");
             if(from<0 || from==2) return false;
-            var next=new Drive(world,true,engineRunning:false);
+            var next=new Drive(world,engineRunning:false);
             if(from==0) {
                 using(var dialog=new AddressDialog(world,next.X,next.Y,true,this,installed)) {
                     if(dialog.ShowDialog(this)!=DialogResult.OK) return false;
@@ -245,7 +245,6 @@ namespace AudioDrive {
             speedWarnings.Update(car.SpeedLimit,0,0,false);
             environment=new EnvironmentDirector(); environmentClock=0; sound.Environment=null;
             discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=mergeNotice=barrierNotice=specialStopNotice=false; 
-            sound.Traffic=null;
             sound.Verge=0;
             pendingExitNotice=null; pendingSpeedCue=null; warningCueDelay=0;
             lastGuidedTurn=-1; sceneClock=0; steeringCommands.Clear(); curveNotice=0; curveQuiet=0;
@@ -875,7 +874,6 @@ namespace AudioDrive {
             sound.Speed=(float)car.Speed;
             sound.Surface=AudioMix.Classify(car.Lane.Surface);
             sound.Context=car.Lane.Context;
-            sound.Traffic=car.TrafficVoices;
             sound.Roughness=(float)car.Roughness; sound.Grade=(float)car.Grade; sound.Train=(float)car.RoadControls.Train;
             sound.LanePosition=(float)car.LanePosition;
             sound.LaneLine=(float)car.LaneLine; sound.TireSlip=(float)car.TireSlip;
@@ -898,15 +896,13 @@ namespace AudioDrive {
             var controlNotice=!controlKind.HasValue || AlertWithVoice(controlKind.Value) ? roadControl.Notice : null;
             bool controlSound=roadControl.Signal.HasValue && (!controlKind.HasValue || AlertWithSignal(controlKind.Value));
             if(controlSound) sound.Play(roadControl.Signal.Value);
-            if(controlSound || car.Traffic.Alert || car.Traffic.Contact) warningCueDelay=0.48;
+            if(controlSound) warningCueDelay=0.48;
             else warningCueDelay=Math.Max(0,warningCueDelay-dt);
             if(car.RoadControls.Bell) sound.Play(Cue.RailBell);
             if(car.GateOpeningSound) sound.Play(Cue.GateOpen);
             bool newBarrier=car.BarrierContact && !barrierNotice;
             barrierNotice=car.BarrierContact;
             if(newBarrier) sound.Play(Cue.DividerContact,car.LaneLimit*0.75f);
-            if(car.Traffic.Alert) sound.Play(Cue.TrafficAlert);
-            if(car.Traffic.Contact) sound.Play(Cue.TrafficContact);
             if(car.SpecialStop!=specialStopNotice) sound.Play(car.SpecialStop ? Cue.ControlWait : Cue.ControlClear);
             else if(car.LaneSituation!=null) sound.Play(Cue.Junction);
             specialStopNotice=car.SpecialStop;
@@ -945,14 +941,12 @@ namespace AudioDrive {
                 speedNotice="Круиз снижен до "+SpeedRule.Unit(car.CruiseTarget)+".";
             bool newMerge=car.WaitingForMerge && !mergeNotice;
             mergeNotice=car.WaitingForMerge;
-            var notices=new[] {car.Traffic.Alert || car.Traffic.Contact ? car.Traffic.Notice : null,
-                car.OncomingNotice,controlNotice,
+            var notices=new[] {car.OncomingNotice,controlNotice,
                 car.LaneSituation,
                 newBarrier ? "Физический разделитель. Перестроение закрыто." : null,
-                car.TrafficLaneDenied ? "Соседняя полоса занята. Пропустите машину." : null,
                 car.MarkedCrossing && car.OncomingNotice==null ? "Пересечение сплошной разметки." : null,
-                newMerge ? "Полоса закончилась. Перестройтесь, когда соседняя полоса освободится." : null,
-                !car.Traffic.Alert && !car.Traffic.Contact ? car.Traffic.Notice : null,speedNotice}
+                newMerge ? "Полоса закончилась. Перестройтесь в соседнюю полосу." : null,
+                speedNotice}
                 .Where(message=>message!=null).ToArray();
             if(notices.Length>0) {
                 Say(string.Join(" ",notices),true,SpeechGroup.Warning);
@@ -1046,7 +1040,7 @@ namespace AudioDrive {
                 case Keys.F7: e.Handled=true; if (held.Add(e.KeyCode) && lastMessage != "") Say(lastMessage,true,SpeechGroup.Requested); return;
                 case Keys.F8: e.Handled=true; if(held.Add(e.KeyCode)) ReportRoute(); return;
                 case Keys.F10: e.Handled=true; if(held.Add(e.KeyCode))
-                    Say(car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.Traffic.Describe(car)+car.RoadControls.Describe(),true,SpeechGroup.Requested); return;
+                    Say(car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.RoadControls.Describe(),true,SpeechGroup.Requested); return;
                 case Keys.F9:
                     e.Handled=true; if(!paused && held.Add(e.KeyCode)) ToggleCruise(); return;
                 case Keys.PageUp: case Keys.PageDown:

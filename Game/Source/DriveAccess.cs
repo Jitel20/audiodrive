@@ -3,14 +3,10 @@ using System.Linq;
 
 namespace AudioDrive {
     sealed partial class Drive {
-        readonly LevelScene levels;
-        TrafficVoice layerVoice,sideVehicle;
-        double streetTime,levelSampleAt,sideStation,sideVehicleSpeed,nextSideVehicle;
-        int shoulderTarget,vehicleSide,sideId=-100;
-        double shoulderCueAt,gateLastTime;
-        bool shoulderWasOccupied,sideWaiting;
-        LaneUse vehicleKind;
-        Road vehicleRoad,gateApproach,audibleGate;
+        double streetTime,shoulderCueAt,gateLastTime;
+        int shoulderTarget;
+        bool shoulderWasOccupied;
+        Road gateApproach,audibleGate;
         public bool GateOpeningSound { get; private set; }
         public RoadSound ShoulderSurface {
             get {
@@ -136,11 +132,7 @@ namespace AudioDrive {
             return RoadLinks.GateBlocks(road,next);
         }
         void ObserveAccess(double dt) {
-            streetTime+=dt; sideVehicle=null; GateOpeningSound=false;
-            if(streetTime>=levelSampleAt) {
-                layerVoice=levels.Sample(X,Y,Heading,Lane,streetTime);
-                levelSampleAt=streetTime+0.20;
-            }
+            streetTime+=dt; GateOpeningSound=false;
             if(Reverse) return;
             var road=Lane;
             var turns=Turns;
@@ -171,57 +163,6 @@ namespace AudioDrive {
             if(gate!=null && gate.To.Gate==EntranceGate.Closed && gap<gateDistance) {
                 gateRoad=null; gateDistance=gap;
             }
-            ObserveSpecialTraffic(dt);
-        }
-        void ObserveSpecialTraffic(double dt) {
-            var next=Choose(Lane,Choices(Lane));
-            double distance=Lane.Length-Offset;
-            int turn=next==null || distance>83 ? 0 : BranchSide(Lane,next);
-            LaneUse kind=turn==0 ? LaneUse.General : CrossedUse(Lane,PhysicalLane,turn);
-            int side=turn;
-            bool watchedTurn=kind!=LaneUse.General;
-            if(kind==LaneUse.General && Lane.Access!=null) {
-                foreach(int sign in new[] {-1,1}) {
-                    var nearby=CrossedUse(Lane,PhysicalLane,sign);
-                    if(nearby==LaneUse.General) continue;
-                    kind=nearby; side=sign; break;
-                }
-            }
-            if(kind==LaneUse.General) { vehicleRoad=null; sideWaiting=false; return; }
-            if(vehicleRoad==null || vehicleKind!=kind || vehicleSide!=side ||
-                !SpecialRoad.SameCorridor(vehicleRoad,Lane) && Math.Abs(Angle(vehicleRoad.Angle-Lane.Angle))>0.25) {
-                vehicleRoad=Lane; vehicleKind=kind; vehicleSide=side;
-                sideVehicleSpeed=kind==LaneUse.Bicycle ? 5.4 : kind==LaneUse.Tram ? 10.2 : 9.4;
-                sideStation=TrafficStation+(watchedTurn ? Math.Max(-18,distance-23) : -19);
-                nextSideVehicle=streetTime+18; sideId--;
-            }
-            sideStation+=sideVehicleSpeed*dt;
-            double along=sideStation-TrafficStation;
-            if((along< -54 || along>100) && streetTime>=nextSideVehicle) {
-                sideStation=TrafficStation+(watchedTurn ? Math.Max(-20,distance-23) : -28);
-                along=sideStation-TrafficStation; nextSideVehicle=streetTime+20; sideId--;
-            }
-            if(along>= -60 && along<=110) {
-                double strength=kind==LaneUse.Bicycle ? 0.49 : 0.68;
-                double range=Math.Sqrt(along*along+9);
-                sideVehicle=new TrafficVoice {Id=sideId,Use=kind,Speed=(float)sideVehicleSpeed,Clarity=along>0 ? 0.8f : 0.54f,
-                    Pan=(float)(side*0.83/(1+range/38)),Gain=(float)(strength/(1+range*0.062)),
-                    Doppler=(float)(1+Math.Sign(along)*(Speed-sideVehicleSpeed)*0.0022)};
-            }
-            bool blocked=watchedTurn && distance<33 && SpecialTrafficBlocks(next,distance);
-            if(blocked && distance<gateDistance) { gateDistance=distance; gateRoad=null; }
-            if(blocked!=sideWaiting) {
-                if(blocked) SpecialMessage("Уступите. "+(side>0 ? "Справа" : "Слева")+" приближается "+RoadAccess.Vehicle(kind)+".");
-                else if(watchedTurn) SpecialMessage("Транспорт прошёл. Можно повернуть.");
-                sideWaiting=blocked;
-            }
-        }
-        bool SpecialTrafficBlocks(Road next,double distance) {
-            if(next==null || vehicleRoad==null || sideVehicle==null) return false;
-            int side=BranchSide(Lane,next);
-            if(side==0 || side!=vehicleSide || CrossedUse(Lane,PhysicalLane,side)!=vehicleKind) return false;
-            double atJunction=sideStation-TrafficStation-distance;
-            return atJunction> -sideVehicleSpeed*3.6-6 && atJunction<6;
         }
         void ApproachPublicGate(Road from,Road to) {
             if(from.To.Gate!=EntranceGate.Public || !RoadLinks.NodeApplies(from) || streetTime<gateLastTime) return;
@@ -229,9 +170,9 @@ namespace AudioDrive {
             gateLastTime=streetTime+3;
         }
         void ResetAccess() {
-            shoulderTarget=0; shoulderWasOccupied=false; sideWaiting=false;
-            gateApproach=vehicleRoad=audibleGate=null; sideVehicle=layerVoice=null; GateOpeningSound=false;
-            levelSampleAt=streetTime=gateLastTime=shoulderCueAt=0;
+            shoulderTarget=0; shoulderWasOccupied=false;
+            gateApproach=audibleGate=null; GateOpeningSound=false;
+            streetTime=gateLastTime=shoulderCueAt=0;
         }
     }
 }
