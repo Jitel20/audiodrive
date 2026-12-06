@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AudioDrive {
     sealed class LevelScene {
         const int CellSize=65;
-        readonly Dictionary<Tuple<int,int>,List<Road>> cells=new Dictionary<Tuple<int,int>,List<Road>>();
+        readonly Dictionary<long,List<Road>> cells=new Dictionary<long,List<Road>>();
         static int Cell(double n) { return (int)Math.Floor(n/CellSize); }
         public void Build(World world) {
             foreach(var point in world.Junctions) foreach(var road in point.Roads)
@@ -22,7 +22,7 @@ namespace AudioDrive {
             for(int i=0;i<=count;i++) {
                 int x=Cell(from.X+dx*i/count),y=Cell(from.Y+dy*i/count);
                 for(int ix=x-radius;ix<=x+radius;ix++) for(int iy=y-radius;iy<=y+radius;iy++) {
-                    var key=Tuple.Create(ix,iy);
+                    var key=World.GridKey(ix,iy);
                     List<Road> roads;
                     if(!cells.TryGetValue(key,out roads)) {
                         if(!create) continue;
@@ -34,7 +34,7 @@ namespace AudioDrive {
         }
         public TrafficVoice Sample(double x,double y,double heading,Road current,double clock) {
             List<Road> roads;
-            if(!cells.TryGetValue(Tuple.Create(Cell(x),Cell(y)),out roads)) return null;
+            if(!cells.TryGetValue(World.GridKey(Cell(x),Cell(y)),out roads)) return null;
             int layer=RoadLinks.Level(current);
             double best=72*72, side=0;
             Road nearest=null;

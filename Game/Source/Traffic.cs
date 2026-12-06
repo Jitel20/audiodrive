@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AudioDrive {
@@ -7,7 +7,7 @@ namespace AudioDrive {
             public double X,Y,DX,DY;
             public int Layer;
         }
-        readonly Dictionary<Tuple<int,int>,List<Segment>> sections=new Dictionary<Tuple<int,int>,List<Segment>>();
+        readonly Dictionary<long,List<Segment>> sections=new Dictionary<long,List<Segment>>();
         static int Cell(double coord) { return (int)Math.Floor(coord/24); }
         public void Add(Spot from,Spot to,int layer) {
             double dx=to.X-from.X,dy=to.Y-from.Y;
@@ -18,7 +18,7 @@ namespace AudioDrive {
                 var s=new Segment {X=from.X+i*dx,Y=from.Y+i*dy,DX=dx,DY=dy,Layer=layer};
                 for(int x=Cell(Math.Min(s.X,s.X+dx));x<=Cell(Math.Max(s.X,s.X+dx));x++)
                     for(int y=Cell(Math.Min(s.Y,s.Y+dy));y<=Cell(Math.Max(s.Y,s.Y+dy));y++) {
-                        var cell=Tuple.Create(x,y);
+                        var cell=World.GridKey(x,y);
                         List<Segment> list;
                         if(!sections.TryGetValue(cell,out list)) sections.Add(cell,list=new List<Segment>());
                         list.Add(s);
@@ -31,7 +31,7 @@ namespace AudioDrive {
             for(int cx=Cell(Math.Min(x,x+dx));cx<=Cell(Math.Max(x,x+dx));cx++)
                 for(int cy=Cell(Math.Min(y,y+dy));cy<=Cell(Math.Max(y,y+dy));cy++) {
                     List<Segment> list;
-                    if(!sections.TryGetValue(Tuple.Create(cx,cy),out list)) continue;
+                    if(!sections.TryGetValue(World.GridKey(cx,cy),out list)) continue;
                     foreach(var s in list) {
                         if(s.Layer!=layer) continue;
                         double det=dx*s.DY-dy*s.DX;

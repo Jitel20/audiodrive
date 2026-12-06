@@ -23,7 +23,7 @@ namespace AudioDrive {
 
     enum LaneFlow { Unknown, WithTraffic, Shared, Oncoming, Reversible }
 
-    sealed class LaneRule {
+    sealed class LaneRule : IEquatable<LaneRule> {
         public readonly int Total,Toward,Away,Shared;
         public readonly int Reversible;
         public readonly SpeedRule Standard;
@@ -37,6 +37,22 @@ namespace AudioDrive {
             byLane=limits; FirstLane=first;
             Reversible=reversible;
             reverseMiddle=reverse;
+        }
+        public bool HasLaneLimits { get { return byLane!=null; } }
+        public bool Equals(LaneRule other) {
+            return ReferenceEquals(this,other) || other!=null && byLane==null && other.byLane==null &&
+                Total==other.Total && Toward==other.Toward && Away==other.Away && Shared==other.Shared &&
+                FirstLane==other.FirstLane && Reversible==other.Reversible && reverseMiddle==other.reverseMiddle &&
+                Standard.SameLimit(other.Standard);
+        }
+        public override bool Equals(object other) { return Equals(other as LaneRule); }
+        public override int GetHashCode() {
+            unchecked {
+                int hash=Total;
+                hash=hash*31+Toward; hash=hash*31+Away; hash=hash*31+Shared;
+                hash=hash*31+FirstLane; hash=hash*31+Reversible; hash=hash*31+(reverseMiddle ? 1 : 0);
+                return (hash*31+(int)Standard.Source)*31+Standard.Kph.GetHashCode();
+            }
         }
         public int LaneAt(double lateral,double halfWidth) {
             if(Total<=0) return 0;

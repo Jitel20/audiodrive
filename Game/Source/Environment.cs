@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -146,7 +146,7 @@ namespace AudioDrive {
             }
             static double Square(double x,double y) { return x*x+y*y; }
         }
-        readonly Dictionary<Tuple<int,int>,List<Area>> cells=new Dictionary<Tuple<int,int>,List<Area>>();
+        readonly Dictionary<long,List<Area>> cells=new Dictionary<long,List<Area>>();
         readonly List<Area> large=new List<Area>();
         static int Cell(double value) { return (int)Math.Floor(value/480); }
 
@@ -165,7 +165,7 @@ namespace AudioDrive {
             int x0=Cell(area.Left),x1=Cell(area.Right),y0=Cell(area.Bottom),y1=Cell(area.Top);
             if((long)(x1-x0+1)*(y1-y0+1)>100) { large.Add(area); return; }
             for(int x=x0;x<=x1;x++) for(int y=y0;y<=y1;y++) {
-                var key=Tuple.Create(x,y);
+                var key=World.GridKey(x,y);
                 List<Area> group;
                 if(!cells.TryGetValue(key,out group)) cells.Add(key,group=new List<Area>());
                 group.Add(area);
@@ -174,7 +174,7 @@ namespace AudioDrive {
         public Surrounding Here(double x,double y,bool motorway,bool residentialStreet=false) {
             if(motorway) return Surrounding.Motorway;
             List<Area> nearby;
-            cells.TryGetValue(Tuple.Create(Cell(x),Cell(y)),out nearby);
+            cells.TryGetValue(World.GridKey(Cell(x),Cell(y)),out nearby);
             Area best=null;
             foreach(var area in large) if((best==null || area.Rank>best.Rank) && area.Covers(x,y)) best=area;
             if(nearby!=null) foreach(var area in nearby)
