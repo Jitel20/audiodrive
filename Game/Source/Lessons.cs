@@ -7,9 +7,9 @@ namespace AudioDrive {
     sealed class GameSoundLesson : Form {
         sealed class Sample {
             public readonly string Label;
-            public readonly Action<DrivingSound> Play;
-            public Sample(string label,Cue cue,float pan=0) { Label=label; Play=s=>s.Play(cue,pan,true); }
-            public Sample(string label,RoadImpact impact) { Label=label; Play=s=>s.Play(new RoadContact(impact,13),true); }
+            public readonly Cue Cue;
+            public readonly float Pan;
+            public Sample(string label,Cue cue,float pan=0) { Label=label; Cue=cue; Pan=pan; }
             public override string ToString() { return Label; }
         }
 
@@ -25,11 +25,6 @@ namespace AudioDrive {
             new Sample("Предупреждение о другом препятствии или необходимости ждать",Cue.ControlWait),
             new Sample("Препятствие освободилось, ожидание закончилось",Cue.ControlClear),
             new Sample("Звонок активного железнодорожного переезда",Cue.RailBell),
-            new Sample("Колёса пересекают железнодорожные рельсы",RoadImpact.Railway),
-            new Sample("Колёса пересекают трамвайные рельсы",RoadImpact.Tram),
-            new Sample("Стык на мосту",RoadImpact.BridgeJoint),
-            new Sample("Лежачий полицейский",RoadImpact.SpeedBump),
-            new Sample("Шумовая полоса",RoadImpact.RumbleStrip),
             new Sample("Открывается шлагбаум",Cue.GateOpen),
             new Sample("Нужна повышенная осторожность, впереди изгиб слева",Cue.Curve,-.84f),
             new Sample("Команда перестроения вправо принята",Cue.LaneRequest,.8f),
@@ -39,24 +34,18 @@ namespace AudioDrive {
             new Sample("Край проезда справа",Cue.Edge,.85f),
             new Sample("Выезд на встречную полосу слева",Cue.Oncoming,-.85f),
             new Sample("Возврат на свою полосу",Cue.OwnLane,.4f),
-            new Sample("Контакт с разделителем",Cue.DividerContact),
             new Sample("Опасное сближение с машиной",Cue.TrafficAlert),
-            new Sample("Контакт с машиной",Cue.TrafficContact),
             new Sample("Выбрана левая ветка",Cue.TurnLeft,-.9f),
             new Sample("Выбрана правая ветка",Cue.TurnRight,.9f),
             new Sample("Перекрёсток, разрешён поворот налево",Cue.JunctionSide,-1),
             new Sample("Перекрёсток, разрешён поворот направо",Cue.JunctionSide,1),
             new Sample("Манёвр навигатора",Cue.Junction),
             new Sample("Ориентир рядом или прибытие",Cue.Landmark),
-            new Sample("Конец проезда",Cue.RoadEnd),
-            new Sample("Запуск двигателя",Cue.EngineStart),
-            new Sample("Остановка двигателя",Cue.EngineStop),
-            new Sample("Смена передачи",Cue.Gear),
-            new Sample("Клаксон",Cue.Horn)
+            new Sample("Конец проезда",Cue.RoadEnd)
         };
 
         readonly DrivingSound sound;
-        readonly ListBox list=new ListBox {Dock=DockStyle.Fill,AccessibleName="Звуки игры. Enter воспроизводит звук, Escape закрывает список"};
+        readonly ListBox list=new ListBox {Dock=DockStyle.Fill,AccessibleName="Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список"};
         GameSoundLesson(DrivingSound sound,IMenuSound menuSound) {
             this.sound=sound;
             Text="Изучить звуки игры"; Size=new Size(690,440); StartPosition=FormStartPosition.CenterParent;
@@ -69,7 +58,7 @@ namespace AudioDrive {
         }
         void PlaySelected() {
             var sample=list.SelectedItem as Sample;
-            if(sample!=null) sample.Play(sound);
+            if(sample!=null) sound.Play(sample.Cue,sample.Pan,true);
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(key==Keys.Escape) { Close(); return true; }
