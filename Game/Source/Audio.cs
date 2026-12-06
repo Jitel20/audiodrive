@@ -246,7 +246,7 @@ namespace AudioDrive {
             double targetCabin=running && !muted ? 1 : 0;
             double targetLanePan=running && !muted ? Math.Max(-1,Math.Min(1,lanePosition)) : 0;
             double targetLaneGain=390*SmoothRamp((Math.Abs(targetLanePan)-0.13)/0.87);
-            double targetSpeed=running ? Math.Max(0,Math.Min(31,velocity)) : 0;
+            double targetSpeed=running ? Math.Max(0,velocity) : 0;
             double targetThrottle=gas && running ? Math.Max(0.58,Math.Min(1.32,1+grade*4)) : 0;
             double targetSpeech=speaking ? 0.33 : 1;
             double speechRate=speaking ? 0.003 : 0.00028;

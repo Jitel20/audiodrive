@@ -140,7 +140,7 @@ namespace AudioDrive {
             Size=new Size(650,350); KeyPreview=true;
             driving=surface; Controls.Add(driving); Controls.Add(menu);
             menuSound=sound;
-            menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры и теги OSM","Местоположение","Завершить поездку"});
+            menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры и теги OSM","Местоположение","Статус автомобиля","Завершить поездку"});
             menu.SelectedIndex=0;
             MenuFeedback.Bind(menu,this);
             menu.DoubleClick+=(s,e)=>SelectMenu();

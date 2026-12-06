@@ -5,17 +5,37 @@ using System.Linq;
 namespace AudioDrive {
     enum IgnitionResult { Starting, Stopped, Wait, Moving, NoFuel }
 
+    sealed class VehicleProfile {
+        public static readonly VehicleProfile Granta=new VehicleProfile(
+            "LADA Granta, седан","1,6 л, 8 клапанов, 90 л. с., 143 Н·м","5-ступенчатая механическая",
+            179,50,6.8,11.2,2.476,2.84,63);
+
+        public readonly string Name,Engine,Transmission;
+        public readonly double MaxSpeedKph,TankLiters,CombinedConsumption,ZeroToHundred,Wheelbase;
+        readonly double launchAcceleration,powerPerMass;
+        VehicleProfile(string name,string engine,string transmission,double maxSpeedKph,double tankLiters,
+            double combinedConsumption,double zeroToHundred,double wheelbase,double launchAcceleration,double powerPerMass) {
+            Name=name; Engine=engine; Transmission=transmission; MaxSpeedKph=maxSpeedKph; TankLiters=tankLiters;
+            CombinedConsumption=combinedConsumption; ZeroToHundred=zeroToHundred; Wheelbase=wheelbase;
+            this.launchAcceleration=launchAcceleration; this.powerPerMass=powerPerMass;
+        }
+        public double MaxSpeed { get { return MaxSpeedKph/3.6; } }
+        public double Traction(double speed) {
+            return Math.Min(launchAcceleration,powerPerMass/Math.Max(1,speed));
+        }
+    }
     sealed partial class Drive {
         const double CrankingTime=1.35;
-        public const double FuelCapacity=50;
-        double fuelLiters=FuelCapacity;
+        public readonly VehicleProfile Vehicle;
+        double fuelLiters;
+        public double FuelUsed { get; private set; }
         public double FuelLiters { get { return fuelLiters; } }
         public bool OutOfFuel { get { return FuelLiters<=0; } }
         double cranking;
 
         public bool RefillEmptyTank() {
             if(!OutOfFuel || Speed>0.1) return false;
-            fuelLiters=FuelCapacity;
+            fuelLiters=Vehicle.TankLiters;
             return true;
         }
         void StopEngine() {
@@ -62,6 +82,8 @@ namespace AudioDrive {
             Contacts.Clear();
             if(Reverse!=previousReverse) rearAxle.Clear();
             previousReverse=Reverse;
+        }
+        void EmitRearContacts() {
             while(rearAxle.Count>0 && rearAxle.Peek().Item2<=Travel) {
                 var axle=rearAxle.Dequeue();
                 Contacts.Add(new RoadContact(axle.Item1,Speed,true));
@@ -76,7 +98,7 @@ namespace AudioDrive {
                 if(lastContact.TryGetValue(type,out previous) && Travel-previous<2.25) continue;
                 lastContact[type]=Travel;
                 Contacts.Add(new RoadContact(type,Speed));
-                if(type!=RoadImpact.Ford) rearAxle.Enqueue(Tuple.Create(type,Travel+2.65));
+                if(type!=RoadImpact.Ford) rearAxle.Enqueue(Tuple.Create(type,Travel+Vehicle.Wheelbase));
             }
             double comfortable=RoadTags.ComfortSpeed(combined);
             if(Speed>comfortable) Speed=Math.Max(comfortable,Speed*0.91);
@@ -147,7 +169,6 @@ namespace AudioDrive {
             }
         }
         public bool ChangingLane { get { return requestedLane>0; } }
-        const double ForwardTopSpeed=30;
         public bool CruiseActive { get; private set; }
         public bool CruiseLowered { get; private set; }
         public bool CruiseAccelerating { get; private set; }
@@ -155,7 +176,7 @@ namespace AudioDrive {
         public int PhysicalLane { get { return Math.Abs(ShoulderMix)>0.56 ? 0 : alignmentPending>0 && requestedLane==0 && selectedLane>0 ?
             selectedLane : Lane.Rules.LaneAt(Lateral,Lane.HalfWidth); } }
         public SpeedRule SpeedLimit { get { return Lane.Rules.LimitAt(PhysicalLane); } }
-        public double CruiseCeiling { get { return Math.Min(ForwardTopSpeed*3.6,SpeedLimit.Kph); } }
+        public double CruiseCeiling { get { return Math.Min(Vehicle.MaxSpeedKph,SpeedLimit.Kph); } }
         public bool ToggleCruise() {
             if(CruiseActive) { CancelCruise(); return false; }
             if(!EngineRunning || Reverse || Speed<1 || Arrived || WaitingForTurn || CurrentFlow==LaneFlow.Oncoming) return false;
@@ -179,7 +200,8 @@ namespace AudioDrive {
             Road segment=Lane;
             var turns=Turns;
             double distance=Lane.Length-Offset,alignment=Lateral;
-            for(int i=0;i<40 && distance<160;i++) {
+            double lookahead=Math.Max(160,Speed*Speed/7+Speed*0.9+2);
+            for(int i=0;i<72 && distance<lookahead;i++) {
                 var next=Choose(segment,Choices(segment,turns));
                 if(next==null) break;
                 turns=turns.Advance(segment,next);
@@ -204,7 +226,9 @@ namespace AudioDrive {
         public double Y { get { return From.Y+(Lane.To.Y-From.Y)*Offset/Lane.Length-Math.Sin(Lane.Angle)*(Lateral+Lane.Axis(Offset)); } }
         public double Heading { get { return heading; } }
 
-        public Drive(World world,bool simulateTraffic=false,bool engineRunning=true) {
+        public Drive(World world,bool simulateTraffic=false,bool engineRunning=true,VehicleProfile vehicle=null) {
+            Vehicle=vehicle??VehicleProfile.Granta;
+            fuelLiters=Vehicle.TankLiters;
             EngineRunning=engineRunning;
             barriers=world.Barriers;
             levels=world.Levels;
@@ -394,9 +418,11 @@ namespace AudioDrive {
             Road segment=Lane;
             var turns=Turns;
             double distance=Lane.Length-Offset;
-            for(int i=0;i<36 && distance<140;i++) {
+            double lookahead=Math.Max(140,Speed*Speed/(6.2*grip)+Speed*0.9);
+            double impactLookahead=Math.Max(110,Speed*Speed/7.2);
+            for(int i=0;i<72 && distance<lookahead;i++) {
                 var next=Choose(segment,Choices(segment,turns));
-                if(distance<110) {
+                if(distance<impactLookahead) {
                     var impact=segment.EndImpact;
                     if(next!=null) impact|=RoadTags.Boundary(segment.Context,next.Context);
                     double comfort=RoadTags.ComfortSpeed(impact);
@@ -731,6 +757,7 @@ namespace AudioDrive {
             double prior=Travel, initialSpeed=Speed;
             bool powered=gas || CruiseActive || AutopilotActive;
             Move(dt,gas,brake,handbrake,lateralInput,steerPressed);
+            EmitRearContacts();
             TrafficStation+=(Travel-prior)*(Reverse ? -1 : 1);
             ReportLaneRisk(dt);
             FinishAutopilotTick(dt,Travel-prior);
@@ -743,11 +770,13 @@ namespace AudioDrive {
             bool underLoad=powered && !braking && (accelerator>0.08 || CruiseActive || AutopilotActive);
             if(!underLoad && speed>6 && Speed<initialSpeed) liters=0;
             if(underLoad) {
-                double roadLoad=0.039+0.000043*speed*speed+Roughness*0.030+Math.Max(0,Grade)*0.72;
+                double roadLoad=Vehicle.CombinedConsumption*0.005+0.000043*speed*speed+Roughness*0.030+Math.Max(0,Grade)*0.72;
                 liters+=distance*roadLoad/1000;
                 liters+=Math.Max(0,Speed*Speed-initialSpeed*initialSpeed)*0.00009;
             }
-            fuelLiters=Math.Max(0,FuelLiters-liters);
+            double consumed=Math.Min(FuelLiters,liters);
+            fuelLiters-=consumed;
+            FuelUsed+=consumed;
             if(OutOfFuel) StopEngine();
         }
         void UpdateTraffic(double dt) {
@@ -810,7 +839,8 @@ namespace AudioDrive {
             CruiseLowered=false;
             if(brake || handbrake || Reverse || Arrived || Traffic!=null && Traffic.Alert) CancelCruise();
             BoundCruise();
-            double limit=Reverse ? 5.5 : ForwardTopSpeed;
+            double topSpeed=Reverse ? 5.5 : Vehicle.MaxSpeed;
+            double limit=topSpeed;
             double grip=Grip();
             var outside=RoadShoulder(Math.Sign(Lateral));
             double offRoad=Math.Abs(ShoulderMix);
@@ -818,9 +848,9 @@ namespace AudioDrive {
                 grip*=1-offRoad*(outside.Soft ? 0.40 : 0.24);
                 if(outside.Soft) limit=Math.Min(limit,9.5);
             }
-            if(!Reverse && (AudioMix.Classify(Lane.Surface)==RoadSound.Gravel || AudioMix.Classify(Lane.Surface)==RoadSound.Dirt)) limit=13;
+            if(!Reverse && (AudioMix.Classify(Lane.Surface)==RoadSound.Gravel || AudioMix.Classify(Lane.Surface)==RoadSound.Dirt)) limit=Math.Min(limit,13);
             if((Lane.Context&RoadContext.Ford)!=0) limit=Math.Min(limit,4.5);
-            if(Roughness>0) limit=Math.Min(limit,ForwardTopSpeed*(1-0.77*Roughness));
+            if(Roughness>0) limit=Math.Min(limit,Vehicle.MaxSpeed*(1-0.77*Roughness));
             if(!Reverse && Speed>4) limit=PreviewRoad(limit,grip);
             var narrowing=Reverse || Traffic==null ? null : Traffic.Narrowing;
             if(narrowing!=null) limit=Math.Min(limit,Math.Sqrt(5.4*Math.Max(0,narrowing.Distance-1.6)));
@@ -838,21 +868,26 @@ namespace AudioDrive {
             }
             brakePressure=Approach(brakePressure,brake ? 1 : 0,dt*(brake ? 3.8 : 7));
             accelerator=Approach(accelerator,gas && !brake && !handbrake ? 1 : 0,dt*(gas ? 4 : 5.5));
-            double pull=3.55*(1-Math.Min(1,Speed/Math.Max(0.1,limit)));
-            double coast=0.42+0.027*Speed+0.00125*Speed*Speed+Roughness*0.48;
-            double rate=accelerator*pull-(1-accelerator)*coast;
+            double rolling=0.14+0.00043*Speed*Speed+Roughness*0.48;
+            double gradeRate=-9.81*Grade;
+            double pull=Reverse ? 3.55*(1-Math.Min(1,Speed/topSpeed)) : Vehicle.Traction(Speed);
+            double available=pull-rolling+gradeRate;
+            double engineBrake=EngineRunning ? 0.28+0.016*Speed : 0;
+            double rate=accelerator*pull-rolling-(1-accelerator)*engineBrake+gradeRate;
             if(CruiseActive) {
                 double target=Math.Min(limit,PreviewCruise());
                 rate=Math.Max(-6,Math.Min(2.6,(target-Speed)*2.8));
                 if(target<Speed && Speed+rate*dt<target) rate=(target-Speed)/dt;
                 if(target>Speed && Speed+rate*dt>target) rate=(target-Speed)/dt;
+                rate=Math.Min(rate,available);
             }
             if(AutopilotActive) {
                 rate=Math.Max(-6*grip,Math.Min(2.65,(autoTarget-Speed)*3.4));
                 if(dt>0 && (autoTarget-Speed)*(autoTarget-Speed-rate*dt)<0) rate=(autoTarget-Speed)/dt;
+                if(autoTarget>0 || Speed>0.1) rate=Math.Min(rate,available);
                 AutopilotAccelerating=rate>0.15;
                 if(autoTarget==0 && Speed<0.035) Speed=0;
-            } else rate-=9.81*Grade*(CruiseActive ? 0.17 : 1);
+            }
             if(brake) rate=Math.Min(0,rate)-7.5*grip*brakePressure;
             else if(!gas) rate-=7.5*grip*brakePressure;
             if(handbrake) rate=Math.Min(0,rate)-10.5*grip;
@@ -861,7 +896,11 @@ namespace AudioDrive {
             if(Speed>limit) rate=Math.Min(rate,-Math.Min(5,2+(Speed-limit)*2));
             CruiseAccelerating=CruiseActive && rate>0.18;
             if(!EngineRunning && Speed<=0.1) Speed=0;
-            else Speed=Math.Max(0,Speed+rate*dt);
+            else {
+                double nextSpeed=Speed+rate*dt;
+                if(Speed<=limit) nextSpeed=Math.Min(limit,nextSpeed);
+                Speed=Math.Max(0,Math.Min(topSpeed,nextSpeed));
+            }
             var immediate=Reverse || Lane.Length-Offset>12 ? null : Choices(Lane);
             double stopLine=Math.Max(0,Lane.Length-2.5);
             bool needsSide=immediate!=null && (immediate.Count>1 || SharedTurn && immediate.Count>0) && Choose(Lane,immediate)==null;

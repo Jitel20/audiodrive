@@ -273,7 +273,8 @@ namespace AudioDrive {
                 case 3: ShowHelp(); break;
                 case 4: ShowLandmarks(); break;
                 case 5: ShowMapLocation(); break;
-                case 6: trip.Close(); break;
+                case 6: ShowVehicleStatus(); break;
+                case 7: trip.Close(); break;
             }
         }
         async Task Navigator() {
@@ -605,6 +606,37 @@ namespace AudioDrive {
                 (car.AutopilotActive ? "Автопилот ведёт по маршруту." : CruiseStatus())+" "+
                 "Курс " + new[] {"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}[bearing] +
                 ". " + (car.Reverse ? "Задний ход. " : "") + alignment + "Проехали " + Math.Round(car.Travel) + " метров.";
+        }
+        string FuelStatus() {
+            if(car.OutOfFuel) return "Бак пуст.";
+            string liters=car.FuelLiters<0.1 ? "меньше 0,1" : car.FuelLiters.ToString("0.#");
+            int percent=Math.Max(1,(int)Math.Round(car.FuelLiters/car.Vehicle.TankLiters*100));
+            return "Остаток топлива: "+liters+" л из "+car.Vehicle.TankLiters+" л, "+percent+" процентов.";
+        }
+
+        void ShowVehicleStatus() {
+            if(car==null) return;
+            var vehicle=car.Vehicle;
+            var rows=new List<string> {
+                "Автомобиль: "+vehicle.Name+".",
+                EngineStatus(),
+                "Передача: "+(car.Reverse ? "задний ход." : "передний ход."),
+                "Текущая скорость: "+SpeedRule.Unit(car.Speed*3.6)+".",
+                "Максимальная скорость автомобиля: "+SpeedRule.Unit(vehicle.MaxSpeedKph)+".",
+                car.SpeedLimit.Describe(),
+                FuelStatus(),
+                "Объём бака: "+vehicle.TankLiters+" л.",
+                "Пробег за поездку: "+(car.Travel/1000).ToString("0.00")+" км.",
+                CruiseStatus(),
+                car.AutopilotActive ? "Автопилот включён." : "Автопилот выключен.",
+                "Двигатель: "+vehicle.Engine+".",
+                "Коробка автомобиля: "+vehicle.Transmission+".",
+                "Паспортный разгон от 0 до 100 км/ч: "+vehicle.ZeroToHundred+" с.",
+                "Паспортный расход в смешанном цикле: "+vehicle.CombinedConsumption+" л на 100 км."
+            };
+            if(car.Travel>=1000)
+                rows.Insert(9,"Средний расход за поездку: "+(car.FuelUsed*100000/car.Travel).ToString("0.0")+" л на 100 км.");
+            DetailScreen.Show(ActiveScreen,"Статус автомобиля",rows);
         }
         string EngineStatus() {
             return car.EngineRunning ? "Двигатель работает." : car.EngineStarting ? "Двигатель запускается." : "Двигатель выключен.";
@@ -1005,12 +1037,7 @@ namespace AudioDrive {
                             Say(car.RefillEmptyTank() ? "Бак пополнен. Для запуска двигателя нажмите E." :
                                 car.OutOfFuel ? "Остановитесь, чтобы пополнить бак." :
                                 "Пополнение доступно, когда бак пуст.",true,SpeechGroup.Requested);
-                        } else {
-                            string level=car.OutOfFuel ? "Бак пуст." :
-                                "Остаток топлива: "+(car.FuelLiters<0.1 ? "меньше 0,1" : car.FuelLiters.ToString("0.#"))+
-                                " л из "+Drive.FuelCapacity+" л, "+Math.Max(1,(int)Math.Round(car.FuelLiters/Drive.FuelCapacity*100))+" процентов.";
-                            Say(level,true,SpeechGroup.Requested);
-                        }
+                        } else Say(FuelStatus(),true,SpeechGroup.Requested);
                     }
                     return;
                 case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(Position(),true,SpeechGroup.Requested); return;
