@@ -69,7 +69,14 @@ namespace AudioDrive {
             return base.ProcessCmdKey(ref message,key);
         }
         public static void Show(IWin32Window owner,DrivingSound sound) {
-            using(var lesson=new GameSoundLesson(sound,owner as IMenuSound)) lesson.ShowDialog(owner);
+            const float lessonMusicScale=0.03f;
+            float previousScale=sound.MusicScale;
+            sound.MusicScale=lessonMusicScale;
+            try {
+                using(var lesson=new GameSoundLesson(sound,owner as IMenuSound)) lesson.ShowDialog(owner);
+            } finally {
+                sound.MusicScale=previousScale;
+            }
         }
     }
 

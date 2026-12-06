@@ -371,7 +371,7 @@ namespace AudioDrive {
         long speakingUntil;
         volatile int warningLoop=-1;
         public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic;
-        public volatile float MusicVolume;
+        public volatile float MusicVolume,MusicScale=1;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
         public volatile RoadSound Surface;
         public volatile RoadSound VergeSurface;
@@ -425,7 +425,7 @@ namespace AudioDrive {
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     int warning=warningLoop;
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
-                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0,LanePosition,SuppressMenuMusic,
+                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
                         warning<0 ? (Cue?)null : (Cue)warning);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;

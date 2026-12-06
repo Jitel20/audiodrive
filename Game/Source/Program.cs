@@ -61,8 +61,9 @@ namespace AudioDrive {
         string[] installedVersions=new string[0];
 
         readonly ListBox home=new ListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
+        readonly TextBox startupStatus=new TextBox { Dock=DockStyle.Top,Text="Проверка обновлений…",ReadOnly=true,AccessibleName="Состояние запуска" };
         TripScreen trip;
-        bool trainingTrip;
+        bool trainingTrip,starting=true;
         IWin32Window ActiveScreen { get { return trip==null ? (IWin32Window)this : trip; } }
         public GameWindow() {
             landmarkPath=Path.Combine(root,"LandmarkSettings.ini");
@@ -72,12 +73,24 @@ namespace AudioDrive {
             sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
             sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
-            Text="Аудиодороги — главное меню";
+            Text="Аудиодороги — проверка обновлений";
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
             Controls.Add(home);
+            Controls.Add(startupStatus);
+            home.Hide();
             UpdateHome();
             MenuFeedback.Bind(home,this);
-            Shown+=async (s,e)=>{ sound.MenuMusic=true; home.Focus(); await CheckUpdates(false); };
+            Shown+=async (s,e)=>{
+                startupStatus.Focus();
+                await CheckUpdates(false);
+                if(IsDisposed || Disposing) return;
+                starting=false;
+                startupStatus.Hide();
+                Text="Аудиодороги — главное меню";
+                home.Show();
+                home.Focus();
+                sound.MenuMusic=true;
+            };
             home.DoubleClick+=async (s,e)=>await SelectHome();
             timer.Tick+=(s,e)=>Tick();
             FormClosed+=(s,e)=>{ timer.Stop(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
@@ -91,6 +104,7 @@ namespace AudioDrive {
             home.SelectedIndex=index;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(starting && (key==Keys.Enter || key==Keys.F1)) return true;
             if(key==Keys.Enter) { SelectHomeShortcut(); return true; }
             if(key==Keys.F1) { ShowHelp(); return true; }
             if(key==Keys.Escape) { Close(); return true; }
@@ -98,7 +112,7 @@ namespace AudioDrive {
         }
         async void SelectHomeShortcut() { await SelectHome(); }
         async Task SelectHome() {
-            if(busy) return;
+            if(starting || busy) return;
             sound.Play(Cue.Menu);
             switch(home.SelectedIndex) {
                 case 0: await StartInstalledTrip(); break;
@@ -124,7 +138,7 @@ namespace AudioDrive {
                     return;
                 }
                 var release=await Task.Run(()=>Updates.Check(repository));
-                if(IsDisposed || busy || (!manual && (trip!=null || Form.ActiveForm!=this))) return;
+                if(IsDisposed || Disposing || busy) return;
                 if(release==null) {
                     if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.","Обновления");
                     return;
