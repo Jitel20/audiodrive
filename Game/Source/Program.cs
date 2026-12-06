@@ -57,7 +57,6 @@ namespace AudioDrive {
         Cue? pendingSpeedCue;
         string lastMessage="";
         string pendingExitNotice;
-        SpeechGroup lastMessageGroup;
         World installedWorld;
         string[] installedVersions=new string[0];
 
@@ -134,7 +133,7 @@ namespace AudioDrive {
                 SetBusy(true);
                 try {
                     string stage=UpdateProgress.Run(ActiveScreen,root,release,
-                        message=>speech.Say(SpeechGroup.Status,message,true));
+                        message=>SpeakStatus(message,SpeechGroup.Requested));
                     Updates.StartWorker(root,stage);
                 } finally { if(!IsDisposed) SetBusy(false); }
                 if(trip!=null) trip.Close();
@@ -151,7 +150,7 @@ namespace AudioDrive {
                 if(selected<0 || selected==3) return;
                 if(selected==0 && await ShowTrainingTrips()) return;
                 if(selected==1) ShowGameSounds();
-                if(selected==2) using(var lesson=new KeyboardLesson(message=>speech.Say(SpeechGroup.Vehicle,message,true)))
+                if(selected==2) using(var lesson=new KeyboardLesson(message=>speech.Say(SpeechGroup.Requested,message,true)))
                     lesson.ShowDialog(this);
             }
         }
@@ -392,7 +391,7 @@ namespace AudioDrive {
         }
         static readonly string[] speechGroupLabels={
             "Навигатор и маршрут","Дорожные предупреждения","Дорога, скорость и развилки",
-            "Ориентиры и окружение","Управление автомобилем и круиз","Карты и сообщения программы"
+            "Ориентиры и окружение","Управление автомобилем и круиз","Карты и сообщения программы","Сведения по запросу"
         };
         static readonly string[] speechChannelLabels={"Системный SAPI","NVDA","Без озвучивания"};
         const string AutomaticVoice="Автоматически, русский при наличии";
@@ -549,11 +548,11 @@ namespace AudioDrive {
                     message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
                 }
             } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
-            SetBusy(false); SpeakStatus(message,SpeechGroup.Navigation);
+            SetBusy(false); SpeakStatus(message,SpeechGroup.Requested);
         }
         void ReportRoute() {
-            if(car==null) { SpeakStatus("Сначала откройте карты или учебный район.",SpeechGroup.Navigation); return; }
-            Say(car.Guidance(),true,SpeechGroup.Navigation);
+            if(car==null) { SpeakStatus("Сначала откройте карты или учебный район.",SpeechGroup.Requested); return; }
+            Say(car.Guidance(),true,SpeechGroup.Requested);
         }
         void ClearRoute() {
             if(busy || car==null) return;
@@ -657,7 +656,6 @@ namespace AudioDrive {
             var result=speech.Say(group,message,interrupt);
             if(result==SpeechResult.Silent) return;
             lastMessage=message;
-            lastMessageGroup=group;
             driving.Report(message,false);
             if(result==SpeechResult.Unavailable) driving.Report(message,true);
             else if(result==SpeechResult.Nvda || (result==SpeechResult.Sapi && speechSettings.Volume>0)) {
@@ -990,13 +988,13 @@ namespace AudioDrive {
                 Say("Ручное управление.",true,SpeechGroup.Vehicle);
             }
             switch (e.KeyCode) {
-                case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(Position(),true,SpeechGroup.Road); return;
-                case Keys.F3: e.Handled=true; if (held.Add(e.KeyCode)) Say(Junction(car.NextJunction()),true,SpeechGroup.Road); return;
-                case Keys.F4: e.Handled=true; if (held.Add(e.KeyCode)) Say(Surroundings(),true,SpeechGroup.Surroundings); return;
-                case Keys.F7: e.Handled=true; if (held.Add(e.KeyCode) && lastMessage != "") Say(lastMessage,true,lastMessageGroup); return;
+                case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(Position(),true,SpeechGroup.Requested); return;
+                case Keys.F3: e.Handled=true; if (held.Add(e.KeyCode)) Say(Junction(car.NextJunction()),true,SpeechGroup.Requested); return;
+                case Keys.F4: e.Handled=true; if (held.Add(e.KeyCode)) Say(Surroundings(),true,SpeechGroup.Requested); return;
+                case Keys.F7: e.Handled=true; if (held.Add(e.KeyCode) && lastMessage != "") Say(lastMessage,true,SpeechGroup.Requested); return;
                 case Keys.F8: e.Handled=true; if(held.Add(e.KeyCode)) ReportRoute(); return;
                 case Keys.F10: e.Handled=true; if(held.Add(e.KeyCode))
-                    Say(car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.Traffic.Describe(car)+car.RoadControls.Describe(),true,SpeechGroup.Warning); return;
+                    Say(car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.Traffic.Describe(car)+car.RoadControls.Describe(),true,SpeechGroup.Requested); return;
                 case Keys.F9:
                     e.Handled=true; if(!paused && held.Add(e.KeyCode)) ToggleCruise(); return;
                 case Keys.PageUp: case Keys.PageDown:
@@ -1005,7 +1003,7 @@ namespace AudioDrive {
                     e.Handled=true;
                     if(held.Add(Keys.L)) {
                         if(fullLocation) { trip.SetMenu(true); ShowMapLocation(); }
-                        else Say(string.Join(". ",MapLocation.Describe(world,car,false))+".",true,SpeechGroup.Road);
+                        else Say(string.Join(". ",MapLocation.Describe(world,car,false))+".",true,SpeechGroup.Requested);
                     }
                     return;
                 case Keys.F11: e.Handled=true; if(held.Add(e.KeyCode)) RebuildShortcut(); return;

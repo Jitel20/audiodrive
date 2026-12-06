@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Speech.Synthesis;
 
 namespace AudioDrive {
-    enum SpeechGroup { Navigation, Warning, Road, Surroundings, Vehicle, Status }
+    enum SpeechGroup { Navigation, Warning, Road, Surroundings, Vehicle, Status, Requested }
     enum SpeechChannel { Sapi, Nvda, Silent }
     enum SpeechResult { Sapi, Nvda, Silent, Unavailable }
 
@@ -18,7 +18,7 @@ namespace AudioDrive {
         public WarningMode Warning(WarningKind kind) { return warnings[(int)kind]; }
         public void SetWarning(WarningKind kind,WarningMode mode) { warnings[(int)kind]=mode; }
         readonly SpeechChannel[] channels={SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Sapi,
-            SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Nvda};
+            SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Nvda,SpeechChannel.Nvda};
         public bool SpeakUnnamedJunctionRoads=true;
         public string VoiceName="";
         public int Rate;

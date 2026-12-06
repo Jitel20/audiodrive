@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.35";
+        public const string VersionText="0.36";
         const string RepositoryFile="UpdateRepository.txt";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
             "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm","UpdateRepository.txt"};
@@ -169,7 +169,7 @@ namespace AudioDrive {
     }
 
     sealed class UpdateProgress : Form {
-        readonly TextBox status=new TextBox {ReadOnly=true,AccessibleName="Ход скачивания обновления",Dock=DockStyle.Fill};
+        readonly Button progress=new Button {Text="Сообщить ход скачивания",Dock=DockStyle.Bottom};
         readonly Action<string> announce;
         readonly object progressLock=new object();
         long bytes,total;
@@ -181,10 +181,10 @@ namespace AudioDrive {
             this.announce=announce;
             Text="Скачивание обновления. Пробел сообщает прогресс";
             Size=new Size(560,130); StartPosition=FormStartPosition.CenterParent;
-            status.Text="Пробел сообщает прогресс скачивания.";
-            Controls.Add(status);
+            Controls.Add(progress);
+            progress.Click+=(s,e)=>ReportProgress();
             Shown+=async (s,e)=>{
-                status.Focus();
+                progress.Focus();
                 try {
                     stage=await Task.Run(()=>Updates.Download(root,release,Record));
                 } catch(Exception error) { failure=error; }
@@ -201,13 +201,13 @@ namespace AudioDrive {
             if(received==0) return "Подключаюсь к GitHub.";
             return "Скачано "+(received/1048576.0).ToString("0.0")+" мегабайта.";
         }
-        bool ReportSpace(Message message) {
-            if((message.LParam.ToInt64() & (1L<<30))!=0) return true;
+        void ReportProgress() {
             string report;
             lock(progressLock) report=ProgressText(bytes,total);
-            status.Text=report;
-            status.Select(0,0);
             announce(report);
+        }
+        bool ReportSpace(Message message) {
+            if((message.LParam.ToInt64() & (1L<<30))==0) ReportProgress();
             return true;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
@@ -228,23 +228,56 @@ namespace AudioDrive {
     }
 
     sealed class UpdateOffer : Form {
+        readonly ListBox versionInfo=new ListBox {Dock=DockStyle.Top,Height=30,IntegralHeight=false};
+        readonly Button install=new Button {Text="Обновить и перезапустить",Dock=DockStyle.Top};
+        readonly Button later=new Button {Text="Отказаться от обновления",Dock=DockStyle.Top};
+        readonly Control[] stops;
+        readonly Updates.Release release;
+
         UpdateOffer(Updates.Release release,bool hasTrip) {
-            Text="Доступно обновление "+release.tag_name;
-            Size=new Size(660,450); StartPosition=FormStartPosition.CenterParent;
-            var notes=new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
-                AccessibleName="Список изменений версии "+release.tag_name,
-                Text=FormatNotes(release.body)};
-            var heading=new Label {AutoSize=true,Dock=DockStyle.Top,Text="Установлена версия "+Updates.VersionText+
-                ". Доступна версия "+release.tag_name+". Карты и настройки сохранятся."+
-                (hasTrip ? " Текущая поездка завершится при обновлении." : "")};
-            var install=new Button {Text="Обновить и перезапустить",AutoSize=true};
-            var later=new Button {Text="Позже",AutoSize=true};
+            this.release=release;
+            Text="Доступно обновление";
+            Size=new Size(720,180); StartPosition=FormStartPosition.CenterParent;
+            versionInfo.AccessibleName="Новая версия. Enter открывает список изменений";
+            versionInfo.HorizontalScrollbar=true;
+            versionInfo.Items.Add("Доступна версия "+release.tag_name+". Установлена версия "+Updates.VersionText+
+                (hasTrip ? ". Текущая поездка завершится при обновлении." : "."));
+            versionInfo.SelectedIndex=0;
             install.DialogResult=DialogResult.OK; later.DialogResult=DialogResult.Cancel;
-            var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,AutoSize=true};
-            buttons.Controls.AddRange(new Control[]{install,later});
-            Controls.Add(notes); Controls.Add(buttons); Controls.Add(heading);
+            stops=new Control[]{versionInfo,install,later};
+            for(int i=stops.Length-1;i>=0;i--) {
+                stops[i].TabIndex=i;
+                Controls.Add(stops[i]);
+            }
             CancelButton=later;
-            Shown+=(s,e)=>{ notes.Focus(); notes.Select(0,0); };
+            Shown+=(s,e)=>versionInfo.Focus();
+            versionInfo.DoubleClick+=(s,e)=>ShowNotes();
+        }
+        void ShowNotes() {
+            using(var dialog=new Form {Text="Список изменений "+release.tag_name,
+                Size=new Size(660,450),StartPosition=FormStartPosition.CenterParent}) {
+                var notes=new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
+                    AccessibleName="Список изменений",Text=FormatNotes(release.body)};
+                var close=new Button {Text="Назад",Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel};
+                dialog.Controls.Add(notes); dialog.Controls.Add(close);
+                dialog.CancelButton=close;
+                dialog.Shown+=(s,e)=>{ notes.Focus(); notes.Select(0,0); };
+                dialog.ShowDialog(this);
+            }
+            versionInfo.Focus();
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.Up || key==Keys.Down) {
+                int current=Array.IndexOf(stops,ActiveControl);
+                if(current<0) current=0;
+                ActiveControl=stops[(current+(key==Keys.Down ? 1 : stops.Length-1))%stops.Length];
+                return true;
+            }
+            if(versionInfo.Focused && (key==Keys.Enter || key==Keys.Space)) {
+                ShowNotes();
+                return true;
+            }
+            return base.ProcessCmdKey(ref message,key);
         }
         internal static string FormatNotes(string body) {
             if(string.IsNullOrWhiteSpace(body)) return "Автор релиза не указал список изменений.";
