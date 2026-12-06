@@ -161,6 +161,7 @@ static class AutopilotLaneSmoke {
         LockedStartDetour();
         ReservedAndUnmarkedLanes();
         TrainingMapSmoke.Run(args[0]);
+        RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
 }

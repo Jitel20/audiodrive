@@ -19,7 +19,7 @@ namespace AudioDrive {
             public int Channels=1;
             public double Position,Step=1,Envelope=1;
             public float Pan, Gain;
-            public bool InMenu,Infrastructure,Releasing,Preview;
+            public bool InMenu,Infrastructure,Releasing,Preview,Repeating;
         }
         readonly short[] grassRoll;
         readonly double[] vergePosition=new double[4],vergeLevels=new double[4];
@@ -34,6 +34,8 @@ namespace AudioDrive {
         readonly double[] reflections=new double[1633];
         int reflectionIndex;
         readonly List<Effect> effects = new List<Effect>();
+        Effect roadWarning;
+        Cue? roadWarningCue;
         readonly double[] roadPositions = new double[4], roadLevels = new double[4];
         double idlePosition, pullPosition, rollPosition, windPosition, filteredWind;
         double trainPosition,trainLevel,roughnessLevel,filteredRoughness;
@@ -77,8 +79,8 @@ namespace AudioDrive {
                 {Cue.RoadEnd,MakeCue(410,285,205)}, {Cue.Edge,MakeCue(240,260)},
                 {Cue.SpeedWarning,MakeCue(880,880,650)}, {Cue.SpeedLimitChange,MakeCue(580,580)}, {Cue.LaneChange,ReadWave(folder,"lane-crossing")},
                 {Cue.ControlWait,MakeCue(392,294)}, {Cue.ControlClear,MakeCue(523,698)}, {Cue.RailBell,ReadWave(folder,"rail-bell")},
-                {Cue.SignalRed,MakeCue(435,315)}, {Cue.SignalYellow,MakeCue(540,440,540)}, {Cue.SignalGreen,MakeCue(435,625)},
-                {Cue.CrossingAhead,MakeCue(1150,1150)}, {Cue.CrossingWait,MakeCue(1150,1150,460)},
+                {Cue.SignalRed,ReadWave(folder,"signal-red")}, {Cue.SignalYellow,MakeCue(540,440,540)}, {Cue.SignalGreen,MakeCue(435,625)},
+                {Cue.CrossingAhead,MakeCue(1150,1150)}, {Cue.CrossingWait,ReadWave(folder,"crossing-wait")},
                 {Cue.CrossingClear,MakeCue(925)},
                 {Cue.LaneRequest,MakeCue(355)}, {Cue.LaneCenter,MakeCue(650,738)}, {Cue.Curve,MakeCue(560,420)},
                 {Cue.Oncoming,MakeCue(380,640,380)}, {Cue.OwnLane,MakeCue(460,650)},
@@ -168,6 +170,17 @@ namespace AudioDrive {
             position=(position+step)%samples.Length;
             return value;
         }
+        void UpdateRoadWarning(Cue? cue) {
+            if(roadWarningCue==cue) return;
+            if(roadWarning!=null) roadWarning.Releasing=true;
+            roadWarningCue=cue;
+            roadWarning=null;
+            if(!cue.HasValue) return;
+            short[] samples=clips[cue.Value];
+            if(samples.Length==0) return;
+            roadWarning=new Effect { Samples=samples, Gain=0.30f, Repeating=true, Infrastructure=true };
+            effects.Add(roadWarning);
+        }
         static double SmoothRamp(double value) {
             double t=Math.Max(0,Math.Min(1,value));
             return t*t*(3-2*t);
@@ -184,7 +197,9 @@ namespace AudioDrive {
         public void Render(short[] output,bool running,bool muted,bool speaking,RoadSound surface,float velocity,bool gas,float volume,
             RoadContext context=RoadContext.Open,EnvironmentFrame scene=null,float roughness=0,float grade=0,float train=0,
             float laneLine=0,float tireSlip=0,float shoulder=0,
-            float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false) {
+            float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false,
+            Cue? warningLoop=null) {
+            UpdateRoadWarning(running && !muted ? warningLoop : null);
             ambience.Select(running && !muted ? scene : null);
             if(muted) effects.Clear();
             else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
@@ -291,6 +306,7 @@ namespace AudioDrive {
                     double rightValue=effect.Channels==1 ? leftValue :
                         effect.Samples[sample+1]+(effect.Samples[after+1]-effect.Samples[sample+1])*fraction;
                     effect.Position+=effect.Step;
+                    if(effect.Repeating && effect.Position>=frames) effect.Position=0;
                     if(effect.Releasing) effect.Envelope=Math.Max(0,effect.Envelope-0.005);
                     double gain=effect.Gain*effect.Envelope*(effect.Infrastructure ? 0.24+0.76*speechLevel : speaking ? 0.73 : 1);
                     left+=leftValue*gain*(effect.Pan>0 ? 1-effect.Pan : 1);
@@ -353,6 +369,7 @@ namespace AudioDrive {
         readonly ConcurrentQueue<Tuple<RoadContact,bool>> contacts=new ConcurrentQueue<Tuple<RoadContact,bool>>();
         volatile bool stop;
         long speakingUntil;
+        volatile int warningLoop=-1;
         public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic;
         public volatile float MusicVolume;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
@@ -372,6 +389,9 @@ namespace AudioDrive {
         }
         public void Play(RoadContact contact,bool preview=false) {
             if(!Muted && contacts.Count<20) contacts.Enqueue(Tuple.Create(contact,preview));
+        }
+        public void SetRoadWarning(Cue? cue) {
+            warningLoop=cue.HasValue ? (int)cue.Value : -1;
         }
         public void Duck(int milliseconds) {
             Interlocked.Exchange(ref speakingUntil,DateTime.UtcNow.Ticks+milliseconds*TimeSpan.TicksPerMillisecond);
@@ -403,8 +423,10 @@ namespace AudioDrive {
                     Tuple<RoadContact,bool> contact;
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
+                    int warning=warningLoop;
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
-                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0,LanePosition,SuppressMenuMusic);
+                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0,LanePosition,SuppressMenuMusic,
+                        warning<0 ? (Cue?)null : (Cue)warning);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;

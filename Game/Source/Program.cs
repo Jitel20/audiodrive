@@ -582,7 +582,7 @@ namespace AudioDrive {
         void Pause(bool announce) {
             held.Clear(); steeringCommands.Clear(); sound.Throttle = false;
             if (paused) return;
-            paused = true; timer.Stop(); sound.Running = false; speech.Quiet();
+            paused = true; timer.Stop(); sound.Running = false; sound.SetRoadWarning(null); speech.Quiet();
             if (announce) Say("Пауза.",true);
         }
         string Position() {
@@ -890,8 +890,12 @@ namespace AudioDrive {
             WarningKind? controlKind=control==ControlKind.Signal ? WarningKind.TrafficLights :
                 control==ControlKind.Pedestrian ? WarningKind.PedestrianCrossings : (WarningKind?)null;
             var controlNotice=!controlKind.HasValue || AlertWithVoice(controlKind.Value) ? roadControl.Notice : null;
-            bool controlSound=roadControl.Signal.HasValue && (!controlKind.HasValue || AlertWithSignal(controlKind.Value));
-            if(controlSound) sound.Play(roadControl.Signal.Value);
+            bool useControlSound=!controlKind.HasValue || AlertWithSignal(controlKind.Value);
+            sound.SetRoadWarning(useControlSound ? roadControl.WarningLoop : null);
+            var controlCue=roadControl.Signal;
+            bool controlSound=useControlSound && controlCue.HasValue;
+            if(controlSound && controlCue!=Cue.SignalRed && controlCue!=Cue.CrossingWait)
+                sound.Play(controlCue.Value);
             if(controlSound) warningCueDelay=0.48;
             else warningCueDelay=Math.Max(0,warningCueDelay-dt);
             if(car.RoadControls.Bell) sound.Play(Cue.RailBell);

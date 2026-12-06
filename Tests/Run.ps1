@@ -15,8 +15,9 @@ $speech = Get-ChildItem (Join-Path $env:WINDIR 'Microsoft.NET/assembly/GAC_MSIL/
 $gameSources = Get-ChildItem (Join-Path $root 'Game/Source') -Filter '*.cs' | Select-Object -ExpandProperty FullName
 $laneTest = Join-Path $PSScriptRoot 'AutopilotLaneSmoke.cs'
 $trainingTest = Join-Path $PSScriptRoot 'TrainingMapSmoke.cs'
+$warningTest = Join-Path $PSScriptRoot 'RoadWarningAudioSmoke.cs'
 $laneExe = Join-Path $testRoot 'AutopilotLaneSmoke.exe'
-& $csc /nologo /platform:x64 /optimize+ /main:AutopilotLaneSmoke "/out:$laneExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Accessibility.dll "/reference:$speech" $gameSources $laneTest $trainingTest
+& $csc /nologo /platform:x64 /optimize+ /main:AutopilotLaneSmoke "/out:$laneExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Accessibility.dll "/reference:$speech" $gameSources $laneTest $trainingTest $warningTest
 if ($LASTEXITCODE) { throw 'Autopilot test compilation failed.' }
 & $laneExe (Join-Path $root 'Game/junction-course.osm')
 if ($LASTEXITCODE) { throw 'Autopilot test failed.' }

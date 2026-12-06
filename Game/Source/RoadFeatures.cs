@@ -282,11 +282,13 @@ namespace AudioDrive {
         public double Distance { get { return distance; } }
         public string Notice { get; private set; }
         public Cue? Signal { get; private set; }
+        public Cue? WarningLoop { get { return passed ? null : warningLoop; } }
+        Cue? warningLoop;
         public bool Bell { get; private set; }
         public double Train { get; private set; }
 
         public void Update(Road road,double remaining,double speed,double dt,bool stopping) {
-            clock+=dt; Notice=null; Signal=null; Bell=false; Train=0;
+            clock+=dt; Notice=null; Signal=null; warningLoop=null; Bell=false; Train=0;
             if(road!=approach) {
                 approach=road; dwell=0; announced=stopped=passed=previousClosed=previousYellow=lineReported=false; nextBell=0;
             }
@@ -323,14 +325,16 @@ namespace AudioDrive {
             if(passed) { Blocking=false; return; }
             double range=Math.Min(145,Math.Max(65,30+speed*4));
             if(distance>range) return;
+            var dedicated=DedicatedSignal(control.Kind,yellow);
+            if(dedicated==Cue.SignalRed || dedicated==Cue.CrossingWait) warningLoop=dedicated;
             if(!announced) {
                 previousYellow=yellow;
                 Notice=Describe();
-                Signal=DedicatedSignal(control.Kind,yellow) ?? (control.Kind==ControlKind.Pedestrian ? (Cue?)Cue.CrossingAhead : null);
+                Signal=dedicated ?? (control.Kind==ControlKind.Pedestrian ? (Cue?)Cue.CrossingAhead : null);
                 announced=true;
             } else if(Blocking!=previousClosed || yellow!=previousYellow) {
                 Notice=control.Label+". "+State(yellow);
-                Signal=DedicatedSignal(control.Kind,yellow) ?? (control.Kind==ControlKind.Pedestrian ? (Cue?)Cue.CrossingClear : null);
+                Signal=dedicated ?? (control.Kind==ControlKind.Pedestrian ? (Cue?)Cue.CrossingClear : null);
                 if(!Signal.HasValue && control.Kind!=ControlKind.Pedestrian) {
                     if(!Blocking && !yellow) Signal=Cue.ControlClear;
                     else if(control.Kind!=ControlKind.Stop) Signal=Cue.ControlWait;
