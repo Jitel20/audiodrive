@@ -345,6 +345,7 @@ namespace AudioDrive {
                     var turns=next.Turns.Advance(next.Edge,edge);
                     if(turns==null) continue;
                     double cost=next.Cost+(SpecialRoad.WholeReversible(edge) && !SpecialRoad.SameCorridor(next.Edge,edge) ? 85 : 0);
+                    if(next.Edge.To.Gate==EntranceGate.Timed && RoadLinks.GateAffects(next.Edge,edge)) cost+=75;
                     if(edge.Access!=null && edge.Access.Service) cost+=edge.Length*0.14;
                     Target target;
                     if(goalRoads.TryGetValue(edge,out target)) {

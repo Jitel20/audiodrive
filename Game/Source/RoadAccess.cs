@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace AudioDrive {
     enum LaneUse { General, Bus, Bicycle, Tram }
-    enum EntranceGate { None, Public, Closed }
+    enum EntranceGate { None, Timed, Closed }
     sealed class ShoulderSpec {
         public double Width;
         public string Surface;
@@ -43,11 +43,15 @@ namespace AudioDrive {
             string value=Value(tags,"barrier");
             if(value!="gate" && value!="lift_gate" && value!="swing_gate" && value!="bollard" &&
                 value!="block" && value!="bus_trap" && value!="chain" && value!="sliding_gate") return EntranceGate.None;
-            string access=Access(tags);
-            if(Restricted(access) || Value(tags,"locked")=="yes" || value=="block" || value=="bus_trap" ||
-                value=="bollard" && access!="yes" && access!="permissive") return EntranceGate.Closed;
-            return access=="yes" || access=="permissive" || access=="destination" ||
-                Value(tags,"locked")=="no" && value!="chain" ? EntranceGate.Public : EntranceGate.Closed;
+            string access=Access(tags),bollard=Value(tags,"bollard");
+            // In the simulation, a movable barrier marked no blocks the node during its closed phase.
+            // Access restrictions on the adjoining roads, private access and explicitly locked barriers remain permanent.
+            if((access!="no" && Restricted(access)) || Value(tags,"locked")=="yes" || value=="block" || value=="bus_trap")
+                return EntranceGate.Closed;
+            if(value=="bollard" && bollard!="rising" && bollard!="removable") return EntranceGate.Closed;
+            if(value=="chain" && access!="yes" && access!="permissive" && access!="destination" &&
+                Value(tags,"locked")!="no") return EntranceGate.Closed;
+            return EntranceGate.Timed;
         }
         public static bool Lowered(Dictionary<string,string> tags) {
             string value=Value(tags,"kerb");
@@ -167,14 +171,15 @@ namespace AudioDrive {
             if(level==0 || !point.Roads.Any(r=>Level(r)==0)) return true;
             return point.Roads.Any(r=>r!=incoming.Back && Level(r)==0 && Connects(incoming,r));
         }
-        public static bool GateBlocks(Road from,Road to) {
-            if(from.To.Gate!=EntranceGate.Closed || !NodeApplies(from)) return false;
+        public static bool GateAffects(Road from,Road to) {
+            if(from.To.Gate==EntranceGate.None || !NodeApplies(from)) return false;
             if(to==null) return true;
             if(from.To.GateSideOnly && from.WayId!=0 && from.WayId==to.WayId && from!=to.Back &&
                 (from.Access==null || !from.Access.Service)) return false;
-            return to==from.Back || from.WayId==0 || to.WayId!=from.WayId ||
-                from.Access!=null && from.Access.Service || to.Access!=null && to.Access.Service ||
-                from.To.Roads.Count<=2;
+            return true;
+        }
+        public static bool GateBlocks(Road from,Road to) {
+            return from.To.Gate==EntranceGate.Closed && GateAffects(from,to);
         }
         public static bool Legal(Road from,Road to) {
             return to.Allowed && Connects(from,to) && !GateBlocks(from,to);

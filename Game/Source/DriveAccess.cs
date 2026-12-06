@@ -3,7 +3,9 @@ using System.Linq;
 
 namespace AudioDrive {
     sealed partial class Drive {
-        double streetTime,shoulderCueAt,gateLastTime;
+        const double GatePhaseSeconds=30;
+        double streetTime,shoulderCueAt,gateClock,gateGap;
+        bool gateWasClosed;
         int shoulderTarget;
         bool shoulderWasOccupied;
         Road gateApproach,audibleGate;
@@ -89,8 +91,8 @@ namespace AudioDrive {
             if(Math.Abs(ShoulderMix)>0.42) return RoadShoulder(Math.Sign(Lateral)).Label+". ";
             int level=RoadLinks.Level(Lane);
             string height=level==0 ? "" : level>0 ? "Над уровнем улицы. " : "Ниже уровня улицы. ";
-            string result=gateApproach!=null ? (gateApproach.To.Gate==EntranceGate.Closed ? "Закрытые ворота через " :
-                "Доступный въезд с воротами через ")+Math.Round(Math.Max(0,GateDistance()))+" метров. " : "";
+            string result=gateApproach==null ? "" : "Ограждение через "+Math.Round(gateGap)+" метров. "+
+                GateDescription(gateApproach,gateWasClosed)+" ";
             if(Lane.Access==null || PhysicalLane<=0) return height+result;
             var current=UseAt(Lane,PhysicalLane);
             if(current!=LaneUse.General) result+=RoadAccess.Label(current)+". ";
@@ -113,66 +115,52 @@ namespace AudioDrive {
             var use=CrossedUse(from,lane,side);
             return use==LaneUse.General ? "" : "При повороте пересекается "+RoadAccess.Label(use)+". Уступите, если там есть транспорт. ";
         }
-        double GateDistance() {
-            if(gateApproach==null) return 0;
-            if(gateApproach==Lane) return Lane.Length-Offset;
-            double distance=Lane.Length-Offset;
-            var road=Lane;
-            var turns=Turns;
-            for(int i=0;i<55 && distance<120;i++) {
-                var next=Choose(road,Choices(road,turns));
-                if(next==null) return 0;
-                turns=turns.Advance(road,next);
-                road=next; distance+=road.Length;
-                if(road==gateApproach) return distance;
-            }
-            return 0;
+        double GateWait { get { return Math.Max(0,GatePhaseSeconds-gateClock%(2*GatePhaseSeconds)); } }
+        bool AccessBlocked(Road from,Road next) {
+            return RoadLinks.GateAffects(from,next) && (from.To.Gate==EntranceGate.Closed || GateWait>0);
         }
-        bool ClosedAccessAhead(Road road,Road next) {
-            return RoadLinks.GateBlocks(road,next);
+        string GateDescription(Road road,bool closed) {
+            if(road.To.Gate==EntranceGate.Closed) return "Проезд закрыт для автомобиля.";
+            return closed ? "Ворота закрыты. Открытие примерно через "+Math.Ceiling(GateWait)+" секунд." :
+                "Ворота открыты. Проезд разрешён.";
         }
         void ObserveAccess(double dt) {
-            streetTime+=dt; GateOpeningSound=false;
-            if(Reverse) return;
-            var road=Lane;
+            streetTime+=dt; gateClock+=dt; GateOpeningSound=false;
+            var road=Reverse ? Lane.Back : Lane;
             var turns=Turns;
-            double distance=Lane.Length-Offset;
+            double distance=Reverse ? Offset : Lane.Length-Offset;
             Road gate=null;
+            bool closed=false;
             double gap=0;
-            for(int i=0;i<65 && distance<110;i++) {
-                var next=Choose(road,Choices(road,turns));
-                if(road.To.Gate!=EntranceGate.None && RoadLinks.NodeApplies(road) &&
-                    (road.To.Gate!=EntranceGate.Closed || ClosedAccessAhead(road,next))) {
-                    gate=road; gap=distance; break;
+            for(int i=0;i<72 && distance<Math.Max(110,Speed*Speed/6.4+35);i++) {
+                var next=Reverse ? null : Choose(road,Choices(road,turns));
+                if(RoadLinks.GateAffects(road,next)) {
+                    bool blocked=AccessBlocked(road,next);
+                    if(gate==null) { gate=road; gap=distance; closed=blocked; }
+                    if(blocked) {
+                        if(distance<gateDistance) { gateRoad=null; gateDistance=distance; }
+                        break;
+                    }
                 }
                 if(next==null) break;
                 turns=turns.Advance(road,next);
                 distance+=next.Length; road=next;
             }
-            if(gate!=null && gate!=gateApproach) {
-                var message=gate.To.Gate==EntranceGate.Closed ? "Ворота закрыты. Остановитесь перед въездом." :
-                    "Впереди доступный въезд с воротами.";
-                SpecialMessage("Через "+Math.Round(gap)+" метров. "+message);
+            if(gate!=null && (gate!=gateApproach || closed!=gateWasClosed)) {
+                string range=gate!=gateApproach && gap>4 ? "Через "+Math.Round(gap)+" метров. " : "";
+                SpecialMessage(range+GateDescription(gate,closed));
             }
-            gateApproach=gate;
-            if(gate!=null && gate.To.Gate==EntranceGate.Public && gap<=12 && gate!=audibleGate) {
+            gateApproach=gate; gateGap=gap; gateWasClosed=closed;
+            if(gate!=null && !closed && gap<=12 && gate!=audibleGate) {
                 audibleGate=gate;
                 GateOpeningSound=true;
             }
-            if(gate==null || gap>20 && gate==audibleGate) audibleGate=null;
-            if(gate!=null && gate.To.Gate==EntranceGate.Closed && gap<gateDistance) {
-                gateRoad=null; gateDistance=gap;
-            }
-        }
-        void ApproachPublicGate(Road from,Road to) {
-            if(from.To.Gate!=EntranceGate.Public || !RoadLinks.NodeApplies(from) || streetTime<gateLastTime) return;
-            SpecialMessage(to.Access!=null && to.Access.Service ? "Ворота открыты. Продолжайте во двор." : "Ворота открыты. Проезд разрешён.");
-            gateLastTime=streetTime+3;
+            if(gate==null || closed || gap>20) audibleGate=null;
         }
         void ResetAccess() {
             shoulderTarget=0; shoulderWasOccupied=false;
             gateApproach=audibleGate=null; GateOpeningSound=false;
-            streetTime=gateLastTime=shoulderCueAt=0;
+            streetTime=shoulderCueAt=gateGap=0; gateWasClosed=false;
         }
     }
 }

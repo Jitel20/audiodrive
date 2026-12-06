@@ -893,7 +893,7 @@ namespace AudioDrive {
                 double end=Math.Max(0,narrowing.Distance-1.6);
                 if(end<=remaining) { remaining=end; stopForMerge=true; }
             }
-            if(!Reverse && !double.IsPositiveInfinity(gateDistance)) {
+            if(!double.IsPositiveInfinity(gateDistance)) {
                 double clearance=Math.Max(0,gateDistance-1.65);
                 if(remaining>=clearance) {
                     remaining=clearance; stopForSpecial=true; stopForMerge=false;
@@ -910,7 +910,7 @@ namespace AudioDrive {
                     var nextRoad=Choose(Lane,Choices(Lane));
                     bool autoUnsafe=AutopilotActive && !finalEdge &&
                         (nextRoad==null || !AutopilotLaneAllows(Lane,BranchSide(Lane,nextRoad),PhysicalLane));
-                    if(autoUnsafe || nextRoad!=null && WholeWayBlocked(Lane,nextRoad)) {
+                    if(autoUnsafe || !finalEdge && (AccessBlocked(Lane,nextRoad) || nextRoad!=null && WholeWayBlocked(Lane,nextRoad))) {
                         double clearance=Math.Max(0,room-1.65);
                         if(autoUnsafe && nextRoad==null && remaining>=clearance) autopilotFault="Дальнейший проезд по маршруту недоступен.";
                         if(remaining>=clearance) {
@@ -967,7 +967,6 @@ namespace AudioDrive {
                 PassedExit(Lane,next);
                 CarryPassage(next);
                 CarryAlignment(next,angle);
-                ApproachPublicGate(Lane,next);
                 From=Lane.To; Lane=next; Offset=0;
                 BoundCruise();
             }
