@@ -510,7 +510,10 @@ namespace AudioDrive {
                     return;
                 }
             }
-            if(AutopilotActive && painted && flow!=LaneFlow.Oncoming) return;
+            bool indicatedMerge=AutopilotActive && narrowing!=null && narrowing.Road==Lane && narrowing.Distance<=12 &&
+                side==-narrowing.Side && flow==LaneFlow.WithTraffic && targetFlow==LaneFlow.WithTraffic &&
+                features!=null && features.MergeSide(Lane.Rules.Toward)==narrowing.Side;
+            if(AutopilotActive && painted && flow!=LaneFlow.Oncoming && !indicatedMerge) return;
             var use=UseAt(Lane,adjacent);
             if(use!=LaneUse.General) {
                 SpecialMessage("Соседняя "+RoadAccess.Label(use)+". Оставайтесь в попутном ряду.");
@@ -518,7 +521,7 @@ namespace AudioDrive {
             }
             if(!CanEnterSpecialLane(adjacent)) { SteeringRejected=side; return; }
             if(BarrierLimit(Lateral,target)<1) { SteeringRejected=side; return; }
-            crossingPainted=painted;
+            crossingPainted=painted && !indicatedMerge;
             if(targetFlow==LaneFlow.Oncoming && painted) crossingRestricted=true;
             requestedLane=adjacent;
             alignmentPending=0;
@@ -889,7 +892,7 @@ namespace AudioDrive {
             heading=Angle(heading+Angle(Lane.Angle+wheel*0.15-heading)*Math.Min(1,dt*(3+Speed/5)));
             double remaining=Speed*dt;
             bool stopForMerge=false,stopForSpecial=false;
-            if(narrowing!=null && narrowing.Ends(narrowing.Road.Rules.LaneAt(Lateral,narrowing.Road.HalfWidth))) {
+            if(narrowing!=null && narrowing.Ends(PhysicalLane)) {
                 double end=Math.Max(0,narrowing.Distance-1.6);
                 if(end<=remaining) { remaining=end; stopForMerge=true; }
             }

@@ -128,6 +128,7 @@ namespace AudioDrive {
                     if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.","Обновления");
                     return;
                 }
+                sound.SuppressMenuMusic=true;
                 sound.Play(Cue.UpdateFound);
                 if(!UpdateOffer.Confirm(ActiveScreen,release,trip!=null)) return;
                 accepted=true;
@@ -141,7 +142,10 @@ namespace AudioDrive {
                 Close();
             } catch(Exception error) {
                 if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,"Не удалось обновить игру. "+error.Message,"Обновления");
-            } finally { checkingUpdates=false; }
+            } finally {
+                sound.SuppressMenuMusic=false;
+                checkingUpdates=false;
+            }
         }
         async Task ShowTraining() {
             int selected=0;
@@ -296,6 +300,7 @@ namespace AudioDrive {
                 Say("Автопилот выключен.",true,SpeechGroup.Vehicle);
                 return;
             }
+            if(!car.EngineRunning) { sound.Play(Cue.SteeringRejected); return; }
             string error=car.EnableAutopilot();
             if(error!=null) {
                 Say(error,true,SpeechGroup.Navigation);
@@ -576,7 +581,7 @@ namespace AudioDrive {
             sound.Running = true;
             if(!started) {
                 started=true;
-                Say(JourneyAnnouncements.RoadPosition(car)+" Двигатель выключен. Нажмите E для запуска.",true,SpeechGroup.Road);
+                Say(JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);
             } else Say("Поездка продолжена.",true);
         }
         void Pause(bool announce) {
@@ -645,23 +650,20 @@ namespace AudioDrive {
             switch(car.ToggleIgnition()) {
                 case IgnitionResult.Starting:
                     sound.Play(Cue.EngineStart);
-                    if(!WarningAudioAvailable) Say("Запускаю двигатель.",true);
                     break;
                 case IgnitionResult.Stopped:
                     sound.EngineRunning=false;
                     sound.Play(Cue.EngineStop);
-                    Say("Двигатель выключен.",true);
                     break;
                 case IgnitionResult.NoFuel: Say("Бак пуст. Нажмите Shift+F, чтобы пополнить его.",true,SpeechGroup.Requested); break;
-                case IgnitionResult.Wait: Say("Дождитесь запуска двигателя.",true); break;
-                case IgnitionResult.Moving: Say("Чтобы переключить зажигание, остановите автомобиль.",true); break;
+                case IgnitionResult.Moving: sound.Play(Cue.SteeringRejected); break;
             }
         }
         string CruiseStatus() {
             return car.CruiseActive ? "Круиз: "+SpeedRule.Unit(car.CruiseTarget)+"." : "Круиз выключен.";
         }
         void ToggleCruise() {
-            if(!car.EngineRunning) { Say("Для круиза запустите двигатель клавишей E.",true); return; }
+            if(!car.EngineRunning) { sound.Play(Cue.SteeringRejected); return; }
             if(car.CurrentFlow==LaneFlow.Oncoming) { Say("Вернитесь на свою сторону, чтобы включить круиз.",true,SpeechGroup.Warning); return; }
             bool already=car.CruiseActive;
             bool active=car.ToggleCruise();
@@ -841,16 +843,14 @@ namespace AudioDrive {
             int command=steeringCommands.Count==0 ? 0 : steeringCommands.Dequeue();
             bool wasCruising=car.CruiseActive;
             bool braking=held.Contains(Keys.S) || held.Contains(Keys.Space);
-            bool wasStarting=car.EngineStarting;
             bool hadFuel=!car.OutOfFuel;
             int steering=(held.Contains(Keys.D) ? 1 : 0)-(held.Contains(Keys.A) ? 1 : 0);
             car.Tick(dt,held.Contains(Keys.W),held.Contains(Keys.S),held.Contains(Keys.Space),steering,command);
             sound.EngineRunning=car.EngineRunning;
             if(hadFuel && car.OutOfFuel) {
                 sound.Play(Cue.EngineStop);
-                Say("Топливо закончилось. Двигатель заглох. Остановитесь и нажмите Shift+F.",true,SpeechGroup.Requested);
+                Say("Топливо закончилось. Остановитесь и нажмите Shift+F.",true,SpeechGroup.Requested);
             }
-            if(wasStarting && car.EngineRunning) Say("Двигатель запущен.",false);
             if(journey.Observe(car,dt)) sound.Play(Cue.AreaChanged);
             if(car.AutopilotNotice!=null && !car.Arrived) Say(car.AutopilotNotice,true,SpeechGroup.Navigation);
             if(car.ExitNotice!=null) pendingExitNotice=car.ExitNotice;
@@ -1029,7 +1029,7 @@ namespace AudioDrive {
                     e.Handled=true;
                     if(held.Add(Keys.F)) {
                         if(refill) {
-                            Say(car.RefillEmptyTank() ? "Бак пополнен. Для запуска двигателя нажмите E." :
+                            Say(car.RefillEmptyTank() ? "Бак пополнен." :
                                 car.OutOfFuel ? "Остановитесь, чтобы пополнить бак." :
                                 "Пополнение доступно, когда бак пуст.",true,SpeechGroup.Requested);
                         } else Say(FuelStatus(),true,SpeechGroup.Requested);
@@ -1067,8 +1067,7 @@ namespace AudioDrive {
                     if(held.Add(Keys.E)) ToggleIgnition();
                     break;
                 case Keys.W:
-                    if(held.Add(Keys.W) && !car.OutOfFuel && !car.EngineRunning && !car.EngineStarting)
-                        Say("Чтобы тронуться, запустите двигатель клавишей E.",true);
+                    held.Add(Keys.W);
                     break;
                 case Keys.R:
                     if (held.Add(e.KeyCode)) {

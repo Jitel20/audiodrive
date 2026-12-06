@@ -184,10 +184,11 @@ namespace AudioDrive {
         public void Render(short[] output,bool running,bool muted,bool speaking,RoadSound surface,float velocity,bool gas,float volume,
             RoadContext context=RoadContext.Open,EnvironmentFrame scene=null,float roughness=0,float grade=0,float train=0,
             float laneLine=0,float tireSlip=0,float shoulder=0,
-            float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0) {
+            float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false) {
             ambience.Select(running && !muted ? scene : null);
             if(muted) effects.Clear();
             else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
+            if(suppressMenuMusic) { musicLevel=0; menuMusicVolume=0; }
             double targetCabin=running && !muted ? 1 : 0;
             double targetLanePan=running && !muted ? Math.Max(-1,Math.Min(1,lanePosition)) : 0;
             double targetLaneGain=390*SmoothRamp((Math.Abs(targetLanePan)-0.13)/0.87);
@@ -352,7 +353,7 @@ namespace AudioDrive {
         readonly ConcurrentQueue<Tuple<RoadContact,bool>> contacts=new ConcurrentQueue<Tuple<RoadContact,bool>>();
         volatile bool stop;
         long speakingUntil;
-        public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic;
+        public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic;
         public volatile float MusicVolume;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
         public volatile RoadSound Surface;
@@ -403,7 +404,7 @@ namespace AudioDrive {
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
-                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0,LanePosition);
+                        Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume : 0,LanePosition,SuppressMenuMusic);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;
