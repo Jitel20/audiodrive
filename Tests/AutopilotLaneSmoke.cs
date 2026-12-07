@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using AudioDrive;
 
@@ -161,7 +162,28 @@ static class AutopilotLaneSmoke {
         LockedStartDetour();
         ReservedAndUnmarkedLanes();
         TrainingMapSmoke.Run(args[0]);
+        CheckMapMigration();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
+    }
+
+    static void CheckMapMigration() {
+        string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"map-migration");
+        var legacy=Directory.CreateDirectory(Path.Combine(root,"Карты"));
+        var current=Directory.CreateDirectory(Path.Combine(root,"Maps"));
+        string external=Path.Combine(root,"Внешний регион.osm");
+        File.WriteAllText(external,"external");
+        File.WriteAllText(Path.Combine(legacy.FullName,"region.pbf"),"legacy region");
+        File.WriteAllText(Path.Combine(legacy.FullName,"район.osm.pbf"),"legacy unicode");
+        File.WriteAllText(Path.Combine(current.FullName,"region.pbf"),"current region");
+        File.WriteAllLines(Path.Combine(legacy.FullName,"Внешние карты.txt"),new[] { external });
+        var maps=new MapManager(root);
+        Check(!Directory.Exists(legacy.FullName),"old folder removed");
+        Check(maps.Files.Length==4 && maps.Files.Contains(external),"all installed and registered maps remain available");
+        Check(Directory.GetFiles(current.FullName).All(file=>Path.GetFileName(file).All(c=>c<128)),
+            "managed map and registry filenames are ASCII");
+        Check(maps.Files.Select(File.ReadAllText).Contains("legacy region"),"migration preserves a map on name collision");
+        Check(new MapManager(root).Files.SequenceEqual(maps.Files),"map migration can run repeatedly");
+        Console.WriteLine("PASS migration to Maps, collisions, ASCII names and external registry.");
     }
 }

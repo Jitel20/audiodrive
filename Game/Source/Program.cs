@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость, лимит, полоса и круиз, F3 — развилка, F4 — ориентиры, F5 — пауза или продолжение, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, F9 — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F10 — ближайший светофор, знак или переезд по ходу движения, F11 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -90,6 +90,9 @@ namespace AudioDrive {
                 home.Show();
                 home.Focus();
                 sound.MenuMusic=true;
+                try { MapManager.Migrate(root); }
+                catch(IOException error) { SpeakStatus("Не удалось перенести карты в Maps. "+error.Message); }
+                catch(UnauthorizedAccessException error) { SpeakStatus("Не удалось перенести карты в Maps. "+error.Message); }
             };
             home.DoubleClick+=async (s,e)=>await SelectHome();
             timer.Tick+=(s,e)=>Tick();
@@ -171,7 +174,7 @@ namespace AudioDrive {
                 if(selected==0 && await OpenTraining() && OpenTrip(training:true)) return;
                 if(selected==1) ShowGameSounds();
                 if(selected==2) using(var lesson=new KeyboardLesson(message=>speech.Say(SpeechGroup.Requested,message,true)))
-                    lesson.ShowDialog(this);
+                    GameSoundLesson.ShowQuiet(lesson,this,sound);
             }
         }
         void ShowGameSounds() {
@@ -264,11 +267,12 @@ namespace AudioDrive {
             trip=screen;
             screen.KeyDown+=TripKeyDown;
             screen.KeyUp+=(s,e)=>held.Remove(e.KeyCode);
-            screen.Deactivate+=(s,e)=>Pause(false);
-            screen.MenuChange+=open=>{ if(open) Pause(false); else Resume(); };
+            screen.Deactivate+=(s,e)=>Pause();
+            screen.Activated+=(s,e)=>{ if(started) Resume(); };
+            screen.MenuChange+=open=>{ if(open) Pause(); else Resume(); };
             screen.MenuChoice+=TripMenuChoice;
             screen.Shown+=(s,e)=>Resume();
-            screen.FormClosing+=(s,e)=>{ if(busy) { e.Cancel=true; return; } Pause(false); screen.ReleaseSurface(); };
+            screen.FormClosing+=(s,e)=>{ if(busy) { e.Cancel=true; return; } Pause(); screen.ReleaseSurface(); };
             screen.FormClosed+=(s,e)=>{ trip=null; sound.MenuMusic=true; Show(); home.Focus(); };
             sound.MenuMusic=false;
             Hide(); screen.Show();
@@ -327,7 +331,7 @@ namespace AudioDrive {
         }
         string Toggle(bool value) { return value ? "включено" : "выключено"; }
         void ShowSettings() {
-            Pause(false);
+            Pause();
             int selected=0;
             while(true) {
                 selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки",selected,
@@ -469,7 +473,7 @@ namespace AudioDrive {
             MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Озвучивание");
         }
         void ShowHelp() {
-            Pause(false);
+            Pause();
             MessageBox.Show(ActiveScreen,HelpText,"Управление");
         }
 
@@ -496,7 +500,7 @@ namespace AudioDrive {
         }
         async Task<bool> WithMap(Func<Task<World>> job,string name) {
             if(busy) return false;
-            Pause(false); SetBusy(true);
+            Pause(); SetBusy(true);
             string message; bool success=false;
 
             try {
@@ -516,7 +520,7 @@ namespace AudioDrive {
         }
         void ManageMaps() {
             if(busy) return;
-            Pause(false);
+            Pause();
             try { new MapManager(root).Run(this); }
             catch(IOException ex) { SpeakStatus("Не удалось открыть каталог карт. "+ex.Message); }
             catch(UnauthorizedAccessException ex) { SpeakStatus("Нет доступа к каталогу карт. "+ex.Message); }
@@ -534,7 +538,7 @@ namespace AudioDrive {
         async Task ChooseAddress() {
             if(busy) return;
             if(car==null) { SpeakStatus("Сначала откройте карты или учебный район."); return; }
-            Pause(false);
+            Pause();
             Spot selected;
             using(var dialog=new AddressDialog(world,car.X,car.Y,false,this)) {
                 if(dialog.ShowDialog(ActiveScreen)!=DialogResult.OK) return;
@@ -548,7 +552,7 @@ namespace AudioDrive {
             await BuildRoute(car.Route.Address);
         }
         async Task BuildRoute(Spot address) {
-            Pause(false); SetBusy(true);
+            Pause(); SetBusy(true);
             Status("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".");
 
             string message;
@@ -593,14 +597,16 @@ namespace AudioDrive {
                 Say(JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);
             } else if(speech.SayNvda("Поездка продолжена.",true)) sound.Duck(1500);
         }
-        void Pause(bool announce) {
+        void Pause() {
             held.Clear(); steeringCommands.Clear(); sound.Throttle = false;
             if (paused) return;
             paused = true; timer.Stop(); sound.Running = false; sound.SetRoadWarning(null); speech.Quiet();
-            if (announce) Say("Пауза.",true);
         }
-        string Position() {
-            int bearing = (int)Math.Round((car.Heading*180/Math.PI+360)%360/45)%8;
+        string SpeedStatus() { return "Скорость: "+SpeedRule.Unit(car.Speed*3.6)+". "+car.SpeedLimit.Describe(); }
+
+        string RoadStatus() {
+            int bearing=(int)Math.Round((car.Heading*180/Math.PI+360)%360/45)%8;
+            string course=new[] {"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}[bearing];
             var scene=sound.Environment;
             string surrounding=scene==null ? "" : EnvironmentTags.Label(scene.Background)+". ";
             string grade=Math.Abs(car.Grade)<0.012 ? "" : (car.Grade>0 ? "Подъём " : "Спуск ")+Math.Round(Math.Abs(car.Grade)*100)+" процентов. ";
@@ -613,13 +619,16 @@ namespace AudioDrive {
                 "Своя сторона "+(car.ReturnDirection>0 ? "справа. " : "слева. ") :
                 car.CurrentFlow==LaneFlow.Shared && !car.SharedTurn && !SpecialRoad.WholeReversible(car.Lane) ?
                     "Общая полоса для обоих направлений. " : "";
-            return EngineStatus()+ " " + flow + car.LaneStatus() + car.Lane.Name + ". " + car.AccessStatus()+car.RoadGeometryStatus() +
-                RoadDescription(car.Lane.Context) + grade + rough + surrounding + SpeedRule.Unit(car.Speed*3.6) + ". " +
-                car.SpeedLimit.Describe()+" "+car.Lane.Rules.Describe(car.Lateral,car.Lane.HalfWidth)+" "+
-                (car.ChangingLane ? "Перестраиваемся. " : "")+
-                (car.AutopilotActive ? "Автопилот ведёт по маршруту." : CruiseStatus())+" "+
-                "Курс " + new[] {"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}[bearing] +
-                ". " + (car.Reverse ? "Задний ход. " : "") + alignment + "Проехали " + Math.Round(car.Travel) + " метров.";
+            return car.Lane.Name+". "+flow+car.LaneStatus()+car.Lane.Rules.Describe(car.Lateral,car.Lane.HalfWidth)+" "+
+                alignment+(car.ChangingLane ? "Перестраиваемся. " : "")+car.AccessStatus()+car.RoadGeometryStatus()+
+                RoadDescription(car.Lane.Context)+grade+rough+surrounding+"Курс "+course+".";
+        }
+        string VehicleSummary() {
+            string consumption=car.Travel>=1000 ?
+                " Средний расход за поездку: "+(car.FuelUsed*100000/car.Travel).ToString("0.0")+" л на 100 км." : "";
+            return car.Vehicle.Name+". "+EngineStatus()+" Передача: "+(car.Reverse ? "задний ход." : "передний ход.")+
+                " "+FuelStatus()+" "+CruiseStatus()+" "+(car.AutopilotActive ? "Автопилот включён." : "Автопилот выключен.")+
+                " Пробег за поездку: "+(car.Travel/1000).ToString("0.00")+" км."+consumption;
         }
         string FuelStatus() {
             if(car.OutOfFuel) return "Бак пуст.";
@@ -680,7 +689,7 @@ namespace AudioDrive {
             else Say("Круиз включается только при движении вперёд.",true);
         }
         void ChangeCruise(double step) {
-            if(!car.CruiseActive) { Say("Сначала включите круиз клавишей F9.",true); return; }
+            if(!car.CruiseActive) { Say("Сначала включите круиз клавишей K.",true); return; }
             double before=car.CruiseTarget;
             car.AdjustCruise(step);
             if(step>0 && Math.Abs(before-car.CruiseTarget)<0.001)
@@ -1015,14 +1024,6 @@ namespace AudioDrive {
             if(trip==null || busy || (!allowShift && e.Modifiers!=Keys.None) || trip.ModifiersHeld(allowShift)) return;
             if(e.KeyCode==Keys.F1) { e.Handled=true; if(!trip.MenuOpen) trip.SetMenu(true); ShowHelp(); return; }
             if(car==null || trip.MenuOpen) return;
-            if (e.KeyCode == Keys.F5 && !busy) {
-                e.Handled=true;
-                if (held.Add(Keys.F5)) {
-                    if (paused) Resume(); else Pause(true);
-                    held.Add(Keys.F5);
-                }
-                return;
-            }
             if (!driving.Focused) return;
             if(e.KeyCode==Keys.P) {
                 e.Handled=true;
@@ -1033,7 +1034,7 @@ namespace AudioDrive {
                 return;
             }
             if(car.AutopilotActive && (DriveField.MovementKey(e.KeyCode) || e.KeyCode==Keys.Space ||
-                e.KeyCode==Keys.R || e.KeyCode==Keys.U || e.KeyCode==Keys.F9)) {
+                e.KeyCode==Keys.R || e.KeyCode==Keys.U || e.KeyCode==Keys.K)) {
                 car.StopAutopilot();
                 Say("Ручное управление.",true,SpeechGroup.Vehicle);
             }
@@ -1048,14 +1049,16 @@ namespace AudioDrive {
                         } else Say(FuelStatus(),true,SpeechGroup.Requested);
                     }
                     return;
-                case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(Position(),true,SpeechGroup.Requested); return;
+                case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(SpeedStatus(),true,SpeechGroup.Requested); return;
                 case Keys.F3: e.Handled=true; if (held.Add(e.KeyCode)) Say(Junction(car.NextJunction()),true,SpeechGroup.Requested); return;
-                case Keys.F4: e.Handled=true; if (held.Add(e.KeyCode)) Say(Surroundings(),true,SpeechGroup.Requested); return;
+                case Keys.F4: e.Handled=true; if (held.Add(e.KeyCode)) Say(RoadStatus(),true,SpeechGroup.Requested); return;
+                case Keys.F5: e.Handled=true; if (held.Add(e.KeyCode)) Say(Surroundings(),true,SpeechGroup.Requested); return;
+                case Keys.F6: e.Handled=true; if (held.Add(e.KeyCode)) Say(VehicleSummary(),true,SpeechGroup.Requested); return;
                 case Keys.F7: e.Handled=true; if (held.Add(e.KeyCode) && lastMessage != "") Say(lastMessage,true,SpeechGroup.Requested); return;
                 case Keys.F8: e.Handled=true; if(held.Add(e.KeyCode)) ReportRoute(); return;
-                case Keys.F10: e.Handled=true; if(held.Add(e.KeyCode))
+                case Keys.F9: e.Handled=true; if(held.Add(e.KeyCode))
                     Say(car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.RoadControls.Describe(),true,SpeechGroup.Requested); return;
-                case Keys.F9:
+                case Keys.K:
                     e.Handled=true; if(!paused && held.Add(e.KeyCode)) ToggleCruise(); return;
                 case Keys.PageUp: case Keys.PageDown:
                     e.Handled=true; if(!paused && held.Add(e.KeyCode)) ChangeCruise(e.KeyCode==Keys.PageUp ? 5 : -5); return;
@@ -1066,7 +1069,7 @@ namespace AudioDrive {
                         else Say(string.Join(". ",MapLocation.Describe(world,car,false))+".",true,SpeechGroup.Requested);
                     }
                     return;
-                case Keys.F11: e.Handled=true; if(held.Add(e.KeyCode)) RebuildShortcut(); return;
+                case Keys.F10: e.Handled=true; if(held.Add(e.KeyCode)) RebuildShortcut(); return;
             }
             if (paused) return;
             switch (e.KeyCode) {
@@ -1092,7 +1095,7 @@ namespace AudioDrive {
                     if (held.Add(e.KeyCode)) {
                         bool turned = car.TurnAround();
                         if (turned) { atEnd=false; lastNotice=null; }
-                        Say(turned ? "Разворот. " + Position() : "Для разворота нужна остановка на двусторонней дороге.",true);
+                        Say(turned ? "Разворот. " + RoadStatus() : "Для разворота нужна остановка на двусторонней дороге.",true);
                     }
                     break;
                 case Keys.H: if (held.Add(e.KeyCode)) sound.Play(Cue.Horn); break;

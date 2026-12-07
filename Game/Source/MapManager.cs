@@ -4,12 +4,18 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace AudioDrive {
     sealed class MapManager {
+        const string MapsDirectory="Maps";
+        const string ExternalRegistry="ExternalMaps.txt";
+        const string LegacyRegistry="Внешние карты.txt";
+        static readonly Regex ManagedName=new Regex(@"\A[A-Za-z0-9_.-]+\z");
+        static readonly Regex RegionId=new Regex(@"\A[A-Za-z0-9_-]+\z");
         sealed class Entry {
             public string Country,Id,Name,TrafficCountry;
             public Uri Source;
@@ -38,8 +44,9 @@ namespace AudioDrive {
         }
 
         public MapManager(string root) {
-            folder=Path.Combine(root,"Карты");
-            registry=Path.Combine(folder,"Внешние карты.txt");
+            Migrate(root);
+            folder=Path.Combine(root,MapsDirectory);
+            registry=Path.Combine(folder,ExternalRegistry);
             local=Directory.Exists(folder) ? Directory.EnumerateFiles(folder).Where(IsMap).OrderBy(Path.GetFileName).ToList() : new List<string>();
             if(File.Exists(registry)) {
                 foreach(var path in File.ReadAllLines(registry).Where(p=>Path.IsPathRooted(p) && IsMap(p) && File.Exists(p)))
@@ -52,12 +59,41 @@ namespace AudioDrive {
             var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var row in Read(root,"Regions.tsv",4)) {
                 Uri source;
-                if(row[1]=="" || row[1]=="." || row[1]==".." || row[1].IndexOfAny(Path.GetInvalidFileNameChars())>=0 ||
+                if(!RegionId.IsMatch(row[1]) ||
                     !Uri.TryCreate(row[3],UriKind.Absolute,out source) || source.Scheme!=Uri.UriSchemeHttps || !ids.Add(row[1])) continue;
                 catalog.Add(new Entry { Country=row[0],Id=row[1],Name=row[2],Source=source,
                     TrafficCountry=row.Length>4 ? row[4] : row[0] });
             }
             entries=catalog.ToArray();
+        }
+        internal static void Migrate(string root) {
+            string legacy=Path.Combine(root,"Карты");
+            string folder=Path.Combine(root,MapsDirectory);
+            string registry=Path.Combine(folder,ExternalRegistry);
+            foreach(string source in new[] {legacy,folder}) {
+                if(!Directory.Exists(source)) continue;
+                bool moving=source==legacy;
+                foreach(var file in Directory.GetFiles(source).Where(IsMap)) {
+                    string name=Path.GetFileName(file);
+                    if(!moving && ManagedName.IsMatch(name)) continue;
+                    Directory.CreateDirectory(folder);
+                    string target=Path.Combine(folder,name);
+                    if(!ManagedName.IsMatch(name) || File.Exists(target)) {
+                        string extension=name.EndsWith(".osm.pbf",StringComparison.OrdinalIgnoreCase) ?
+                            ".osm.pbf" : Path.GetExtension(name).ToLowerInvariant();
+                        target=Path.Combine(folder,"imported-"+Guid.NewGuid().ToString("N")+extension);
+                    }
+                    File.Move(file,target);
+                }
+                string oldRegistry=Path.Combine(source,LegacyRegistry);
+                if(File.Exists(oldRegistry)) {
+                    Directory.CreateDirectory(folder);
+                    var current=File.Exists(registry) ? File.ReadAllLines(registry) : new string[0];
+                    SaveRegistry(registry,current.Concat(File.ReadAllLines(oldRegistry)));
+                    File.Delete(oldRegistry);
+                }
+                if(moving && !Directory.EnumerateFileSystemEntries(source).Any()) Directory.Delete(source);
+            }
         }
         static IEnumerable<string[]> Read(string root,string name,int fields) {
             string path=Path.Combine(root,name);
@@ -102,13 +138,16 @@ namespace AudioDrive {
             if(paths.Length==0) return 0;
             Directory.CreateDirectory(folder);
             var existing=File.Exists(registry) ? File.ReadAllLines(registry) : new string[0];
-            var temporary=registry+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try {
-                File.WriteAllLines(temporary,existing.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase));
-                if(File.Exists(registry)) File.Replace(temporary,registry,null); else File.Move(temporary,registry);
-            } finally { if(File.Exists(temporary)) File.Delete(temporary); }
+            SaveRegistry(registry,existing.Concat(paths));
             local.AddRange(paths);
             return paths.Length;
+        }
+        static void SaveRegistry(string registry,IEnumerable<string> paths) {
+            var temporary=registry+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {
+                File.WriteAllLines(temporary,paths.Distinct(StringComparer.OrdinalIgnoreCase));
+                if(File.Exists(registry)) File.Replace(temporary,registry,null); else File.Move(temporary,registry);
+            } finally { if(File.Exists(temporary)) File.Delete(temporary); }
         }
         string Label(string path) {
             string id=MapId(path);

@@ -186,7 +186,8 @@ namespace AudioDrive {
                 return true;
             }
             if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
-            if(!MenuOpen && driving.Focused && (key==Keys.F9 || key==Keys.F10 || key==Keys.F || key==(Keys.Shift|Keys.F) || key==Keys.L || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
+            if(!MenuOpen && driving.Focused && (key==Keys.K || key>=Keys.F2 && key<=Keys.F10 ||
+                key==Keys.F || key==(Keys.Shift|Keys.F) || key==Keys.L || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
                 var keyEvent=new KeyEventArgs(key);
                 OnKeyDown(keyEvent);
                 return keyEvent.Handled;

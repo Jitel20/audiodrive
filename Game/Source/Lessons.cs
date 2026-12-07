@@ -69,14 +69,14 @@ namespace AudioDrive {
             return base.ProcessCmdKey(ref message,key);
         }
         public static void Show(IWin32Window owner,DrivingSound sound) {
-            const float lessonMusicScale=0.03f;
+            using(var lesson=new GameSoundLesson(sound,owner as IMenuSound))
+                ShowQuiet(lesson,owner,sound);
+        }
+        internal static void ShowQuiet(Form lesson,IWin32Window owner,DrivingSound sound) {
             float previousScale=sound.MusicScale;
-            sound.MusicScale=lessonMusicScale;
-            try {
-                using(var lesson=new GameSoundLesson(sound,owner as IMenuSound)) lesson.ShowDialog(owner);
-            } finally {
-                sound.MusicScale=previousScale;
-            }
+            sound.MusicScale=0.03f;
+            try { lesson.ShowDialog(owner); }
+            finally { sound.MusicScale=previousScale; }
         }
     }
 
@@ -99,23 +99,25 @@ namespace AudioDrive {
             {Keys.F1,"F1. Открывает справку. "+Instructions},
             {Keys.F,"F. Сообщает остаток топлива."},
             {Keys.Shift|Keys.F,"Shift плюс F. Пополняет пустой бак после остановки автомобиля."},
-            {Keys.F2,"F2. Сообщает скорость, лимит, текущую дорогу, полосу и круиз-контроль."},
+            {Keys.F2,"F2. Сообщает текущую скорость и ограничение."},
             {Keys.F3,"F3. Описывает ближайшую развилку и варианты поворота."},
-            {Keys.F4,"F4. Озвучивает краткую сводку по ближайшим ориентирам."},
-            {Keys.F5,"F5. Пауза или продолжение поездки."},
+            {Keys.F4,"F4. Сообщает состояние дороги, количество полос и положение автомобиля."},
+            {Keys.F5,"F5. Озвучивает краткую сводку по ближайшим ориентирам."},
+            {Keys.F6,"F6. Сообщает состояние автомобиля."},
             {Keys.H,"H. Клаксон."},
             {Keys.F7,"F7. Повторяет последнее голосовое сообщение."},
             {Keys.F8,"F8. Повторяет указание навигатора."},
-            {Keys.F9,"F9. Включает или выключает круиз-контроль."},
-            {Keys.F10,"F10. Описывает ближайший светофор, переход, знак или переезд и дорожную обстановку."},
-            {Keys.F11,"F11. Перестраивает маршрут к текущему пункту назначения."},
+            {Keys.K,"K. Включает или выключает круиз-контроль."},
+            {Keys.F9,"F9. Описывает ближайший светофор, переход, знак или переезд и дорожную обстановку."},
+            {Keys.F10,"F10. Перестраивает маршрут к текущему пункту назначения."},
             {Keys.L,"L. Сообщает местоположение без координат. Поездка продолжается."},
             {Keys.Shift|Keys.L,"Shift плюс L. Открывает полный отчёт по карте и ставит поездку на паузу."},
             {Keys.PageUp,"Пейдж ап. Увеличивает заданную скорость круиза на пять километров в час, в пределах лимита."},
             {Keys.PageDown,"Пейдж даун. Уменьшает заданную скорость круиза на пять километров в час."}
         };
         readonly Action<string> announce;
-        readonly TextBox description=new TextBox { Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,AccessibleName="Назначение клавиши" };
+        readonly DriveField listening=new DriveField { AccessibleName=Instructions };
+        readonly Label description=new Label { Dock=DockStyle.Top,AutoSize=true };
 
 
         public KeyboardLesson(Action<string> announce) {
@@ -123,8 +125,9 @@ namespace AudioDrive {
             Text="Изучить клавиши управления"; Size=new Size(680,290); StartPosition=FormStartPosition.CenterParent;
             KeyPreview=true;
             description.Text=Instructions;
-            Controls.Add(description);
-            Shown+=(s,e)=>description.Focus();
+            listening.Controls.Add(description);
+            Controls.Add(listening);
+            Shown+=(s,e)=>listening.Focus();
 
         }
         void DescribeKey(Keys key,Message input) {
@@ -132,7 +135,6 @@ namespace AudioDrive {
             string message;
             if(!commands.TryGetValue(key,out message)) message=key+". Для этой клавиши нет отдельной команды игры.";
             description.Text=message;
-            description.Select(0,0);
             announce(message);
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
