@@ -163,6 +163,7 @@ static class AutopilotLaneSmoke {
         ReservedAndUnmarkedLanes();
         TrainingMapSmoke.Run(args[0]);
         CheckMapMigration();
+        CheckInstalledMapManagement();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -185,5 +186,33 @@ static class AutopilotLaneSmoke {
         Check(maps.Files.Select(File.ReadAllText).Contains("legacy region"),"migration preserves a map on name collision");
         Check(new MapManager(root).Files.SequenceEqual(maps.Files),"map migration can run repeatedly");
         Console.WriteLine("PASS migration to Maps, collisions, ASCII names and external registry.");
+    }
+
+    static void CheckInstalledMapManagement() {
+        string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"map-management");
+        string folder=Directory.CreateDirectory(Path.Combine(root,"Maps")).FullName;
+        string managed=Path.Combine(folder,"region.pbf");
+        string external=Path.Combine(root,"region.pbf");
+        File.WriteAllText(managed,"downloaded map");
+        File.WriteAllText(external,"external map");
+        var maps=new MapManager(root);
+        Check(maps.Register(new[] {external})==1 && maps.Files.Length==2,"registered maps default to enabled");
+        maps.SetEnabled(managed,false);
+        maps.SetEnabled(external,false);
+        maps=new MapManager(root);
+        Check(maps.InstalledCount==2 && maps.Files.Length==0 && maps.Labels().Count==0 && maps.DrivingSides().Count==0,
+            "disabled maps are absent from the active map set after restart");
+        Check(File.Exists(managed) && File.Exists(external),"disable preserves files");
+        maps.SetEnabled(managed,true);
+        Check(new MapManager(root).Files.SequenceEqual(new[] {managed}),"enabling one map preserves the other map's state");
+        maps.Remove(external);
+        Check(File.Exists(external) && new MapManager(root).InstalledCount==1,"external removal only removes registration");
+        Check(maps.Register(new[] {external})==1 && maps.Files.Contains(external),"removed external map can be registered again");
+        maps.SetEnabled(managed,false);
+        maps.Remove(managed);
+        Check(!File.Exists(managed) && new MapManager(root).InstalledCount==1,"managed deletion removes the file");
+        File.WriteAllText(managed,"downloaded again");
+        Check(new MapManager(root).Files.Length==2,"a deleted map does not keep a stale disabled entry");
+        Console.WriteLine("PASS installed maps can be disabled, re-enabled and removed without deleting external data.");
     }
 }

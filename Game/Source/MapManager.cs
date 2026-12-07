@@ -13,6 +13,7 @@ namespace AudioDrive {
     sealed class MapManager {
         const string MapsDirectory="Maps";
         const string ExternalRegistry="ExternalMaps.txt";
+        const string DisabledRegistry="DisabledMaps.txt";
         const string LegacyRegistry="Внешние карты.txt";
         static readonly Regex ManagedName=new Regex(@"\A[A-Za-z0-9_.-]+\z");
         static readonly Regex RegionId=new Regex(@"\A[A-Za-z0-9_-]+\z");
@@ -25,12 +26,14 @@ namespace AudioDrive {
             public string Code,Name;
             public override string ToString() { return Name; }
         }
-        readonly string folder,registry;
+        readonly string folder,registry,disabledRegistry;
         readonly Country[] countries;
         readonly Entry[] entries;
         readonly List<string> local;
-        public string[] Files { get { return local.ToArray(); } }
-        public Dictionary<string,string> Labels() { return local.ToDictionary(Path.GetFullPath,Label,StringComparer.OrdinalIgnoreCase); }
+        readonly HashSet<string> disabled;
+        public int InstalledCount { get { return local.Count; } }
+        public string[] Files { get { return local.Where(IsEnabled).ToArray(); } }
+        public Dictionary<string,string> Labels() { return Files.ToDictionary(Path.GetFullPath,Label,StringComparer.OrdinalIgnoreCase); }
         public Dictionary<string,string> DrivingSides() {
             var left=new HashSet<string>(("AG AI AU BD BB BM BN BS BT BW CK CY DA DM FK FJ GB GD GG GY HK ID IE IM IN JE JM JP KE KI KN KY LC LK LS MO MS MT MU MV MW MY MZ NA NF NP NR NU NZ PG PK PN SB SC SG SH SR SZ TC TH TL TO TT TV TZ UG VC VG VI WS ZA ZM ZW").Split(' '));
             var catalog=entries.ToDictionary(e=>e.Id,e=>e.TrafficCountry,StringComparer.OrdinalIgnoreCase);
@@ -45,11 +48,14 @@ namespace AudioDrive {
 
         public MapManager(string root) {
             Migrate(root);
-            folder=Path.Combine(root,MapsDirectory);
+            folder=Path.GetFullPath(Path.Combine(root,MapsDirectory));
             registry=Path.Combine(folder,ExternalRegistry);
+            disabledRegistry=Path.Combine(folder,DisabledRegistry);
+            disabled=new HashSet<string>(File.Exists(disabledRegistry) ? File.ReadAllLines(disabledRegistry) : new string[0],
+                StringComparer.OrdinalIgnoreCase);
             local=Directory.Exists(folder) ? Directory.EnumerateFiles(folder).Where(IsMap).OrderBy(Path.GetFileName).ToList() : new List<string>();
             if(File.Exists(registry)) {
-                foreach(var path in File.ReadAllLines(registry).Where(p=>Path.IsPathRooted(p) && IsMap(p) && File.Exists(p)))
+                foreach(var path in File.ReadAllLines(registry).Where(p=>Path.IsPathRooted(p) && IsMap(p) && File.Exists(p)).Select(Path.GetFullPath))
                     if(!local.Contains(path,StringComparer.OrdinalIgnoreCase)) local.Add(path);
             }
             countries=Read(root,"Countries.tsv",2).Where(t=>t[0]!="" && t[1]!="")
@@ -109,17 +115,70 @@ namespace AudioDrive {
         public void Run(IWin32Window owner) {
             while(true) {
                 int mode=ChoiceScreen.Choose(owner,"Управление картами","Скачать карту по стране и региону",
-                    "Добавить файлы с диска","Установленные карты ("+local.Count+")","Антарктида и территории вне списка стран","Назад");
+                    "Добавить файлы с диска","Установленные карты ("+local.Count+", включено "+Files.Length+")","Антарктида и территории вне списка стран","Назад");
                 switch(mode) {
                     case 0: SelectDownload(owner); break;
                     case 1: AddLocal(owner); break;
-                    case 2:
-                        DetailScreen.Show(owner,"Установленные карты",local.Count==0 ? new[] {"Нет загруженных карт."} : local.Select(Label));
-                        break;
+                    case 2: ManageInstalled(owner); break;
                     case 3: SelectRegion(owner,"ZZ","Антарктида и территории вне списка стран"); break;
                     default: return;
                 }
             }
+        }
+        void ManageInstalled(IWin32Window owner) {
+            int selected=0;
+            while(local.Count>0) {
+                var maps=local.OrderBy(Label).ThenBy(path=>path,StringComparer.OrdinalIgnoreCase).ToArray();
+                var duplicateLabels=new HashSet<string>(maps.GroupBy(Label,StringComparer.OrdinalIgnoreCase)
+                    .Where(group=>group.Count()>1).Select(group=>group.Key),StringComparer.OrdinalIgnoreCase);
+                var options=maps.Select(path=>Label(path)+(duplicateLabels.Contains(Label(path)) ? " ("+path+")" : "")+
+                    (IsEnabled(path) ? " — включена" : " — отключена"))
+                    .Concat(new[] {"Назад"}).ToArray();
+                selected=ChoiceScreen.ChooseAt(owner,"Установленные карты",Math.Min(selected,maps.Length-1),options);
+                if(selected<0 || selected==maps.Length) return;
+                string file=maps[selected];
+                bool managed=IsManaged(file),enabled=IsEnabled(file);
+                string removal=managed ? "Удалить файл карты" : "Убрать внешнюю карту из игры";
+                int action=ChoiceScreen.Choose(owner,Label(file),enabled ? "Отключить карту" : "Включить карту",removal,"Назад");
+                try {
+                    if(action==0) SetEnabled(file,!enabled);
+                    if(action==1) {
+                        string effect=managed ? "Файл будет удалён с диска." : "Файл останется на диске.";
+                        if(ChoiceScreen.Choose(owner,removal+". "+effect,"Отмена",removal+" "+Path.GetFileName(file))==1)
+                            Remove(file);
+                    }
+                } catch(IOException ex) { MessageBox.Show(owner,ex.Message,"Не удалось изменить карту"); }
+                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,ex.Message,"Не удалось изменить карту"); }
+            }
+            MessageBox.Show(owner,"Установленных карт нет.","Установленные карты");
+        }
+        bool IsManaged(string file) {
+            return string.Equals(Path.GetDirectoryName(file),folder,StringComparison.OrdinalIgnoreCase);
+        }
+        string StateKey(string file) { return IsManaged(file) ? Path.GetFileName(file) : file; }
+        bool IsEnabled(string file) { return !disabled.Contains(StateKey(file)); }
+        internal void SetEnabled(string file,bool enabled) {
+            if(!local.Contains(file,StringComparer.OrdinalIgnoreCase)) return;
+            SaveEnabled(file,enabled);
+        }
+        void SaveEnabled(string file,bool enabled) {
+            string key=StateKey(file);
+            if(enabled==!disabled.Contains(key)) return;
+            Directory.CreateDirectory(folder);
+            SaveRegistry(disabledRegistry,enabled ? disabled.Where(name=>!StringComparer.OrdinalIgnoreCase.Equals(name,key)) :
+                disabled.Concat(new[] {key}));
+            if(enabled) disabled.Remove(key); else disabled.Add(key);
+        }
+        internal void Remove(string file) {
+            if(!local.Contains(file,StringComparer.OrdinalIgnoreCase)) return;
+            if(IsManaged(file)) File.Delete(file);
+            else if(File.Exists(registry)) {
+                var links=File.ReadAllLines(registry);
+                var remaining=links.Where(path=>!StringComparer.OrdinalIgnoreCase.Equals(path,file)).ToArray();
+                if(remaining.Length!=links.Length) SaveRegistry(registry,remaining);
+            }
+            local.RemoveAll(path=>StringComparer.OrdinalIgnoreCase.Equals(path,file));
+            SaveEnabled(file,true);
         }
         void AddLocal(IWin32Window owner) {
             using(var file=new OpenFileDialog { Multiselect=true,Title="Добавить файлы OpenStreetMap",
@@ -179,9 +238,13 @@ namespace AudioDrive {
         }
         void Install(IWin32Window owner,string id,string name,Uri source) {
             string path=Path.Combine(folder,id+".pbf");
-            if(!File.Exists(path) && !DownloadScreen.Run(owner,name,source,path)) return;
+            if(!File.Exists(path)) {
+                if(!DownloadScreen.Run(owner,name,source,path)) return;
+                SaveEnabled(path,true);
+            }
             if(!local.Contains(path,StringComparer.OrdinalIgnoreCase)) local.Add(path);
-            MessageBox.Show(owner,name+". Карта доступна в меню «Начать поездку».","Карты");
+            MessageBox.Show(owner,name+(IsEnabled(path) ? ". Карта доступна в меню «Начать поездку»." :
+                ". Карта отключена. Её можно включить в меню «Установленные карты»."),"Карты");
         }
         internal static Button ButtonFor(string text) { return new Button { Text=text,AutoSize=true }; }
         internal static FlowLayoutPanel Buttons(params Control[] items) {

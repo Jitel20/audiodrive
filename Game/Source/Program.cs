@@ -189,7 +189,9 @@ namespace AudioDrive {
                 var manager=new MapManager(root);
                 var files=manager.Files;
                 if(files.Length==0) {
-                    SpeakStatus("Загруженных карт нет. Скачайте карту или добавьте файл через «Управление картами».");
+                    SpeakStatus(manager.InstalledCount==0 ?
+                        "Загруженных карт нет. Скачайте карту или добавьте файл через «Управление картами»." :
+                        "Все установленные карты отключены. Включите нужные в меню «Установленные карты».");
                     return;
                 }
                 var versions=files.Select(file=>{
@@ -205,7 +207,7 @@ namespace AudioDrive {
                     world=null;
                     car=null;
                     SetBusy(true);
-                    SpeakStatus("Открываю все загруженные карты. Файлов: "+files.Length+".");
+                    SpeakStatus("Открываю включённые карты. Файлов: "+files.Length+".");
                     try {
                         loaded=await Task.Run(()=>{
                             var readable=files.ToList();
