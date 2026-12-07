@@ -95,7 +95,7 @@ namespace AudioDrive {
                     return SayNvda(text,interrupt) ? SpeechResult.Nvda : SpeechResult.Unavailable;
             }
         }
-        bool SayNvda(string text,bool interrupt) {
+        public bool SayNvda(string text,bool interrupt) {
             if(!missingLibrary) try {
                 if(nvdaController_testIfRunning()==0) {
                     if(interrupt) nvdaController_cancelSpeech();

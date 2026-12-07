@@ -10,7 +10,7 @@ namespace AudioDrive {
     enum Cue { Menu, Start, Horn, TurnLeft, TurnRight, Gear, Junction, Landmark, RoadEnd, Edge, SpeedWarning, LaneChange,
         ControlWait, ControlClear, RailBell, LaneRequest, LaneCenter, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
-        CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, EngineStart, EngineStop, UpdateFound, AreaChanged }
+        CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -75,7 +75,8 @@ namespace AudioDrive {
                 {Cue.Menu,ReadWave(folder,"menu")}, {Cue.MenuMove,ReadWave(folder,"menu-move")}, {Cue.Start,ReadWave(folder,"start")},
                 {Cue.Horn,ReadWave(folder,"horn")}, {Cue.TurnLeft,turnTone}, {Cue.TurnRight,turnTone},
                 {Cue.Gear,MakeCue(460,325)},
-                {Cue.Junction,junction}, {Cue.JunctionSide,junction}, {Cue.Landmark,MakeCue(800,1050)},
+                {Cue.Junction,junction}, {Cue.JunctionSide,junction}, {Cue.JunctionBoth,RightThenLeft(junction)},
+                {Cue.Landmark,MakeCue(800,1050)},
                 {Cue.RoadEnd,MakeCue(410,285,205)}, {Cue.Edge,MakeCue(240,260)},
                 {Cue.SpeedWarning,MakeCue(880,880,650)}, {Cue.SpeedLimitChange,MakeCue(580,580)}, {Cue.LaneChange,ReadWave(folder,"lane-crossing")},
                 {Cue.ControlWait,MakeCue(392,294)}, {Cue.ControlClear,MakeCue(523,698)}, {Cue.RailBell,ReadWave(folder,"rail-bell")},
@@ -136,7 +137,17 @@ namespace AudioDrive {
             }
             return result;
         }
-        public void Play(Cue cue,float pan,bool preview=false,int delayMs=0) {
+        static short[] RightThenLeft(short[] mono) {
+            if(mono.Length==0) return mono;
+            int leftStart=mono.Length+Rate*30/1000;
+            var stereo=new short[(leftStart+mono.Length)*2];
+            for(int i=0;i<mono.Length;i++) {
+                stereo[i*2+1]=mono[i];
+                stereo[(leftStart+i)*2]=mono[i];
+            }
+            return stereo;
+        }
+        public void Play(Cue cue,float pan,bool preview=false) {
             short[] samples=clips[cue];
             if(samples.Length==0) return;
             if(preview) foreach(var effect in effects) if(effect.Preview) effect.Releasing=true;
@@ -144,9 +155,10 @@ namespace AudioDrive {
             bool update=cue==Cue.UpdateFound;
             float gain=update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
                 cue==Cue.LaneRequest || cue==Cue.LaneChange || cue==Cue.LaneCenter ||
-                cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected || cue==Cue.JunctionSide ? 0.24f : 0.42f;
-            effects.Add(new Effect { Samples=samples,Channels=update ? 2 : 1,Pan=pan,Gain=gain,
-                Position=-delayMs*Rate/1000.0,Preview=preview,InMenu=preview || update || cue==Cue.Menu || cue==Cue.MenuMove });
+                cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
+                cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : 0.42f;
+            effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth ? 2 : 1,Pan=pan,Gain=gain,
+                Preview=preview,InMenu=preview || update || cue==Cue.Menu || cue==Cue.MenuMove });
         }
         public void Play(RoadContact contact,bool preview=false) {
             short[] samples;
@@ -292,11 +304,6 @@ namespace AudioDrive {
                 ambience.Add(ref left,ref right,speechLevel,1-0.77*surroundLevel[1]-0.18*coveredLevel);
                 for(int j=effects.Count-1;j>=0;j--) {
                     var effect=effects[j];
-                    if(effect.Position<0) {
-                        if(effect.Releasing) effects.RemoveAt(j);
-                        else effect.Position++;
-                        continue;
-                    }
                     int frame=(int)effect.Position;
                     int frames=effect.Samples.Length/effect.Channels;
                     int sample=frame*effect.Channels;
@@ -365,7 +372,7 @@ namespace AudioDrive {
 
         readonly Thread worker;
         readonly string folder;
-        readonly ConcurrentQueue<Tuple<Cue,float,bool,int>> pending=new ConcurrentQueue<Tuple<Cue,float,bool,int>>();
+        readonly ConcurrentQueue<Tuple<Cue,float,bool>> pending=new ConcurrentQueue<Tuple<Cue,float,bool>>();
         readonly ConcurrentQueue<Tuple<RoadContact,bool>> contacts=new ConcurrentQueue<Tuple<RoadContact,bool>>();
         volatile bool stop;
         long speakingUntil;
@@ -384,8 +391,8 @@ namespace AudioDrive {
             worker=new Thread(Run) { IsBackground=true };
             worker.Start();
         }
-        public void Play(Cue cue,float pan=0,bool preview=false,int delayMs=0) {
-            if(!Muted && pending.Count<16) pending.Enqueue(Tuple.Create(cue,pan,preview,delayMs));
+        public void Play(Cue cue,float pan=0,bool preview=false) {
+            if(!Muted && pending.Count<16) pending.Enqueue(Tuple.Create(cue,pan,preview));
         }
         public void Play(RoadContact contact,bool preview=false) {
             if(!Muted && contacts.Count<20) contacts.Enqueue(Tuple.Create(contact,preview));
@@ -418,8 +425,8 @@ namespace AudioDrive {
                         Thread.Sleep(2);
                         continue;
                     }
-                    Tuple<Cue,float,bool,int> cue;
-                    while(pending.TryDequeue(out cue)) mix.Play(cue.Item1,cue.Item2,cue.Item3,cue.Item4);
+                    Tuple<Cue,float,bool> cue;
+                    while(pending.TryDequeue(out cue)) mix.Play(cue.Item1,cue.Item2,cue.Item3);
                     Tuple<RoadContact,bool> contact;
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);

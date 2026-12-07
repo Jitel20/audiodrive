@@ -44,7 +44,32 @@ static class RoadWarningAudioSmoke {
         Check(first.Any(sample=>sample!=0) && next.All(sample=>sample==0),"lesson plays one cycle");
     }
 
+    static void CheckJunctionChannels(string folder) {
+        var mix=new AudioMix(folder);
+        int clipFrames=AudioMix.ReadWave(folder,"junction").Length;
+        Check(clipFrames>0,"valid junction WAV");
+        int gapFrames=AudioMix.Rate*30/1000;
+        var output=new short[(clipFrames*2+gapFrames)*2];
+        mix.Play(Cue.JunctionBoth,0);
+        mix.Render(output,true,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+        for(int i=0;i<output.Length/2;i++) {
+            if(i<clipFrames) Check(output[i*2]==0,"first junction cue is right only");
+            else if(i<clipFrames+gapFrames) Check(output[i*2]==0 && output[i*2+1]==0,"gap between junction cues");
+            else Check(output[i*2+1]==0 && output[i*2]==output[(i-clipFrames-gapFrames)*2+1],
+                "second junction cue matches the first in the left channel");
+        }
+        Check(output.Any(sample=>sample!=0),"junction cue is audible");
+        foreach(int direction in new[] { -1,1 }) {
+            mix.Play(Cue.JunctionSide,direction);
+            mix.Render(output,true,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+            Check(output.Any(sample=>sample!=0),"single turn cue is audible");
+            for(int i=direction<0 ? 1 : 0;i<output.Length;i+=2)
+                Check(output[i]==0,"opposite channel remains silent for a single turn");
+        }
+    }
+
     public static void Run(string folder) {
+        CheckJunctionChannels(folder);
         CheckState(ControlKind.Signal,Cue.SignalRed,17,10.5);
         CheckState(ControlKind.Pedestrian,Cue.CrossingWait,20,7.5);
         CheckLoop(folder,"signal-red",Cue.SignalRed);
@@ -60,6 +85,6 @@ static class RoadWarningAudioSmoke {
         }
         Check(peakLeft>0 && peakRight>peakLeft && lane.Skip(AudioMix.Rate*4).All(sample=>sample==0),
             "lane crossing plays once with directional panning");
-        Console.WriteLine("PASS repeating red and occupied crossing, clear transitions, single directional lane cue.");
+        Console.WriteLine("PASS repeating road warnings, directional lane cue, right-then-left and single-turn junction cues.");
     }
 }

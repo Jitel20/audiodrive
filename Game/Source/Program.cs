@@ -259,6 +259,7 @@ namespace AudioDrive {
             pendingExitNotice=null; pendingSpeedCue=null; warningCueDelay=0;
             lastGuidedTurn=-1; sceneClock=0; steeringCommands.Clear(); curveNotice=0; curveQuiet=0;
             journey=new JourneyAnnouncements(world,car);
+            driving.Report(null,false);
             var screen=new TripScreen(driving,this);
             trip=screen;
             screen.KeyDown+=TripKeyDown;
@@ -506,7 +507,6 @@ namespace AudioDrive {
                 discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=false;  sceneClock=0;
                 lastGuidedTurn=-1;
                 driving.TabStop=true;
-                driving.Report("Поездка готова. Нажмите F5, чтобы начать.",false);
                 message=name+" готова. Выберите стартовую точку.";
                 success=true;
             } catch(Exception ex) { message="Не удалось открыть карту. "+ex.Message; }
@@ -576,7 +576,7 @@ namespace AudioDrive {
         }
 
         void Resume() {
-            if (busy || trip==null || trip.MenuOpen) return;
+            if (busy || trip==null || trip.MenuOpen || !paused) return;
             if (car==null) { SpeakStatus("Сначала откройте карты или учебный район."); return; }
             driving.Focus();
             paused = false;
@@ -591,7 +591,7 @@ namespace AudioDrive {
             if(!started) {
                 started=true;
                 Say(JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);
-            } else Say("Поездка продолжена.",true);
+            } else if(speech.SayNvda("Поездка продолжена.",true)) sound.Duck(1500);
         }
         void Pause(bool announce) {
             held.Clear(); steeringCommands.Clear(); sound.Throttle = false;
@@ -721,8 +721,8 @@ namespace AudioDrive {
             lastNotice=next.Item1;
             bool sounded=AlertWithSignal(WarningKind.Junctions);
             if(sounded) {
-                if(left.Length>0) sound.Play(Cue.JunctionSide,-1);
-                if(right.Length>0) sound.Play(Cue.JunctionSide,1,delayMs:left.Length>0 ? 1040 : 0);
+                if(left.Length>0 && right.Length>0) sound.Play(Cue.JunctionBoth);
+                else sound.Play(Cue.JunctionSide,right.Length>0 ? 1 : -1);
             }
             bool voiced=false;
             if(mode==WarningMode.Voice || mode==WarningMode.Both) {

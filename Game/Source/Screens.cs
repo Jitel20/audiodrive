@@ -91,7 +91,6 @@ namespace AudioDrive {
         public DriveField() {
             SetStyle(ControlStyles.Selectable,true);
             TabStop=true; AccessibleRole=AccessibleRole.Pane; AccessibleName="Управление автомобилем";
-            AccessibleDescription="W — газ, S — тормоз, A — влево, D — вправо. Tab открывает меню поездки.";
             Dock=DockStyle.Fill;
         }
         protected override bool IsInputKey(Keys keyData) {
