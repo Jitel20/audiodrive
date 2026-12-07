@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using AudioDrive;
 
@@ -68,7 +69,54 @@ static class RoadWarningAudioSmoke {
         }
     }
 
+    static void CheckTrackPasses(string folder) {
+        string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"rail-audio.osm");
+        File.WriteAllText(file,@"<osm version='0.6'>
+            <node id='1' lat='0' lon='0'/><node id='2' lat='0.002' lon='0'/>
+            <node id='3' lat='-0.004' lon='0.0002'/><node id='4' lat='0.004' lon='0.0002'/>
+            <node id='5' lat='-0.004' lon='0.004'/><node id='6' lat='0.004' lon='0.004'/>
+            <node id='7' lat='-0.004' lon='-0.004'/><node id='8' lat='0.004' lon='-0.004'/>
+            <way id='11'><nd ref='1'/><nd ref='2'/><tag k='highway' v='residential'/></way>
+            <way id='12'><nd ref='3'/><nd ref='4'/><tag k='railway' v='tram'/></way>
+            <way id='13'><nd ref='5'/><nd ref='6'/><tag k='railway' v='rail'/><tag k='bridge' v='yes'/></way>
+            <way id='14'><nd ref='7'/><nd ref='8'/><tag k='railway' v='rail'/><tag k='tunnel' v='yes'/></way>
+            </osm>");
+        var world=MapImport.Load(file,0,0,_=>{});
+        double dx,dy;
+        Check(world.Tracks.Nearest(TrackKind.Tram,0,0,85,out dx,out dy) && dx>20 && Math.Abs(dy)<0.1,
+            "unnamed tram track is audible at its midpoint with no shared road nodes");
+        Check(world.Tracks.Nearest(TrackKind.Railway,396,0,170,out dx,out dy) && dx>40,
+            "railway bridge is audible from the adjacent road");
+        Check(!world.Tracks.Nearest(TrackKind.Railway,-440,0,170,out dx,out dy),"underground railway is excluded");
+        foreach(var kind in new[]{TrackKind.Tram,TrackKind.Railway}) {
+            double x=kind==TrackKind.Tram ? 0 : 396;
+            var director=new TrackPasses();
+            TrackPass first=null,last=null;
+            for(int seconds=0;seconds<180;seconds++) {
+                var pass=director.Sample(world.Tracks,x,0,0,1,1,false);
+                if(pass==null) continue;
+                Check(pass.Kind==kind && pass.Gain>0 && pass.Pan>0,"pass follows track geometry");
+                if(first==null) first=pass;
+                last=pass;
+            }
+            Check(first!=null && last.Token!=first.Token,"pass repeats when staying near the tracks");
+            Check(director.Sample(world.Tracks,9000,9000,0,1,1,false)==null,"pass stops outside the audible area");
+            var audio=new AmbientAudio(folder);
+            audio.Select(new EnvironmentFrame(Surrounding.Motorway,new AudiblePlace[0],first));
+            double leftEnergy=0,rightEnergy=0;
+            for(int i=0;i<AudioMix.Rate*3;i++) {
+                double left=0,right=0;
+                audio.Add(ref left,ref right,1,1);
+                leftEnergy+=Math.Abs(left); rightEnergy+=Math.Abs(right);
+            }
+            Check(rightEnergy>1000 && rightEnergy>leftEnergy,"recording renders on the corresponding side");
+        }
+        Check(new TrackPasses().Sample(world.Tracks,396,0,0,1,10,true)==null,"controlled crossing owns its train sound");
+        Console.WriteLine("PASS track geometry, recurring audio, stereo side and crossing priority.");
+    }
+
     public static void Run(string folder) {
+        CheckTrackPasses(folder);
         CheckJunctionChannels(folder);
         CheckState(ControlKind.Signal,Cue.SignalRed,17,10.5);
         CheckState(ControlKind.Pedestrian,Cue.CrossingWait,20,7.5);

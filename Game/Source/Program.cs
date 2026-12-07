@@ -932,7 +932,8 @@ namespace AudioDrive {
             foreach(var contact in car.Contacts) sound.Play(contact);
             environmentClock+=dt;
             if(environmentEnabled && environmentClock>=0.16) {
-                sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,environmentClock);
+                sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,environmentClock,
+                    control==ControlKind.Railway && roadControl.Distance<120);
                 environmentClock=0;
             }
             sound.Throttle=car.AutopilotActive ? car.AutopilotAccelerating :
@@ -1342,8 +1343,10 @@ namespace AudioDrive {
             };
             section(55,RoadContext.Open,RoadImpact.SpeedBump,"Лежачий полицейский");
             section(36,RoadContext.Open,RoadImpact.Tram,"Трамвайные рельсы");
+            world.Tracks.Add(TrackKind.Tram,last.X-130,last.Y,last.X+130,last.Y);
             section(37,RoadContext.EmbeddedRails,RoadImpact.None,"Конец рельсов в покрытии");
             section(42,RoadContext.Open,RoadImpact.Railway,"Железнодорожный переезд");
+            world.Tracks.Add(TrackKind.Railway,last.X-190,last.Y,last.X+190,last.Y);
             section(43,RoadContext.Open,RoadImpact.None,"Начало моста");
             section(32,RoadContext.Bridge,RoadImpact.None,null);
             section(41,RoadContext.Bridge,RoadImpact.None,"Конец моста");

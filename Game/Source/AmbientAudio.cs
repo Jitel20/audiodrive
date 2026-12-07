@@ -15,11 +15,16 @@ namespace AudioDrive {
         }
         readonly Player[] beds;
         readonly short[][] placeSamples;
+        readonly short[] tramPass,trainPass;
+        Player track;
+        object trackToken;
         readonly List<Player> local=new List<Player>(6);
         readonly double[] stereoDelay=new double[167];
         int delayIndex;
 
         public AmbientAudio(string folder) {
+            tramPass=AudioMix.ReadWave(folder,"tram-pass-by");
+            trainPass=AudioMix.ReadWave(folder,"train-pass-by");
             var contexts=(Surrounding[])Enum.GetValues(typeof(Surrounding));
             beds=new Player[contexts.Length];
             foreach(var zone in contexts) {
@@ -34,6 +39,13 @@ namespace AudioDrive {
                 if(kind!=PlaceVoice.None) placeSamples[(int)kind]=AudioMix.ReadWave(folder,"poi-"+kind.ToString().ToLowerInvariant());
         }
         public void Select(EnvironmentFrame frame) {
+            var pass=frame==null ? null : frame.Pass;
+            if(pass!=null && pass.Token!=trackToken) {
+                trackToken=pass.Token;
+                track=new Player(pass.Kind==TrackKind.Tram ? tramPass : trainPass,false) {Pan=pass.Pan};
+            }
+            if(track!=null) track.TargetGain=pass==null ? 0 : pass.Gain;
+            if(pass!=null) track.TargetPan=pass.Pan;
             for(int i=0;i<beds.Length;i++)
                 beds[i].TargetGain=frame!=null && i==(int)frame.Background ? 1 : 0;
             foreach(var voice in local) voice.TargetGain=0;
@@ -71,6 +83,12 @@ namespace AudioDrive {
             double surroundGain=0.15*speech*openness;
             left+=(bed+width)*surroundGain;
             right+=(bed-width)*surroundGain;
+            if(track!=null && !track.Ended) {
+                double pass=Sample(track)*speech*openness;
+                track.Pan+=(track.TargetPan-track.Pan)*0.00045;
+                left+=pass*(track.Pan>0 ? 1-track.Pan : 1);
+                right+=pass*(track.Pan<0 ? 1+track.Pan : 1);
+            }
             for(int i=local.Count-1;i>=0;i--) {
                 var voice=local[i];
                 if(voice.TargetGain==0 && (voice.Gain<0.00004 || voice.Ended)) {

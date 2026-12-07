@@ -196,7 +196,48 @@ namespace AudioDrive {
     sealed class EnvironmentFrame {
         public readonly Surrounding Background;
         public readonly AudiblePlace[] Places;
-        public EnvironmentFrame(Surrounding background,AudiblePlace[] places) { Background=background; Places=places; }
+        public readonly TrackPass Pass;
+        public EnvironmentFrame(Surrounding background,AudiblePlace[] places,TrackPass pass=null) {
+            Background=background; Places=places; Pass=pass;
+        }
+    }
+    sealed class TrackPass {
+        public readonly object Token;
+        public readonly TrackKind Kind;
+        public readonly float Gain,Pan;
+        public TrackPass(object token,TrackKind kind,float gain,float pan) { Token=token; Kind=kind; Gain=gain; Pan=pan; }
+    }
+
+    sealed class TrackPasses {
+        readonly Random random=new Random();
+        double clock,ends,tramNear,trainNear,nextTram,nextTrain;
+        object token;
+        TrackKind active;
+
+        public TrackPass Sample(AudibleTracks tracks,double x,double y,double heading,double isolation,double elapsed,bool railwayCrossing) {
+            clock+=elapsed;
+            double tramX,tramY,trainX=0,trainY=0;
+            bool tram=tracks.Nearest(TrackKind.Tram,x,y,85,out tramX,out tramY);
+            bool train=!railwayCrossing && tracks.Nearest(TrackKind.Railway,x,y,170,out trainX,out trainY);
+            tramNear=tram && isolation>=0.2 ? tramNear+elapsed : 0;
+            trainNear=train && isolation>=0.2 ? trainNear+elapsed : 0;
+            if(clock>=ends || active==TrackKind.Railway && railwayCrossing) active=TrackKind.None;
+            if(active==TrackKind.None) {
+                if(tramNear>=1.4 && clock>=nextTram) {
+                    active=TrackKind.Tram; token=new object(); ends=clock+14; nextTram=clock+32+random.NextDouble()*20;
+                } else if(trainNear>=2.4 && clock>=nextTrain) {
+                    active=TrackKind.Railway; token=new object(); ends=clock+21; nextTrain=clock+55+random.NextDouble()*35;
+                }
+            }
+            bool isTram=active==TrackKind.Tram;
+            if(active==TrackKind.None || !(isTram ? tram : train) || isolation<0.2) return null;
+            double dx=isTram ? tramX : trainX,dy=isTram ? tramY : trainY;
+            double distance=Math.Sqrt(dx*dx+dy*dy);
+            double radius=isTram ? 85 : 170;
+            double gain=Math.Pow(1-distance/radius,1.3)*isolation*(isTram ? 0.40 : 0.47);
+            double pan=Math.Sin(Math.Atan2(dx,dy)-heading)*Math.Min(0.82,distance/11);
+            return new TrackPass(token,active,(float)gain,(float)pan);
+        }
     }
 
     sealed class EnvironmentDirector {
@@ -217,11 +258,12 @@ namespace AudioDrive {
             {PlaceVoice.Sport,new Profile(105,4.4,17,0.60f)}, {PlaceVoice.Clinic,new Profile(37,2.7,16,0.34f)}
         };
         readonly HashSet<Spot> visited=new HashSet<Spot>();
+        readonly TrackPasses trackPasses=new TrackPasses();
         readonly Dictionary<PlaceVoice,double> readyAt=new Dictionary<PlaceVoice,double>();
         double clock,cueUntil,nextCue;
         Spot intermittent;
 
-        public EnvironmentFrame Sample(World world,double x,double y,double heading,Road road,double elapsed) {
+        public EnvironmentFrame Sample(World world,double x,double y,double heading,Road road,double elapsed,bool railwayCrossing=false) {
             clock+=elapsed;
             var zone=world.Acoustics.Here(x,y,road.Motorway,road.ResidentialStreet);
             double isolation=(road.Context&RoadContext.Tunnel)!=0 ? 0.10 : (road.Context&RoadContext.Covered)!=0 ? 0.48 : 1;
@@ -246,7 +288,8 @@ namespace AudioDrive {
             }
             var eventPosition=nearby.FirstOrDefault(p=>p.Spot==intermittent);
             if(eventPosition!=null) playing.Add(eventPosition);
-            return new EnvironmentFrame(zone,playing.ToArray());
+            var pass=trackPasses.Sample(world.Tracks,x,y,heading,isolation,elapsed,railwayCrossing);
+            return new EnvironmentFrame(zone,playing.ToArray(),pass);
         }
         bool Ready(PlaceVoice kind) {
             double at;

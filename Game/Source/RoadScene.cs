@@ -15,6 +15,56 @@ namespace AudioDrive {
     [Flags]
     enum TrackKind { None=0, Railway=1, Tram=2 }
 
+    sealed class AudibleTracks {
+        const int CellSize=200;
+        struct Segment {
+            public float X,Y,DX,DY;
+            public TrackKind Kind;
+        }
+        readonly Dictionary<long,List<Segment>> cells=new Dictionary<long,List<Segment>>(World.GridComparer);
+        static int Cell(double value) { return (int)Math.Floor(value/CellSize); }
+
+        public void Add(TrackKind kind,double x,double y,double toX,double toY) {
+            double dx=toX-x,dy=toY-y;
+            if(dx==0 && dy==0) return;
+            int steps=(int)Math.Ceiling(Math.Max(Math.Abs(dx),Math.Abs(dy))/CellSize);
+            dx/=steps; dy/=steps;
+            for(int step=0;step<steps;step++) {
+                double sx=x+step*dx,sy=y+step*dy;
+                var segment=new Segment {X=(float)sx,Y=(float)sy,DX=(float)dx,DY=(float)dy,Kind=kind};
+                for(int i=Cell(Math.Min(sx,sx+dx));i<=Cell(Math.Max(sx,sx+dx));i++)
+                    for(int j=Cell(Math.Min(sy,sy+dy));j<=Cell(Math.Max(sy,sy+dy));j++) {
+                        long key=World.GridKey(i,j);
+                        List<Segment> group;
+                        if(!cells.TryGetValue(key,out group)) cells.Add(key,group=new List<Segment>());
+                        group.Add(segment);
+                    }
+            }
+        }
+
+        public bool Nearest(TrackKind kind,double x,double y,double radius,out double dx,out double dy) {
+            dx=dy=0;
+            if(cells.Count==0) return false;
+            double best=radius*radius;
+            for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
+                for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
+                    List<Segment> group;
+                    if(!cells.TryGetValue(World.GridKey(i,j),out group)) continue;
+                    foreach(var segment in group) {
+                        if(segment.Kind!=kind) continue;
+                        double fromX=segment.X-x,fromY=segment.Y-y;
+                        double length=(double)segment.DX*segment.DX+(double)segment.DY*segment.DY;
+                        double t=Math.Max(0,Math.Min(1,-(fromX*segment.DX+fromY*segment.DY)/length));
+                        double nearX=fromX+t*segment.DX,nearY=fromY+t*segment.DY;
+                        double distance=nearX*nearX+nearY*nearY;
+                        if(distance>=best) continue;
+                        best=distance; dx=nearX; dy=nearY;
+                    }
+                }
+            return best<radius*radius;
+        }
+    }
+
     struct RoadContact {
         public readonly RoadImpact Impact;
         public readonly double Speed;
@@ -32,8 +82,9 @@ namespace AudioDrive {
             int layer;
             return int.TryParse(Get(tags,"layer"),out layer) ? layer : 0;
         }
-        public static TrackKind Track(Dictionary<string,string> tags) {
-            if(Active(Get(tags,"bridge")) || Active(Get(tags,"tunnel"))) return TrackKind.None;
+        public static TrackKind Track(Dictionary<string,string> tags,bool includeBridges=false) {
+            if((!includeBridges && Active(Get(tags,"bridge"))) || Active(Get(tags,"tunnel")) ||
+                Get(tags,"location")=="underground") return TrackKind.None;
             switch(Get(tags,"railway")) {
                 case "tram": return TrackKind.Tram;
                 case "rail": case "light_rail": case "narrow_gauge": return TrackKind.Railway;

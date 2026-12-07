@@ -175,3 +175,9 @@ menu-music.wav — Background Music.wav, файл, предоставленны�
 update-found.wav — Update.ogg, предоставлен для проекта. Стерео WAV PCM, 22 050 Гц, 16 бит.
 area-changed.wav — change area.ogg, предоставлен для проекта. Моно WAV PCM, 22 050 Гц, 16 бит.
 junction.wav — Crossing.ogg, предоставлен для проекта. Моно WAV PCM, 22 050 Гц, 16 бит.
+
+tram-pass-by.wav — Tram passing #2, Joseph Sardin и Axeline T., BigSoundBank, CC0.
+https://bigsoundbank.com/tram-passing-2-s3372.html
+train-pass-by.wav — Passage of a train #1, Joseph Sardin, BigSoundBank, CC0.
+https://bigsoundbank.com/train-passes-s0900.html
+Записи приведены к моно WAV PCM 22 050 Гц, 16 бит. Стереоположение задаётся по геометрии карты.

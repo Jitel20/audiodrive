@@ -87,6 +87,7 @@ namespace AudioDrive {
         public readonly List<AdministrativeArea> Administration=new List<AdministrativeArea>();
         public readonly BarrierMap Barriers=new BarrierMap();
         public readonly AcousticMap Acoustics=new AcousticMap();
+        public readonly AudibleTracks Tracks=new AudibleTracks();
         readonly Dictionary<long,List<Spot>> cells=new Dictionary<long,List<Spot>>(GridComparer);
         readonly Dictionary<long,List<Spot>> addressCells=new Dictionary<long,List<Spot>>(GridComparer);
         sealed class GridKeyComparer : IEqualityComparer<long> {
@@ -142,6 +143,7 @@ namespace AudioDrive {
             public bool NameIsReference;
             public int Direction, Layer,TrafficSide;
             public RoadContext Context;
+            public TrackKind Track;
             public WayTraffic Traffic;
             public RoadFeatures Forward, Backward;
             public double HalfWidth;
@@ -353,6 +355,7 @@ namespace AudioDrive {
             bool physical=barrier=="guard_rail" || barrier=="wall" || barrier=="fence" || barrier=="concrete_barrier" ||
                 barrier=="jersey_barrier" || barrier=="kerb" && kerb!="lowered" && kerb!="flush" && kerb!="no";
             TrackKind track=RoadTags.Track(tags);
+            TrackKind audibleTrack=track==TrackKind.None ? RoadTags.Track(tags,true) : track;
             int layer=RoadTags.Layer(tags);
             if(track!=TrackKind.None) {
                 for(int i=0;i<refs.Length;i++) {
@@ -376,7 +379,8 @@ namespace AudioDrive {
             bool linear;
             var zone=EnvironmentTags.Zone(tags,out linear);
             if(zone.HasValue && !linear && (refs.Length<4 || refs[0]!=refs[refs.Length-1])) zone=null;
-            if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue) || refs.Length==0) return;
+            if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue &&
+                audibleTrack==TrackKind.None) || refs.Length==0) return;
             string one=Get(tags,"oneway");
             int direction=one=="-1" ? -1 : one=="yes" || one=="1" || one=="true" ||
                 (one=="" && (highway=="motorway" || Get(tags,"junction")=="roundabout")) ? 1 : 0;
@@ -420,7 +424,7 @@ namespace AudioDrive {
                 Name=name=="" ? "Безымянная дорога" : name,NameIsReference=nameIsReference && name!="",
                 Place=place,Address=address,Street=place!="" || searchName!="" || address!="" ? Street(tags) : "",Direction=direction,Surface=Get(tags,"surface"),HalfWidth=width/2,Layer=layer,Context=context,Voice=voice,Zone=zone,
                 Traffic=traffic==null ? null : new WayTraffic(ReuseRule(traffic.Forward),ReuseRule(traffic.Backward)),Forward=forward,Backward=backward,Motorway=EnvironmentTags.IsMotorway(tags),
-                ResidentialStreet=EnvironmentTags.IsResidentialStreet(tags),LinearZone=linear });
+                ResidentialStreet=EnvironmentTags.IsResidentialStreet(tags),LinearZone=linear,Track=audibleTrack });
         }
         readonly Dictionary<LaneRule,LaneRule> laneRules=new Dictionary<LaneRule,LaneRule>();
         LaneRule ReuseRule(LaneRule rule) {
@@ -499,7 +503,7 @@ namespace AudioDrive {
                         world.Acoustics.AddArea(polygon,way.Zone.Value,way.LinearZone);
                 }
                 bool describe=(way.Place!="" || way.SearchName!="" || way.Address!="") && !namedWays.Contains(way.Id);
-                if(!way.Drive && !describe) continue;
+                if(!way.Drive && !describe && way.Track==TrackKind.None) continue;
                 double x=0,y=0;
                 int count=0;
                 GeoPoint prev=null;
@@ -509,6 +513,8 @@ namespace AudioDrive {
                 foreach(long id in way.Nodes) {
                     var point=nodes[id];
                     GeoPoint p=point==RoadPending ? null : point;
+                    if(way.Track!=TrackKind.None && prev!=null && p!=null)
+                        world.Tracks.Add(way.Track,prev.X,prev.Y,p.X,p.Y);
                     if(p!=null && way.Aliases!=null) way.Aliases.Include(p);
                     if(p!=null && describe) { x+=p.X; y+=p.Y; count++; }
                     if(way.Drive && prev!=null && p!=null && !HasSegment((Spot)prev,(Spot)p,way.Id)) {
