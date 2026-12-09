@@ -182,7 +182,8 @@ namespace AudioDrive {
             string type=Get(tags,"type");
             if(type!="boundary" && type!="multipolygon") return;
             int level=AdminLevel(tags);
-            if(level==0 && Place(tags,EnvironmentTags.Voice(tags))=="" && MapNames.First(tags)=="" && Address(tags)=="") return;
+            if(level==0 && Place(tags,EnvironmentTags.Voice(tags))=="" && MapNames.First(tags)=="" &&
+                Address(tags)=="" && LandmarkCatalog.Unnamed(tags)=="") return;
             var outer=members.Where(m=>m.Type==1 && (m.Role=="outer" || m.Role=="")).Select(m=>m.Id).ToArray();
             if(outer.Length==0) return;
             RecordRelation(Record.Relation,id,members,tags);
@@ -253,11 +254,12 @@ namespace AudioDrive {
                 var ring=outer.OrderByDescending(p=>p.Length).First();
                 var voice=EnvironmentTags.Voice(feature.Tags);
                 string place=Place(feature.Tags,voice),address=Address(feature.Tags),searchName=MapNames.First(feature.Tags);
+                if(searchName=="" && place=="") searchName=LandmarkCatalog.Unnamed(feature.Tags);
                 var spot=new Spot { X=ring.Take(ring.Length-1).Average(p=>p.X),Y=ring.Take(ring.Length-1).Average(p=>p.Y),
                     Name=searchName=="" ? place : searchName,Voice=voice,Address=address,Street=Street(feature.Tags),Tags=feature.Tags,
                     OsmId=feature.Id,OsmType=type,MapSource=mapNames[feature.File],Level=RoadTags.Layer(feature.Tags),HasLevel=Get(feature.Tags,"layer")!="" };
                 if(place!="") world.Places.Add(spot);
-                if(searchName!="" && (address=="" || world.DiskAddresses==null)) world.NamedPlaces.Add(spot);
+                if(searchName!="") world.NamedPlaces.Add(spot);
                 if(address!="") world.AddAddress(spot);
             }
         }

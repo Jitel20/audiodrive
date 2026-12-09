@@ -171,6 +171,7 @@ static class AutopilotLaneSmoke {
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
         CheckGameTime();
+        CheckLandmarkCatalog();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -246,7 +247,7 @@ static class AutopilotLaneSmoke {
         string index=Path.Combine(folder,"prepared-addresses.bin");
         File.Copy(fixture,source);
         var before=MapImport.Load(new[]{source},double.NaN,0,_=>{},addressIndex:index);
-        string archive=index+".map-v1.gz";
+        string archive=index+".map-v2.gz";
         Check(File.Exists(archive),"initial import creates prepared data");
         File.Move(source,source+".bak");
         File.Delete(index);
@@ -376,6 +377,41 @@ static class AutopilotLaneSmoke {
         Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
             CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
         Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
+    }
+
+    static void CheckLandmarkCatalog() {
+        string folder=AppDomain.CurrentDomain.BaseDirectory;
+        string map=Path.Combine(folder,"landmark-catalog.osm");
+        File.WriteAllText(map,@"<osm version='0.6'>
+            <node id='1' lat='0' lon='0'/><node id='2' lat='0' lon='0.02'/>
+            <node id='11' lat='0' lon='0.001' version='1'><tag k='amenity' v='library'/><tag k='name' v='Biblioteka'/><tag k='name:ru' v='Библиотека Маяк'/></node>
+            <node id='13' lat='0' lon='0.003'><tag k='craft' v='shoemaker'/></node>
+            <node id='14' lat='0' lon='0.006'><tag k='shop' v='bakery'/><tag k='name' v='Bakery'/></node>
+            <node id='15' lat='0' lon='0.009'><tag k='name' v='Named place'/><tag k='addr:street' v='Main'/><tag k='addr:housenumber' v='8'/></node>
+            <way id='20'><nd ref='1'/><nd ref='2'/><tag k='highway' v='residential'/></way>
+            </osm>");
+        string adjacent=Path.Combine(folder,"landmarks-adjacent.osm");
+        File.WriteAllText(adjacent,@"<osm version='0.6'>
+            <node id='12' lat='0' lon='0.012'><tag k='amenity' v='library'/><tag k='name' v='North Library'/><tag k='name:ru' v='Северная библиотека'/></node>
+            </osm>");
+        var maps=new[]{map,adjacent};
+        string index=Path.Combine(folder,"landmark-cache.bin");
+        for(int pass=0;pass<2;pass++) {
+            var world=MapImport.Load(maps,0,0,_=>{},addressIndex:index);
+            var points=LandmarkCatalog.All(world);
+            var libraries=LandmarkCatalog.Search(points,0,0,"","amenity","library");
+            Check(libraries.Select(p=>p.OsmId).SequenceEqual(new long[]{11,12}) &&
+                libraries[1].MapSource=="landmarks-adjacent.osm","category is sorted by distance across both maps");
+            Check(LandmarkCatalog.Search(points,0,0,"СЕВЕРНАЯ библиотека").Single().OsmId==12 &&
+                LandmarkCatalog.Search(points,0,0,"Biblioteka").Single().OsmId==11,"search uses names and translations");
+            Check(LandmarkCatalog.Search(points,0,0,"","amenity","library",500).Single().OsmId==11 &&
+                LandmarkCatalog.Search(points,0,0,"north","amenity","library").Single().OsmId==12,"category supports combined radius and text filtering");
+            Check(LandmarkCatalog.Search(points,0,0,"craft=shoemaker").Single().OsmId==13 &&
+                LandmarkCatalog.Search(points,0,0,"Named place").Single().OsmId==15,"unnamed businesses and named addresses survive import");
+            Check(LandmarkCatalog.Tags(libraries[1]).Contains("name:ru = Северная библиотека") &&
+                RoutePlan.Build(world,world.Start.Roads[0],0,libraries[1])!=null,"landmark tags and routing use the selected object");
+        }
+        Console.WriteLine("PASS all-map landmarks, name translations, distance order, categories, filters, tags and routing.");
     }
 
     static void CheckGameTime() {

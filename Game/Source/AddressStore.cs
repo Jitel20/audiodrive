@@ -31,7 +31,7 @@ namespace AudioDrive {
                     return path+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+label;
                 });
                 string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n",versions)))).Replace("-","");
-                return Path.Combine(folder,"addresses-v2-"+key+".bin");
+                return Path.Combine(folder,"addresses-v3-"+key+".bin");
             }
         }
 

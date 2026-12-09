@@ -182,7 +182,7 @@ namespace AudioDrive {
             return Load(new[] {file},lat,lon,progress);
         }
         public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null,string addressIndex=null) {
-            string preparedPath=addressIndex==null ? null : addressIndex+".map-v1.gz";
+            string preparedPath=addressIndex==null ? null : addressIndex+".map-v2.gz";
             if(preparedPath!=null) try {
                 return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath);
             } catch(PreparedMapException) {
@@ -339,13 +339,14 @@ namespace AudioDrive {
             }
             var voice=EnvironmentTags.Voice(tags);
             string place=Place(tags,voice),address=Address(tags),searchName=MapNames.First(tags);
+            if(searchName=="" && place=="") searchName=LandmarkCatalog.Unnamed(tags);
             Surrounding kind;
             double radius=EnvironmentTags.Settlement(tags,out kind);
             bool locality=MapLocation.IsLocality(tags);
             string entrance=Get(tags,"entrance");
             bool doorway=entrance!="" && entrance!="no" && entrance!="exit" && !RoadAccess.Restricted(RoadAccess.Access(tags));
             bool cachedAddress=prepared==null && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding && address!="" &&
-                !roadNode && place=="" && radius==0 && !locality && !doorway;
+                !roadNode && place=="" && searchName=="" && radius==0 && !locality && !doorway;
             if(cachedAddress) {
                 if(!originSet) Origin(lat,lon);
                 if(known) {
@@ -383,7 +384,7 @@ namespace AudioDrive {
             if(locality) world.Localities.Add(spot);
             if(radius>0) world.Acoustics.AddSettlement(spot,kind,radius);
             if(place!="") world.Places.Add(spot);
-            if(searchName!="" && (address=="" || world.DiskAddresses==null)) world.NamedPlaces.Add(spot);
+            if(searchName!="") world.NamedPlaces.Add(spot);
             if(address!="") world.AddAddress(spot);
             if(doorway) world.Entrances.Add(spot);
         }
@@ -415,11 +416,12 @@ namespace AudioDrive {
             var voice=EnvironmentTags.Voice(tags);
             string place=Place(tags,voice),address=Address(tags);
             string searchName=highway=="" || place!="" || Get(tags,"area")=="yes" ? MapNames.First(tags) : "";
+            if(searchName=="" && place=="" && !drive) searchName=LandmarkCatalog.Unnamed(tags);
             bool linear;
             var zone=EnvironmentTags.Zone(tags,out linear);
             if(zone.HasValue && !linear && (refs.Length<4 || refs[0]!=refs[refs.Length-1])) zone=null;
             if(prepared==null && !drive && !physical && place=="" && !zone.HasValue && audibleTrack==TrackKind.None &&
-                address!="" && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding) return;
+                searchName=="" && address!="" && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding) return;
             if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue &&
                 audibleTrack==TrackKind.None) || refs.Length==0) {
                 if(geometry.ContainsKey(Tuple.Create(fileIndex,id)) || highway=="service") RecordWay(id,refs,tags);
@@ -548,7 +550,7 @@ namespace AudioDrive {
                         world.Acoustics.AddArea(polygon,way.Zone.Value,way.LinearZone);
                 }
                 bool describe=(way.Place!="" || way.SearchName!="" || way.Address!="") && !namedWays.Contains(way.Id);
-                if(describe && way.Address!="" && way.Place=="" && world.DiskAddresses!=null &&
+                if(describe && way.Address!="" && way.Place=="" && way.SearchName=="" && world.DiskAddresses!=null &&
                     !world.DiskAddresses.IsBuilding) describe=false;
                 if(!way.Drive && !describe && way.Track==TrackKind.None) continue;
                 double x=0,y=0;
@@ -595,7 +597,7 @@ namespace AudioDrive {
                         p.VoiceRadius=Math.Min(55,reach*0.27);
                     }
                     if(way.Place!="") world.Places.Add(p);
-                    if(way.SearchName!="" && (way.Address=="" || world.DiskAddresses==null)) world.NamedPlaces.Add(p);
+                    if(way.SearchName!="") world.NamedPlaces.Add(p);
                     if(way.Address!="") world.AddAddress(p);
                 }
             }

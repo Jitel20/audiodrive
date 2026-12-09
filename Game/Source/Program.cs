@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. M открывает поиск ориентиров и просмотр тегов OSM. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -460,7 +460,7 @@ namespace AudioDrive {
                 case 1: await Navigator(); break;
                 case 2: ShowSettings(); break;
                 case 3: ShowHelp(); break;
-                case 4: ShowLandmarks(); break;
+                case 4: await ShowLandmarks(); break;
                 case 5: ShowMapLocation(); break;
                 case 6: ShowVehicleStatus(); break;
                 case 7: trip.Close(); break;
@@ -1043,21 +1043,110 @@ namespace AudioDrive {
             catch(IOException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
             catch(UnauthorizedAccessException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
         }
-        void ShowLandmarks() {
-            const int radius=500;
-            var places=Nearby(true,radius).ToArray();
-            var labels=places.Select(p=>(object)DescribeLandmark(p,true)).Concat(new object[] {"Назад"}).ToArray();
-            string title=places.Length==0 ? "В пределах 500 м ориентиров нет" : "Ориентиры в пределах 500 м. Enter открывает теги OSM";
-            int chosen=0;
-            while((chosen=ChoiceScreen.ChooseAt(ActiveScreen,title,chosen,labels))>=0 && chosen<places.Length) {
-                var spot=places[chosen].Item1;
-                var tags=new List<object>();
-                if(spot.OsmId>0) tags.Add("Объект OSM: "+spot.OsmType+" "+spot.OsmId);
-                if(spot.Tags!=null)
-                    tags.AddRange(spot.Tags.OrderBy(t=>t.Key,StringComparer.Ordinal).Select(t=>(object)(t.Key+" = "+t.Value)));
-                if(spot.Tags==null || spot.Tags.Count==0) tags.Add("У ориентира нет тегов OSM.");
-                DetailScreen.Show(ActiveScreen,"Теги OSM — "+spot.Name,tags.Select(t=>t.ToString()));
+        async void OpenLandmarksShortcut() {
+            if(busy || trip==null) return;
+            var screen=trip;
+            screen.SetMenu(true);
+            bool routed=await ShowLandmarks();
+            if(!routed && trip==screen) screen.SetMenu(false);
+        }
+        async Task<bool> ShowLandmarks() {
+            if(car==null || trip==null) return false;
+            try {
+                int item=0;
+                while((item=ChoiceScreen.ChooseAt(ActiveScreen,"Ориентиры",item,
+                    "Ориентиры поблизости","Поиск по всем включённым картам","Категории OSM","Назад"))>=0 && item<3) {
+                    if(item==0) {
+                        if(await ShowLandmarkResults("Ориентиры поблизости","",range:500)) return true;
+                    } else if(item==1) {
+                        string query=LandmarkCatalog.AskFilter(ActiveScreen,"");
+                        if(query!=null && await ShowLandmarkResults("Ориентиры на включённых картах",query)) return true;
+                    } else if(await ShowLandmarkCategories()) return true;
+                }
+            } catch(Exception error) { SpeakStatus("Не удалось открыть ориентиры. "+error.Message,SpeechGroup.Requested); }
+            return false;
+        }
+        async Task<bool> ShowLandmarkCategories() {
+            KeyValuePair<string,string>[] types;
+            SetBusy(true);
+            try {
+                types=await Task.Run(()=>LandmarkCatalog.All(world)
+                    .SelectMany(point=>LandmarkCatalog.Categories(point)
+                        .DefaultIfEmpty(new KeyValuePair<string,string>("","")))
+                    .Distinct().ToArray());
+            } finally { if(!IsDisposed) SetBusy(false); }
+            var groups=types.Select(type=>type.Key).Distinct().OrderBy(LandmarkCatalog.GroupLabel).ToArray();
+            var labels=groups.Select(LandmarkCatalog.GroupLabel).Concat(new[]{"Назад"}).ToArray();
+            int selected=0;
+            while((selected=ChoiceScreen.ChooseAt(ActiveScreen,"Категории OSM",selected,labels))>=0 && selected<groups.Length) {
+                string group=groups[selected];
+                string title=LandmarkCatalog.GroupLabel(group);
+                if(group=="") {
+                    if(await ShowLandmarkResults(title,"",group)) return true;
+                    continue;
+                }
+                var subtypes=types.Where(pair=>pair.Key==group).Select(pair=>pair.Value)
+                    .OrderBy(LandmarkCatalog.TypeLabel).ToArray();
+                var options=new[]{"Все точки категории"}.Concat(subtypes.Select(LandmarkCatalog.TypeLabel)).Concat(new[]{"Назад"}).ToArray();
+                int subtype=0;
+                while((subtype=ChoiceScreen.ChooseAt(ActiveScreen,title,subtype,options))>=0 && subtype<=subtypes.Length) {
+                    string type=subtype==0 ? null : subtypes[subtype-1];
+                    if(await ShowLandmarkResults(type==null ? title : LandmarkCatalog.TypeLabel(type),"",group,type)) return true;
+                }
             }
+            return false;
+        }
+        async Task<bool> ShowLandmarkResults(string title,string query,string group=null,string type=null,int range=0) {
+            const int pageSize=75;
+            double x=car.X,y=car.Y;
+            Spot[] results=null;
+            int page=0,selected=2;
+            while(!IsDisposed && trip!=null) {
+                if(results==null) {
+                    SetBusy(true);
+                    try {
+                        results=await Task.Run(()=>LandmarkCatalog.Search(LandmarkCatalog.All(world),x,y,query,group,type,range));
+                    } finally { if(!IsDisposed) SetBusy(false); }
+                    if(IsDisposed || trip==null) return false;
+                }
+                var points=results.Skip(page*pageSize).Take(pageSize).ToArray();
+                var rows=new List<string> {
+                    query=="" ? "Поиск или фильтр по тексту" : "Текстовый фильтр. "+query,
+                    range==0 ? "Расстояние. Без ограничения" : "Расстояние. До "+range+" м"
+                };
+                rows.AddRange(points.Select(point=>{
+                    double distance=MapLocation.Distance(point,x,y);
+                    var bearing=Drive.Angle(Math.Atan2(point.X-x,point.Y-y)-car.Heading);
+                    return DescribeLandmark(Tuple.Create(point,distance,bearing),true)+
+                        (point.Address=="" ? "" : ", "+point.Address);
+                }));
+                int previous=-1,next=-1;
+                if(page>0) { previous=rows.Count; rows.Add("Предыдущая страница"); }
+                if((page+1)*pageSize<results.Length) { next=rows.Count; rows.Add("Следующая страница"); }
+                rows.Add("Назад");
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,title+". Найдено "+results.Length+
+                    (results.Length==0 ? "." : ". Страница "+(page+1)+" из "+((results.Length+pageSize-1)/pageSize)),selected,rows.ToArray());
+                if(selected<0 || selected==rows.Count-1) return false;
+                if(selected==previous) { page--; selected=2; continue; }
+                if(selected==next) { page++; selected=2; continue; }
+                if(selected==0) {
+                    string text=LandmarkCatalog.AskFilter(ActiveScreen,query);
+                    if(text!=null) { query=text; page=0; selected=2; results=null; }
+                    continue;
+                }
+                if(selected==1) {
+                    int[] ranges={0,500,2000,10000,50000,200000};
+                    int chosen=ChoiceScreen.Choose(ActiveScreen,"Расстояние до ориентира",
+                        "Без ограничения","До 500 метров","До 2 км","До 10 км","До 50 км","До 200 км","Назад");
+                    if(chosen>=0 && chosen<ranges.Length) { range=ranges[chosen]; page=0; selected=2; results=null; }
+                    continue;
+                }
+                var target=points[selected-2];
+                int action=ChoiceScreen.Choose(ActiveScreen,target.Name,"Построить маршрут","Теги OSM","Назад");
+                if(action==0) { await BuildRoute(target); return true; }
+                if(action==1) DetailScreen.Show(ActiveScreen,"Теги OSM. "+target.Name,LandmarkCatalog.Tags(target));
+            }
+            return false;
         }
         void ShowMapLocation() {
             if(car!=null) DetailScreen.Show(ActiveScreen,"Местоположение по карте",MapLocation.Describe(world,car));
@@ -1280,6 +1369,7 @@ namespace AudioDrive {
             if(e.KeyCode==Keys.F1) { e.Handled=true; if(!trip.MenuOpen) trip.SetMenu(true); ShowHelp(); return; }
             if(car==null || trip.MenuOpen) return;
             if (!driving.Focused) return;
+            if(e.KeyCode==Keys.M) { e.Handled=true; if(held.Add(Keys.M)) OpenLandmarksShortcut(); return; }
             if(e.KeyCode==Keys.P) {
                 e.Handled=true;
                 if(held.Add(Keys.P)) {
