@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using AudioDrive;
 
 static class AutopilotLaneSmoke {
@@ -168,6 +169,7 @@ static class AutopilotLaneSmoke {
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
+        CheckCurrencies(Path.GetDirectoryName(args[0]));
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -373,5 +375,56 @@ static class AutopilotLaneSmoke {
         Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
             CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
         Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
+    }
+
+    static void CheckCurrencies(string game) {
+        var bank=GameCurrencies.Load(game);
+        var countries=File.ReadLines(Path.Combine(game,"Countries.tsv")).Where(line=>line.Contains("\t"))
+            .Select(line=>line.Split('\t')[0]).ToArray();
+        var codes=new HashSet<string>();
+        foreach(string country in countries) {
+            var driver=new DriverProfile {Country=country};
+            string code=bank.CurrencyFor(country);
+            codes.Add(code);
+            Check(bank.GrantStartingMoney(driver) && !bank.GrantStartingMoney(driver),"starter payment is granted once");
+            var usd=bank.ConvertMinor(bank.Balance(driver,code),code,"USD");
+            Check(usd>=100000 && usd<=150000,"each country starts within the approved range");
+        }
+        Check(codes.Count==143 && bank.CurrencyFor("PA")=="PAB" && bank.CurrencyFor("PS")=="ILS" &&
+            bank.CurrencyFor("ZW")=="ZWG" && bank.CurrencyFor("BG")=="EUR","approved one-currency mappings");
+        var large=BigInteger.Pow(10,90);
+        foreach(string from in codes) foreach(string to in codes) {
+            var exchanged=bank.ConvertMinor(large,from,to);
+            var returned=bank.ConvertMinor(exchanged,to,from);
+            Check(exchanged>0 && returned<=large && (from!=to || exchanged==large),"unlimited balance and exact exchange without rounding gains");
+        }
+
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"wallet")).FullName;
+        File.Copy(Path.Combine(game,"Countries.tsv"),Path.Combine(root,"Countries.tsv"));
+        var embedded=GameCurrencies.Load(root);
+        Check(embedded.CurrencyFor("TW")=="TWD","currency data loads after an update that did not extract the TSV");
+        var profiles=DriverProfiles.Load(root);
+        var russia=profiles.Add("Анна","Женский","RU");
+        var usa=profiles.Add("Иван","Мужской","US");
+        profiles.Save(root);
+        profiles=DriverProfiles.Load(root);
+        Check(profiles.Drivers.All(driver=>!driver.StartingMoneyGranted),"old profiles can load without a wallet");
+        foreach(var driver in profiles.Drivers) bank.GrantStartingMoney(driver);
+        russia=profiles.Drivers[0]; usa=profiles.Drivers[1];
+        Check(bank.Balance(russia,"RUB")==10000000 && bank.Balance(usa,"USD")==100000,"independent starting balances");
+        Check(!bank.Exchange(russia,10000001,"RUB","USD") && bank.Balance(russia,"RUB")==10000000 &&
+            bank.Balance(russia,"USD")==0,"insufficient funds leave both balances intact");
+        Check(bank.Exchange(russia,10000000,"RUB","USD") && bank.Balance(russia,"RUB")==0 &&
+            bank.Balance(russia,"USD")==122137,"exchange debits and credits exact approved amounts");
+        profiles.Save(root);
+        profiles=DriverProfiles.Load(root);
+        russia=profiles.Drivers[0];
+        Check(!bank.GrantStartingMoney(russia) && bank.Balance(russia,"RUB")==0 &&
+            bank.Balance(russia,"USD")==122137,"wallet and grant marker survive restart after spending the entire grant");
+        bank.Credit(russia,"JPY",large);
+        Check(bank.Exchange(russia,large/2,"JPY","EUR") && bank.Balance(russia,"JPY")==large/2 &&
+            bank.Balance(russia,"EUR")>0 && bank.Balance(russia,"USD")==122137 &&
+            bank.DescribeWallet(russia).Length==3,"one wallet supports several independent balances without a cap");
+        Console.WriteLine("PASS 197 starting amounts, all currency pairs, unlimited integers, legacy saves and one-time grants.");
     }
 }

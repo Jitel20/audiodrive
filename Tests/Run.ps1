@@ -17,7 +17,8 @@ $laneTest = Join-Path $PSScriptRoot 'AutopilotLaneSmoke.cs'
 $trainingTest = Join-Path $PSScriptRoot 'TrainingMapSmoke.cs'
 $warningTest = Join-Path $PSScriptRoot 'RoadWarningAudioSmoke.cs'
 $laneExe = Join-Path $testRoot 'AutopilotLaneSmoke.exe'
-& $csc /nologo /platform:x64 /optimize+ /main:AutopilotLaneSmoke "/out:$laneExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Accessibility.dll "/reference:$speech" $gameSources $laneTest $trainingTest $warningTest
+$currencyData = Join-Path $root 'Game/Currencies.tsv'
+& $csc "/resource:$currencyData,Currencies.tsv" /reference:System.Numerics.dll /nologo /platform:x64 /optimize+ /main:AutopilotLaneSmoke "/out:$laneExe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Accessibility.dll "/reference:$speech" $gameSources $laneTest $trainingTest $warningTest
 if ($LASTEXITCODE) { throw 'Autopilot test compilation failed.' }
 & $laneExe (Join-Path $root 'Game/junction-course.osm')
 if ($LASTEXITCODE) { throw 'Autopilot test failed.' }

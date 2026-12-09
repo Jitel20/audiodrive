@@ -14,6 +14,8 @@ namespace AudioDrive {
         public DriverBase Base {get;set;}
         public bool Started {get;set;}
         public Dictionary<string,CountryRecord> Countries {get;set;}
+        public bool StartingMoneyGranted {get;set;}
+        public Dictionary<string,string> Wallet {get;set;}
     }
     sealed class DriverBase {
         public string Address {get;set;}

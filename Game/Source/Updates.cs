@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.58";
+        public const string VersionText="0.59";
         const string RepositoryFile="UpdateRepository.txt";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
             "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm","UpdateRepository.txt"};
@@ -95,7 +95,8 @@ namespace AudioDrive {
         }
         static bool Managed(string name) {
             if(AppFiles.Contains(name,StringComparer.OrdinalIgnoreCase)) return true;
-            if(string.Equals(name,"CountryAccess.tsv",StringComparison.OrdinalIgnoreCase)) return true;
+            if(string.Equals(name,"CountryAccess.tsv",StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name,"Currencies.tsv",StringComparison.OrdinalIgnoreCase)) return true;
             return Regex.IsMatch(name,@"\AAudio/(?:[A-Za-z0-9_-]+\.wav|SOURCES\.txt)\z",RegexOptions.IgnoreCase);
         }
         internal static void Extract(string archive,string payload) {

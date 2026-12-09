@@ -65,6 +65,7 @@ namespace AudioDrive {
         TripScreen trip;
         bool trainingTrip,starting=true;
         DriverProfiles tripProfiles;
+        GameCurrencies money;
         string tripCountry;
         double countryClock,countryTravel;
         IWin32Window ActiveScreen { get { return trip==null ? (IWin32Window)this : trip; } }
@@ -95,6 +96,8 @@ namespace AudioDrive {
                 sound.MenuMusic=true;
                 try { CountryAccess.Load(Path.Combine(root,"CountryAccess.tsv")); }
                 catch(Exception error) { SpeakStatus("Не удалось прочитать таблицу соглашений. "+error.Message); }
+                try { ReadDriverProfiles(); }
+                catch(Exception error) { SpeakStatus("Не удалось загрузить кошельки персонажей. "+error.Message); }
                 try { MapManager.Migrate(root); }
                 catch(IOException error) { SpeakStatus("Не удалось перенести карты в Maps. "+error.Message); }
                 catch(UnauthorizedAccessException error) { SpeakStatus("Не удалось перенести карты в Maps. "+error.Message); }
@@ -190,9 +193,17 @@ namespace AudioDrive {
             }
             GameSoundLesson.Show(this,sound);
         }
+        DriverProfiles ReadDriverProfiles() {
+            if(money==null) money=GameCurrencies.Load(root);
+            var profiles=DriverProfiles.Load(root);
+            bool changed=false;
+            foreach(var driver in profiles.Drivers) changed|=money.GrantStartingMoney(driver);
+            if(changed) profiles.Save(root);
+            return profiles;
+        }
         async Task ChooseDriveMode() {
             try {
-                var profiles=DriverProfiles.Load(root);
+                var profiles=ReadDriverProfiles();
                 var driver=profiles.Active;
                 if(driver==null) { await StartInstalledTrip(); return; }
                 int choice=ChoiceScreen.Choose(this,"Начать поездку","Играть за "+driver.Name,"Свободная поездка без персонажа","Назад");
@@ -202,7 +213,7 @@ namespace AudioDrive {
         }
         async Task ShowDrivers() {
             try {
-                var profiles=DriverProfiles.Load(root);
+                var profiles=ReadDriverProfiles();
                 var countries=File.ReadLines(Path.Combine(root,"Countries.tsv")).Select(line=>line.Split('\t'))
                     .Where(row=>row.Length>=2).ToDictionary(row=>row[0],row=>row[1],StringComparer.OrdinalIgnoreCase);
                 var ordered=countries.OrderBy(country=>country.Value).ToArray();
@@ -219,7 +230,8 @@ namespace AudioDrive {
                         if(gender<0) continue;
                         int country=ChoiceScreen.Choose(this,"Гражданство",ordered.Select(pair=>pair.Value).ToArray());
                         if(country<0) continue;
-                        profiles.Add(name,genders[gender],ordered[country].Key);
+                        var created=profiles.Add(name,genders[gender],ordered[country].Key);
+                        money.GrantStartingMoney(created);
                         profiles.Save(root);
                         await StartInstalledTrip(profiles,true);
                         continue;
@@ -237,7 +249,8 @@ namespace AudioDrive {
                         string country;
                         if(!countries.TryGetValue(driver.Country,out country)) country=driver.Country;
                         DetailScreen.Show(this,"Карточка персонажа",new[]{driver.Name,"Пол: "+driver.Gender,"Гражданство: "+country,
-                            "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),"Голод: 0%","Жажда: 0%","Бодрость: 100%"});
+                            "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),"Голод: 0%","Жажда: 0%","Бодрость: 100%",
+                            "Кошелёк."}.Concat(money.DescribeWallet(driver)));
                     }
                     if(action==2) {
                         string name=DriverProfiles.AskName(this,driver.Name);

@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+
+namespace AudioDrive {
+    sealed class GameCurrencies {
+        sealed class Currency {
+            public string Code,Name;
+            public int Digits;
+            public BigInteger Rate,RateScale,MinorScale;
+            public BigInteger StartingMinor;
+        }
+        readonly Dictionary<string,Currency> byCountry=new Dictionary<string,Currency>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string,Currency> currencies=new Dictionary<string,Currency>(StringComparer.OrdinalIgnoreCase);
+        static readonly CultureInfo Invariant=CultureInfo.InvariantCulture;
+
+        internal static GameCurrencies Load(string root) {
+            string path=Path.Combine(root,"Currencies.tsv");
+            var result=new GameCurrencies();
+            using(var stream=File.Exists(path) ? File.OpenRead(path) :
+                typeof(GameCurrencies).Assembly.GetManifestResourceStream("Currencies.tsv")) {
+                if(stream==null) throw new InvalidDataException("Таблица валют отсутствует.");
+                using(var reader=new StreamReader(stream)) result.Read(reader);
+            }
+            var expected=new HashSet<string>(File.ReadLines(Path.Combine(root,"Countries.tsv"))
+                .Where(line=>line.Contains("\t")).Select(line=>line.Split('\t')[0]),StringComparer.OrdinalIgnoreCase);
+            if(expected.Count!=197 || !expected.SetEquals(result.byCountry.Keys))
+                throw new InvalidDataException("Таблица валют не соответствует списку 197 стран.");
+            return result;
+        }
+
+        void Read(TextReader reader) {
+            for(string line=reader.ReadLine();line!=null;line=reader.ReadLine()) {
+                if(string.IsNullOrWhiteSpace(line) || line.StartsWith("#",StringComparison.Ordinal)) continue;
+                var fields=line.Split('\t');
+                int digits;
+                BigInteger rate,starting;
+                if(fields.Length!=6 || fields[1].Length!=3 || !int.TryParse(fields[3],NumberStyles.None,Invariant,out digits) ||
+                    digits<0 || digits>9 || !BigInteger.TryParse(fields[5],NumberStyles.None,Invariant,out starting))
+                    throw new InvalidDataException("Некорректная запись в таблице валют.");
+                var parts=fields[4].Split('.');
+                if(parts.Length>2 || !BigInteger.TryParse(string.Concat(parts),NumberStyles.None,Invariant,out rate) || rate<=0)
+                    throw new InvalidDataException("Некорректный курс валюты.");
+                var rateScale=BigInteger.Pow(10,parts.Length==2 ? parts[1].Length : 0);
+                if(starting*rateScale<1000*rate || starting*rateScale>1500*rate)
+                    throw new InvalidDataException("Стартовая сумма вне допустимого диапазона.");
+                var scale=BigInteger.Pow(10,digits);
+                var entry=new Currency {Code=fields[1],Name=fields[2],Digits=digits,
+                    Rate=rate,RateScale=rateScale,MinorScale=scale,StartingMinor=starting*scale};
+                Currency reference;
+                if(currencies.TryGetValue(entry.Code,out reference)) {
+                    if(reference.Digits!=digits || reference.Rate*rateScale!=rate*reference.RateScale)
+                        throw new InvalidDataException("Для одной валюты указаны разные курсы или разрядность.");
+                } else currencies.Add(entry.Code,entry);
+                byCountry.Add(fields[0],entry);
+            }
+            Currency usd;
+            if(!currencies.TryGetValue("USD",out usd) || usd.Rate!=usd.RateScale)
+                throw new InvalidDataException("Некорректный базовый курс доллара США.");
+        }
+
+        internal string CurrencyFor(string country) { return byCountry[country].Code; }
+
+        // Amounts are in minor units. Exact integer arithmetic rounds down only in the target currency.
+        internal BigInteger ConvertMinor(BigInteger amount,string from,string to) {
+            if(amount<0) throw new ArgumentOutOfRangeException("amount");
+            var source=currencies[from];
+            var target=currencies[to];
+            return amount*source.RateScale*target.Rate*target.MinorScale/
+                (source.MinorScale*source.Rate*target.RateScale);
+        }
+
+        internal bool GrantStartingMoney(DriverProfile driver) {
+            if(driver.StartingMoneyGranted) return false;
+            Currency entry;
+            if(!byCountry.TryGetValue(driver.Country,out entry))
+                throw new InvalidDataException("Гражданство персонажа отсутствует в таблице валют.");
+            Credit(driver,entry.Code,entry.StartingMinor);
+            driver.StartingMoneyGranted=true;
+            return true;
+        }
+
+        internal BigInteger Balance(DriverProfile driver,string code) {
+            string amount;
+            if(driver.Wallet==null || !driver.Wallet.TryGetValue(currencies[code].Code,out amount)) return BigInteger.Zero;
+            BigInteger value;
+            if(!BigInteger.TryParse(amount,NumberStyles.None,Invariant,out value))
+                throw new InvalidDataException("Некорректный баланс персонажа.");
+            return value;
+        }
+
+        static void SetBalance(DriverProfile driver,string code,BigInteger amount) {
+            if(driver.Wallet==null) driver.Wallet=new Dictionary<string,string>();
+            if(amount.IsZero) driver.Wallet.Remove(code);
+            else driver.Wallet[code]=amount.ToString(Invariant);
+        }
+
+        internal void Credit(DriverProfile driver,string code,BigInteger amount) {
+            if(amount<0) throw new ArgumentOutOfRangeException("amount");
+            var currency=currencies[code];
+            SetBalance(driver,currency.Code,Balance(driver,currency.Code)+amount);
+        }
+
+        internal bool Exchange(DriverProfile driver,BigInteger amount,string from,string to) {
+            var converted=ConvertMinor(amount,from,to);
+            var source=currencies[from];
+            var target=currencies[to];
+            var available=Balance(driver,source.Code);
+            if(amount.IsZero || converted.IsZero || available<amount) return false;
+            if(source==target) return true;
+            var destinationBalance=Balance(driver,target.Code);
+            SetBalance(driver,source.Code,available-amount);
+            SetBalance(driver,target.Code,destinationBalance+converted);
+            return true;
+        }
+
+        internal string[] DescribeWallet(DriverProfile driver) {
+            if(driver.Wallet==null || driver.Wallet.Count==0) return new[]{"Кошелёк пуст."};
+            return driver.Wallet.Keys.OrderBy(code=>code,StringComparer.Ordinal).Select(code=>{
+                var currency=currencies[code];
+                BigInteger remainder;
+                var amount=BigInteger.DivRem(Balance(driver,code),currency.MinorScale,out remainder);
+                string formatted=amount.ToString("N0",CultureInfo.CurrentCulture);
+                if(!remainder.IsZero) formatted+=CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator+
+                    remainder.ToString("D"+currency.Digits,Invariant);
+                return formatted+" "+currency.Code+" ("+currency.Name+").";
+            }).ToArray();
+        }
+    }
+}
