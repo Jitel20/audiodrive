@@ -74,14 +74,16 @@ namespace AudioDrive {
         public static IEnumerable<Spot> Search(World world,string query,double x,double y) {
             return SearchPoints(world,query,x,y,35);
         }
-        public static IEnumerable<Spot> SearchStart(World world,string query) {
-            return SearchPoints(world,query,world.Start==null ? 0 : world.Start.X,world.Start==null ? 0 : world.Start.Y,70,true);
+        public static IEnumerable<Spot> SearchStart(World world,string query,Func<Spot,bool> filter=null) {
+            return SearchPoints(world,query,world.Start==null ? 0 : world.Start.X,world.Start==null ? 0 : world.Start.Y,70,true,filter);
         }
-        static IEnumerable<Spot> SearchPoints(World world,string query,double x,double y,int limit,bool includeUnnamed=false) {
+        static IEnumerable<Spot> SearchPoints(World world,string query,double x,double y,int limit,bool includeUnnamed=false,Func<Spot,bool> filter=null) {
             var words=Words(query).Distinct().ToArray();
             if(words.Length==0) return Enumerable.Empty<Spot>();
             var search=new PointSearch(world,words);
-            return Matches(world,search,includeUnnamed).OrderByDescending(result=>result.Item2)
+            var matches=Matches(world,search,includeUnnamed);
+            if(filter!=null) matches=matches.Where(result=>filter(result.Item1));
+            return matches.OrderByDescending(result=>result.Item2)
                 .ThenBy(result=>Square(result.Item1,x,y)).Take(limit).Select(result=>result.Item1);
         }
         static IEnumerable<Tuple<Spot,int>> Matches(World world,PointSearch search,bool includeUnnamed) {
@@ -197,7 +199,7 @@ namespace AudioDrive {
             public double Offset,DistanceSquared;
             public double Penalty { get { return Math.Sqrt(DistanceSquared)*3.4; } }
         }
-        static List<Target> Targets(World world,Spot address,double radius,bool nearestOnly=false) {
+        static List<Target> Targets(World world,Spot address,double radius,bool nearestOnly=false,Func<double,double,bool> allowed=null) {
             var targets=new List<Target>();
             double bound=radius*radius;
             foreach(var point in world.Junctions) {
@@ -218,6 +220,7 @@ namespace AudioDrive {
                     x-=dx*fraction; y-=dy*fraction;
                     double distance=x*x+y*y;
                     if(distance>bound) continue;
+                    if(allowed!=null && !allowed(point.X+dx*fraction,point.Y+dy*fraction)) continue;
                     if(nearestOnly) {
                         if(targets.Count>0 && distance>=bound) continue;
                         bound=distance;
@@ -228,8 +231,8 @@ namespace AudioDrive {
             }
             return targets;
         }
-        public static Tuple<Road,double> StartAt(World world,Spot address) {
-            var target=Targets(world,address,double.PositiveInfinity,true).FirstOrDefault();
+        public static Tuple<Road,double> StartAt(World world,Spot address,Func<double,double,bool> allowed=null) {
+            var target=Targets(world,address,double.PositiveInfinity,true,allowed).FirstOrDefault();
             if(target==null) return null;
             if(target.Offset>=target.Edge.Length-0.05 && target.Edge.Back.Allowed)
                 return Tuple.Create(target.Edge.Back,target.Edge.Length-target.Offset);

@@ -103,7 +103,7 @@ namespace AudioDrive {
         void UpdateHome() {
             int index=Math.Max(0,home.SelectedIndex);
             home.Items.Clear();
-            home.Items.AddRange(new object[] {"Начать поездку","Обучение","Управление картами","Настройки","Справка","Выход"});
+            home.Items.AddRange(new object[] {"Начать поездку","Обучение","Управление картами","Настройки","Справка","Персонажи","Выход"});
             home.SelectedIndex=index;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
@@ -118,12 +118,13 @@ namespace AudioDrive {
             if(starting || busy) return;
             sound.Play(Cue.Menu);
             switch(home.SelectedIndex) {
-                case 0: await StartInstalledTrip(); break;
+                case 0: await ChooseDriveMode(); break;
                 case 1: await ShowTraining(); break;
                 case 2: ManageMaps(); break;
                 case 3: ShowSettings(); break;
                 case 4: ShowHelp(); break;
-                case 5: Close(); break;
+                case 5: await ShowDrivers(); break;
+                case 6: Close(); break;
             }
         }
         bool checkingUpdates;
@@ -184,11 +185,71 @@ namespace AudioDrive {
             }
             GameSoundLesson.Show(this,sound);
         }
-        async Task StartInstalledTrip() {
+        async Task ChooseDriveMode() {
+            try {
+                var profiles=DriverProfiles.Load(root);
+                var driver=profiles.Active;
+                if(driver==null) { await StartInstalledTrip(); return; }
+                int choice=ChoiceScreen.Choose(this,"Начать поездку","Играть за "+driver.Name,"Свободная поездка без персонажа","Назад");
+                if(choice==0) await StartInstalledTrip(profiles);
+                if(choice==1) await StartInstalledTrip();
+            } catch(Exception error) { SpeakStatus("Не удалось открыть персонажей. "+error.Message); }
+        }
+        async Task ShowDrivers() {
+            try {
+                var profiles=DriverProfiles.Load(root);
+                var countries=File.ReadLines(Path.Combine(root,"Countries.tsv")).Select(line=>line.Split('\t'))
+                    .Where(row=>row.Length>=2).ToDictionary(row=>row[0],row=>row[1],StringComparer.OrdinalIgnoreCase);
+                var ordered=countries.OrderBy(country=>country.Value).ToArray();
+                while(!IsDisposed) {
+                    var entries=profiles.Drivers.Select(p=>p.Name+(p.Id==profiles.ActiveId ? ", активный персонаж" : "")+
+                        (p.Base==null ? ", база не выбрана" : ", база: "+p.Base.Address)).ToArray();
+                    int choice=ChoiceScreen.Choose(this,"Персонажи",new[]{"Создать персонажа"}.Concat(entries).Concat(new[]{"Назад"}).ToArray());
+                    if(choice<0 || choice>entries.Length) return;
+                    if(choice==0) {
+                        string name=DriverProfiles.AskName(this);
+                        if(name==null) continue;
+                        var genders=new[]{"Мужской","Женский"};
+                        int gender=ChoiceScreen.Choose(this,"Пол персонажа",genders);
+                        if(gender<0) continue;
+                        int country=ChoiceScreen.Choose(this,"Гражданство",ordered.Select(pair=>pair.Value).ToArray());
+                        if(country<0) continue;
+                        profiles.Add(name,genders[gender],ordered[country].Key);
+                        profiles.Save(root);
+                        await StartInstalledTrip(profiles,true);
+                        continue;
+                    }
+                    var driver=profiles.Drivers[choice-1];
+                    int action=ChoiceScreen.Choose(this,entries[choice-1],"Выбрать персонажа","Карточка персонажа","Изменить имя","Настроить базу","Назад");
+                    if(action==0 || action==3) {
+                        profiles.ActiveId=driver.Id;
+                        profiles.Save(root);
+                        if(action==3 || driver.Base==null) await StartInstalledTrip(profiles,true);
+                        else return;
+                    }
+                    if(action==1) {
+                        string country;
+                        if(!countries.TryGetValue(driver.Country,out country)) country=driver.Country;
+                        DetailScreen.Show(this,"Карточка персонажа",new[]{driver.Name,"Пол: "+driver.Gender,"Гражданство: "+country,
+                            "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),"Голод: 0%","Жажда: 0%","Бодрость: 100%"});
+                    }
+                    if(action==2) {
+                        string name=DriverProfiles.AskName(this,driver.Name);
+                        if(name!=null) { driver.Name=name; profiles.Save(root); }
+                    }
+                }
+            } catch(Exception error) { SpeakStatus("Не удалось открыть или сохранить персонажей. "+error.Message); }
+        }
+        async Task StartInstalledTrip(DriverProfiles profiles=null,bool setupOnly=false) {
             try {
                 var manager=new MapManager(root);
                 var files=manager.Files;
                 if(files.Length==0) {
+                    if(profiles!=null && ChoiceScreen.Choose(this,"Для базы нужна включённая карта страны гражданства","Управление картами","Назад")==0) {
+                        ManageMaps();
+                        if(new MapManager(root).Files.Length>0) await StartInstalledTrip(profiles,setupOnly);
+                        return;
+                    }
                     SpeakStatus(manager.InstalledCount==0 ?
                         "Загруженных карт нет. Скачайте карту или добавьте файл через «Управление картами»." :
                         "Все установленные карты отключены. Включите нужные в меню «Установленные карты».");
@@ -244,17 +305,54 @@ namespace AudioDrive {
                     if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),"Загруженные карты");
                 }
                 world=installedWorld;
-                OpenTrip(true);
+                if(profiles==null) OpenTrip(true);
+                else await OpenDriverTrip(profiles,setupOnly);
             } catch(Exception ex) { SpeakStatus("Не удалось открыть загруженные карты. "+ex.Message); }
         }
-        bool OpenTrip(bool installed=false,bool training=false) {
+        async Task OpenDriverTrip(DriverProfiles profiles,bool setupOnly) {
+            var driver=profiles.Active;
+            if(driver.Base==null || setupOnly) {
+                int action=ChoiceScreen.Choose(this,"База персонажа "+driver.Name,"Найти адрес базы","Управление картами","Назад");
+                if(action==1) { ManageMaps(); await StartInstalledTrip(profiles,setupOnly); return; }
+                if(action!=0) return;
+                var currentWorld=world;
+                using(var dialog=new AddressDialog(world,world.Start.X,world.Start.Y,true,this,true,
+                    point=>point.Address!="" && DriverProfiles.InCountry(currentWorld,point,driver.Country))) {
+                    if(dialog.ShowDialog(this)!=DialogResult.OK) return;
+                    if(DriverProfiles.BaseRoad(world,dialog.Address,driver)==null) {
+                        SpeakStatus("Рядом с адресом нет доступной дороги в стране гражданства.");
+                        return;
+                    }
+                    var coords=world.Location.Geographic(dialog.Address.X,dialog.Address.Y);
+                    driver.Base=new DriverBase {Address=dialog.Address.Address,Latitude=coords.Item1,Longitude=coords.Item2};
+                    profiles.Save(root);
+                }
+                if(setupOnly) return;
+            }
+            if(driver.Started) {
+                int start=ChoiceScreen.Choose(this,driver.Name,"Начать с базы","Выбрать другую точку","Назад");
+                if(start==1) { OpenTrip(true); return; }
+                if(start!=0) return;
+            }
+            var address=DriverProfiles.FindBase(world,driver);
+            var road=address==null ? null : DriverProfiles.BaseRoad(world,address,driver);
+            if(road==null) {
+                if(ChoiceScreen.Choose(this,"Адрес базы недоступен во включённых картах","Управление картами","Назад")==0) ManageMaps();
+                return;
+            }
+            OpenTrip(true,baseStart:road,beforeStart:()=>{
+                if(!driver.Started) { driver.Started=true; profiles.Save(root); }
+            });
+        }
+        bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,Action beforeStart=null) {
             if(busy || trip!=null || IsDisposed || world==null) return false;
             var options=new List<string> {"Найти адрес или точку","Начать с точки по умолчанию"};
             if(training) options.Add("Выбрать учебную точку");
             options.Add("Назад");
-            int from=ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки",options.ToArray());
+            int from=baseStart==null ? ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки",options.ToArray()) : 1;
             if(from<0 || from==options.Count-1) return false;
             var next=new Drive(world,engineRunning:false);
+            if(baseStart!=null) next.SetStart(baseStart.Item1,baseStart.Item2);
             if(from==0) {
                 using(var dialog=new AddressDialog(world,next.X,next.Y,true,this,installed)) {
                     if(dialog.ShowDialog(this)!=DialogResult.OK) return false;
@@ -267,6 +365,7 @@ namespace AudioDrive {
                 if(start==null) return false;
                 next.SetStart(start.Item1,start.Item2);
             }
+            if(beforeStart!=null) beforeStart();
             trainingTrip=training;
             car=next;
             speedWarnings=new SpeedWarnings();

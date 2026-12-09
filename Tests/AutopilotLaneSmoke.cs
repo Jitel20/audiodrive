@@ -166,6 +166,7 @@ static class AutopilotLaneSmoke {
         CheckInstalledMapManagement();
         CheckDiskAddresses(args[0]);
         CheckPreparedMap(args[0]);
+        CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -277,5 +278,54 @@ static class AutopilotLaneSmoke {
         Check(route!=null && route.Roads.Select(road=>road.WayId).Distinct().SequenceEqual(new long[]{501,502}),
             "prepared data connects adjacent map files");
         Console.WriteLine("PASS prepared OSM cache, source-free replay, address rebuild, routing and recovery.");
+    }
+
+    static void CheckDriverProfiles(string catalog) {
+        Check(File.ReadAllLines(catalog).Select(line=>line.Split('\t')[0]).Distinct().Count()==197,
+            "citizenship catalog contains 197 distinct countries");
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"drivers")).FullName;
+        var world=new World {Location=new MapLocation(50,30,70000)};
+        var first=new Spot {X=10,Y=1,Address="Общая улица 1",Tags=new Dictionary<string,string>{{"addr:country","BY"}}};
+        var second=new Spot {X=120,Y=1,Address="Общая улица 1",Tags=new Dictionary<string,string>{{"addr:country","PL"}}};
+        var border=new[]{new GeoPoint {X=-5,Y=-5},new GeoPoint {X=50,Y=-5},
+            new GeoPoint {X=50,Y=5},new GeoPoint {X=-5,Y=5},new GeoPoint {X=-5,Y=-5}};
+        world.Administration.Add(new AdministrativeArea("Беларусь",2,new[]{border},new GeoPoint[0][],"BY"));
+        Check(!DriverProfiles.InCountry(world,new Spot {X=10,Tags=new Dictionary<string,string>{{"addr:country","PL"}}},"PL"),
+            "mapped border takes precedence over conflicting address metadata");
+        world.Addresses.AddRange(new[]{first,second});
+        world.Start=new Spot();
+        MapImport.Connect(world.Start,new Spot {X=140}, "Общая улица","asphalt",0);
+        world.Junctions.Add(world.Start);
+        world.Junctions.Add(world.Start.Roads[0].To);
+        world.Index();
+        var profiles=DriverProfiles.Load(root);
+        var anna=profiles.Add("Анна","Женский","BY");
+        profiles.Save(root);
+        profiles=DriverProfiles.Load(root);
+        Check(profiles.Version==1 && profiles.Active.Id==anna.Id && profiles.Active.Base==null,"incomplete profile is persisted");
+        foreach(var address in new[]{first,second}) {
+            if(address==second) profiles.Add("Иван","Мужской","PL");
+            var driver=profiles.Active;
+            Check(RoutePlan.SearchStart(world,"Общая 1",p=>DriverProfiles.InCountry(world,p,driver.Country)).Single()==address,
+                "address search is filtered by citizenship");
+            var coords=world.Location.Geographic(address.X,address.Y);
+            driver.Base=new DriverBase {Address=address.Address,Latitude=coords.Item1,Longitude=coords.Item2};
+            driver.Started=address==first;
+            profiles.Save(root);
+        }
+        profiles=DriverProfiles.Load(root);
+        Check(profiles.Drivers.Count==2 && profiles.Active.Name=="Иван" && !profiles.Active.Started &&
+            DriverProfiles.FindBase(world,profiles.Active)==second,"second character and base survive restart");
+        profiles.ActiveId=anna.Id;
+        profiles.Active.Name="Анна Водитель";
+        profiles.Save(root);
+        profiles=DriverProfiles.Load(root);
+        var baseAddress=DriverProfiles.FindBase(world,profiles.Active);
+        Check(profiles.Active.Id==anna.Id && profiles.Active.Started && baseAddress==first &&
+            RoutePlan.StartAt(world,baseAddress)!=null,"first driver keeps identity and can spawn at their own base");
+        world.Addresses.Remove(first); world.Index();
+        Check(DriverProfiles.FindBase(world,profiles.Active)==null && profiles.Active.Base!=null,
+            "unavailable map does not erase the base");
+        Console.WriteLine("PASS driver persistence, independent bases, citizenship and missing map.");
     }
 }

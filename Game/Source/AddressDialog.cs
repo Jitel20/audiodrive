@@ -13,11 +13,12 @@ namespace AudioDrive {
         }
         public Spot Address { get; private set; }
         public Tuple<Road,double> StartRoad { get; private set; }
-        public AddressDialog(World world,double x,double y,bool start=false,IMenuSound sound=null,bool allMaps=false) {
+        public AddressDialog(World world,double x,double y,bool start=false,IMenuSound sound=null,bool allMaps=false,Func<Spot,bool> filter=null) {
             Text=start ? (allMaps ? "Старт по загруженным картам" : "Стартовая точка") : "Маршрут к адресу или месту";
+            if(filter!=null) Text="Выбор адреса базы";
             StartPosition=FormStartPosition.CenterParent;
             MinimumSize=new Size(590,330); Size=new Size(680,370);
-            var query=new TextBox { AccessibleName=start ? "Адрес, название места или координаты" : "Адрес или название места",Dock=DockStyle.Fill };
+            var query=new TextBox { AccessibleName=filter!=null ? "Адрес базы" : start ? "Адрес, название места или координаты" : "Адрес или название места",Dock=DockStyle.Fill };
             var results=new ListBox { AccessibleName=start ? "Найденные стартовые точки" : "Найденные места и адреса",Height=135,Dock=DockStyle.Fill };
             MenuFeedback.Bind(results,sound);
             var status=new TextBox { AccessibleName="Результат поиска",ReadOnly=true,Dock=DockStyle.Fill };
@@ -27,7 +28,7 @@ namespace AudioDrive {
             var panel=new TableLayoutPanel { ColumnCount=1,Dock=DockStyle.Fill,Padding=new Padding(12) };
             Controls.Add(panel);
             MapManager.AddRow(panel,new Label { Text=start ?
-                (world.Location==null ? "Введите адрес или название ориентира." : "Введите адрес, название места или широту и долготу через пробел.") :
+                (filter!=null ? "Введите адрес базы в стране гражданства." : world.Location==null ? "Введите адрес или название ориентира." : "Введите адрес, название места или широту и долготу через пробел.") :
                 "Введите адрес или слово из названия места, например «библиотека».",AutoSize=true });
             MapManager.AddRow(panel,query);
             MapManager.AddRow(panel,MapManager.Buttons(search));
@@ -48,8 +49,8 @@ namespace AudioDrive {
                 try {
                     var matches=await Task.Run(()=>{
                         double lat,lon;
-                        var points=start && world.Location!=null && SpawnPosition.TryCoordinates(text,out lat,out lon) ?
-                            new[] {world.Location.Point(lat,lon)} : start ? RoutePlan.SearchStart(world,text) : RoutePlan.Search(world,text,x,y);
+                        var points=filter==null && start && world.Location!=null && SpawnPosition.TryCoordinates(text,out lat,out lon) ?
+                            new[] {world.Location.Point(lat,lon)} : start ? RoutePlan.SearchStart(world,text,filter) : RoutePlan.Search(world,text,x,y);
                         return points.Select(p=>{
                                                         string name=MapNames.First(p.Tags);
                             string label=p.Address=="" ? p.Name : name=="" ? p.Address : name+". "+p.Address;
@@ -61,7 +62,8 @@ namespace AudioDrive {
                     });
                     if(IsDisposed) return;
                     results.Items.Clear(); results.Items.AddRange(matches);
-                    status.Text=matches.Length==0 ? (start ? "Точек не найдено. Попробуйте уточнить запрос или ввести координаты." :
+                    status.Text=matches.Length==0 ? (filter!=null ? "Адрес в стране гражданства не найден. Уточните запрос или проверьте включённые карты." :
+                        start ? "Точек не найдено. Попробуйте уточнить запрос или ввести координаты." :
                         "Ничего не найдено. Попробуйте другое название или уточните адрес.") : "Найдено вариантов: "+matches.Length+".";
                     if(matches.Length>0) { results.SelectedIndex=0; route.Enabled=true; results.Focus(); }
                     else status.Focus();

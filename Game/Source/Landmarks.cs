@@ -71,10 +71,11 @@ namespace AudioDrive {
     sealed class AdministrativeArea {
         public readonly string Name;
         public readonly int Level;
+        public readonly string CountryCode;
         readonly GeoPoint[][] outer,inner;
         readonly double left,right,bottom,top;
-        public AdministrativeArea(string name,int level,GeoPoint[][] outer,GeoPoint[][] inner) {
-            Name=name; Level=level; this.outer=outer; this.inner=inner;
+        public AdministrativeArea(string name,int level,GeoPoint[][] outer,GeoPoint[][] inner,string countryCode="") {
+            Name=name; Level=level; CountryCode=countryCode; this.outer=outer; this.inner=inner;
             var points=outer.SelectMany(r=>r).ToArray();
             left=points.Min(p=>p.X); right=points.Max(p=>p.X);
             bottom=points.Min(p=>p.Y); top=points.Max(p=>p.Y);
@@ -104,9 +105,13 @@ namespace AudioDrive {
             return new Spot { X=delta*scale,Y=(lat-latitude)*111195,Name="Точка по координатам" };
         }
         public string Coordinates(double x,double y) {
+            var point=Geographic(x,y);
+            return point.Item1.ToString("F6",CultureInfo.InvariantCulture)+", "+point.Item2.ToString("F6",CultureInfo.InvariantCulture);
+        }
+        internal Tuple<double,double> Geographic(double x,double y) {
             double lon=longitude+x/scale;
             lon-=360*Math.Floor((lon+180)/360);
-            return (latitude+y/111195).ToString("F6",CultureInfo.InvariantCulture)+", "+lon.ToString("F6",CultureInfo.InvariantCulture);
+            return Tuple.Create(latitude+y/111195,lon);
         }
         public static string Tag(Dictionary<string,string> tags,string key) {
             string value;
@@ -239,7 +244,10 @@ namespace AudioDrive {
                 if(outer==null || inner==null) continue;
                 seen.Add(key);
                 if(feature.Level>0) {
-                    world.Administration.Add(new AdministrativeArea(Name(feature.Tags),feature.Level,outer,inner));
+                    string code=Get(feature.Tags,"ISO3166-1:alpha2");
+                    if(code=="") code=Get(feature.Tags,"ISO3166-1");
+                    if(code=="") code=Get(feature.Tags,"ISO3166-2").Split('-')[0];
+                    world.Administration.Add(new AdministrativeArea(Name(feature.Tags),feature.Level,outer,inner,code.Length==2 ? code : ""));
                     continue;
                 }
                 var ring=outer.OrderByDescending(p=>p.Length).First();
