@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.62";
+        public const string VersionText="0.63";
         const string RepositoryFile="UpdateRepository.txt";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
             "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm","UpdateRepository.txt"};

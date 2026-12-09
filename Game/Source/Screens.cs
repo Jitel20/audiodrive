@@ -149,7 +149,7 @@ namespace AudioDrive {
             Size=new Size(650,350); KeyPreview=true;
             driving=surface; Controls.Add(driving); Controls.Add(menu);
             menuSound=sound;
-            menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры","Местоположение","Статус автомобиля","Завершить поездку","Скорость игрового времени"});
+            menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры","Местоположение","Статус автомобиля","Завершить поездку","Скорость игрового времени","Телефон"});
             menu.SelectedIndex=0;
             MenuFeedback.Bind(menu,this);
             menu.DoubleClick+=(s,e)=>SelectMenu();
@@ -184,8 +184,9 @@ namespace AudioDrive {
             }
             base.WndProc(ref message);
         }
-        public bool ModifiersHeld(bool allowShift=false) {
+        public bool ModifiersHeld(bool allowShift=false,bool allowControl=false) {
             var modifiers=allowShift ? ModifierKeys&~Keys.Shift : ModifierKeys;
+            if(allowControl) modifiers&=~Keys.Control;
             return modifiers!=Keys.None || capsHeld || insertHeld ||
                 GetAsyncKeyState((int)Keys.CapsLock)<0 || GetAsyncKeyState((int)Keys.Insert)<0;
         }
@@ -196,7 +197,8 @@ namespace AudioDrive {
                 return true;
             }
             if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
-            if(!MenuOpen && driving.Focused && (key==Keys.M || key==Keys.F11)) {
+            if(!MenuOpen && driving.Focused && (key==(Keys.Control|Keys.M) || key==(Keys.Control|Keys.T) ||
+                key==(Keys.Control|Keys.N) || key==Keys.F11)) {
                 if((message.LParam.ToInt64() & (1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
                 return true;
             }

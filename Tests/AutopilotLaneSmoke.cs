@@ -173,6 +173,7 @@ static class AutopilotLaneSmoke {
         CheckGameTime();
         CheckLandmarkCatalog();
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
+        CheckTaxi(Path.GetDirectoryName(args[0]));
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -378,6 +379,61 @@ static class AutopilotLaneSmoke {
         Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
             CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
         Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
+    }
+
+    static void CheckTaxi(string game) {
+        var bank=GameCurrencies.Load(game);
+        var map=new World {Location=new MapLocation(48,20,75000)};
+        map.Start=new Spot();
+        var middle=new Spot { Y=1000 };
+        Edge(map,map.Start,middle,91,1);
+        Edge(map,middle,new Spot{Y=6000},92,1);
+        var address=new Spot {X=10,Y=600,Address="Улица 1",OsmId=20,OsmType="node",
+            Tags=new Dictionary<string,string>{{"addr:country","RU"}}};
+        var venue=new Spot {X=65,Y=5000,Name="Гостиница",OsmId=21,OsmType="way",
+            Tags=new Dictionary<string,string>{{"addr:country","RU"},{"tourism","hotel"},{"opening_hours","off"}}};
+        var entrance=new Spot {X=10,Y=5000,Name=venue.Name,Tags=new Dictionary<string,string>{{"entrance","main"}}};
+        map.Addresses.Add(address);
+        map.Places.Add(venue);
+        map.Entrances.Add(entrance);
+        map.Index();
+        var car=new Drive(map);
+        var guest=new DriverProfile {Country="US"};
+        CountryAccess.Apply(guest,"RU",CountryStatus.Guest);
+        Check(TaxiService.Generate(map,car,guest,bank,_=>null,new Random(42)).Length==0,"guest cannot receive taxi work");
+        string dir=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"taxi")).FullName;
+        var profiles=DriverProfiles.Load(dir);
+        var driver=profiles.Add("Таксист","Мужской","RU");
+        driver.TaxiRegistered=true;
+        bank.GrantStartingMoney(driver);
+        var offer=TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42)).Single();
+        Check(offer.Pickup.Address==address.Address && offer.Dropoff.Name==venue.Name && offer.Dropoff.EntranceLatitude.HasValue &&
+            offer.TripMeters==4400 && offer.Currency=="RUB","order connects a routable address and a venue entrance in one country");
+        Check(offer.Payment==bank.ConvertMinor(508,"USD","RUB") && TaxiService.Quote(bank,2000,"USD")==400,
+            "fare is fixed from passenger distance and minimum fare");
+        driver.TaxiOrder=offer;
+        profiles.Save(dir);
+        profiles=DriverProfiles.Load(dir); driver=profiles.Active;
+        Check(driver.TaxiRegistered && !driver.TaxiOrder.OnBoard && TaxiService.Interaction(map,car,driver.TaxiOrder)==null,
+            "registration and accepted offer survive restart and distant pickup is unavailable");
+        car.SetStart(map.Start.Roads[0],600);
+        Check(TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) && driver.TaxiOrder.OnBoard,
+            "pickup changes stage without a credit");
+        profiles=DriverProfiles.Load(dir); driver=profiles.Active;
+        Check(driver.TaxiOrder.OnBoard && bank.Balance(driver,"RUB")==10000000,"passenger stage persists");
+        car.SetStart(middle.Roads.Single(r=>r.Allowed),4000);
+        map.Places.Clear(); map.Index();
+        Check(!TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) && driver.TaxiOrder.OnBoard,
+            "unavailable map does not discard an active order");
+        map.Places.Add(venue); map.Index();
+        try { TaxiService.Complete(map,car,driver,bank,()=>{ throw new IOException(); }); } catch(IOException) {}
+        Check(driver.TaxiOrder!=null && bank.Balance(driver,"RUB")==10000000,"failed save rolls back payout and order");
+        Check(TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) &&
+            !TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)),"drop-off at a closed venue pays exactly once");
+        profiles=DriverProfiles.Load(dir);
+        Check(profiles.Active.TaxiOrder==null && bank.Balance(profiles.Active,"RUB")==10000000+offer.Payment,
+            "completed order and payment persist together");
+        Console.WriteLine("PASS taxi offers, work rights, entrances, fare, restart, missing maps and one-time payment.");
     }
 
     static void CheckPointInteraction(string game) {

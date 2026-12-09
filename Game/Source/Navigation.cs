@@ -61,10 +61,12 @@ namespace AudioDrive {
         public readonly Road[] Roads;
         public readonly double DestinationOffset;
         public readonly double DestinationDistance;
+        internal readonly TurnState ArrivalTurns;
         public const double MaxApproachDistance=50;
-        RoutePlan(Spot address,Road[] roads,double offset,Target target) {
+        RoutePlan(Spot address,Road[] roads,double offset,Target target,TurnState arrivalTurns) {
             Address=address; Roads=roads; DestinationOffset=offset;
             DestinationDistance=Math.Sqrt(target.DistanceSquared);
+            ArrivalTurns=arrivalTurns;
         }
         public string ApproachNote {
             get { return DestinationDistance>=1 ? "От места остановки до выбранной точки примерно "+
@@ -199,10 +201,11 @@ namespace AudioDrive {
             public double Offset,DistanceSquared;
             public double Penalty { get { return Math.Sqrt(DistanceSquared)*3.4; } }
         }
-        static List<Target> Targets(World world,Spot address,double radius,bool nearestOnly=false,Func<double,double,bool> allowed=null) {
+        static List<Target> Targets(World world,Spot address,double radius,bool nearestOnly=false,Func<double,double,bool> allowed=null,
+            IEnumerable<Spot> approachNodes=null) {
             var targets=new List<Target>();
             double bound=radius*radius;
-            foreach(var point in world.Junctions) {
+            foreach(var point in approachNodes??world.Junctions) {
                 foreach(var edge in point.Roads) {
                     if(!edge.Allowed || edge.Back.Allowed && !edge.MappedForward) continue;
                     if(RoadLinks.Level(edge)!=address.Level) continue;
@@ -261,8 +264,9 @@ namespace AudioDrive {
             public Target Goal;
             public double Arrival;
         }
-        public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null,int startLane=0) {
-            var targets=Targets(world,address,MaxApproachDistance);
+        public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null,int startLane=0,
+            IEnumerable<Spot> approachNodes=null) {
+            var targets=Targets(world,address,MaxApproachDistance,approachNodes:approachNodes);
             if(targets.Count==0) return null;
             turnState=turnState??TurnState.Empty;
             double nearest=Math.Sqrt(targets.Min(target=>target.DistanceSquared));
@@ -342,7 +346,7 @@ namespace AudioDrive {
                     var result=new List<Road>();
                     for(var item=next;item!=null;item=item.Previous) result.Add(item.Edge);
                     result.Reverse();
-                    return new RoutePlan(address,result.ToArray(),next.Arrival,next.Goal);
+                    return new RoutePlan(address,result.ToArray(),next.Arrival,next.Goal,next.Turns);
                 }
                 foreach(var edge in next.Point.Roads) {
                     if(edge==next.Edge.Back || !RoadLinks.Legal(next.Edge,edge)) continue;
