@@ -248,8 +248,8 @@ namespace AudioDrive {
                     Name=searchName=="" ? place : searchName,Voice=voice,Address=address,Street=Street(feature.Tags),Tags=feature.Tags,
                     OsmId=feature.Id,OsmType=type,MapSource=mapNames[feature.File],Level=RoadTags.Layer(feature.Tags),HasLevel=Get(feature.Tags,"layer")!="" };
                 if(place!="") world.Places.Add(spot);
-                if(searchName!="") world.NamedPlaces.Add(spot);
-                if(address!="") world.Addresses.Add(spot);
+                if(searchName!="" && (address=="" || world.DiskAddresses==null)) world.NamedPlaces.Add(spot);
+                if(address!="") world.AddAddress(spot);
             }
         }
     }

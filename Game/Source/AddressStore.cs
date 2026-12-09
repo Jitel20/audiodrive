@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace AudioDrive {
+    sealed class AddressIndexException : Exception {
+        public AddressIndexException(Exception cause) : base(cause.Message,cause) {}
+    }
+    // Records are sequential for text search, with a backwards chain per spatial cell.
+    sealed class AddressStore : IDisposable {
+        readonly string path,temporary;
+        readonly Dictionary<long,long> cells=new Dictionary<long,long>(World.GridComparer);
+        BinaryWriter writer;
+        long end;
+        const int HeaderSize=24;
+        internal double Latitude { get; private set; }
+        internal double Longitude { get; private set; }
+        internal bool IsBuilding { get { return writer!=null; } }
+        static int Cell(double value) { return (int)Math.Floor(value/250); }
+        internal static string CachePath(string root,string[] files,Dictionary<string,string> labels) {
+            string folder=Path.Combine(root,"MapCache");
+            Directory.CreateDirectory(folder);
+            using(var sha=SHA256.Create()) {
+                var versions=files.Select(path=>{
+                    var info=new FileInfo(path);
+                    string label;
+                    labels.TryGetValue(path,out label);
+                    return path+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+label;
+                });
+                string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n",versions)))).Replace("-","");
+                return Path.Combine(folder,"addresses-v2-"+key+".bin");
+            }
+        }
+
+        public AddressStore(string path) {
+            this.path=path;
+            if(File.Exists(path)) {
+                try {
+                    using(var input=Open(path)) {
+                        end=input.ReadInt64();
+                        Latitude=input.ReadDouble(); Longitude=input.ReadDouble();
+                        if(end<HeaderSize || end>input.BaseStream.Length || (input.BaseStream.Length-end)%16!=0 ||
+                            !(Math.Abs(Latitude)<=90) || !(Math.Abs(Longitude)<=180))
+                            throw new InvalidDataException();
+                        input.BaseStream.Position=end;
+                        while(input.BaseStream.Position<input.BaseStream.Length) {
+                            long key=input.ReadInt64(),offset=input.ReadInt64();
+                            if(offset<HeaderSize || offset>=end || cells.ContainsKey(key)) throw new InvalidDataException();
+                            cells.Add(key,offset);
+                        }
+                    }
+                    return;
+                } catch(InvalidDataException) { cells.Clear(); }
+                  catch(IOException) { cells.Clear(); }
+            }
+            temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            writer=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536));
+            writer.Write(0L);
+            writer.Write(0d); writer.Write(0d);
+        }
+        static BinaryReader Open(string path) {
+            return new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete,65536));
+        }
+        public void Add(Spot spot) {
+            if(writer==null) return;
+            try { Write(spot); }
+            catch(IOException error) { throw new AddressIndexException(error); }
+        }
+        void Write(Spot spot) {
+            long key=World.GridKey(Cell(spot.X),Cell(spot.Y)), previous;
+            cells.TryGetValue(key,out previous);
+            cells[key]=writer.BaseStream.Position;
+            writer.Write(previous);
+            writer.Write(spot.X); writer.Write(spot.Y);
+            writer.Write(spot.Name); writer.Write(spot.Address); writer.Write(spot.Street);
+            writer.Write(spot.Level); writer.Write(spot.HasLevel);
+            writer.Write(spot.OsmId); writer.Write(spot.OsmType??""); writer.Write(spot.MapSource??"");
+            writer.Write(spot.Tags==null ? 0 : spot.Tags.Count);
+            if(spot.Tags!=null) foreach(var tag in spot.Tags) { writer.Write(tag.Key); writer.Write(tag.Value); }
+        }
+        static Spot Read(BinaryReader input) {
+            var spot=new Spot {X=input.ReadDouble(),Y=input.ReadDouble(),Name=input.ReadString(),
+                Address=input.ReadString(),Street=input.ReadString(),Level=input.ReadInt32(),HasLevel=input.ReadBoolean(),
+                OsmId=input.ReadInt64(),OsmType=input.ReadString(),MapSource=input.ReadString()};
+            int count=input.ReadInt32();
+            if(count>0) {
+                spot.Tags=new Dictionary<string,string>(count);
+                for(int i=0;i<count;i++) spot.Tags.Add(input.ReadString(),input.ReadString());
+            }
+            return spot;
+        }
+        public void Complete(double latitude,double longitude) {
+            if(writer==null) return;
+            end=writer.BaseStream.Position;
+            foreach(var cell in cells) { writer.Write(cell.Key); writer.Write(cell.Value); }
+            writer.BaseStream.Position=0;
+            writer.Write(end);
+            writer.Write(latitude); writer.Write(longitude);
+            writer.Dispose(); writer=null;
+            try { File.Move(temporary,path); }
+            catch(IOException) { if(!File.Exists(path)) throw; File.Replace(temporary,path,null); }
+        }
+        public IEnumerable<Spot> All() {
+            using(var input=Open(path)) {
+                input.BaseStream.Position=HeaderSize;
+                while(input.BaseStream.Position<end) { input.ReadInt64(); yield return Read(input); }
+            }
+        }
+        public IEnumerable<Spot> Around(double x,double y,double radius) {
+            using(var input=Open(path)) {
+                for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
+                    for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
+                        long offset;
+                        if(!cells.TryGetValue(World.GridKey(i,j),out offset)) continue;
+                        while(offset!=0) {
+                            input.BaseStream.Position=offset;
+                            long previous=input.ReadInt64();
+                            if(previous!=0 && (previous<HeaderSize || previous>=offset)) throw new InvalidDataException();
+                            offset=previous;
+                            yield return Read(input);
+                        }
+                    }
+            }
+        }
+        public void Dispose() {
+            if(writer!=null) { writer.Dispose(); writer=null; }
+            if(temporary!=null && File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+}

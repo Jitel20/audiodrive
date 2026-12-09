@@ -90,6 +90,11 @@ namespace AudioDrive {
         public readonly AudibleTracks Tracks=new AudibleTracks();
         readonly Dictionary<long,List<Spot>> cells=new Dictionary<long,List<Spot>>(GridComparer);
         readonly Dictionary<long,List<Spot>> addressCells=new Dictionary<long,List<Spot>>(GridComparer);
+        internal AddressStore DiskAddresses;
+        public IEnumerable<Spot> AllAddresses { get { return DiskAddresses==null ? Addresses : DiskAddresses.All(); } }
+        internal void AddAddress(Spot point) {
+            if(DiskAddresses==null) Addresses.Add(point); else DiskAddresses.Add(point);
+        }
         sealed class GridKeyComparer : IEqualityComparer<long> {
             public bool Equals(long a,long b) { return a==b; }
             public int GetHashCode(long key) {
@@ -117,6 +122,10 @@ namespace AudioDrive {
             group.Add(spot);
         }
         public IEnumerable<Spot> Around(double x,double y,double radius=250,bool placesOnly=true) {
+            if(!placesOnly && DiskAddresses!=null) {
+                foreach(var point in DiskAddresses.Around(x,y,radius)) yield return point;
+                yield break;
+            }
             var index=placesOnly ? cells : addressCells;
             for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
                 for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
@@ -172,43 +181,49 @@ namespace AudioDrive {
         public static World Load(string file,double lat,double lon,Action<string> progress) {
             return Load(new[] {file},lat,lon,progress);
         }
-        public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null) {
+        public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null,string addressIndex=null) {
             files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var map=new MapImport();
-            map.mapNames=files.Select(file=>{
-                string label;
-                return labels!=null && labels.TryGetValue(file,out label) ? label : Path.GetFileName(file);
-            }).ToArray();
-            bool auto=double.IsNaN(lat);
-            if(!auto) map.Origin(lat,lon);
-            var clipped=new bool[files.Length];
-            // The first pass records block types so later passes can skip unrelated compressed data.
-            var indexes=new Dictionary<long,int>[files.Length];
-            for(int pass=-1;pass<2;pass++) for(int i=0;i<files.Length;i++) {
-                string file=files[i];
-                progress((pass<0 ? "Читаю границы и ориентиры: " : pass==0 ? "Читаю дороги: " : "Читаю координаты: ")+(i+1)+" из "+files.Length+". "+Path.GetFileName(file));
-                map.fileIndex=i;
-                map.drivingSide=null;
-                if(drivingSides!=null) drivingSides.TryGetValue(file,out map.drivingSide);
-                try {
-                    if(file.EndsWith(".pbf",StringComparison.OrdinalIgnoreCase)) {
-                        if(pass<0) {
-                            clipped[i]=Pbf.IsClipped(file);
-                            indexes[i]=new Dictionary<long,int>();
-                        }
-                        map.ReadPbfFile(file,i,pass,clipped[i],indexes[i]);
-                    } else map.Xml(file,pass);
-                } catch(IOException ex) { throw new MapFileException(file,ex); }
-                  catch(InvalidDataException ex) { throw new MapFileException(file,ex); }
-                  catch(XmlException ex) { throw new MapFileException(file,ex); }
-                  catch(FormatException ex) { throw new MapFileException(file,ex); }
-                  catch(OverflowException ex) { throw new MapFileException(file,ex); }
-                  catch(ArgumentException ex) { throw new MapFileException(file,ex); }
-                  catch(IndexOutOfRangeException ex) { throw new MapFileException(file,ex); }
-                  catch(UnauthorizedAccessException ex) { throw new MapFileException(file,ex); }
+            using(var store=addressIndex==null ? null : new AddressStore(addressIndex)) {
+                map.world.DiskAddresses=store;
+                map.mapNames=files.Select(file=>{
+                    string label;
+                    return labels!=null && labels.TryGetValue(file,out label) ? label : Path.GetFileName(file);
+                }).ToArray();
+                bool auto=double.IsNaN(lat);
+                if(store!=null && !store.IsBuilding) map.Origin(store.Latitude,store.Longitude);
+                else if(!auto) map.Origin(lat,lon);
+                var clipped=new bool[files.Length];
+                // The first pass records block types so later passes can skip unrelated compressed data.
+                var indexes=new Dictionary<long,int>[files.Length];
+                for(int pass=-1;pass<2;pass++) for(int i=0;i<files.Length;i++) {
+                    string file=files[i];
+                    progress((pass<0 ? "Читаю границы и ориентиры: " : pass==0 ? "Читаю дороги: " : "Читаю координаты: ")+(i+1)+" из "+files.Length+". "+Path.GetFileName(file));
+                    map.fileIndex=i;
+                    map.drivingSide=null;
+                    if(drivingSides!=null) drivingSides.TryGetValue(file,out map.drivingSide);
+                    try {
+                        if(file.EndsWith(".pbf",StringComparison.OrdinalIgnoreCase)) {
+                            if(pass<0) {
+                                clipped[i]=Pbf.IsClipped(file);
+                                indexes[i]=new Dictionary<long,int>();
+                            }
+                            map.ReadPbfFile(file,i,pass,clipped[i],indexes[i]);
+                        } else map.Xml(file,pass);
+                    } catch(IOException ex) { throw new MapFileException(file,ex); }
+                      catch(InvalidDataException ex) { throw new MapFileException(file,ex); }
+                      catch(XmlException ex) { throw new MapFileException(file,ex); }
+                      catch(FormatException ex) { throw new MapFileException(file,ex); }
+                      catch(OverflowException ex) { throw new MapFileException(file,ex); }
+                      catch(ArgumentException ex) { throw new MapFileException(file,ex); }
+                      catch(IndexOutOfRangeException ex) { throw new MapFileException(file,ex); }
+                      catch(UnauthorizedAccessException ex) { throw new MapFileException(file,ex); }
+                }
+                progress("Соединяю дорожную сеть и адреса…");
+                var result=map.Build(auto);
+                if(store!=null) store.Complete(map.lat0,map.lon0);
+                return result;
             }
-            progress("Соединяю дорожную сеть и адреса…");
-            return map.Build(auto);
         }
         void ReadPbfFile(string file,int i,int pass,bool clipped,Dictionary<long,int> index) {
             if(pass<0) {
@@ -317,6 +332,17 @@ namespace AudioDrive {
             bool locality=MapLocation.IsLocality(tags);
             string entrance=Get(tags,"entrance");
             bool doorway=entrance!="" && entrance!="no" && entrance!="exit" && !RoadAccess.Restricted(RoadAccess.Access(tags));
+            bool cachedAddress=world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding && address!="" &&
+                !roadNode && place=="" && radius==0 && !locality && !doorway;
+            if(cachedAddress) {
+                if(!originSet) Origin(lat,lon);
+                if(known) {
+                    double dx=lon-lon0;
+                    dx-=360*Math.Floor((dx+180)/360);
+                    nodes[id]=new GeoPoint {X=dx*lonScale,Y=(lat-lat0)*111195,LoweredKerb=RoadAccess.Lowered(tags)};
+                }
+                return;
+            }
             if(!known && (place=="" && searchName=="" && address=="" && radius==0 && !locality && !doorway || !extraNodes.Add(id))) return;
             if(!originSet) Origin(lat,lon);
             double delta=lon-lon0;
@@ -344,8 +370,8 @@ namespace AudioDrive {
             if(locality) world.Localities.Add(spot);
             if(radius>0) world.Acoustics.AddSettlement(spot,kind,radius);
             if(place!="") world.Places.Add(spot);
-            if(searchName!="") world.NamedPlaces.Add(spot);
-            if(address!="") world.Addresses.Add(spot);
+            if(searchName!="" && (address=="" || world.DiskAddresses==null)) world.NamedPlaces.Add(spot);
+            if(address!="") world.AddAddress(spot);
             if(doorway) world.Entrances.Add(spot);
         }
         void AddWay(long id,long[] refs,Dictionary<string,string> tags) {
@@ -379,6 +405,8 @@ namespace AudioDrive {
             bool linear;
             var zone=EnvironmentTags.Zone(tags,out linear);
             if(zone.HasValue && !linear && (refs.Length<4 || refs[0]!=refs[refs.Length-1])) zone=null;
+            if(!drive && !physical && place=="" && !zone.HasValue && audibleTrack==TrackKind.None &&
+                address!="" && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding) return;
             if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue &&
                 audibleTrack==TrackKind.None) || refs.Length==0) return;
             string one=Get(tags,"oneway");
@@ -503,6 +531,8 @@ namespace AudioDrive {
                         world.Acoustics.AddArea(polygon,way.Zone.Value,way.LinearZone);
                 }
                 bool describe=(way.Place!="" || way.SearchName!="" || way.Address!="") && !namedWays.Contains(way.Id);
+                if(describe && way.Address!="" && way.Place=="" && world.DiskAddresses!=null &&
+                    !world.DiskAddresses.IsBuilding) describe=false;
                 if(!way.Drive && !describe && way.Track==TrackKind.None) continue;
                 double x=0,y=0;
                 int count=0;
@@ -548,8 +578,8 @@ namespace AudioDrive {
                         p.VoiceRadius=Math.Min(55,reach*0.27);
                     }
                     if(way.Place!="") world.Places.Add(p);
-                    if(way.SearchName!="") world.NamedPlaces.Add(p);
-                    if(way.Address!="") world.Addresses.Add(p);
+                    if(way.SearchName!="" && (way.Address=="" || world.DiskAddresses==null)) world.NamedPlaces.Add(p);
+                    if(way.Address!="") world.AddAddress(p);
                 }
             }
             world.Junctions.AddRange(nodes.Values.OfType<Spot>().Where(p=>p.HasRoads).Distinct());

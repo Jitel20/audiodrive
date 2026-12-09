@@ -212,7 +212,20 @@ namespace AudioDrive {
                         loaded=await Task.Run(()=>{
                             var readable=files.ToList();
                             while(readable.Count>0) {
-                                try { return MapImport.Load(readable.ToArray(),double.NaN,0,Status,sides,labels); }
+                                try {
+                                    var source=readable.ToArray();
+                                    string index=null;
+                                    try { index=AddressStore.CachePath(root,source,labels); }
+                                    catch(IOException) {}
+                                    catch(UnauthorizedAccessException) {}
+                                    if(index!=null) try {
+                                        return MapImport.Load(source,double.NaN,0,Status,sides,labels,index);
+                                    } catch(AddressIndexException) {}
+                                      catch(MapFileException) { throw; }
+                                      catch(IOException) {}
+                                      catch(UnauthorizedAccessException) {}
+                                    return MapImport.Load(source,double.NaN,0,Status,sides,labels);
+                                }
                                 catch(MapFileException ex) {
                                     if(!readable.Remove(ex.FilePath)) throw;
                                     skipped.Add(Path.GetFileName(ex.FilePath));

@@ -164,6 +164,7 @@ static class AutopilotLaneSmoke {
         TrainingMapSmoke.Run(args[0]);
         CheckMapMigration();
         CheckInstalledMapManagement();
+        CheckDiskAddresses(args[0]);
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -214,5 +215,22 @@ static class AutopilotLaneSmoke {
         File.WriteAllText(managed,"downloaded again");
         Check(new MapManager(root).Files.Length==2,"a deleted map does not keep a stale disabled entry");
         Console.WriteLine("PASS installed maps can be disabled, re-enabled and removed without deleting external data.");
+    }
+
+    static void CheckDiskAddresses(string map) {
+        string index=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"address-test.bin");
+        var original=MapImport.Load(map,0,0,_=>{});
+        for(int run=0;run<2;run++) {
+            var cached=MapImport.Load(new[]{map},0,0,_=>{},addressIndex:index);
+            Check(cached.Addresses.Count==0 && cached.AllAddresses.Count()==original.Addresses.Count,
+                "address records are loaded from disk during search");
+            var hit=RoutePlan.SearchStart(cached,"Финишная улица 1").First();
+            var expected=RoutePlan.SearchStart(original,"Финишная улица 1").First();
+            Check(hit.Address==expected.Address && hit.X==expected.X && hit.Y==expected.Y &&
+                hit.Tags["addr:housenumber"]==expected.Tags["addr:housenumber"],"address lookup and tags match memory mode");
+            Check(cached.Around(hit.X,hit.Y,5,false).Any(point=>point.OsmId==hit.OsmId),"nearby lookup uses disk cell index");
+            Check(RoutePlan.StartAt(cached,hit)!=null,"disk result can be used as a trip start");
+        }
+        Console.WriteLine("PASS persistent address index, text search, nearby lookup and road snapping.");
     }
 }

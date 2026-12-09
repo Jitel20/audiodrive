@@ -85,7 +85,7 @@ namespace AudioDrive {
                 .ThenBy(result=>Square(result.Item1,x,y)).Take(limit).Select(result=>result.Item1);
         }
         static IEnumerable<Tuple<Spot,int>> Matches(World world,PointSearch search,bool includeUnnamed) {
-            foreach(var point in world.Addresses.Concat(world.NamedPlaces.Where(p=>p.Address==""))) {
+            foreach(var point in world.AllAddresses.Concat(world.NamedPlaces.Where(p=>p.Address==""))) {
                 int rank=search.Rank(point);
                 if(rank>0) yield return Tuple.Create(point,rank);
             }
