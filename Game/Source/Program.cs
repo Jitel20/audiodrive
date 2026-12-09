@@ -376,10 +376,19 @@ namespace AudioDrive {
                 }
                 if(setupOnly) return;
             }
-            if(driver.Started) {
-                int start=ChoiceScreen.Choose(this,driver.Name,"Начать с базы","Выбрать другую точку","Назад");
-                if(start==1) { OpenTrip(true,profiles:profiles); return; }
-                if(start!=0) return;
+            if(driver.VehiclePosition!=null) {
+                Drive resumed;
+                var loadedMap=world;
+                SetBusy(true);
+                try { resumed=await Task.Run(()=>driver.VehiclePosition.Restore(loadedMap)); }
+                finally { if(!IsDisposed) SetBusy(false); }
+                if(IsDisposed) return;
+                if(resumed==null) {
+                    if(ChoiceScreen.Choose(this,"Место стоянки недоступно на включённых картах","Управление картами","Назад")==0) ManageMaps();
+                    return;
+                }
+                OpenTrip(true,profiles:profiles,resumed:resumed);
+                return;
             }
             var address=DriverProfiles.FindBase(world,driver);
             var road=address==null ? null : DriverProfiles.BaseRoad(world,address,driver);
@@ -391,14 +400,14 @@ namespace AudioDrive {
                 if(!driver.Started) { driver.Started=true; profiles.Save(root); }
             });
         }
-        bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,Action beforeStart=null,DriverProfiles profiles=null) {
+        bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,Action beforeStart=null,DriverProfiles profiles=null,Drive resumed=null) {
             if(busy || trip!=null || IsDisposed || world==null) return false;
             var options=new List<string> {"Найти адрес или точку","Начать с точки по умолчанию"};
             if(training) options.Add("Выбрать учебную точку");
             options.Add("Назад");
-            int from=baseStart==null ? ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки",options.ToArray()) : 1;
+            int from=baseStart==null && resumed==null ? ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки",options.ToArray()) : 1;
             if(from<0 || from==options.Count-1) return false;
-            var next=new Drive(world,engineRunning:false);
+            var next=resumed??new Drive(world,engineRunning:false);
             if(baseStart!=null) next.SetStart(baseStart.Item1,baseStart.Item2);
             if(from==0) {
                 using(var dialog=new AddressDialog(world,next.X,next.Y,true,this,installed)) {
@@ -413,7 +422,7 @@ namespace AudioDrive {
                 next.SetStart(start.Item1,start.Item2);
             }
             string country=profiles==null ? null : CountryAccess.At(world,next.X,next.Y);
-            if(country!=null && CountryAccess.Effective(profiles.Active,country).Status==CountryStatus.None) {
+            if(resumed==null && country!=null && CountryAccess.Effective(profiles.Active,country).Status==CountryStatus.None) {
                 SpeakStatus("Для старта в этой стране нужно получить гостевой статус в меню персонажа.");
                 return false;
             }
@@ -434,7 +443,7 @@ namespace AudioDrive {
             lastGuidedTurn=-1; sceneClock=0; steeringCommands.Clear(); curveNotice=0; curveQuiet=0;
             journey=new JourneyAnnouncements(world,car);
             driving.Report(null,false);
-            var screen=new TripScreen(driving,this);
+            var screen=new TripScreen(driving,this,profiles!=null);
             trip=screen;
             screen.KeyDown+=TripKeyDown;
             screen.KeyUp+=(s,e)=>held.Remove(e.KeyCode);
@@ -472,6 +481,7 @@ namespace AudioDrive {
                     if(rate>=0 && rate<5) SetTimeRate(rate);
                     break;
                 case 9: await ShowPhone(); break;
+                case 10: await ReturnToBase(); break;
             }
         }
         async Task Navigator() {
@@ -823,12 +833,13 @@ namespace AudioDrive {
         void SaveTripTime() {
             if(tripProfiles==null || tripTime==null) return;
             tripProfiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
+            tripProfiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
             tripProfiles.Save(root);
             clockSaveElapsed=0;
         }
         void CheckpointTime() {
             try { SaveTripTime(); }
-            catch(Exception error) { clockSaveElapsed=0; Say("Не удалось сохранить игровое время. "+error.Message,false,SpeechGroup.Status); }
+            catch(Exception error) { clockSaveElapsed=0; Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status); }
         }
         void SetTimeRate(int index) {
             tripTime.SetRate(index);
@@ -1052,10 +1063,11 @@ namespace AudioDrive {
             var driver=TaxiDriver;
             var order=driver==null ? null : driver.TaxiOrder;
             var passenger=TaxiService.Interaction(world,car,order);
+            bool homeNearby=BaseNearby();
             var points=PointInteraction.Nearby(world,car.X,car.Y);
-            if(points.Length==0 && passenger==null) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
+            if(points.Length==0 && passenger==null && !homeNearby) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
             var open=points.Where(point=>OpeningHours.Evaluate(OpeningHours.Schedule(point),tripTime.Now)==OpeningState.Open).ToArray();
-            if(open.Length==0 && passenger==null) {
+            if(open.Length==0 && passenger==null && !homeNearby) {
                 var point=points[0];
                 string hours=OpeningHours.Schedule(point);
                 bool unknown=OpeningHours.Evaluate(hours,tripTime.Now)==OpeningState.Unknown;
@@ -1071,9 +1083,12 @@ namespace AudioDrive {
                 var options=open.Select(point=>point.Name+", "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+" м"+
                     (point.Address=="" ? "" : ", "+point.Address)).ToList();
                 if(passenger!=null) options.Add(order.Action+". "+order.Current.Label);
-                int selected=options.Count==1 && passenger==null ? 0 : ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
+                int homeIndex=options.Count;
+                if(homeNearby) options.Add("База. "+tripProfiles.Active.Base.Address);
+                int selected=options.Count==1 && passenger==null && !homeNearby ? 0 : ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
                     options.Concat(new[]{"Назад"}).ToArray());
                 if(selected>=0 && selected<open.Length) feedback=RefuelAt(open[selected]);
+                else if(homeNearby && selected==homeIndex) feedback=UseBase();
                 else if(passenger!=null && selected==open.Length) {
                     bool dropping=order.OnBoard;
                     if(TaxiService.Complete(world,car,driver,money,SaveTripTime)) {
@@ -1106,9 +1121,10 @@ namespace AudioDrive {
             int action=ChoiceScreen.Choose(ActiveScreen,station.Name,"Заправить полный бак за "+amount,"Назад");
             if(action!=0) return null;
             if(!money.Debit(driver,code,price)) return "Недостаточно средств в валюте "+code+". Стоимость "+amount+".";
-            try { SaveTripTime(); }
-            catch { money.Credit(driver,code,price); throw; }
+            double previousFuel=car.FuelLiters;
             car.Refuel();
+            try { SaveTripTime(); }
+            catch { car.RestoreFuel(previousFuel); money.Credit(driver,code,price); throw; }
             return "Бак заправлен. Списано "+amount+".";
         }
         async void OpenLandmarksShortcut() {

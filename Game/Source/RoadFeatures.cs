@@ -276,6 +276,8 @@ namespace AudioDrive {
     sealed class RoadControlRun {
         Road approach;
         double clock, dwell, distance, nextBell;
+        internal void CopyClock(RoadControlRun source) { clock=source.clock; }
+        internal void AdvanceClock(double seconds) { clock+=seconds; }
         bool announced, stopped, passed, previousClosed, previousYellow, lineReported;
         public bool Blocking { get; private set; }
         public Road Approach { get { return approach; } }

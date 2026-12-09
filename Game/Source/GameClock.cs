@@ -14,6 +14,10 @@ namespace AudioDrive {
         }
         internal void SetRate(int index) { Rate=Speeds[Math.Max(0,Math.Min(Speeds.Length-1,index))]; }
         internal int RateIndex { get { return Array.IndexOf(Speeds,Rate); } }
+        internal void JumpTo(DateTimeOffset time) {
+            if(time<Now) throw new ArgumentOutOfRangeException("time");
+            Now=time;
+        }
         internal void Advance(double realSeconds,Action<double> simulate) {
             if(!Running) return;
             double remaining=Math.Min(0.10,realSeconds);

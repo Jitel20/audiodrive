@@ -174,6 +174,7 @@ static class AutopilotLaneSmoke {
         CheckLandmarkCatalog();
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
         CheckTaxi(Path.GetDirectoryName(args[0]));
+        CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -379,6 +380,50 @@ static class AutopilotLaneSmoke {
         Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
             CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
         Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
+    }
+
+    static void CheckBaseAndParking() {
+        var map=new World {Location=new MapLocation(50,30,70000)};
+        var start=new Spot();
+        map.Start=start;
+        var edge=Edge(map,start,new Spot {Y=2000},921,1);
+        var address=new Spot {X=8,Y=1500,Address="Базовая улица 1",Tags=new Dictionary<string,string>{{"addr:country","RU"}}};
+        map.Addresses.Add(address); map.Index();
+        var car=new Drive(map,false);
+        car.RestoreParked(edge,240,0.4,21);
+        var folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"base-service")).FullName;
+        var profiles=DriverProfiles.Load(folder);
+        var driver=profiles.Add("Дежурный водитель","Мужской","RU");
+        var baseGeo=map.Location.Geographic(address.X,address.Y);
+        driver.Base=new DriverBase {Address=address.Address,Latitude=baseGeo.Item1,Longitude=baseGeo.Item2};
+        driver.VehiclePosition=ParkedVehicle.Capture(map,car);
+        profiles.Save(folder);
+        profiles=DriverProfiles.Load(folder); driver=profiles.Active;
+        var parked=driver.VehiclePosition.Restore(map);
+        Check(parked!=null && parked.Lane==edge && Math.Abs(parked.Offset-240)<0.001 &&
+            Math.Abs(parked.X-car.X)<0.001 && parked.FuelLiters==21 && parked.Speed==0 && !parked.EngineRunning,
+            "the parked position, direction and partial tank survive restart");
+        var unavailable=new World {Location=map.Location};
+        unavailable.Start=new Spot {Y=3000};
+        Edge(unavailable,unavailable.Start,new Spot {Y=3800},922,1);
+        Check(driver.VehiclePosition.Restore(unavailable)==null,"unavailable map does not teleport the car");
+        var basePoint=DriverProfiles.FindBase(map,driver);
+        var transfer=BaseTransfer.Plan(map,parked,basePoint);
+        Check(transfer.Error==null && transfer.Seconds>0 && transfer.Liters>0 && transfer.Meters>1200 &&
+            Math.Abs(transfer.Arrival.Offset-1500)<0.001 && !transfer.Arrival.EngineRunning &&
+            Math.Abs(transfer.Arrival.FuelLiters-(21-transfer.Liters))<0.00001,"instant return uses the simulated road, time and fuel");
+        Check(parked.Lane==edge && Math.Abs(parked.Offset-240)<0.001 && parked.FuelLiters==21,
+            "preview does not change the original car");
+        parked.RestoreFuel(0.0001);
+        var failed=BaseTransfer.Plan(map,parked,basePoint);
+        Check(failed.Error!=null && Math.Abs(parked.Offset-240)<0.001 && parked.FuelLiters==0.0001,
+            "failed return preserves the original position and fuel");
+        var time=new GameClock(new DateTimeOffset(2026,12,9,20,0,0,TimeSpan.FromHours(3)));
+        time.JumpTo(time.Now.AddHours(8));
+        time.JumpTo(time.Now.AddMinutes(15));
+        Check(time.Now.Day==10 && time.Now.Hour==4 && time.Now.Minute==15 && parked.FuelLiters==0.0001,
+            "sleep and garage time cross midnight without consuming fuel");
+        Console.WriteLine("PASS parked vehicle persistence, unavailable maps, simulated trip home, fuel and base time.");
     }
 
     static void CheckTaxi(string game) {

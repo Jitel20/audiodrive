@@ -144,12 +144,13 @@ namespace AudioDrive {
         public event Action<bool> MenuChange;
         public bool MenuOpen { get { return menu.Visible; } }
         public bool MenuLocked { get; set; }
-        public TripScreen(DriveField surface,IMenuSound sound=null) {
+        public TripScreen(DriveField surface,IMenuSound sound=null,bool character=false) {
             Text="Аудиодороги — поездка"; StartPosition=FormStartPosition.CenterScreen;
             Size=new Size(650,350); KeyPreview=true;
             driving=surface; Controls.Add(driving); Controls.Add(menu);
             menuSound=sound;
             menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры","Местоположение","Статус автомобиля","Завершить поездку","Скорость игрового времени","Телефон"});
+            if(character) menu.Items.Add("Вернуться на базу");
             menu.SelectedIndex=0;
             MenuFeedback.Bind(menu,this);
             menu.DoubleClick+=(s,e)=>SelectMenu();
