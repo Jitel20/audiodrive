@@ -139,7 +139,7 @@ namespace AudioDrive {
             Size=new Size(650,350); KeyPreview=true;
             driving=surface; Controls.Add(driving); Controls.Add(menu);
             menuSound=sound;
-            menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры и теги OSM","Местоположение","Статус автомобиля","Завершить поездку"});
+            menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры и теги OSM","Местоположение","Статус автомобиля","Завершить поездку","Скорость игрового времени"});
             menu.SelectedIndex=0;
             MenuFeedback.Bind(menu,this);
             menu.DoubleClick+=(s,e)=>SelectMenu();
@@ -186,7 +186,8 @@ namespace AudioDrive {
                 return true;
             }
             if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
-            if(!MenuOpen && driving.Focused && (key==Keys.K || key>=Keys.F2 && key<=Keys.F10 ||
+            if(!MenuOpen && driving.Focused && (key==Keys.K || key==Keys.T || key==Keys.Oemplus || key==Keys.OemMinus ||
+                key==Keys.Add || key==Keys.Subtract || key==Keys.D0 || key>=Keys.F2 && key<=Keys.F10 ||
                 key==Keys.F || key==(Keys.Shift|Keys.F) || key==Keys.L || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
                 var keyEvent=new KeyEventArgs(key);
                 OnKeyDown(keyEvent);

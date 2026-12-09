@@ -170,6 +170,7 @@ static class AutopilotLaneSmoke {
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
+        CheckGameTime();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -375,6 +376,61 @@ static class AutopilotLaneSmoke {
         Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
             CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
         Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
+    }
+
+    static void CheckGameTime() {
+        var start=new DateTimeOffset(2026,12,9,23,59,30,TimeSpan.FromHours(3));
+        var normal=new GameClock(start) {Running=true};
+        var fast=new GameClock(start) {Running=true};
+        fast.SetRate(4);
+        var origin=new Spot();
+        var stop=new Spot {Y=90,Control=new RoadControl {Kind=ControlKind.Signal}};
+        var map=new World {Start=origin};
+        Edge(map,origin,stop,301,1);
+        Edge(map,stop,new Spot {Y=400},302,1);
+        var first=Begin(map,0,280);
+        var second=Begin(map,0,280);
+        bool firstStopped=false,secondStopped=false;
+        for(int i=0;i<3000;i++) normal.Advance(0.03,dt=>{
+            first.Tick(dt,false,false,false);
+            firstStopped|=first.RoadControls.Blocking;
+        });
+        for(int i=0;i<300;i++) fast.Advance(0.03,dt=>{
+            Check(dt<=0.03,"accelerated physics uses short steps");
+            second.Tick(dt,false,false,false);
+            secondStopped|=second.RoadControls.Blocking;
+        });
+        Check(normal.Now==fast.Now && fast.Now==start.AddSeconds(90) && fast.Now.Day==10,
+            "equal simulated time at x1 and x10 rolls over the date");
+        Check(firstStopped && secondStopped && first.Arrived && second.Arrived &&
+            Math.Abs(first.FuelLiters-second.FuelLiters)<0.00001 && Math.Abs(first.Travel-second.Travel)<0.001,
+            "accelerated autopilot reaches the same destination with the same fuel use");
+        fast.Running=false;
+        var pausedAt=fast.Now;
+        fast.Advance(600,dt=>{ throw new Exception("simulation tick while the menu is open"); });
+        Check(fast.Now==pausedAt,"opening the menu pauses the game clock even at x10");
+        var changed=new GameClock(start) {Running=true};
+        changed.SetRate(4);
+        changed.Advance(0.06,dt=>changed.SetRate(0));
+        Check(Math.Abs((changed.Now-start).TotalSeconds-0.087)<0.000001,"slowing down mid-frame leaves the remaining budget at x1");
+        var manual=new Drive(map);
+        manual.RoadControls.Update(origin.Roads[0],10,0,6.7,false);
+        Check(manual.TimeNeedsDriver(false),"manual driving returns to normal speed at a mandatory stop");
+        string folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"game-clock")).FullName;
+        var profiles=DriverProfiles.Load(folder);
+        var firstDriver=profiles.Add("Первый водитель","Мужской","RU");
+        var secondDriver=profiles.Add("Второй водитель","Мужской","BY");
+        firstDriver.GameTime=GameClock.Stamp(fast.Now);
+        secondDriver.GameTime=GameClock.Stamp(start);
+        profiles.Save(folder);
+        profiles=DriverProfiles.Load(folder);
+        DateTimeOffset saved,unchanged;
+        Check(GameClock.TryRead(profiles.Drivers[0].GameTime,out saved) &&
+            GameClock.TryRead(profiles.Drivers[1].GameTime,out unchanged) && saved==fast.Now &&
+            unchanged==start && saved.Offset==start.Offset,"independent clocks and UTC offsets survive restart");
+        Check(fast.Describe(false,true,true).StartsWith("00:01:00. 10.12.2026") &&
+            fast.Describe(true,false,false).StartsWith("12:01 до полудня. 10 декабря"),"time precedes date in both presentation formats");
+        Console.WriteLine("PASS per-driver clock, x1/x10 physics and fuel, slowdown, date rollover and formats.");
     }
 
     static void CheckCurrencies(string game) {

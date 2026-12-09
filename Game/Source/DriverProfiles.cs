@@ -16,6 +16,7 @@ namespace AudioDrive {
         public Dictionary<string,CountryRecord> Countries {get;set;}
         public bool StartingMoneyGranted {get;set;}
         public Dictionary<string,string> Wallet {get;set;}
+        public string GameTime {get;set;}
     }
     sealed class DriverBase {
         public string Address {get;set;}
@@ -29,7 +30,8 @@ namespace AudioDrive {
         public DriverProfiles() { Version=1; Drivers=new List<DriverProfile>(); }
         internal DriverProfile Active { get { return Drivers.FirstOrDefault(p=>p.Id==ActiveId); } }
         internal DriverProfile Add(string name,string gender,string country) {
-            var profile=new DriverProfile {Id=Guid.NewGuid().ToString("N"),Name=name,Gender=gender,Country=country};
+            var profile=new DriverProfile {Id=Guid.NewGuid().ToString("N"),Name=name,Gender=gender,Country=country,
+                GameTime=GameClock.Stamp(DateTimeOffset.Now)};
             Drivers.Add(profile); ActiveId=profile.Id;
             return profile;
         }

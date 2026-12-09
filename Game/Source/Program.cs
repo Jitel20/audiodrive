@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. Список ориентиров и их теги доступны в меню поездки. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -66,6 +66,8 @@ namespace AudioDrive {
         bool trainingTrip,starting=true;
         DriverProfiles tripProfiles;
         GameCurrencies money;
+        GameClock tripTime;
+        double clockSaveElapsed;
         string tripCountry;
         double countryClock,countryTravel;
         IWin32Window ActiveScreen { get { return trip==null ? (IWin32Window)this : trip; } }
@@ -197,7 +199,10 @@ namespace AudioDrive {
             if(money==null) money=GameCurrencies.Load(root);
             var profiles=DriverProfiles.Load(root);
             bool changed=false;
-            foreach(var driver in profiles.Drivers) changed|=money.GrantStartingMoney(driver);
+            foreach(var driver in profiles.Drivers) {
+                changed|=money.GrantStartingMoney(driver);
+                if(string.IsNullOrEmpty(driver.GameTime)) { driver.GameTime=GameClock.Stamp(DateTimeOffset.Now); changed=true; }
+            }
             if(changed) profiles.Save(root);
             return profiles;
         }
@@ -250,7 +255,7 @@ namespace AudioDrive {
                         if(!countries.TryGetValue(driver.Country,out country)) country=driver.Country;
                         DetailScreen.Show(this,"Карточка персонажа",new[]{driver.Name,"Пол: "+driver.Gender,"Гражданство: "+country,
                             "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),"Голод: 0%","Жажда: 0%","Бодрость: 100%",
-                            "Кошелёк."}.Concat(money.DescribeWallet(driver)));
+                            "Игровое время. "+FormatTime(DriverTime(driver)),"Кошелёк."}.Concat(money.DescribeWallet(driver)));
                     }
                     if(action==2) {
                         string name=DriverProfiles.AskName(this,driver.Name);
@@ -413,6 +418,8 @@ namespace AudioDrive {
             }
             if(beforeStart!=null) beforeStart();
             tripProfiles=profiles; tripCountry=country; countryTravel=next.Travel; countryClock=0;
+            tripTime=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
+            clockSaveElapsed=0;
             trainingTrip=training;
             car=next;
             speedWarnings=new SpeedWarnings();
@@ -437,7 +444,7 @@ namespace AudioDrive {
             screen.FormClosed+=(s,e)=>{
                 trip=null; sound.MenuMusic=true; Show(); home.Focus();
                 if(tripProfiles!=null) {
-                    try { RecordCountryTravel(0,true); tripProfiles.Save(root); }
+                    try { RecordCountryTravel(0,true); SaveTripTime(); }
                     catch(Exception error) { SpeakStatus("Не удалось сохранить поездку персонажа. "+error.Message); }
                     finally { tripProfiles=null; }
                 }
@@ -457,6 +464,10 @@ namespace AudioDrive {
                 case 5: ShowMapLocation(); break;
                 case 6: ShowVehicleStatus(); break;
                 case 7: trip.Close(); break;
+                case 8:
+                    int rate=ChoiceScreen.ChooseAt(ActiveScreen,"Скорость игрового времени",tripTime.RateIndex,"×1","×2","×3","×5","×10","Назад");
+                    if(rate>=0 && rate<5) SetTimeRate(rate);
+                    break;
             }
         }
         async Task Navigator() {
@@ -504,7 +515,7 @@ namespace AudioDrive {
             while(true) {
                 selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки",selected,
                     "Автоматические подсказки: "+Toggle(guides.Checked),"Настройки громкости","Озвучивание",
-                    "Ориентиры","Дорожные предупреждения","Проверить обновления","Назад");
+                    "Ориентиры","Дорожные предупреждения","Проверить обновления","Игровое время","Назад");
                 switch(selected) {
                     case 0: guides.Checked=!guides.Checked; break;
                     case 1: ShowVolumeSettings(); break;
@@ -512,8 +523,27 @@ namespace AudioDrive {
                     case 3: ShowLandmarkSettings(); break;
                     case 4: ShowWarningSettings(); break;
                     case 5: CheckUpdatesFromSettings(); return;
+                    case 6: ShowTimeSettings(); break;
                     default: return;
                 }
+            }
+        }
+        void ShowTimeSettings() {
+            int selected=0;
+            while(true) {
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Игровое время",selected,
+                    "Формат часов. "+(speechSettings.TwelveHourClock ? "12-часовой" : "24-часовой"),
+                    "Секунды: "+Toggle(speechSettings.ClockSeconds),
+                    "Формат даты. "+(speechSettings.NumericDate ? "числами" : "словами"),
+                    "Возврат к обычной скорости перед остановкой и развилкой: "+Toggle(speechSettings.SlowTimeForControls),"Назад");
+                switch(selected) {
+                    case 0: speechSettings.TwelveHourClock=!speechSettings.TwelveHourClock; break;
+                    case 1: speechSettings.ClockSeconds=!speechSettings.ClockSeconds; break;
+                    case 2: speechSettings.NumericDate=!speechSettings.NumericDate; break;
+                    case 3: speechSettings.SlowTimeForControls=!speechSettings.SlowTimeForControls; break;
+                    default: return;
+                }
+                SaveSpeechSettings();
             }
         }
         void ShowVolumeSettings() {
@@ -757,6 +787,7 @@ namespace AudioDrive {
             if (car==null) { SpeakStatus("Сначала откройте карты или учебный район."); return; }
             driving.Focus();
             paused = false;
+            tripTime.Running=true;
             clock.Restart(); timer.Start();
             sound.Speed = (float)car.Speed;
             sound.EngineRunning=car.EngineRunning;
@@ -774,6 +805,35 @@ namespace AudioDrive {
             held.Clear(); steeringCommands.Clear(); sound.Throttle = false;
             if (paused) return;
             paused = true; timer.Stop(); sound.Running = false; sound.SetRoadWarning(null); speech.Quiet();
+            if(tripTime!=null) tripTime.Running=false;
+            CheckpointTime();
+        }
+        static DateTimeOffset DriverTime(DriverProfile driver) {
+            DateTimeOffset time;
+            if(!GameClock.TryRead(driver.GameTime,out time)) throw new InvalidDataException("Не удалось прочитать время персонажа.");
+            return time;
+        }
+        string FormatTime(DateTimeOffset time) {
+            return new GameClock(time).Describe(speechSettings.TwelveHourClock,speechSettings.ClockSeconds,speechSettings.NumericDate);
+        }
+        void SaveTripTime() {
+            if(tripProfiles==null || tripTime==null) return;
+            tripProfiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
+            tripProfiles.Save(root);
+            clockSaveElapsed=0;
+        }
+        void CheckpointTime() {
+            try { SaveTripTime(); }
+            catch(Exception error) { clockSaveElapsed=0; Say("Не удалось сохранить игровое время. "+error.Message,false,SpeechGroup.Status); }
+        }
+        void SetTimeRate(int index) {
+            tripTime.SetRate(index);
+            Say("Скорость игрового времени. "+tripTime.Rate+" раз.",true,SpeechGroup.Requested);
+        }
+        void SlowTimeIfNeeded(bool lookAhead) {
+            if(tripTime.Rate<=1 || !speechSettings.SlowTimeForControls || !car.TimeNeedsDriver(lookAhead)) return;
+            tripTime.SetRate(0);
+            Say("Обычная скорость игрового времени.",false,SpeechGroup.Warning);
         }
         string SpeedStatus() { return "Скорость: "+SpeedRule.Unit(car.Speed*3.6)+". "+car.SpeedLimit.Describe(); }
 
@@ -1042,8 +1102,15 @@ namespace AudioDrive {
             countryTravel=car.Travel;
         }
         void Tick() {
-            double dt = Math.Min(0.10,clock.Elapsed.TotalSeconds);
+            double real=clock.Elapsed.TotalSeconds;
             clock.Restart();
+            if(paused || tripTime==null) return;
+            SlowTimeIfNeeded(true);
+            tripTime.Advance(real,dt=>{ Step(dt); SlowTimeIfNeeded(false); });
+            clockSaveElapsed+=real;
+            if(tripProfiles!=null && clockSaveElapsed>=30) CheckpointTime();
+        }
+        void Step(double dt) {
             int command=steeringCommands.Count==0 ? 0 : steeringCommands.Dequeue();
             bool wasCruising=car.CruiseActive;
             bool braking=held.Contains(Keys.S) || held.Contains(Keys.Space);
@@ -1227,6 +1294,17 @@ namespace AudioDrive {
                 Say("Ручное управление.",true,SpeechGroup.Vehicle);
             }
             switch (e.KeyCode) {
+                case Keys.T:
+                    e.Handled=true;
+                    if(held.Add(e.KeyCode)) Say(FormatTime(tripTime.Now),true,SpeechGroup.Requested);
+                    return;
+                case Keys.Oemplus: case Keys.Add: case Keys.OemMinus: case Keys.Subtract: case Keys.D0:
+                    e.Handled=true;
+                    if(held.Add(e.KeyCode)) {
+                        int change=e.KeyCode==Keys.Oemplus || e.KeyCode==Keys.Add ? 1 : -1;
+                        SetTimeRate(e.KeyCode==Keys.D0 ? 0 : tripTime.RateIndex+change);
+                    }
+                    return;
                 case Keys.F:
                     e.Handled=true;
                     if(held.Add(Keys.F)) {

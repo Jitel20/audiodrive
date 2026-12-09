@@ -321,6 +321,15 @@ namespace AudioDrive {
             return Choices(incoming).Where(exit=>BranchSide(incoming,exit)==side);
         }
         public Road IntendedBranch(Road incoming) { return Choose(incoming,Choices(incoming)); }
+        internal bool TimeNeedsDriver(bool lookAhead) {
+            if(AutopilotActive) return false;
+            double approach=Math.Max(18,Speed*2.5+Speed*Speed/9);
+            if(WaitingForTurn || gateDistance<=approach || RoadControls.Blocking && RoadControls.Distance<=approach) return true;
+            if(!lookAhead || Reverse) return false;
+            var next=NextJunction();
+            var choices=next.Item2<=approach ? Choices(next.Item1) : null;
+            return choices!=null && choices.Count>1 && Choose(next.Item1,choices)==null;
+        }
         Road Choose(Road incoming,List<Road> choices) {
             if(AutopilotActive && RouteIndex>=0 && !Reverse) return AutopilotChoice(incoming,choices);
             if(incoming==Lane && SharedTurn && choices.Count>0) {
