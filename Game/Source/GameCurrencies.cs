@@ -63,6 +63,28 @@ namespace AudioDrive {
         }
 
         internal string CurrencyFor(string country) { return byCountry[country].Code; }
+        internal bool TryCurrencyFor(string country,out string code) {
+            Currency entry;
+            bool found=country!=null && byCountry.TryGetValue(country,out entry);
+            code=found ? byCountry[country].Code : null;
+            return found;
+        }
+        internal string DescribeAmount(string code,BigInteger amount) {
+            var currency=currencies[code];
+            BigInteger remainder;
+            var whole=BigInteger.DivRem(amount,currency.MinorScale,out remainder);
+            string formatted=whole.ToString("N0",CultureInfo.CurrentCulture);
+            if(!remainder.IsZero) formatted+=CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator+
+                remainder.ToString("D"+currency.Digits,Invariant);
+            return formatted+" "+currency.Code;
+        }
+        internal bool Debit(DriverProfile driver,string code,BigInteger amount) {
+            if(amount<0) throw new ArgumentOutOfRangeException("amount");
+            var available=Balance(driver,code);
+            if(available<amount) return false;
+            SetBalance(driver,currencies[code].Code,available-amount);
+            return true;
+        }
 
         // Amounts are in minor units. Exact integer arithmetic rounds down only in the target currency.
         internal BigInteger ConvertMinor(BigInteger amount,string from,string to) {
@@ -121,12 +143,7 @@ namespace AudioDrive {
             if(driver.Wallet==null || driver.Wallet.Count==0) return new[]{"Кошелёк пуст."};
             return driver.Wallet.Keys.OrderBy(code=>code,StringComparer.Ordinal).Select(code=>{
                 var currency=currencies[code];
-                BigInteger remainder;
-                var amount=BigInteger.DivRem(Balance(driver,code),currency.MinorScale,out remainder);
-                string formatted=amount.ToString("N0",CultureInfo.CurrentCulture);
-                if(!remainder.IsZero) formatted+=CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator+
-                    remainder.ToString("D"+currency.Digits,Invariant);
-                return formatted+" "+currency.Code+" ("+currency.Name+").";
+                return DescribeAmount(code,Balance(driver,code))+" ("+currency.Name+").";
             }).ToArray();
         }
     }

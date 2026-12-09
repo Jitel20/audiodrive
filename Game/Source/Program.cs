@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Shift+F — пополнить пустой бак после остановки, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. M открывает поиск ориентиров и просмотр тегов OSM. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, F11 — взаимодействовать с точкой в радиусе 50 метров, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. M открывает поиск ориентиров и просмотр тегов OSM. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -60,12 +60,13 @@ namespace AudioDrive {
         World installedWorld;
         string[] installedVersions=new string[0];
 
-        readonly ListBox home=new ListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
+        readonly ListBox home=new MenuListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
         readonly TextBox startupStatus=new TextBox { Dock=DockStyle.Top,Text="Проверка обновлений…",ReadOnly=true,AccessibleName="Состояние запуска" };
         TripScreen trip;
         bool trainingTrip,starting=true;
         DriverProfiles tripProfiles;
         GameCurrencies money;
+        DriverProfile sessionWallet;
         GameClock tripTime;
         double clockSaveElapsed;
         string tripCountry;
@@ -418,6 +419,7 @@ namespace AudioDrive {
             }
             if(beforeStart!=null) beforeStart();
             tripProfiles=profiles; tripCountry=country; countryTravel=next.Travel; countryClock=0;
+            sessionWallet=null;
             tripTime=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
             clockSaveElapsed=0;
             trainingTrip=training;
@@ -906,7 +908,7 @@ namespace AudioDrive {
                     sound.EngineRunning=false;
                     sound.Play(Cue.EngineStop);
                     break;
-                case IgnitionResult.NoFuel: Say("Бак пуст. Нажмите Shift+F, чтобы пополнить его.",true,SpeechGroup.Requested); break;
+                case IgnitionResult.NoFuel: Say("Бак пуст. На заправке нажмите F11.",true,SpeechGroup.Requested); break;
                 case IgnitionResult.Moving: sound.Play(Cue.SteeringRejected); break;
             }
         }
@@ -1042,6 +1044,54 @@ namespace AudioDrive {
             try { landmarkSettings.Save(landmarkPath); }
             catch(IOException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
             catch(UnauthorizedAccessException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
+        }
+        void InteractWithPoint() {
+            var screen=trip;
+            var points=PointInteraction.Nearby(world,car.X,car.Y);
+            if(points.Length==0) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
+            var open=points.Where(point=>OpeningHours.Evaluate(OpeningHours.Schedule(point),tripTime.Now)==OpeningState.Open).ToArray();
+            if(open.Length==0) {
+                var point=points[0];
+                string hours=OpeningHours.Schedule(point);
+                bool unknown=OpeningHours.Evaluate(hours,tripTime.Now)==OpeningState.Unknown;
+                Say(point.Name+(unknown ? ". Не удалось определить, открыта ли точка. " : ". Сейчас закрыто. ")+"Часы работы: "+hours+".",
+                    true,SpeechGroup.Requested);
+                return;
+            }
+            if(car.Speed>0.1) { Say("Остановитесь, чтобы взаимодействовать с заправкой.",true,SpeechGroup.Requested); return; }
+            screen.SetMenu(true);
+            string feedback=null;
+            try {
+                int selected=open.Length==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,"Выберите точку",
+                    open.Select(point=>point.Name+", "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+" м"+
+                        (point.Address=="" ? "" : ", "+point.Address)).Concat(new[]{"Назад"}).ToArray());
+                if(selected>=0 && selected<open.Length) feedback=RefuelAt(open[selected]);
+            } catch(Exception error) { feedback="Не удалось заправиться. "+error.Message; }
+            finally { if(trip==screen) screen.SetMenu(false); }
+            if(feedback!=null) Say(feedback,true,SpeechGroup.Requested);
+        }
+        string RefuelAt(Spot station) {
+            if(!car.CanRefuel) return "Бак уже полон.";
+            if(money==null) money=GameCurrencies.Load(root);
+            string country=trainingTrip ? "US" : CountryAccess.At(world,station.X,station.Y);
+            string code;
+            if(!money.TryCurrencyFor(country,out code)) country=MapLocation.Tag(station.Tags,"addr:country");
+            if(!money.TryCurrencyFor(country,out code)) country=new MapManager(root).CountryBySource(station.MapSource);
+            if(!money.TryCurrencyFor(country,out code)) return "По карте не удалось определить страну и валюту заправки.";
+            var driver=tripProfiles==null ? sessionWallet : tripProfiles.Active;
+            if(driver==null) {
+                sessionWallet=driver=new DriverProfile {Country=country};
+                money.GrantStartingMoney(driver);
+            }
+            var price=money.ConvertMinor(1000,"USD",code);
+            string amount=money.DescribeAmount(code,price);
+            int action=ChoiceScreen.Choose(ActiveScreen,station.Name,"Заправить полный бак за "+amount,"Назад");
+            if(action!=0) return null;
+            if(!money.Debit(driver,code,price)) return "Недостаточно средств в валюте "+code+". Стоимость "+amount+".";
+            try { SaveTripTime(); }
+            catch { money.Credit(driver,code,price); throw; }
+            car.Refuel();
+            return "Бак заправлен. Списано "+amount+".";
         }
         async void OpenLandmarksShortcut() {
             if(busy || trip==null) return;
@@ -1209,7 +1259,7 @@ namespace AudioDrive {
             sound.EngineRunning=car.EngineRunning;
             if(hadFuel && car.OutOfFuel) {
                 sound.Play(Cue.EngineStop);
-                Say("Топливо закончилось. Остановитесь и нажмите Shift+F.",true,SpeechGroup.Requested);
+                Say("Топливо закончилось. Если заправка рядом, остановитесь и нажмите F11.",true,SpeechGroup.Requested);
             }
             if(journey.Observe(car,dt)) sound.Play(Cue.AreaChanged);
             RecordCountryTravel(dt);
@@ -1363,8 +1413,7 @@ namespace AudioDrive {
         }
         void TripKeyDown(object sender,KeyEventArgs e) {
             bool fullLocation=e.KeyData==(Keys.Shift|Keys.L);
-            bool refill=e.KeyData==(Keys.Shift|Keys.F);
-            bool allowShift=fullLocation || refill;
+            bool allowShift=fullLocation;
             if(trip==null || busy || (!allowShift && e.Modifiers!=Keys.None) || trip.ModifiersHeld(allowShift)) return;
             if(e.KeyCode==Keys.F1) { e.Handled=true; if(!trip.MenuOpen) trip.SetMenu(true); ShowHelp(); return; }
             if(car==null || trip.MenuOpen) return;
@@ -1397,13 +1446,11 @@ namespace AudioDrive {
                     return;
                 case Keys.F:
                     e.Handled=true;
-                    if(held.Add(Keys.F)) {
-                        if(refill) {
-                            Say(car.RefillEmptyTank() ? "Бак пополнен." :
-                                car.OutOfFuel ? "Остановитесь, чтобы пополнить бак." :
-                                "Пополнение доступно, когда бак пуст.",true,SpeechGroup.Requested);
-                        } else Say(FuelStatus(),true,SpeechGroup.Requested);
-                    }
+                    if(held.Add(Keys.F)) Say(FuelStatus(),true,SpeechGroup.Requested);
+                    return;
+                case Keys.F11:
+                    e.Handled=true;
+                    if(held.Add(Keys.F11)) InteractWithPoint();
                     return;
                 case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(SpeedStatus(),true,SpeechGroup.Requested); return;
                 case Keys.F3: e.Handled=true; if (held.Add(e.KeyCode)) Say(Junction(car.NextJunction()),true,SpeechGroup.Requested); return;
@@ -1666,7 +1713,7 @@ namespace AudioDrive {
                 new Spot { X=33,Y=1480,Name="Завод",Voice=PlaceVoice.Factory },
                 new Spot { X=-30,Y=1550,Name="Стройка",Voice=PlaceVoice.Works },
                 new Spot { X=16,Y=1625,Name="Река",Voice=PlaceVoice.Water },
-                new Spot { X=-10,Y=1680,Name="Заправка",Voice=PlaceVoice.Fuel }
+                new Spot { X=-10,Y=1680,Name="Заправка",Voice=PlaceVoice.Fuel,Tags=new Dictionary<string,string>{{"amenity","fuel"},{"opening_hours","24/7"}} }
             };
             foreach(var sight in sights) sight.X+=start.X;
             world.Places.AddRange(sights);
@@ -1736,7 +1783,7 @@ namespace AudioDrive {
             }
             points[1,0].Roads.Sort((a,b) => Math.Abs(a.Angle).CompareTo(Math.Abs(b.Angle)));
             world.Places.AddRange(new[] {
-                new Spot { X=xOffset+110,Y=81,Name="Кафе у канала",Voice=PlaceVoice.Cafe }, new Spot { X=xOffset+238,Y=150,Name="Учебная заправка",Voice=PlaceVoice.Fuel },
+                new Spot { X=xOffset+110,Y=81,Name="Кафе у канала",Voice=PlaceVoice.Cafe }, new Spot { X=xOffset+238,Y=150,Name="Учебная заправка",Voice=PlaceVoice.Fuel,Tags=new Dictionary<string,string>{{"amenity","fuel"},{"opening_hours","24/7"}} },
                 new Spot { X=xOffset+109,Y=224,Name="Городской сад",Voice=PlaceVoice.Park }, new Spot { X=xOffset+275,Y=247,Name="Вокзал",Voice=PlaceVoice.Station },
                 new Spot { X=xOffset+15,Y=220,Name="Старый маяк" }
             });

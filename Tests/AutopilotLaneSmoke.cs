@@ -172,6 +172,7 @@ static class AutopilotLaneSmoke {
         CheckCurrencies(Path.GetDirectoryName(args[0]));
         CheckGameTime();
         CheckLandmarkCatalog();
+        CheckPointInteraction(Path.GetDirectoryName(args[0]));
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -377,6 +378,46 @@ static class AutopilotLaneSmoke {
         Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
             CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
         Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
+    }
+
+    static void CheckPointInteraction(string game) {
+        Func<int,int,int,DateTimeOffset> time=(day,hour,minute)=>new DateTimeOffset(2026,12,day,hour,minute,0,TimeSpan.FromHours(3));
+        Check(OpeningHours.Evaluate("24/7",time(6,3,0))==OpeningState.Open,"24-hour station");
+        string weekly="Mo-Fr 08:00-12:00,13:00-20:00; Sa 10:00-14:00; Su off";
+        Check(OpeningHours.Evaluate(weekly,time(7,8,0))==OpeningState.Open &&
+            OpeningHours.Evaluate(weekly,time(7,12,0))==OpeningState.Closed &&
+            OpeningHours.Evaluate(weekly,time(5,12,0))==OpeningState.Open &&
+            OpeningHours.Evaluate(weekly,time(6,12,0))==OpeningState.Closed,"weekday, lunch and weekend rules");
+        Check(OpeningHours.Evaluate("Fr 22:00-02:00",time(5,1,59))==OpeningState.Open &&
+            OpeningHours.Evaluate("Fr 22:00-02:00",time(5,2,0))==OpeningState.Closed,"overnight schedule follows previous weekday");
+        Check(OpeningHours.Evaluate("24/7; Su off",time(6,14,0))==OpeningState.Closed &&
+            OpeningHours.Evaluate("24/7; PH off",time(7,14,0))==OpeningState.Unknown,"explicit closure and unknown holidays");
+        var map=new World();
+        Func<double,long,Spot> station=(x,id)=>new Spot {X=x,OsmId=id,OsmType="node",Name="Заправка",
+            Tags=new Dictionary<string,string>{{"amenity","fuel"}}};
+        var near=station(10,1); var boundary=station(50,2);
+        map.Places.AddRange(new[]{station(50.01,3),boundary,near,station(10,1),new Spot {Name="Парковка"}});
+        map.Index();
+        Check(PointInteraction.Nearby(map,0,0).SequenceEqual(new[]{near,boundary}),"50 metre cutoff, nearest-first and duplicate removal");
+        var schedule=OpeningHours.Schedule(near);
+        Check(new[]{"08:00-20:00","09:00-21:00","10:00-22:00","11:00-23:00"}.Contains(schedule) &&
+            schedule==OpeningHours.Schedule(station(10,1)),"fallback is one stable 12-hour interval");
+        var bank=GameCurrencies.Load(game);
+        var driver=new DriverProfile {Country="RU"};
+        var price=bank.ConvertMinor(1000,"USD","RUB");
+        Check(price==81875 && !bank.Debit(driver,"RUB",price),"local fuel price and insufficient funds");
+        bank.GrantStartingMoney(driver);
+        var origin=new Spot();
+        map.Start=origin;
+        Edge(map,origin,new Spot{Y=63},21,1);
+        var car=new Drive(map);
+        Check(!car.Refuel(),"full tank does not get refuelled");
+        for(int i=0;i<200;i++) car.Tick(0.03,true,false,false);
+        Check(car.Speed>0.1 && !car.Refuel(),"refuelling while moving is blocked");
+        for(int i=0;i<400 && car.Speed>0.1;i++) car.Tick(0.03,false,true,true);
+        Check(car.CanRefuel && bank.Debit(driver,"RUB",price) && car.Refuel() &&
+            car.FuelLiters==car.Vehicle.TankLiters && bank.Balance(driver,"RUB")==10000000-price,"one paid full fill");
+        Console.WriteLine("PASS point radius, opening hours, fallback schedule and paid refuelling.");
     }
 
     static void CheckLandmarkCatalog() {

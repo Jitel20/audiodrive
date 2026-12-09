@@ -45,7 +45,7 @@ namespace AudioDrive {
         };
 
         readonly DrivingSound sound;
-        readonly ListBox list=new ListBox {Dock=DockStyle.Fill,AccessibleName="Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список"};
+        readonly ListBox list=new MenuListBox {Dock=DockStyle.Fill,AccessibleName="Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список"};
         GameSoundLesson(DrivingSound sound,IMenuSound menuSound) {
             this.sound=sound;
             Text="Изучить звуки игры"; Size=new Size(690,440); StartPosition=FormStartPosition.CenterParent;
@@ -98,7 +98,7 @@ namespace AudioDrive {
             {Keys.Down,"Стрелка вниз. Следующий пункт меню."},
             {Keys.F1,"F1. Открывает справку. "+Instructions},
             {Keys.F,"F. Сообщает остаток топлива."},
-            {Keys.Shift|Keys.F,"Shift плюс F. Пополняет пустой бак после остановки автомобиля."},
+            {Keys.F11,"F11. Взаимодействие с точкой в пределах 50 метров. На заправке можно заправить бак."},
             {Keys.F2,"F2. Сообщает текущую скорость и ограничение."},
             {Keys.F3,"F3. Описывает ближайшую развилку и варианты поворота."},
             {Keys.F4,"F4. Сообщает состояние дороги, количество полос и положение автомобиля."},

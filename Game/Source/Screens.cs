@@ -7,6 +7,16 @@ namespace AudioDrive {
     interface IMenuSound {
         void MenuMoved();
     }
+    sealed class MenuListBox : ListBox {
+        internal static bool HorizontalArrow(Keys key) { return key==Keys.Left || key==Keys.Right; }
+        protected override bool IsInputKey(Keys keyData) {
+            return HorizontalArrow(keyData&Keys.KeyCode) || base.IsInputKey(keyData);
+        }
+        protected override void OnKeyDown(KeyEventArgs args) {
+            if(HorizontalArrow(args.KeyCode)) { args.SuppressKeyPress=true; return; }
+            base.OnKeyDown(args);
+        }
+    }
     static class MenuFeedback {
         public static void Bind(ListBox list,IMenuSound sound) {
             if(sound==null) return;
@@ -16,7 +26,7 @@ namespace AudioDrive {
         }
     }
     sealed class ChoiceScreen : Form {
-        readonly ListBox options=new ListBox { Dock=DockStyle.Fill,IntegralHeight=false };
+        readonly ListBox options=new MenuListBox { Dock=DockStyle.Fill,IntegralHeight=false };
         public int Choice { get; private set; }
         public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null) {
             Text=title; options.AccessibleName=title;
@@ -128,7 +138,7 @@ namespace AudioDrive {
 
         readonly DriveField driving;
         readonly IMenuSound menuSound;
-        readonly ListBox menu=new ListBox { Dock=DockStyle.Fill,Visible=false,AccessibleName="Меню поездки" };
+        readonly ListBox menu=new MenuListBox { Dock=DockStyle.Fill,Visible=false,AccessibleName="Меню поездки" };
         bool raw,capsHeld,insertHeld;
         public event Action<int> MenuChoice;
         public event Action<bool> MenuChange;
@@ -186,13 +196,13 @@ namespace AudioDrive {
                 return true;
             }
             if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
-            if(!MenuOpen && driving.Focused && key==Keys.M) {
+            if(!MenuOpen && driving.Focused && (key==Keys.M || key==Keys.F11)) {
                 if((message.LParam.ToInt64() & (1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
                 return true;
             }
             if(!MenuOpen && driving.Focused && (key==Keys.K || key==Keys.T || key==Keys.Oemplus || key==Keys.OemMinus ||
                 key==Keys.Add || key==Keys.Subtract || key==Keys.D0 || key>=Keys.F2 && key<=Keys.F10 ||
-                key==Keys.F || key==(Keys.Shift|Keys.F) || key==Keys.L || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
+                key==Keys.F || key==Keys.L || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
                 var keyEvent=new KeyEventArgs(key);
                 OnKeyDown(keyEvent);
                 return keyEvent.Handled;

@@ -34,6 +34,12 @@ namespace AudioDrive {
         public int InstalledCount { get { return local.Count; } }
         public string[] Files { get { return local.Where(IsEnabled).ToArray(); } }
         public Dictionary<string,string> Labels() { return Files.ToDictionary(Path.GetFullPath,Label,StringComparer.OrdinalIgnoreCase); }
+        internal string CountryBySource(string label) {
+            if(string.IsNullOrEmpty(label)) return null;
+            var codes=entries.Where(entry=>string.Equals(entry.Name,label,StringComparison.OrdinalIgnoreCase))
+                .Select(entry=>entry.Country).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            return codes.Length==1 ? codes[0] : null;
+        }
         public Dictionary<string,string> DrivingSides() {
             var left=new HashSet<string>(("AG AI AU BD BB BM BN BS BT BW CK CY DA DM FK FJ GB GD GG GY HK ID IE IM IN JE JM JP KE KI KN KY LC LK LS MO MS MT MU MV MW MY MZ NA NF NP NR NU NZ PG PK PN SB SC SG SH SR SZ TC TH TL TO TT TV TZ UG VC VG VI WS ZA ZM ZW").Split(' '));
             var catalog=entries.ToDictionary(e=>e.Id,e=>e.TrafficCountry,StringComparer.OrdinalIgnoreCase);

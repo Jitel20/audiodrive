@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.61";
+        public const string VersionText="0.62";
         const string RepositoryFile="UpdateRepository.txt";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
             "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm","UpdateRepository.txt"};
@@ -255,6 +255,7 @@ namespace AudioDrive {
             Shown+=(s,e)=>versionInfo.Focus();
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.Left || key==Keys.Right) return true;
             if(key==Keys.Up || key==Keys.Down) {
                 int current=Array.IndexOf(stops,ActiveControl);
                 if(current<0) current=0;

@@ -19,7 +19,7 @@ namespace AudioDrive {
             StartPosition=FormStartPosition.CenterParent;
             MinimumSize=new Size(590,330); Size=new Size(680,370);
             var query=new TextBox { AccessibleName=filter!=null ? "Адрес базы" : start ? "Адрес, название места или координаты" : "Адрес или название места",Dock=DockStyle.Fill };
-            var results=new ListBox { AccessibleName=start ? "Найденные стартовые точки" : "Найденные места и адреса",Height=135,Dock=DockStyle.Fill };
+            var results=new MenuListBox { AccessibleName=start ? "Найденные стартовые точки" : "Найденные места и адреса",Height=135,Dock=DockStyle.Fill };
             MenuFeedback.Bind(results,sound);
             var status=new TextBox { AccessibleName="Результат поиска",ReadOnly=true,Dock=DockStyle.Fill };
             var search=MapManager.ButtonFor("Найти");

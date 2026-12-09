@@ -33,8 +33,9 @@ namespace AudioDrive {
         public bool OutOfFuel { get { return FuelLiters<=0; } }
         double cranking;
 
-        public bool RefillEmptyTank() {
-            if(!OutOfFuel || Speed>0.1) return false;
+        internal bool CanRefuel { get { return Speed<=0.1 && FuelLiters<Vehicle.TankLiters-0.001; } }
+        internal bool Refuel() {
+            if(!CanRefuel) return false;
             fuelLiters=Vehicle.TankLiters;
             return true;
         }
