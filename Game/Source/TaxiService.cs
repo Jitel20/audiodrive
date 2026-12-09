@@ -31,12 +31,16 @@ namespace AudioDrive {
             var resolved=world.Around(location.X,location.Y,8)
                 .Concat(world.Around(location.X,location.Y,8,false))
                 .Where(point=>point.Level==Level && MapLocation.Distance(point,location.X,location.Y)<=8 &&
-                    (OsmId>0 && point.OsmId==OsmId && point.OsmType==OsmType ||
+                    (OsmId>0 ? point.OsmId==OsmId && point.OsmType==OsmType :
                         point.Name==Name && point.Address==Address))
                 .OrderBy(point=>MapLocation.Distance(point,location.X,location.Y)).FirstOrDefault();
             if(resolved==null || !EntranceLatitude.HasValue || !EntranceLongitude.HasValue) return resolved;
             var access=world.Location.Point(EntranceLatitude.Value,EntranceLongitude.Value);
-            return AtEntrance(resolved,access);
+            var entrance=world.Entrances.Where(door=>door.Level==Level &&
+                (resolved.Address!="" && resolved.Address==door.Address || resolved.Name!="" && resolved.Name==door.Name) &&
+                MapLocation.Distance(door,access.X,access.Y)<=8)
+                .OrderBy(door=>MapLocation.Distance(door,access.X,access.Y)).FirstOrDefault();
+            return entrance==null ? resolved : AtEntrance(resolved,entrance);
         }
         internal static Spot AtEntrance(Spot venue,Spot entrance) {
             return new Spot {X=entrance.X,Y=entrance.Y,Name=venue.Name,Address=venue.Address,Level=venue.Level,
@@ -76,7 +80,7 @@ namespace AudioDrive {
             return CountryAccess.At(world,point.X,point.Y) ?? Nonempty(MapLocation.Tag(point.Tags,"addr:country")) ?? sourceCountry(point.MapSource);
         }
         static string Nonempty(string value) { return string.IsNullOrEmpty(value) ? null : value; }
-        static bool StaysInCountry(World world,RoutePlan route,string country,Road current,double offset) {
+        internal static bool StaysInCountry(World world,RoutePlan route,string country,Road current,double offset) {
             for(int i=0;i<route.Roads.Length;i++) {
                 var road=route.Roads[i];
                 var from=road.Back.To;
@@ -117,9 +121,18 @@ namespace AudioDrive {
             }
             return sample.Distinct().OrderBy(point=>random.Next()).ToArray();
         }
+        static bool SameStop(Spot first,Spot second) {
+            return first.Level==second.Level &&
+                (first.OsmId>0 && first.OsmId==second.OsmId && first.OsmType==second.OsmType ||
+                    MapLocation.Distance(first,second.X,second.Y)<=15 ||
+                    first.Address!="" && string.Equals(first.Address,second.Address,StringComparison.OrdinalIgnoreCase) &&
+                    MapLocation.Distance(first,second.X,second.Y)<=75);
+        }
         internal static TaxiOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,Func<string,string> sourceCountry,Random random) {
-            if(world.Location==null) return new TaxiOrder[0];
+            if(world.Location==null || !driver.TaxiRegistered || driver.TaxiOrder!=null) return new TaxiOrder[0];
             var offers=new List<TaxiOrder>(3);
+            var usedVenues=new List<Spot>(3);
+            var usedStops=new List<Spot>(3);
             var pickups=Sample(world,car.X,car.Y,65,3000,10,random);
             if(pickups.Length==0) return offers.ToArray();
             var destinations=Sample(world,car.X,car.Y,900,18000,48,random);
@@ -144,14 +157,20 @@ namespace AudioDrive {
                 double offset=toPickup.DestinationOffset;
                 var candidates=destinations.Where(point=>{
                     double meters=MapLocation.Distance(point,pickup.X,pickup.Y);
-                    return meters>=400 && meters<=15000 && string.Equals(Country(world,point,sourceCountry),country,StringComparison.OrdinalIgnoreCase);
-                }).Take(8);
+                    return meters>=400 && meters<=15000 && !usedVenues.Any(used=>SameStop(used,point)) &&
+                        string.Equals(Country(world,point,sourceCountry),country,StringComparison.OrdinalIgnoreCase);
+                });
+                int attempts=0;
                 foreach(var destination in candidates) {
                     var destinationDoor=Entrance(destination,entrances);
                     var target=destinationDoor==null ? destination : TaxiPoint.AtEntrance(destination,destinationDoor);
+                    if(usedStops.Any(used=>SameStop(used,target))) continue;
+                    if(attempts++==8) break;
                     var route=RoutePlan.Build(world,from,offset,target,turnState:toPickup.ArrivalTurns,approachNodes:approachNodes);
                     if(route==null && destinationDoor!=null) {
                         destinationDoor=null;
+                        target=destination;
+                        if(usedStops.Any(used=>SameStop(used,target))) continue;
                         route=RoutePlan.Build(world,from,offset,destination,turnState:toPickup.ArrivalTurns,approachNodes:approachNodes);
                     }
                     if(route==null) continue;
@@ -160,6 +179,8 @@ namespace AudioDrive {
                     offers.Add(new TaxiOrder { Pickup=TaxiPoint.From(world,pickup,pickupDoor),Dropoff=TaxiPoint.From(world,destination,destinationDoor),
                         Country=country,Currency=currency,PickupMeters=(int)Math.Round(Length(toPickup,car.Lane,car.Offset)),
                         TripMeters=trip,Fare=Quote(money,trip,currency).ToString(CultureInfo.InvariantCulture)});
+                    usedVenues.Add(destination);
+                    usedStops.Add(target);
                     break;
                 }
                 if(offers.Count==3) break;

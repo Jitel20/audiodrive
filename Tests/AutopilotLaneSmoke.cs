@@ -174,6 +174,7 @@ static class AutopilotLaneSmoke {
         CheckLandmarkCatalog();
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
         CheckTaxi(Path.GetDirectoryName(args[0]));
+        CheckDataCleanup();
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
@@ -443,7 +444,7 @@ static class AutopilotLaneSmoke {
         map.Entrances.Add(entrance);
         map.Index();
         var car=new Drive(map);
-        var guest=new DriverProfile {Country="US"};
+        var guest=new DriverProfile {Country="US",TaxiRegistered=true};
         CountryAccess.Apply(guest,"RU",CountryStatus.Guest);
         Check(TaxiService.Generate(map,car,guest,bank,_=>null,new Random(42)).Length==0,"guest cannot receive taxi work");
         string dir=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"taxi")).FullName;
@@ -457,6 +458,8 @@ static class AutopilotLaneSmoke {
         Check(offer.Payment==bank.ConvertMinor(508,"USD","RUB") && TaxiService.Quote(bank,2000,"USD")==400,
             "fare is fixed from passenger distance and minimum fare");
         driver.TaxiOrder=offer;
+        Check(TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42)).Length==0,
+            "an active order prevents new offers");
         profiles.Save(dir);
         profiles=DriverProfiles.Load(dir); driver=profiles.Active;
         Check(driver.TaxiRegistered && !driver.TaxiOrder.OnBoard && TaxiService.Interaction(map,car,driver.TaxiOrder)==null,
@@ -467,10 +470,16 @@ static class AutopilotLaneSmoke {
         profiles=DriverProfiles.Load(dir); driver=profiles.Active;
         Check(driver.TaxiOrder.OnBoard && bank.Balance(driver,"RUB")==10000000,"passenger stage persists");
         car.SetStart(middle.Roads.Single(r=>r.Allowed),4000);
-        map.Places.Clear(); map.Index();
+        map.Places.Clear();
+        map.Places.Add(new Spot {X=venue.X,Y=venue.Y,Name=venue.Name,OsmId=100,OsmType="way"});
+        map.Index();
         Check(!TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) && driver.TaxiOrder.OnBoard,
             "unavailable map does not discard an active order");
-        map.Places.Add(venue); map.Index();
+        map.Places.Clear(); map.Places.Add(venue); map.Index();
+        map.Entrances.Clear();
+        Check(offer.Dropoff.Resolve(map)==venue && TaxiService.Interaction(map,car,offer)==null,
+            "a removed entrance is not reused and a different same-named venue cannot replace the destination");
+        map.Entrances.Add(entrance);
         try { TaxiService.Complete(map,car,driver,bank,()=>{ throw new IOException(); }); } catch(IOException) {}
         Check(driver.TaxiOrder!=null && bank.Balance(driver,"RUB")==10000000,"failed save rolls back payout and order");
         Check(TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) &&
@@ -478,7 +487,45 @@ static class AutopilotLaneSmoke {
         profiles=DriverProfiles.Load(dir);
         Check(profiles.Active.TaxiOrder==null && bank.Balance(profiles.Active,"RUB")==10000000+offer.Payment,
             "completed order and payment persist together");
+        map.Addresses.Add(new Spot {X=10,Y=720,Address="Улица 2",Tags=address.Tags});
+        map.Addresses.Add(new Spot {X=10,Y=810,Address="Улица 3",Tags=address.Tags});
+        map.Addresses.Add(new Spot {X=10,Y=5000,Address="Улица 100",Tags=address.Tags});
+        map.Index();
+        car.SetStart(map.Start.Roads[0],0);
+        for(int seed=0;seed<8;seed++)
+            Check(TaxiService.Generate(map,car,profiles.Active,bank,_=>null,new Random(seed)).Length==1,
+                "multiple pickups and overlapping address and entrance yield only one offer");
+        map.Addresses.Add(new Spot {X=10,Y=3400,Address="Улица 70",Tags=address.Tags});
+        map.Addresses.Add(new Spot {X=10,Y=5800,Address="Улица 120",Tags=address.Tags});
+        map.Index();
+        var distinct=TaxiService.Generate(map,car,profiles.Active,bank,_=>null,new Random(42));
+        Check(distinct.Length==3 && distinct.Select(order=>order.Dropoff.Label).Distinct().Count()==3,
+            "three different destinations can still be offered");
         Console.WriteLine("PASS taxi offers, work rights, entrances, fare, restart, missing maps and one-time payment.");
+    }
+    static void CheckDataCleanup() {
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"cleanup")).FullName;
+        Directory.CreateDirectory(Path.Combine(root,"Maps"));
+        Directory.CreateDirectory(Path.Combine(root,"Карты"));
+        Directory.CreateDirectory(Path.Combine(root,"MapCache"));
+        var files=new[]{"Drivers.json","SpeechSettings.ini","LandmarkSettings.ini","Maps/managed.osm.pbf",
+            "Maps/ExternalMaps.txt","Maps/DisabledMaps.txt","Карты/old.osm","MapCache/addresses-v3-aaa.bin",
+            "MapCache/addresses-v3-aaa.bin.map-v2.gz","demo.osm","outside.pbf","Maps/notes.txt"};
+        foreach(var file in files) File.WriteAllText(Path.Combine(root,file),"test");
+        File.WriteAllText(Path.Combine(root,"Maps","ExternalMaps.txt"),Path.Combine(root,"outside.pbf"));
+        Check(GameData.Clear(root,DataCategory.Profiles).Length==0 && !File.Exists(Path.Combine(root,files[0])) &&
+            files.Skip(1).All(file=>File.Exists(Path.Combine(root,file))),"selective cleanup only deletes profiles");
+        Check(GameData.Clear(root,DataCategory.Maps).Length==0 &&
+            files.Skip(3).Take(4).All(file=>!File.Exists(Path.Combine(root,file))) &&
+            files.Skip(7).All(file=>File.Exists(Path.Combine(root,file))),"maps cleanup preserves external files and cache");
+        File.WriteAllText(Path.Combine(root,files[0]),"test");
+        Check(GameData.Clear(root,DataCategory.Settings|DataCategory.MapCache).Length==0 &&
+            new[]{1,2,7,8}.All(i=>!File.Exists(Path.Combine(root,files[i]))) && File.Exists(Path.Combine(root,files[0])),
+            "multiple categories can be cleared while keeping profiles");
+        foreach(var file in files.Take(9)) File.WriteAllText(Path.Combine(root,file),"test");
+        Check(GameData.Clear(root,DataCategory.All).Length==0 && files.Take(9).All(file=>!File.Exists(Path.Combine(root,file))) &&
+            files.Skip(9).All(file=>File.Exists(Path.Combine(root,file))),"full cleanup preserves game files and unrelated files");
+        Console.WriteLine("PASS selective and full data cleanup.");
     }
 
     static void CheckPointInteraction(string game) {

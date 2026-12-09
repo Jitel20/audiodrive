@@ -529,7 +529,7 @@ namespace AudioDrive {
             while(true) {
                 selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки",selected,
                     "Автоматические подсказки: "+Toggle(guides.Checked),"Настройки громкости","Озвучивание",
-                    "Ориентиры","Дорожные предупреждения","Проверить обновления","Игровое время","Назад");
+                    "Ориентиры","Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Назад");
                 switch(selected) {
                     case 0: guides.Checked=!guides.Checked; break;
                     case 1: ShowVolumeSettings(); break;
@@ -538,8 +538,48 @@ namespace AudioDrive {
                     case 4: ShowWarningSettings(); break;
                     case 5: CheckUpdatesFromSettings(); return;
                     case 6: ShowTimeSettings(); break;
+                    case 7: if(ShowDataCleanup()) return; break;
                     default: return;
                 }
+            }
+        }
+        bool ShowDataCleanup() {
+            const string title="Очистить данные игры";
+            if(trip!=null) {
+                MessageBox.Show(ActiveScreen,"Завершите поездку, чтобы очистить данные игры.",title);
+                return false;
+            }
+            var categories=new[]{DataCategory.Profiles,DataCategory.Settings,DataCategory.Maps,DataCategory.MapCache};
+            var labels=new[]{"Персонажи и их прогресс, включая заказы такси","Настройки",
+                "Установленные карты и список подключённых карт","Кеш карт"};
+            DataCategory marked=0;
+            int selected=0;
+            while(true) {
+                var items=new[]{"Очистить все данные"}.Concat(labels.Select((label,i)=>label+
+                    ((marked&categories[i])!=0 ? ". Выбрано" : ". Не выбрано")))
+                    .Concat(new[]{"Удалить выбранное","Назад"}).ToArray();
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,title,selected,items);
+                if(selected<0 || selected==items.Length-1) return false;
+                if(selected>0 && selected<=categories.Length) {
+                    marked^=categories[selected-1];
+                    continue;
+                }
+                var scope=selected==0 ? DataCategory.All : marked;
+                if(scope==0) {
+                    MessageBox.Show(this,"Выберите хотя бы одну категорию.",title);
+                    continue;
+                }
+                string summary=scope==DataCategory.All ? "Все данные игры" :
+                    string.Join(", ",labels.Where((label,i)=>(scope&categories[i])!=0));
+                string explanation=(scope&DataCategory.Maps)!=0 ?
+                    " Подключённые файлы за пределами папок игры останутся на диске." : "";
+                if(ChoiceScreen.Choose(ActiveScreen,summary+". Данные будут удалены без возможности восстановления."+
+                    explanation,"Отмена","Удалить данные")!=1) continue;
+                var errors=GameData.Clear(root,scope);
+                MessageBox.Show(this,errors.Length==0 ? "Выбранные данные удалены. Игра будет перезапущена." :
+                    "Очистка завершилась с ошибками. Игра будет перезапущена.\r\n"+string.Join("\r\n",errors),title);
+                Application.Restart();
+                return true;
             }
         }
         void ShowTimeSettings() {
@@ -761,9 +801,13 @@ namespace AudioDrive {
         async Task RebuildRoute() {
             if(busy) return;
             if(car==null || car.Route==null) { ReportRoute(); return; }
+            if(car.Route==taxiNavigation && TaxiDriver!=null && TaxiDriver.TaxiOrder!=null) {
+                await RouteToTaxiPoint(TaxiDriver.TaxiOrder);
+                return;
+            }
             await BuildRoute(car.Route.Address);
         }
-        async Task BuildRoute(Spot address) {
+        async Task BuildRoute(Spot address,Func<RoutePlan,Road,double,bool> allowed=null) {
             Pause(); SetBusy(true);
             Status("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".");
 
@@ -773,11 +817,14 @@ namespace AudioDrive {
                 var driver=tripProfiles==null ? null : tripProfiles.Active;
                 var result=await Task.Run(()=>{
                     var route=RoutePlan.Build(world,road,offset,address,turns,lane);
-                    return Tuple.Create(route,route==null || driver==null ? "" : CountryAccess.RouteWarning(world,route,driver,road,offset));
+                    bool permitted=route==null || allowed==null || allowed(route,road,offset);
+                    return Tuple.Create(route,route==null || driver==null || !permitted ? "" :
+                        CountryAccess.RouteWarning(world,route,driver,road,offset),permitted);
                 });
                 var planned=result.Item1;
                 if(IsDisposed) return;
                 if(planned==null) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
+                else if(!result.Item3) message="Построенный маршрут такси пересекает границу страны заказа.";
                 else {
                     bool wasAuto=car.AutopilotActive;
                     car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
