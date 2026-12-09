@@ -13,6 +13,7 @@ namespace AudioDrive {
         public string Country {get;set;}
         public DriverBase Base {get;set;}
         public bool Started {get;set;}
+        public Dictionary<string,CountryRecord> Countries {get;set;}
     }
     sealed class DriverBase {
         public string Address {get;set;}

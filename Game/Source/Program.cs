@@ -64,6 +64,9 @@ namespace AudioDrive {
         readonly TextBox startupStatus=new TextBox { Dock=DockStyle.Top,Text="Проверка обновлений…",ReadOnly=true,AccessibleName="Состояние запуска" };
         TripScreen trip;
         bool trainingTrip,starting=true;
+        DriverProfiles tripProfiles;
+        string tripCountry;
+        double countryClock,countryTravel;
         IWin32Window ActiveScreen { get { return trip==null ? (IWin32Window)this : trip; } }
         public GameWindow() {
             landmarkPath=Path.Combine(root,"LandmarkSettings.ini");
@@ -90,6 +93,8 @@ namespace AudioDrive {
                 home.Show();
                 home.Focus();
                 sound.MenuMusic=true;
+                try { CountryAccess.Load(Path.Combine(root,"CountryAccess.tsv")); }
+                catch(Exception error) { SpeakStatus("Не удалось прочитать таблицу соглашений. "+error.Message); }
                 try { MapManager.Migrate(root); }
                 catch(IOException error) { SpeakStatus("Не удалось перенести карты в Maps. "+error.Message); }
                 catch(UnauthorizedAccessException error) { SpeakStatus("Не удалось перенести карты в Maps. "+error.Message); }
@@ -220,7 +225,8 @@ namespace AudioDrive {
                         continue;
                     }
                     var driver=profiles.Drivers[choice-1];
-                    int action=ChoiceScreen.Choose(this,entries[choice-1],"Выбрать персонажа","Карточка персонажа","Изменить имя","Настроить базу","Назад");
+                    int action=ChoiceScreen.Choose(this,entries[choice-1],"Выбрать персонажа","Карточка персонажа","Изменить имя","Настроить базу","Страны и разрешения","Назад");
+                    if(action==4) ShowCountryAccess(profiles,driver,ordered);
                     if(action==0 || action==3) {
                         profiles.ActiveId=driver.Id;
                         profiles.Save(root);
@@ -239,6 +245,28 @@ namespace AudioDrive {
                     }
                 }
             } catch(Exception error) { SpeakStatus("Не удалось открыть или сохранить персонажей. "+error.Message); }
+        }
+        void ShowCountryAccess(DriverProfiles profiles,DriverProfile driver,KeyValuePair<string,string>[] countries) {
+            int selected=0;
+            while(true) {
+                var rows=countries.Select(country=>country.Value+". "+CountryAccess.Describe(CountryAccess.Effective(driver,country.Key)))
+                    .Concat(new[]{"Назад"}).ToArray();
+                selected=ChoiceScreen.ChooseAt(this,"Страны и разрешения. "+driver.Name,selected,rows);
+                if(selected<0 || selected==countries.Length) return;
+                string code=countries[selected].Key;
+                var current=CountryAccess.Effective(driver,code);
+                if(current.Status==CountryStatus.Citizen) {
+                    DetailScreen.Show(this,countries[selected].Value,new[]{CountryAccess.Describe(current)});
+                    continue;
+                }
+                var requested=(CountryStatus)((int)current.Status+1);
+                var requirement=CountryAccess.Requirement(driver,code,requested);
+                if(requirement!=null) {
+                    DetailScreen.Show(this,countries[selected].Value,new[]{CountryAccess.Describe(current),
+                        "Следующий статус — "+CountryAccess.Label(requested)+". "+requirement});
+                } else if(ChoiceScreen.Choose(this,rows[selected],"Оформить: "+CountryAccess.Label(requested),"Назад")==0 &&
+                    CountryAccess.Apply(driver,code,requested)) profiles.Save(root);
+            }
         }
         async Task StartInstalledTrip(DriverProfiles profiles=null,bool setupOnly=false) {
             try {
@@ -331,7 +359,7 @@ namespace AudioDrive {
             }
             if(driver.Started) {
                 int start=ChoiceScreen.Choose(this,driver.Name,"Начать с базы","Выбрать другую точку","Назад");
-                if(start==1) { OpenTrip(true); return; }
+                if(start==1) { OpenTrip(true,profiles:profiles); return; }
                 if(start!=0) return;
             }
             var address=DriverProfiles.FindBase(world,driver);
@@ -340,11 +368,11 @@ namespace AudioDrive {
                 if(ChoiceScreen.Choose(this,"Адрес базы недоступен во включённых картах","Управление картами","Назад")==0) ManageMaps();
                 return;
             }
-            OpenTrip(true,baseStart:road,beforeStart:()=>{
+            OpenTrip(true,baseStart:road,profiles:profiles,beforeStart:()=>{
                 if(!driver.Started) { driver.Started=true; profiles.Save(root); }
             });
         }
-        bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,Action beforeStart=null) {
+        bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,Action beforeStart=null,DriverProfiles profiles=null) {
             if(busy || trip!=null || IsDisposed || world==null) return false;
             var options=new List<string> {"Найти адрес или точку","Начать с точки по умолчанию"};
             if(training) options.Add("Выбрать учебную точку");
@@ -365,7 +393,13 @@ namespace AudioDrive {
                 if(start==null) return false;
                 next.SetStart(start.Item1,start.Item2);
             }
+            string country=profiles==null ? null : CountryAccess.At(world,next.X,next.Y);
+            if(country!=null && CountryAccess.Effective(profiles.Active,country).Status==CountryStatus.None) {
+                SpeakStatus("Для старта в этой стране нужно получить гостевой статус в меню персонажа.");
+                return false;
+            }
             if(beforeStart!=null) beforeStart();
+            tripProfiles=profiles; tripCountry=country; countryTravel=next.Travel; countryClock=0;
             trainingTrip=training;
             car=next;
             speedWarnings=new SpeedWarnings();
@@ -387,7 +421,14 @@ namespace AudioDrive {
             screen.MenuChoice+=TripMenuChoice;
             screen.Shown+=(s,e)=>Resume();
             screen.FormClosing+=(s,e)=>{ if(busy) { e.Cancel=true; return; } Pause(); screen.ReleaseSurface(); };
-            screen.FormClosed+=(s,e)=>{ trip=null; sound.MenuMusic=true; Show(); home.Focus(); };
+            screen.FormClosed+=(s,e)=>{
+                trip=null; sound.MenuMusic=true; Show(); home.Focus();
+                if(tripProfiles!=null) {
+                    try { RecordCountryTravel(0,true); tripProfiles.Save(root); }
+                    catch(Exception error) { SpeakStatus("Не удалось сохранить поездку персонажа. "+error.Message); }
+                    finally { tripProfiles=null; }
+                }
+            };
             sound.MenuMusic=false;
             Hide(); screen.Show();
             return true;
@@ -672,13 +713,18 @@ namespace AudioDrive {
             string message;
             Road road=car.Lane; double offset=car.Offset; var turns=car.Turns; int lane=car.PhysicalLane;
             try {
-                var planned=await Task.Run(()=>RoutePlan.Build(world,road,offset,address,turns,lane));
+                var driver=tripProfiles==null ? null : tripProfiles.Active;
+                var result=await Task.Run(()=>{
+                    var route=RoutePlan.Build(world,road,offset,address,turns,lane);
+                    return Tuple.Create(route,route==null || driver==null ? "" : CountryAccess.RouteWarning(world,route,driver,road,offset));
+                });
+                var planned=result.Item1;
                 if(IsDisposed) return;
                 if(planned==null) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
                 else {
                     bool wasAuto=car.AutopilotActive;
                     car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
-                    message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
+                    message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+result.Item2+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
                 }
             } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
             SetBusy(false); SpeakStatus(message,SpeechGroup.Requested);
@@ -969,6 +1015,19 @@ namespace AudioDrive {
                 .GroupBy(p=>p.Item1.Name).Select(g=>DescribeLandmark(g.First(),false)).Take(5).ToArray();
             return places.Length>0 ? string.Join(". ",places)+"." : "В пределах 250 м нет ориентиров из включённых категорий.";
         }
+        void RecordCountryTravel(double dt,bool closing=false) {
+            if(tripProfiles==null) return;
+            countryClock+=dt;
+            if(!closing && countryClock<1) return;
+            countryClock=0;
+            string country=CountryAccess.At(world,car.X,car.Y);
+            var driver=tripProfiles.Active;
+            if(country==tripCountry) CountryAccess.AddDistance(driver,country,car.Travel-countryTravel);
+            else if(!closing && country!=null && CountryAccess.Effective(driver,country).Status==CountryStatus.None)
+                Say("Для въезда в эту страну требуется гостевой статус.",true,SpeechGroup.Warning);
+            tripCountry=country;
+            countryTravel=car.Travel;
+        }
         void Tick() {
             double dt = Math.Min(0.10,clock.Elapsed.TotalSeconds);
             clock.Restart();
@@ -984,6 +1043,7 @@ namespace AudioDrive {
                 Say("Топливо закончилось. Остановитесь и нажмите Shift+F.",true,SpeechGroup.Requested);
             }
             if(journey.Observe(car,dt)) sound.Play(Cue.AreaChanged);
+            RecordCountryTravel(dt);
             if(car.AutopilotNotice!=null && !car.Arrived) Say(car.AutopilotNotice,true,SpeechGroup.Navigation);
             if(car.ExitNotice!=null) pendingExitNotice=car.ExitNotice;
             if(car.LaneRequested!=0) sound.Play(Cue.LaneRequest,car.LaneRequested*0.8f);

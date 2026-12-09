@@ -167,6 +167,7 @@ static class AutopilotLaneSmoke {
         CheckDiskAddresses(args[0]);
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
+        CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -327,5 +328,50 @@ static class AutopilotLaneSmoke {
         Check(DriverProfiles.FindBase(world,profiles.Active)==null && profiles.Active.Base!=null,
             "unavailable map does not erase the base");
         Console.WriteLine("PASS driver persistence, independent bases, citizenship and missing map.");
+    }
+
+    static void CheckCountryAccess(string table) {
+        CountryAccess.Load(table);
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"country-access")).FullName;
+        var profiles=DriverProfiles.Load(root);
+        var driver=profiles.Add("Водитель","Мужской","PL");
+        Check(CountryAccess.Effective(driver,"DE").Status==CountryStatus.Work,"EU work right includes entry");
+        Check(CountryAccess.Effective(driver,"BR").Status==CountryStatus.None,"uncovered country starts without status");
+        Check(CountryAccess.Apply(driver,"BY",CountryStatus.Guest) &&
+            !CountryAccess.Apply(driver,"BY",CountryStatus.Residence),"applications preserve hierarchy");
+        CountryAccess.AddDistance(driver,"BY",10000);
+        Check(CountryAccess.Apply(driver,"BY",CountryStatus.Work),"work qualification");
+        CountryAccess.AddDistance(driver,"BY",40000);
+        Check(CountryAccess.Apply(driver,"BY",CountryStatus.Residence),"residency qualification");
+        CountryAccess.AddDistance(driver,"BY",150000);
+        Check(CountryAccess.Apply(driver,"BY",CountryStatus.Citizen),"citizenship qualification");
+        profiles.Save(root);
+        driver=DriverProfiles.Load(root).Active;
+        Check(driver.Country=="PL" && CountryAccess.Effective(driver,"BY").Status==CountryStatus.Citizen &&
+            CountryAccess.Effective(driver,"DE").Status==CountryStatus.Work &&
+            CountryAccess.Effective(driver,"KZ").Status==CountryStatus.Work &&
+            CountryAccess.Effective(driver,"RU").Basis=="Евразийский экономический союз",
+            "passports combine across agreements without changing original nationality or adding a bilateral override");
+        Check(CountryAccess.Effective(new DriverProfile{Country="IN"},"GB").Status==CountryStatus.None &&
+            CountryAccess.Effective(new DriverProfile{Country="VU"},"FR").Status==CountryStatus.None,
+            "no Commonwealth-wide or revoked visa rights");
+        var bloc=new DriverProfile {Country="PE"};
+        Check(CountryAccess.Effective(bloc,"EC").Status==CountryStatus.Guest &&
+            CountryAccess.Apply(bloc,"EC",CountryStatus.Work),"conditional agreement requires filing");
+
+        var map=new World();
+        var start=new Spot {X=0};
+        var end=new Spot {X=100};
+        MapImport.Connect(start,end,"Border road","asphalt",0);
+        map.Junctions.AddRange(new[]{start,end});
+        var ring=new[]{new GeoPoint {X=50,Y=-10},new GeoPoint {X=110,Y=-10},new GeoPoint {X=110,Y=10},
+            new GeoPoint {X=50,Y=10},new GeoPoint {X=50,Y=-10}};
+        map.Administration.Add(new AdministrativeArea("Бразилия",2,new[]{ring},new GeoPoint[0][],"BR"));
+        var edge=start.Roads[0];
+        var route=RoutePlan.Build(map,edge,0,end);
+        Check(route!=null && CountryAccess.RouteWarning(map,route,driver,edge,0).Contains("Бразилия"),"route warns at a border");
+        Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
+            CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
+        Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
     }
 }
