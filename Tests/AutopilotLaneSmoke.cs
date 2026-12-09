@@ -165,6 +165,7 @@ static class AutopilotLaneSmoke {
         CheckMapMigration();
         CheckInstalledMapManagement();
         CheckDiskAddresses(args[0]);
+        CheckPreparedMap(args[0]);
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -232,5 +233,49 @@ static class AutopilotLaneSmoke {
             Check(RoutePlan.StartAt(cached,hit)!=null,"disk result can be used as a trip start");
         }
         Console.WriteLine("PASS persistent address index, text search, nearby lookup and road snapping.");
+    }
+
+    static void CheckPreparedMap(string fixture) {
+        string folder=AppDomain.CurrentDomain.BaseDirectory;
+        string source=Path.Combine(folder,"prepared-test.osm");
+        string index=Path.Combine(folder,"prepared-addresses.bin");
+        File.Copy(fixture,source);
+        var before=MapImport.Load(new[]{source},double.NaN,0,_=>{},addressIndex:index);
+        string archive=index+".map-v1.gz";
+        Check(File.Exists(archive),"initial import creates prepared data");
+        File.Move(source,source+".bak");
+        File.Delete(index);
+        var after=MapImport.Load(new[]{source},double.NaN,0,_=>{},addressIndex:index);
+        Check(after.Junctions.Count==before.Junctions.Count &&
+            after.Junctions.Sum(point=>point.Roads.Count)==before.Junctions.Sum(point=>point.Roads.Count),
+            "prepared data reproduces the road graph without access to OSM");
+        Check(after.Junctions.SelectMany(point=>point.Roads).Sum(road=>road.Turns==null ? 0 : road.Turns.Count)==
+            before.Junctions.SelectMany(point=>point.Roads).Sum(road=>road.Turns==null ? 0 : road.Turns.Count),
+            "prepared data preserves turn restrictions");
+        var finish=RoutePlan.SearchStart(after,"Финишная улица 1").First();
+        var originalFinish=RoutePlan.SearchStart(before,"Финишная улица 1").First();
+        Check(finish.X==originalFinish.X && finish.Y==originalFinish.Y,"prepared data rebuilds the address index");
+        var drive=new Drive(after);
+        Check(RoutePlan.Build(after,drive.Lane,drive.Offset,finish)!=null,"route works from prepared data");
+        File.Move(source+".bak",source);
+        File.WriteAllText(archive,"broken archive");
+        var fallback=MapImport.Load(new[]{source},double.NaN,0,_=>{},addressIndex:index);
+        Check(fallback.Junctions.Count==before.Junctions.Count && !File.Exists(archive),"broken cache falls back to OSM");
+        string west=Path.Combine(folder,"prepared-west.osm"),east=Path.Combine(folder,"prepared-east.osm");
+        File.WriteAllText(west,@"<osm version='0.6'><node id='101' lat='0' lon='0'/><node id='102' lat='0' lon='0.001'/>
+            <way id='501'><nd ref='101'/><nd ref='102'/><tag k='highway' v='residential'/></way></osm>");
+        File.WriteAllText(east,@"<osm version='0.6'><node id='102' lat='0' lon='0.001'/><node id='103' lat='0' lon='0.002'/>
+            <way id='502'><nd ref='102'/><nd ref='103'/><tag k='highway' v='residential'/></way></osm>");
+        var adjacent=new[]{west,east};
+        string borderIndex=Path.Combine(folder,"prepared-border.bin");
+        MapImport.Load(adjacent,0,0,_=>{},addressIndex:borderIndex);
+        File.Move(west,west+".bak"); File.Move(east,east+".bak");
+        var border=MapImport.Load(adjacent,0,0,_=>{},addressIndex:borderIndex);
+        var start=border.Junctions.OrderBy(point=>point.X).First().Roads.Single();
+        var end=border.Junctions.OrderBy(point=>point.X).Last();
+        var route=RoutePlan.Build(border,start,0,end);
+        Check(route!=null && route.Roads.Select(road=>road.WayId).Distinct().SequenceEqual(new long[]{501,502}),
+            "prepared data connects adjacent map files");
+        Console.WriteLine("PASS prepared OSM cache, source-free replay, address rebuild, routing and recovery.");
     }
 }

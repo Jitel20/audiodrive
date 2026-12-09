@@ -182,6 +182,16 @@ namespace AudioDrive {
             return Load(new[] {file},lat,lon,progress);
         }
         public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null,string addressIndex=null) {
+            string preparedPath=addressIndex==null ? null : addressIndex+".map-v1.gz";
+            if(preparedPath!=null) try {
+                return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath);
+            } catch(PreparedMapException) {
+                progress("Индекс карты недоступен. Читаю исходный файл OSM…");
+            }
+            return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,null);
+        }
+        static World LoadCore(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
+            Dictionary<string,string> labels,string addressIndex,string preparedPath) {
             files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var map=new MapImport();
             using(var store=addressIndex==null ? null : new AddressStore(addressIndex)) {
@@ -193,36 +203,37 @@ namespace AudioDrive {
                 bool auto=double.IsNaN(lat);
                 if(store!=null && !store.IsBuilding) map.Origin(store.Latitude,store.Longitude);
                 else if(!auto) map.Origin(lat,lon);
-                var clipped=new bool[files.Length];
-                // The first pass records block types so later passes can skip unrelated compressed data.
-                var indexes=new Dictionary<long,int>[files.Length];
-                for(int pass=-1;pass<2;pass++) for(int i=0;i<files.Length;i++) {
-                    string file=files[i];
-                    progress((pass<0 ? "Читаю границы и ориентиры: " : pass==0 ? "Читаю дороги: " : "Читаю координаты: ")+(i+1)+" из "+files.Length+". "+Path.GetFileName(file));
-                    map.fileIndex=i;
-                    map.drivingSide=null;
-                    if(drivingSides!=null) drivingSides.TryGetValue(file,out map.drivingSide);
-                    try {
-                        if(file.EndsWith(".pbf",StringComparison.OrdinalIgnoreCase)) {
-                            if(pass<0) {
-                                clipped[i]=Pbf.IsClipped(file);
-                                indexes[i]=new Dictionary<long,int>();
-                            }
-                            map.ReadPbfFile(file,i,pass,clipped[i],indexes[i]);
-                        } else map.Xml(file,pass);
-                    } catch(IOException ex) { throw new MapFileException(file,ex); }
-                      catch(InvalidDataException ex) { throw new MapFileException(file,ex); }
-                      catch(XmlException ex) { throw new MapFileException(file,ex); }
-                      catch(FormatException ex) { throw new MapFileException(file,ex); }
-                      catch(OverflowException ex) { throw new MapFileException(file,ex); }
-                      catch(ArgumentException ex) { throw new MapFileException(file,ex); }
-                      catch(IndexOutOfRangeException ex) { throw new MapFileException(file,ex); }
-                      catch(UnauthorizedAccessException ex) { throw new MapFileException(file,ex); }
-                }
+                map.Import(files,drivingSides,progress,preparedPath);
                 progress("Соединяю дорожную сеть и адреса…");
                 var result=map.Build(auto);
                 if(store!=null) store.Complete(map.lat0,map.lon0);
                 return result;
+            }
+        }
+        void ReadSources(string[] files,Dictionary<string,string> drivingSides,Action<string> progress) {
+            var clipped=new bool[files.Length];
+            // The first pass records block types so later passes can skip unrelated compressed data.
+            var indexes=new Dictionary<long,int>[files.Length];
+            for(int pass=-1;pass<2;pass++) for(int i=0;i<files.Length;i++) {
+                string file=files[i];
+                progress((pass<0 ? "Читаю границы и ориентиры: " : pass==0 ? "Читаю дороги: " : "Читаю координаты: ")+(i+1)+" из "+files.Length+". "+Path.GetFileName(file));
+                SelectFile(files,i,drivingSides);
+                try {
+                    if(file.EndsWith(".pbf",StringComparison.OrdinalIgnoreCase)) {
+                        if(pass<0) {
+                            clipped[i]=Pbf.IsClipped(file);
+                            indexes[i]=new Dictionary<long,int>();
+                        }
+                        ReadPbfFile(file,i,pass,clipped[i],indexes[i]);
+                    } else Xml(file,pass);
+                } catch(IOException ex) { throw new MapFileException(file,ex); }
+                  catch(InvalidDataException ex) { throw new MapFileException(file,ex); }
+                  catch(XmlException ex) { throw new MapFileException(file,ex); }
+                  catch(FormatException ex) { throw new MapFileException(file,ex); }
+                  catch(OverflowException ex) { throw new MapFileException(file,ex); }
+                  catch(ArgumentException ex) { throw new MapFileException(file,ex); }
+                  catch(IndexOutOfRangeException ex) { throw new MapFileException(file,ex); }
+                  catch(UnauthorizedAccessException ex) { throw new MapFileException(file,ex); }
             }
         }
         void ReadPbfFile(string file,int i,int pass,bool clipped,Dictionary<long,int> index) {
@@ -318,6 +329,7 @@ namespace AudioDrive {
             if(previous!=null && !roadNode) return;
             if(tags==null || tags.Count==0) {
                 if(!known) return;
+                RecordNode(id,lat,lon,tags);
                 if(!originSet) Origin(lat,lon);
                 double longitude=lon-lon0;
                 longitude-=360*Math.Floor((longitude+180)/360);
@@ -332,7 +344,7 @@ namespace AudioDrive {
             bool locality=MapLocation.IsLocality(tags);
             string entrance=Get(tags,"entrance");
             bool doorway=entrance!="" && entrance!="no" && entrance!="exit" && !RoadAccess.Restricted(RoadAccess.Access(tags));
-            bool cachedAddress=world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding && address!="" &&
+            bool cachedAddress=prepared==null && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding && address!="" &&
                 !roadNode && place=="" && radius==0 && !locality && !doorway;
             if(cachedAddress) {
                 if(!originSet) Origin(lat,lon);
@@ -344,6 +356,7 @@ namespace AudioDrive {
                 return;
             }
             if(!known && (place=="" && searchName=="" && address=="" && radius==0 && !locality && !doorway || !extraNodes.Add(id))) return;
+            RecordNode(id,lat,lon,tags);
             if(!originSet) Origin(lat,lon);
             double delta=lon-lon0;
             delta-=360*Math.Floor((delta+180)/360);
@@ -405,10 +418,14 @@ namespace AudioDrive {
             bool linear;
             var zone=EnvironmentTags.Zone(tags,out linear);
             if(zone.HasValue && !linear && (refs.Length<4 || refs[0]!=refs[refs.Length-1])) zone=null;
-            if(!drive && !physical && place=="" && !zone.HasValue && audibleTrack==TrackKind.None &&
+            if(prepared==null && !drive && !physical && place=="" && !zone.HasValue && audibleTrack==TrackKind.None &&
                 address!="" && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding) return;
             if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue &&
-                audibleTrack==TrackKind.None) || refs.Length==0) return;
+                audibleTrack==TrackKind.None) || refs.Length==0) {
+                if(geometry.ContainsKey(Tuple.Create(fileIndex,id)) || highway=="service") RecordWay(id,refs,tags);
+                return;
+            }
+            RecordWay(id,refs,tags);
             string one=Get(tags,"oneway");
             int direction=one=="-1" ? -1 : one=="yes" || one=="1" || one=="true" ||
                 (one=="" && (highway=="motorway" || Get(tags,"junction")=="roundabout")) ? 1 : 0;
@@ -640,6 +657,7 @@ namespace AudioDrive {
             var via=members.Where(m=>m.Role=="via").ToArray();
             bool viaNode=via.Length==1 && via[0].Type==0;
             if(via.Length==0 || (!viaNode && via.Any(m=>m.Type!=1))) return;
+            RecordRelation(Record.Restriction,id,members,tags);
             foreach(var from in members.Where(m=>m.Role=="from" && m.Type==1))
                 foreach(var to in members.Where(m=>m.Role=="to" && m.Type==1)) {
                     List<TurnRelation> incoming;

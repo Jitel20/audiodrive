@@ -180,6 +180,7 @@ namespace AudioDrive {
             if(level==0 && Place(tags,EnvironmentTags.Voice(tags))=="" && MapNames.First(tags)=="" && Address(tags)=="") return;
             var outer=members.Where(m=>m.Type==1 && (m.Role=="outer" || m.Role=="")).Select(m=>m.Id).ToArray();
             if(outer.Length==0) return;
+            RecordRelation(Record.Relation,id,members,tags);
             var inner=members.Where(m=>m.Type==1 && m.Role=="inner").Select(m=>m.Id).ToArray();
             geography.Add(new MapFeature { Id=id,File=fileIndex,Level=level,Outer=outer,Inner=inner,Tags=tags });
             foreach(long way in outer.Concat(inner)) geometry[Tuple.Create(fileIndex,way)]=null;
