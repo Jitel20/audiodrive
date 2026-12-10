@@ -1066,7 +1066,8 @@ namespace AudioDrive {
                 else sound.Play(Cue.JunctionSide,right.Length>0 ? 1 : -1);
             }
             bool voiced=false;
-            if(mode==WarningMode.Voice || mode==WarningMode.Both) {
+            if((mode==WarningMode.Voice || mode==WarningMode.Both) &&
+                (car.Route==null || car.OffRoute || car.Arrived)) {
                 var descriptions=new[] { JunctionSideDescription(left,"Налево"), JunctionSideDescription(right,"Направо") }
                     .Where(description=>description!="").ToArray();
                 if(descriptions.Length>0) {
@@ -1542,10 +1543,9 @@ namespace AudioDrive {
                 return;
             }
             if(pendingExitNotice!=null) {
-                if(car.Route==null) Say(pendingExitNotice,false,SpeechGroup.Road);
-                else if(pendingExitNotice.StartsWith("Продолжайте",StringComparison.Ordinal)) Say(car.Guidance(),false,SpeechGroup.Navigation);
+                string notice=pendingExitNotice;
                 pendingExitNotice=null;
-                return;
+                if(car.Route==null) { Say(notice,false,SpeechGroup.Road); return; }
             }
             if(sceneClock>=0.25 && car.Speed<=0.4) {
                 var stoppedLocation=journey.Take();
@@ -1554,12 +1554,12 @@ namespace AudioDrive {
             if (sceneClock >= 0.25 && car.Speed > 0.4) {
                 sceneClock = 0;
                 bool junctionAlert=NotifyJunction(car.NextJunction());
-                double distance;
-                int maneuver=guides.Checked ? car.Maneuver(out distance,Math.Min(180,Math.Max(42,car.Speed*7))) : -1;
+                int maneuver=-1;
+                string guidance=guides.Checked ? car.Guidance(out maneuver,Math.Min(180,Math.Max(42,car.Speed*7))) : "";
                 if(maneuver>=0 && maneuver!=lastGuidedTurn) {
                     lastGuidedTurn=maneuver;
                     if(!junctionAlert) sound.Play(Cue.Junction);
-                    Say(car.Guidance(),false,SpeechGroup.Navigation);
+                    Say(guidance,false,SpeechGroup.Navigation);
                     return;
                 }
                 string location=journey.Take();

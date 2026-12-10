@@ -304,10 +304,23 @@ namespace AudioDrive {
             }
         }
         string PlannedCloseExit() {
+            int routeIndex;
+            return PlannedCloseExit(out routeIndex,Double.PositiveInfinity);
+        }
+        string PlannedCloseExit(out int routeIndex,double range) {
+            routeIndex=-1;
             var series=exitSeries;
             if(series==null || series.TargetStation<RoadStation-0.2) return "";
+            double distance=Math.Max(0,series.TargetStation-RoadStation);
+            if(distance>range) return "";
+            for(int i=RouteIndex+1;i<Route.Roads.Length;i++)
+                if(Route.Roads[i-1]==series.Target.Approach && Route.Roads[i]==series.Target.Link) {
+                    routeIndex=i;
+                    break;
+                }
+            if(routeIndex<0) return "";
             int index=Array.IndexOf(series.Options,series.Target);
-            return "Через "+Math.Round(Math.Max(0,series.TargetStation-RoadStation))+" м "+ExitOrdinal(index)+
+            return "Через "+Math.Round(distance)+" м "+ExitOrdinal(index)+
                 " съезд "+(series.Target.Side<0 ? "налево." : "направо.");
         }
         public string NearbyExitStatus() {

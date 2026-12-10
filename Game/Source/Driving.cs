@@ -391,55 +391,65 @@ namespace AudioDrive {
             return incoming.To.Roads.Count(r=>r.Allowed && r!=incoming.Back && RoadLinks.Connects(incoming,r))>allowed;
         }
         public string Guidance() {
+            int index;
+            return Guidance(out index,double.PositiveInfinity);
+        }
+        internal string Guidance(out int index,double range) {
+            index=-1;
             if(Route==null) return "Маршрут не задан. Откройте «Навигатор» в меню поездки.";
             if(Arrived) return Route.ApproachNote=="" ? "Вы прибыли." : "Вы прибыли к месту остановки. "+Route.ApproachNote;
-            if(OffRoute) return "Вы отклонились от маршрута. F11 перестроит маршрут.";
-            if(RouteIndex<0) return "Маршрут начинается в обратном направлении. Остановитесь и развернитесь клавишей U.";
+            if(OffRoute) return "Вы отклонились от маршрута. F10 перестроит маршрут.";
             if(Reverse) return "Включите переднюю передачу для движения по маршруту.";
+            if(RouteIndex<0) return "Маршрут начинается в обратном направлении. Остановитесь и развернитесь клавишей U.";
             double distance;
-            int index=Maneuver(out distance,Double.PositiveInfinity);
-            if(index<0) {
-                string winding=PlannedCloseExit();
-                return winding!="" ? winding : "До цели примерно "+Math.Round(distance)+" м.";
+            int side;
+            TurnState maneuverTurns;
+            index=Maneuver(out distance,out side,out maneuverTurns,range);
+            int exitIndex;
+            string close=PlannedCloseExit(out exitIndex,range);
+            if(close!="" && (index<0 || exitIndex==index)) {
+                index=exitIndex;
+                return close;
             }
+            if(index<0) return "До цели примерно "+Math.Round(distance)+" м.";
             var from=Route.Roads[index-1]; var to=Route.Roads[index];
-            int side=BranchSide(from,to);
             string direction=side<0 ? "поверните налево" : side>0 ? "поверните направо" : "продолжайте прямо";
             var median=MedianFor(from,to);
             if(median!=null && Route.Roads.Skip(index).Take(median.Roads.Length).SequenceEqual(median.Roads))
                 direction="развернитесь";
             else {
-                string close=PlannedCloseExit();
-                if(close!="") return close;
                 if(!IsRoundabout(from) && IsRoundabout(to)) {
-                    int exit=RoundaboutExit(index);
+                    int exit=RoundaboutExit(index,maneuverTurns.Advance(from,to)??TurnState.Empty);
                     direction=exit>0 ? "въезжайте на круг, съезд номер "+exit : "въезжайте на круг";
                 } else if(IsRoundabout(from) && !IsRoundabout(to)) direction="съезжайте с круга";
             }
             return "Через "+Math.Round(distance)+" м "+direction+".";
         }
 
-        int RoundaboutExit(int start) {
+        int RoundaboutExit(int start,TurnState turns) {
             int exits=0;
             for(int i=start;i+1<Route.Roads.Length && IsRoundabout(Route.Roads[i]);i++) {
                 var road=Route.Roads[i];
-                if(road.To.Roads.Any(r=>r.Allowed && r!=road.Back && !IsRoundabout(r))) exits++;
+                if(Choices(road,turns).Any(r=>!IsRoundabout(r))) exits++;
                 if(!IsRoundabout(Route.Roads[i+1])) return exits;
+                turns=turns.Advance(road,Route.Roads[i+1])??TurnState.Empty;
             }
             return 0;
         }
-        public int Maneuver(out double distance,double limit) {
+        int Maneuver(out double distance,out int side,out TurnState turns,double limit) {
             distance=Route!=null && RouteIndex==Route.Roads.Length-1 ? Math.Max(0,Route.DestinationOffset-Offset) : Lane.Length-Offset;
+            side=0;
+            turns=Turns;
             if(Route==null || OffRoute || Arrived || RouteIndex<0 || Reverse) return -1;
-            var turns=Turns;
             for(int i=RouteIndex+1;i<Route.Roads.Length && distance<=limit;i++) {
                 var from=Route.Roads[i-1]; var to=Route.Roads[i];
                 var options=Choices(from,turns);
+                side=BranchSide(from,to,Continuation(from,options));
                 if(IsRoundabout(from)!=IsRoundabout(to) || (to.Features!=null && to.Features.Exit && (from.Features==null || !from.Features.Exit))
                     || SpecialRoad.WholeReversible(to) && !SpecialRoad.SameCorridor(from,to)
                     || SpecialRoad.TwoPlusOne(to) && (!SpecialRoad.TwoPlusOne(from) || from.Rules.Toward!=to.Rules.Toward)
                     || (from.WayId!=to.WayId && Math.Abs(Angle(to.Angle-from.Angle))>0.35)
-                    || options.Count>1 && (BranchSide(from,to)!=0 || from.Name!=to.Name || (from.Features!=null && from.Features.Turn!=null))) return i;
+                    || options.Count>1 && (side!=0 || from.Name!=to.Name || (from.Features!=null && from.Features.Turn!=null))) return i;
                 turns=turns.Advance(from,to)??TurnState.Empty;
                 distance+=i==Route.Roads.Length-1 ? Route.DestinationOffset : to.Length;
             }
@@ -782,7 +792,12 @@ namespace AudioDrive {
             }
             bool inReach=road.Control!=null && distance<155;
             RoadControls.Update(inReach ? road : null,distance,Speed,dt,stopping);
-            if(inReach && RoadControls.Blocks(road) && distance<=Speed*Speed/9+18) CancelCruise();
+        }
+        double ControlSpeedLimit(double grip) {
+            var approach=RoadControls.Approach;
+            if(approach==null || !RoadControls.Blocks(approach)) return double.PositiveInfinity;
+            double line=Math.Min(1.4,approach.Length*0.45);
+            return Math.Sqrt(5.2*grip*Math.Max(0,RoadControls.Distance-line-0.14));
         }
         public void Tick(double dt,bool gas,bool brake,bool handbrake,int lateralInput=0,int steerPressed=0) {
             double runningTime=EngineRunning ? dt : EngineStarting ? Math.Max(0,dt-cranking) : 0;
@@ -851,7 +866,7 @@ namespace AudioDrive {
             CurveWarning=0;
             int pressed=steerPressed!=0 ? steerPressed : lateralInput!=previousSteer ? lateralInput : 0;
             previousSteer=lateralInput;
-            UpdateControls(dt,AutopilotActive || !gas || brake || handbrake);
+            UpdateControls(dt,AutopilotActive || CruiseActive || !gas || brake || handbrake);
             ObserveSpecialLanes(dt);
             ExitNotice=null;
             ObserveRoadGeometry(dt);
@@ -895,11 +910,12 @@ namespace AudioDrive {
             double engineBrake=EngineRunning ? 0.28+0.016*Speed : 0;
             double rate=accelerator*pull-rolling-(1-accelerator)*engineBrake+gradeRate;
             if(CruiseActive) {
-                double target=Math.Min(limit,PreviewCruise());
-                rate=Math.Max(-6,Math.Min(2.6,(target-Speed)*2.8));
+                double target=Math.Min(ControlSpeedLimit(grip),Math.Min(limit,PreviewCruise()));
+                rate=Math.Max(-6*grip,Math.Min(2.6,(target-Speed)*2.8));
                 if(target<Speed && Speed+rate*dt<target) rate=(target-Speed)/dt;
                 if(target>Speed && Speed+rate*dt>target) rate=(target-Speed)/dt;
                 rate=Math.Min(rate,available);
+                if(target==0 && Speed<0.035) Speed=0;
             }
             if(AutopilotActive) {
                 rate=Math.Max(-6*grip,Math.Min(2.65,(autoTarget-Speed)*3.4));
@@ -974,7 +990,7 @@ namespace AudioDrive {
                     double untilLine=Math.Max(0,(Reverse ? Offset : Lane.Length-Offset)-line);
                     if(remaining>=untilLine && room>=untilLine) {
                         Offset+=Reverse ? -untilLine : untilLine;
-                        Travel+=untilLine; Speed=0; CancelCruise();
+                        Travel+=untilLine; Speed=0;
                         RoadControls.ReachedLine(controlled);
                         break;
                     }

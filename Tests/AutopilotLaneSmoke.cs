@@ -162,6 +162,8 @@ static class AutopilotLaneSmoke {
         ExitLaneSplitsOff();
         LockedStartDetour();
         ReservedAndUnmarkedLanes();
+        CheckCruiseControls();
+        CheckNavigationGuidance();
         TrainingMapSmoke.Run(args[0]);
         CheckMapMigration();
         CheckInstalledMapManagement();
@@ -185,6 +187,59 @@ static class AutopilotLaneSmoke {
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
+    }
+    static void CheckCruiseControls() {
+        var cases=new[]{
+            Tuple.Create(ControlKind.Signal,2.0,false),Tuple.Create(ControlKind.Signal,17.0,true),
+            Tuple.Create(ControlKind.Pedestrian,2.0,false),Tuple.Create(ControlKind.Pedestrian,20.0,true),
+            Tuple.Create(ControlKind.Railway,2.0,false),Tuple.Create(ControlKind.Railway,33.0,true),
+            Tuple.Create(ControlKind.Yield,2.0,false),Tuple.Create(ControlKind.Stop,2.0,true)
+        };
+        foreach(var scenario in cases) {
+            var map=new World {Start=new Spot {Y=-40}};
+            var line=new Spot();
+            var approach=Edge(map,map.Start,line,107,1);
+            approach.Control=new RoadControl {Kind=scenario.Item1};
+            var beyond=Edge(map,line,new Spot {Y=800},107,1);
+            var drive=new Drive(map);
+            drive.SetStart(approach,24);
+            drive.Speed=7.5;
+            Check(drive.ToggleCruise(),"cruise engages for "+scenario.Item1);
+            double target=drive.CruiseTarget;
+            drive.RoadControls.AdvanceClock(scenario.Item2);
+            bool stopped=false;
+            for(int step=0;step<850 && drive.Lane!=beyond;step++) {
+                drive.Tick(0.03,false,false,false);
+                Check(drive.CruiseActive && drive.CruiseTarget==target,"road control preserves cruise target "+scenario);
+                stopped|=drive.Speed<0.1;
+            }
+            Check(drive.Lane==beyond && stopped==scenario.Item3,"cruise stops only when the control requires it "+scenario);
+            drive.Tick(0.03,false,true,false);
+            Check(!drive.CruiseActive,"manual brake still cancels cruise");
+        }
+    }
+    static void CheckNavigationGuidance() {
+        var map=new World {Start=new Spot()};
+        var first=new Spot {Y=35};
+        var second=new Spot {Y=80};
+        var approach=Edge(map,map.Start,first,121,1);
+        Edge(map,first,second,121,1);
+        Edge(map,second,new Spot {Y=190},121,1);
+        Edge(map,first,new Spot {X=110,Y=45},122,1);
+        var exit=Edge(map,second,new Spot {X=150,Y=90},123,1);
+        var drive=new Drive(map);
+        var destination=new Spot {X=120,Y=88};
+        var route=RoutePlan.Build(map,approach,0,destination);
+        Check(route!=null && route.Roads.Last()==exit,"route uses the second of two close exits");
+        drive.SetRoute(route);
+        int maneuver;
+        string automatic=drive.Guidance(out maneuver,120);
+        Check(maneuver==2 && automatic==drive.Guidance() && automatic.Contains("второй съезд"),
+            "automatic guidance and F8 identify the same close exit");
+        drive.Guidance(out maneuver,50);
+        Check(maneuver==-1,"automatic guidance waits for the target exit to enter its announcement range");
+        drive.SetRoute(null);
+        Check(drive.Guidance(out maneuver,120)==drive.Guidance() && maneuver==-1,"clearing route clears its guidance");
     }
 
     static void CheckDriverNeeds() {
