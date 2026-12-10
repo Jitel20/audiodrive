@@ -57,11 +57,11 @@ namespace AudioDrive {
                         SpeakStatus("Подходящих заказов рядом нет. Проверьте право на работу и наличие адресов на включённых картах.",SpeechGroup.Requested);
                         continue;
                     }
-                    int selected=ChoiceScreen.Choose(ActiveScreen,"Заказы такси",offered.Select(item=>item.Describe(money))
+                    int selected=ChoiceScreen.Choose(ActiveScreen,"Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds))
                         .Concat(new[]{"Назад"}).ToArray());
                     if(selected<0 || selected==offered.Length) continue;
                     var proposal=offered[selected];
-                    if(ChoiceScreen.Choose(ActiveScreen,proposal.Describe(money),"Принять заказ","Назад")!=0) continue;
+                    if(ChoiceScreen.Choose(ActiveScreen,proposal.Describe(money,driver.CurrentNeeds),"Принять заказ","Назад")!=0) continue;
                     driver.TaxiOrder=proposal;
                     try { SaveTripTime(); } catch { driver.TaxiOrder=null; throw; }
                     continue;
@@ -69,7 +69,7 @@ namespace AudioDrive {
                 int action=ChoiceScreen.Choose(ActiveScreen,order.OnBoard ? "Такси. Пассажир в машине" : "Такси. Подача автомобиля",
                     "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Назад");
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
-                if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money),"Следующее действие. "+order.Action});
+                if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds),"Следующее действие. "+order.Action});
                 else if(action==2) {
                     if(ChoiceScreen.Choose(ActiveScreen,"Отменить заказ такси?","Назад","Отменить заказ")==1) {
                         driver.TaxiOrder=null;

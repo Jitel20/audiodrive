@@ -56,14 +56,21 @@ namespace AudioDrive {
         public int PickupMeters {get;set;}
         public int TripMeters {get;set;}
         public bool OnBoard {get;set;}
+        public int? PickupExperience {get;set;}
         internal TaxiPoint Current { get { return OnBoard ? Dropoff : Pickup; } }
         internal string Action { get { return OnBoard ? "Высадить пассажира" : "Забрать пассажира"; } }
         internal BigInteger Payment { get { return BigInteger.Parse(Fare,CultureInfo.InvariantCulture); } }
         internal int ExperienceReward { get { return 5+Math.Max(0,Math.Min(7,TripMeters/2000)); } }
-        internal string Describe(GameCurrencies money) {
+        internal int AwardedExperience { get { return PickupExperience??ExperienceReward; } }
+        internal string Describe(GameCurrencies money,DriverNeeds needs=null) {
+            string experience="Опыт за заказ: "+ExperienceReward+".";
+            if(OnBoard && PickupExperience.HasValue)
+                experience="Базовый опыт: "+ExperienceReward+". Будет начислено: "+AwardedExperience+".";
+            else if(!OnBoard && needs!=null && needs.TaxiExperience(ExperienceReward)!=ExperienceReward)
+                experience="Базовый опыт: "+ExperienceReward+". По текущему состоянию: "+needs.TaxiExperience(ExperienceReward)+".";
             return "Подача: "+Pickup.Label+". Назначение: "+Dropoff.Label+". До пассажира при заказе "+
                 (PickupMeters/1000.0).ToString("0.0")+" км. С пассажиром "+(TripMeters/1000.0).ToString("0.0")+
-                " км. Оплата "+money.DescribeAmount(Currency,Payment)+". Опыт за заказ: "+ExperienceReward+".";
+                " км. Оплата "+money.DescribeAmount(Currency,Payment)+". "+experience;
         }
     }
     static class TaxiService {
@@ -203,13 +210,15 @@ namespace AudioDrive {
         }
         internal static bool Complete(World world,Drive car,DriverProfile driver,GameCurrencies money,Action save) {
             var order=driver.TaxiOrder;
-            if(car.Speed>0.1 || Interaction(world,car,order)==null) return false;
+            if(car.Speed>0.1 || car.SeatBeltFastened || Interaction(world,car,order)==null) return false;
             if(!order.OnBoard) {
+                var before=order.PickupExperience;
+                order.PickupExperience=driver.CurrentNeeds.TaxiExperience(order.ExperienceReward);
                 order.OnBoard=true;
-                try { save(); } catch { order.OnBoard=false; throw; }
+                try { save(); } catch { order.OnBoard=false; order.PickupExperience=before; throw; }
             } else {
                 long previousExperience=driver.Experience;
-                long experience=checked(previousExperience+order.ExperienceReward);
+                long experience=checked(previousExperience+order.AwardedExperience);
                 money.Credit(driver,order.Currency,order.Payment);
                 driver.Experience=experience;
                 driver.TaxiOrder=null;

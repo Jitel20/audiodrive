@@ -35,5 +35,12 @@ namespace AudioDrive {
                 Threshold(previous.Thirst,Thirst,"Персонаж хочет пить. ","У персонажа сильная жажда. ")+
                 Threshold(100-previous.Alertness,100-Alertness,"Персонаж устал. ","Персонаж сильно устал. ");
         }
+        static int ExperiencePenalty(double strain) {
+            return strain>=90 ? 30 : strain>=75 ? 15 : 0;
+        }
+        internal int TaxiExperience(int baseExperience) {
+            int penalty=Math.Min(50,ExperiencePenalty(Hunger)+ExperiencePenalty(Thirst)+ExperiencePenalty(100-Alertness));
+            return (baseExperience*(100-penalty)+50)/100;
+        }
     }
 }

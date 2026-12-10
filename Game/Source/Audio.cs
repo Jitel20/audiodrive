@@ -10,7 +10,8 @@ namespace AudioDrive {
     enum Cue { Menu, Start, Horn, TurnLeft, TurnRight, Gear, Junction, Landmark, RoadEnd, Edge, SpeedWarning, LaneChange,
         ControlWait, ControlClear, RailBell, LaneRequest, LaneCenter, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
-        CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged }
+        CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
+        BeltFastened, BeltReleased, BeltWarning }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -88,7 +89,9 @@ namespace AudioDrive {
                 {Cue.DividerContact,ReadWave(folder,"divider-contact")}, {Cue.GateOpen,ReadWave(folder,"gate-open")},
                 {Cue.SteeringRejected,ReadWave(folder,"steering-rejected")},
                 {Cue.EngineStart,ReadWave(folder,"engine-start")}, {Cue.EngineStop,ReadWave(folder,"engine-stop")},
-                {Cue.UpdateFound,ReadWave(folder,"update-found",2)}, {Cue.AreaChanged,ReadWave(folder,"area-changed")}
+                {Cue.UpdateFound,ReadWave(folder,"update-found",2)}, {Cue.AreaChanged,ReadWave(folder,"area-changed")},
+                {Cue.BeltFastened,ReadWave(folder,"belt-fastened")}, {Cue.BeltReleased,ReadWave(folder,"belt-released")},
+                {Cue.BeltWarning,ReadWave(folder,"belt-warning")}
             };
         }
         internal static RoadSound Classify(string surface) {

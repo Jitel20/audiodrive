@@ -180,6 +180,7 @@ static class AutopilotLaneSmoke {
         CheckLandmarkCatalog();
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
         CheckTaxi(Path.GetDirectoryName(args[0]));
+        CheckSeatBelt();
         CheckDataCleanup();
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
@@ -518,6 +519,14 @@ static class AutopilotLaneSmoke {
         Check(offer.ExperienceReward==7 && new TaxiOrder {TripMeters=3999}.ExperienceReward==6 &&
             new TaxiOrder {TripMeters=8000}.ExperienceReward==9 && new TaxiOrder {TripMeters=15000}.ExperienceReward==12 &&
             offer.Describe(bank).Contains("Опыт за заказ: 7"),"taxi experience is quoted from completed pairs of kilometres");
+        Check(new DriverNeeds {Hunger=74.99,Thirst=74.99,Alertness=25.01}.TaxiExperience(10)==10 &&
+            new DriverNeeds {Hunger=75,Alertness=25}.TaxiExperience(10)==7 &&
+            new DriverNeeds {Thirst=75,Alertness=10}.TaxiExperience(10)==6 &&
+            new DriverNeeds {Hunger=90,Thirst=90,Alertness=0}.TaxiExperience(7)==4,
+            "taxi experience uses inclusive 75 and 90 thresholds, sums penalties, caps at half and rounds up");
+        driver.Needs=new DriverNeeds {Thirst=75,Alertness=10};
+        Check(offer.Describe(bank,driver.CurrentNeeds).Contains("По текущему состоянию: 4"),"offer shows its current penalized reward");
+        Check(new TaxiOrder {TripMeters=8000,OnBoard=true}.AwardedExperience==9,"an old ongoing ride retains the original reward");
         driver.TaxiOrder=offer;
         Check(TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42)).Length==0,
             "an active order prevents new offers");
@@ -526,11 +535,19 @@ static class AutopilotLaneSmoke {
         Check(driver.TaxiRegistered && !driver.TaxiOrder.OnBoard && TaxiService.Interaction(map,car,driver.TaxiOrder)==null,
             "registration and accepted offer survive restart and distant pickup is unavailable");
         car.SetStart(map.Start.Roads[0],600);
+        car.ToggleSeatBelt();
+        Check(!TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) && !driver.TaxiOrder.OnBoard,
+            "passenger cannot be picked up with the seat belt fastened");
+        car.ToggleSeatBelt();
+        try { TaxiService.Complete(map,car,driver,bank,()=>{ throw new IOException(); }); } catch(IOException) {}
+        Check(!driver.TaxiOrder.OnBoard && !driver.TaxiOrder.PickupExperience.HasValue,
+            "failed pickup save rolls back the locked reward");
         Check(TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) && driver.TaxiOrder.OnBoard,
             "pickup changes stage without a credit");
         profiles=DriverProfiles.Load(dir); driver=profiles.Active;
-        Check(driver.TaxiOrder.OnBoard && bank.Balance(driver,"RUB")==10000000 && driver.Experience==0,
+        Check(driver.TaxiOrder.OnBoard && driver.TaxiOrder.AwardedExperience==4 && bank.Balance(driver,"RUB")==10000000 && driver.Experience==0,
             "passenger stage persists without payout or experience");
+        driver.Needs=new DriverNeeds();
         car.SetStart(middle.Roads.Single(r=>r.Allowed),4000);
         map.Places.Clear();
         map.Places.Add(new Spot {X=venue.X,Y=venue.Y,Name=venue.Name,OsmId=100,OsmType="way"});
@@ -549,7 +566,7 @@ static class AutopilotLaneSmoke {
             !TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)),"drop-off at a closed venue pays exactly once");
         profiles=DriverProfiles.Load(dir);
         Check(profiles.Active.TaxiOrder==null && bank.Balance(profiles.Active,"RUB")==10000000+offer.Payment &&
-            profiles.Active.Experience==offer.ExperienceReward,"completed order, payment and experience persist together exactly once");
+            profiles.Active.Experience==4,"completed order preserves full payment and the locked experience exactly once");
         map.Addresses.Add(new Spot {X=10,Y=720,Address="Улица 2",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=810,Address="Улица 3",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=5000,Address="Улица 100",Tags=address.Tags});
@@ -565,6 +582,24 @@ static class AutopilotLaneSmoke {
         Check(distinct.Length==3 && distinct.Select(order=>order.Dropoff.Label).Distinct().Count()==3,
             "three different destinations can still be offered");
         Console.WriteLine("PASS taxi offers, work rights, entrances, fare, restart, missing maps and one-time payment.");
+    }
+    static void CheckSeatBelt() {
+        var map=new World {Start=new Spot()};
+        Edge(map,map.Start,new Spot {Y=1000},1,1);
+        var car=new Drive(map);
+        Check(!car.SeatBeltFastened && !car.SeatBeltReminder(60),"an unbelted stationary car does not chime");
+        car.Speed=5;
+        Check(!car.SeatBeltReminder(59),"no chime before a minute of motion");
+        car.Speed=0;
+        Check(!car.SeatBeltReminder(15),"stops do not count toward the reminder");
+        car.Speed=5;
+        Check(car.SeatBeltReminder(1) && !car.SeatBeltReminder(59) && car.SeatBeltReminder(1),
+            "chime repeats once per minute of motion");
+        car.SeatBeltReminder(50);
+        car.ToggleSeatBelt();
+        Check(car.SeatBeltFastened && !car.SeatBeltReminder(60),"fastening stops the reminder and clears its timer");
+        car.ToggleSeatBelt();
+        Check(!car.SeatBeltReminder(59) && car.SeatBeltReminder(1),"unbuckling begins a fresh interval");
     }
     static void CheckDataCleanup() {
         string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"cleanup")).FullName;

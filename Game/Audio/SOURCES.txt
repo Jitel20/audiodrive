@@ -181,3 +181,11 @@ https://bigsoundbank.com/tram-passing-2-s3372.html
 train-pass-by.wav — Passage of a train #1, Joseph Sardin, BigSoundBank, CC0.
 https://bigsoundbank.com/train-passes-s0900.html
 Записи приведены к моно WAV PCM 22 050 Гц, 16 бит. Стереоположение задаётся по геометрии карты.
+
+belt-fastened.wav и belt-released.wav — dobroide, 20150712_car.seat.belt.click.01.wav, CC BY 4.0.
+https://freesound.org/people/dobroide/sounds/315736/
+https://creativecommons.org/licenses/by/4.0/
+Вырезаны фрагменты записи, добавлены короткие затухания и обработан низкочастотный шум.
+belt-warning.wav — bajko, sfx_seatbelt warning_auto.wav, CC0.
+https://freesound.org/people/bajko/sounds/384967/
+Два сигнала из записи. Все три файла приведены к моно WAV PCM 22 050 Гц, 16 бит.

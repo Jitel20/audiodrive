@@ -115,7 +115,21 @@ static class RoadWarningAudioSmoke {
         Console.WriteLine("PASS track geometry, recurring audio, stereo side and crossing priority.");
     }
 
+    static void CheckSeatBeltSounds(string folder) {
+        foreach(var sample in new[]{Tuple.Create("belt-fastened",Cue.BeltFastened),Tuple.Create("belt-released",Cue.BeltReleased),
+            Tuple.Create("belt-warning",Cue.BeltWarning)}) {
+            int frames=AudioMix.ReadWave(folder,sample.Item1).Length;
+            Check(frames>0 && frames<2*AudioMix.Rate,"valid and short seat belt WAV: "+sample.Item1);
+            var mix=new AudioMix(folder);
+            var clip=new short[frames*2];
+            mix.Play(sample.Item2,0);
+            mix.Render(clip,true,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+            Check(clip.Any(value=>Math.Abs((int)value)>500),"seat belt cue is audible in the drive mix: "+sample.Item1);
+        }
+    }
+
     public static void Run(string folder) {
+        CheckSeatBeltSounds(folder);
         CheckTrackPasses(folder);
         CheckJunctionChannels(folder);
         CheckState(ControlKind.Signal,Cue.SignalRed,17,10.5);

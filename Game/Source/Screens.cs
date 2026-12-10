@@ -254,7 +254,7 @@ namespace AudioDrive {
             }
             if(!MenuOpen && driving.Focused && (key==Keys.K || key==Keys.T || key==Keys.Oemplus || key==Keys.OemMinus ||
                 key==Keys.Add || key==Keys.Subtract || key==Keys.D0 || key>=Keys.F2 && key<=Keys.F10 ||
-                key==Keys.F || key==Keys.L || key==Keys.Q || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
+                key==Keys.B || key==Keys.F || key==Keys.L || key==Keys.Q || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
                 var keyEvent=new KeyEventArgs(key);
                 OnKeyDown(keyEvent);
                 return keyEvent.Handled;

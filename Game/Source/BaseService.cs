@@ -74,6 +74,7 @@ namespace AudioDrive {
                 var previousNeeds=driver.CurrentNeeds;
                 try { CommitParkedTime(tripTime.Now.AddSeconds(transfer.Seconds),transfer.Arrival); }
                 catch(Exception error) { SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
+                if(car.SeatBeltFastened) transfer.Arrival.ToggleSeatBelt();
                 car=transfer.Arrival;
                 tripCountry=CountryAccess.At(world,car.X,car.Y);
                 countryTravel=car.Travel; countryClock=0;

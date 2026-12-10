@@ -32,6 +32,19 @@ namespace AudioDrive {
         public double FuelLiters { get { return fuelLiters; } }
         public bool OutOfFuel { get { return FuelLiters<=0; } }
         double cranking;
+        double unbeltedDrivingTime;
+        internal bool SeatBeltFastened { get; private set; }
+        internal void ToggleSeatBelt() {
+            SeatBeltFastened=!SeatBeltFastened;
+            unbeltedDrivingTime=0;
+        }
+        internal bool SeatBeltReminder(double seconds) {
+            if(SeatBeltFastened || Speed<=0.1) return false;
+            unbeltedDrivingTime+=seconds;
+            if(unbeltedDrivingTime+1e-9<60) return false;
+            unbeltedDrivingTime=Math.Max(0,unbeltedDrivingTime-60);
+            return true;
+        }
 
         internal bool CanRefuel { get { return Speed<=0.1 && FuelLiters<Vehicle.TankLiters-0.001; } }
         internal bool Refuel() {
