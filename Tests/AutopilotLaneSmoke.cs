@@ -519,11 +519,12 @@ static class AutopilotLaneSmoke {
         Check(offer.ExperienceReward==7 && new TaxiOrder {TripMeters=3999}.ExperienceReward==6 &&
             new TaxiOrder {TripMeters=8000}.ExperienceReward==9 && new TaxiOrder {TripMeters=15000}.ExperienceReward==12 &&
             offer.Describe(bank).Contains("Опыт за заказ: 7"),"taxi experience is quoted from completed pairs of kilometres");
-        Check(new DriverNeeds {Hunger=74.99,Thirst=74.99,Alertness=25.01}.TaxiExperience(10)==10 &&
-            new DriverNeeds {Hunger=75,Alertness=25}.TaxiExperience(10)==7 &&
-            new DriverNeeds {Thirst=75,Alertness=10}.TaxiExperience(10)==6 &&
-            new DriverNeeds {Hunger=90,Thirst=90,Alertness=0}.TaxiExperience(7)==4,
-            "taxi experience uses inclusive 75 and 90 thresholds, sums penalties, caps at half and rounds up");
+        Check(new DriverNeeds {Hunger=69.99,Thirst=69.99,Alertness=30.01}.TaxiExperience(10)==10 &&
+            new DriverNeeds {Hunger=70,Alertness=30}.TaxiExperience(10)==7 &&
+            new DriverNeeds {Thirst=70,Alertness=10}.TaxiExperience(10)==6 &&
+            new DriverNeeds {Hunger=90,Thirst=90,Alertness=30}.TaxiExperience(12)==3 &&
+            new DriverNeeds {Hunger=90,Thirst=90,Alertness=0}.TaxiExperience(12)==3,
+            "taxi experience uses inclusive 70 and 90 thresholds, sums penalties, caps at 75 percent and rounds up");
         driver.Needs=new DriverNeeds {Thirst=75,Alertness=10};
         Check(offer.Describe(bank,driver.CurrentNeeds).Contains("По текущему состоянию: 4"),"offer shows its current penalized reward");
         Check(new TaxiOrder {TripMeters=8000,OnBoard=true}.AwardedExperience==9,"an old ongoing ride retains the original reward");
