@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
@@ -9,6 +10,8 @@ namespace AudioDrive {
     sealed class DriverProfile {
         public string Id {get;set;}
         public string Name {get;set;}
+        public string Surname {get;set;}
+        internal string FullName { get { return string.IsNullOrWhiteSpace(Surname) ? Name : Name+" "+Surname; } }
         public string Gender {get;set;}
         public string Country {get;set;}
         public DriverBase Base {get;set;}
@@ -32,8 +35,8 @@ namespace AudioDrive {
         public List<DriverProfile> Drivers {get;set;}
         public DriverProfiles() { Version=1; Drivers=new List<DriverProfile>(); }
         internal DriverProfile Active { get { return Drivers.FirstOrDefault(p=>p.Id==ActiveId); } }
-        internal DriverProfile Add(string name,string gender,string country) {
-            var profile=new DriverProfile {Id=Guid.NewGuid().ToString("N"),Name=name,Gender=gender,Country=country,
+        internal DriverProfile Add(string name,string gender,string country,string surname=null) {
+            var profile=new DriverProfile {Id=Guid.NewGuid().ToString("N"),Name=name,Surname=surname,Gender=gender,Country=country,
                 GameTime=GameClock.Stamp(DateTimeOffset.Now)};
             Drivers.Add(profile); ActiveId=profile.Id;
             return profile;
@@ -90,6 +93,66 @@ namespace AudioDrive {
             var point=world.Location.Point(profile.Base.Latitude,profile.Base.Longitude);
             return world.Around(point.X,point.Y,5,false).FirstOrDefault(p=>
                 MapLocation.Distance(p,point.X,point.Y)<5 && p.Address==profile.Base.Address && InCountry(world,p,profile.Country));
+        }
+    }
+    sealed class DriverCreationScreen : Form {
+        static readonly string[] Genders={"Мужской","Женский"};
+        readonly TextBox givenName=new TextBox {MaxLength=80};
+        readonly TextBox surname=new TextBox {MaxLength=80};
+        readonly ComboBox gender=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
+        readonly ComboBox country=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
+
+        internal DriverCreationScreen(string[] countries) {
+            Text="Создать персонажа";
+            ClientSize=new Size(520,260);
+            StartPosition=FormStartPosition.CenterParent;
+            var fields=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=2,RowCount=5};
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            gender.Items.AddRange(Genders);
+            country.Items.AddRange(countries);
+            AddField(fields,"Имя",givenName,0);
+            AddField(fields,"Фамилия",surname,1);
+            AddField(fields,"Пол",gender,2);
+            AddField(fields,"Гражданство",country,3);
+            var create=MapManager.ButtonFor("Создать персонажа");
+            var cancel=MapManager.ButtonFor("Отмена");
+            create.TabIndex=0; cancel.TabIndex=1;
+            cancel.DialogResult=DialogResult.Cancel;
+            var buttons=MapManager.Buttons(create,cancel);
+            buttons.TabIndex=4;
+            fields.Controls.Add(buttons,0,4);
+            fields.SetColumnSpan(buttons,2);
+            Controls.Add(fields);
+            AcceptButton=create; CancelButton=cancel;
+            create.Click+=(s,e)=>{
+                Control missing=null;
+                if(string.IsNullOrWhiteSpace(givenName.Text)) missing=givenName;
+                else if(string.IsNullOrWhiteSpace(surname.Text)) missing=surname;
+                else if(gender.SelectedIndex<0) missing=gender;
+                else if(country.SelectedIndex<0) missing=country;
+                if(missing==null) DialogResult=DialogResult.OK;
+                else {
+                    MessageBox.Show(this,"Заполните поле «"+missing.AccessibleName+"».",Text);
+                    missing.Focus();
+                }
+            };
+            Shown+=(s,e)=>givenName.Focus();
+        }
+        static void AddField(TableLayoutPanel fields,string label,Control control,int index) {
+            fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            fields.Controls.Add(new Label {Text=label,AutoSize=true,Anchor=AnchorStyles.Left,TabStop=false},0,index);
+            control.AccessibleName=label;
+            control.TabIndex=index;
+            control.Dock=DockStyle.Fill;
+            fields.Controls.Add(control,1,index);
+        }
+        internal static DriverProfile Create(IWin32Window owner,DriverProfiles profiles,KeyValuePair<string,string>[] countries) {
+            using(var dialog=new DriverCreationScreen(countries.Select(pair=>pair.Value).ToArray())) {
+                if(dialog.ShowDialog(owner)!=DialogResult.OK) return null;
+                return profiles.Add(dialog.givenName.Text.Trim(),Genders[dialog.gender.SelectedIndex],
+                    countries[dialog.country.SelectedIndex].Key,dialog.surname.Text.Trim());
+            }
         }
     }
 }

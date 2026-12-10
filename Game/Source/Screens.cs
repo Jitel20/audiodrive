@@ -81,20 +81,23 @@ namespace AudioDrive {
     }
     sealed class DetailScreen : Form {
         readonly TextBox details;
-        DetailScreen(string title,string content) {
+        DetailScreen(string title,string content,Action onOpened) {
             Text=title; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             details=new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
                 Dock=DockStyle.Fill,AccessibleName=title,Text=content };
             Controls.Add(details);
-            Shown+=(s,e)=>{ details.Focus(); details.Select(0,0); };
+            Shown+=(s,e)=>{
+                details.Focus(); details.Select(0,0);
+                if(onOpened!=null) BeginInvoke(onOpened);
+            };
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(key==Keys.Escape) { Close(); return true; }
             if(key==(Keys.Control|Keys.A)) { details.SelectAll(); return true; }
             return base.ProcessCmdKey(ref message,key);
         }
-        public static void Show(IWin32Window owner,string title,System.Collections.Generic.IEnumerable<string> rows) {
-            using(var dialog=new DetailScreen(title,string.Join(Environment.NewLine,rows))) dialog.ShowDialog(owner);
+        public static void Show(IWin32Window owner,string title,System.Collections.Generic.IEnumerable<string> rows,Action onOpened=null) {
+            using(var dialog=new DetailScreen(title,string.Join(Environment.NewLine,rows),onOpened)) dialog.ShowDialog(owner);
         }
     }
     sealed class DriveField : Control {

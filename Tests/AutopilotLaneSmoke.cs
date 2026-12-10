@@ -151,7 +151,7 @@ static class AutopilotLaneSmoke {
         });
         Check(car.Arrived && car.Lane==done,"crosses a road with no lane-count data");
     }
-    static void Main(string[] args) {
+    [STAThread] static void Main(string[] args) {
         SegmentedApproach();
         Reduction(2,1,false,null,null,false);
         Reduction(3,1,false,null,null,false);
@@ -168,6 +168,11 @@ static class AutopilotLaneSmoke {
         CheckDiskAddresses(args[0]);
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
+        CheckDriverCreationTabOrder();
+        var changes=GameWindow.ReadChangeLog();
+        Check(changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes.Any(entry=>entry[0].TrimEnd()=="Версия 0.65") &&
+            changes.Any(entry=>entry[0].TrimEnd()=="Версия 0.29"),"embedded changelog includes the installed version and earlier releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
         CheckGameTime();
@@ -178,6 +183,20 @@ static class AutopilotLaneSmoke {
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
+    }
+
+    static void CheckDriverCreationTabOrder() {
+        using(var screen=new DriverCreationScreen(new[]{"Беларусь","Россия"})) {
+            screen.Show();
+            var expected=new[]{"Имя","Фамилия","Пол","Гражданство"};
+            foreach(string field in expected) {
+                Check(screen.ActiveControl.AccessibleName==field,"creation tab reaches "+field);
+                Check(screen.SelectNextControl(screen.ActiveControl,true,true,true,true),"creation tab advances from "+field);
+            }
+            Check(screen.ActiveControl==screen.AcceptButton,"creation tab advances to submit");
+            Check(screen.SelectNextControl(screen.ActiveControl,false,true,true,true) &&
+                screen.ActiveControl.AccessibleName=="Гражданство","shift tab returns to citizenship");
+        }
     }
 
     static void CheckMapMigration() {
@@ -311,9 +330,10 @@ static class AutopilotLaneSmoke {
         var anna=profiles.Add("Анна","Женский","BY");
         profiles.Save(root);
         profiles=DriverProfiles.Load(root);
-        Check(profiles.Version==1 && profiles.Active.Id==anna.Id && profiles.Active.Base==null,"incomplete profile is persisted");
+        Check(profiles.Version==1 && profiles.Active.Id==anna.Id && profiles.Active.Base==null &&
+            profiles.Active.Surname==null && profiles.Active.FullName=="Анна","legacy profile without a surname still displays its name");
         foreach(var address in new[]{first,second}) {
-            if(address==second) profiles.Add("Иван","Мужской","PL");
+            if(address==second) profiles.Add("Иван","Мужской","PL","Козлов");
             var driver=profiles.Active;
             Check(RoutePlan.SearchStart(world,"Общая 1",p=>DriverProfiles.InCountry(world,p,driver.Country)).Single()==address,
                 "address search is filtered by citizenship");
@@ -323,7 +343,8 @@ static class AutopilotLaneSmoke {
             profiles.Save(root);
         }
         profiles=DriverProfiles.Load(root);
-        Check(profiles.Drivers.Count==2 && profiles.Active.Name=="Иван" && !profiles.Active.Started &&
+        Check(profiles.Drivers.Count==2 && profiles.Active.Name=="Иван" && profiles.Active.Surname=="Козлов" &&
+            profiles.Active.FullName=="Иван Козлов" && !profiles.Active.Started &&
             DriverProfiles.FindBase(world,profiles.Active)==second,"second character and base survive restart");
         profiles.ActiveId=anna.Id;
         profiles.Active.Name="Анна Водитель";

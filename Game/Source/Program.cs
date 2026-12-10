@@ -114,7 +114,7 @@ namespace AudioDrive {
         void UpdateHome() {
             int index=Math.Max(0,home.SelectedIndex);
             home.Items.Clear();
-            home.Items.AddRange(new object[] {"Начать поездку","Обучение","Управление картами","Настройки","Справка","Персонажи","Выход"});
+            home.Items.AddRange(new object[] {"Начать поездку","Справка и обучение","Управление картами","Настройки","Журнал изменений","Персонажи","Выход"});
             home.SelectedIndex=index;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
@@ -130,10 +130,10 @@ namespace AudioDrive {
             sound.Play(Cue.Menu);
             switch(home.SelectedIndex) {
                 case 0: await ChooseDriveMode(); break;
-                case 1: await ShowTraining(); break;
+                case 1: await ShowHelpAndTraining(); break;
                 case 2: ManageMaps(); break;
                 case 3: ShowSettings(); break;
-                case 4: ShowHelp(); break;
+                case 4: ShowChangeLog(); break;
                 case 5: await ShowDrivers(); break;
                 case 6: Close(); break;
             }
@@ -177,15 +177,18 @@ namespace AudioDrive {
                 checkingUpdates=false;
             }
         }
-        async Task ShowTraining() {
+        async Task ShowHelpAndTraining() {
             int selected=0;
             while(!IsDisposed) {
-                selected=ChoiceScreen.ChooseAt(this,"Обучение",selected,"Учебная карта",
-                    "Изучить звуки игры","Изучить клавиши управления","Назад");
-                if(selected<0 || selected==3) return;
-                if(selected==0 && await OpenTraining() && OpenTrip(training:true)) return;
-                if(selected==1) ShowGameSounds();
-                if(selected==2) using(var lesson=new KeyboardLesson(message=>speech.Say(SpeechGroup.Requested,message,true)))
+                selected=ChoiceScreen.ChooseAt(this,"Справка и обучение",selected,"Справка","Горячие клавиши",
+                    "Учебная карта","Изучить звуки игры","Изучить клавиши управления","Назад");
+                if(selected<0 || selected==5) return;
+                if(selected==0) ShowHelp();
+                if(selected==1) DetailScreen.Show(this,"Горячие клавиши",new[]{HotkeySummary},
+                    ()=>speech.Say(SpeechGroup.Requested,HotkeySummary,true));
+                if(selected==2 && await OpenTraining() && OpenTrip(training:true)) return;
+                if(selected==3) ShowGameSounds();
+                if(selected==4) using(var lesson=new KeyboardLesson(message=>speech.Say(SpeechGroup.Requested,message,true)))
                     GameSoundLesson.ShowQuiet(lesson,this,sound);
             }
         }
@@ -212,7 +215,7 @@ namespace AudioDrive {
                 var profiles=ReadDriverProfiles();
                 var driver=profiles.Active;
                 if(driver==null) { await StartInstalledTrip(); return; }
-                int choice=ChoiceScreen.Choose(this,"Начать поездку","Играть за "+driver.Name,"Свободная поездка без персонажа","Назад");
+                int choice=ChoiceScreen.Choose(this,"Начать поездку","Играть за "+driver.FullName,"Свободная поездка без персонажа","Назад");
                 if(choice==0) await StartInstalledTrip(profiles);
                 if(choice==1) await StartInstalledTrip();
             } catch(Exception error) { SpeakStatus("Не удалось открыть персонажей. "+error.Message); }
@@ -224,19 +227,13 @@ namespace AudioDrive {
                     .Where(row=>row.Length>=2).ToDictionary(row=>row[0],row=>row[1],StringComparer.OrdinalIgnoreCase);
                 var ordered=countries.OrderBy(country=>country.Value).ToArray();
                 while(!IsDisposed) {
-                    var entries=profiles.Drivers.Select(p=>p.Name+(p.Id==profiles.ActiveId ? ", активный персонаж" : "")+
+                    var entries=profiles.Drivers.Select(p=>p.FullName+(p.Id==profiles.ActiveId ? ", активный персонаж" : "")+
                         (p.Base==null ? ", база не выбрана" : ", база: "+p.Base.Address)).ToArray();
                     int choice=ChoiceScreen.Choose(this,"Персонажи",new[]{"Создать персонажа"}.Concat(entries).Concat(new[]{"Назад"}).ToArray());
                     if(choice<0 || choice>entries.Length) return;
                     if(choice==0) {
-                        string name=DriverProfiles.AskName(this);
-                        if(name==null) continue;
-                        var genders=new[]{"Мужской","Женский"};
-                        int gender=ChoiceScreen.Choose(this,"Пол персонажа",genders);
-                        if(gender<0) continue;
-                        int country=ChoiceScreen.Choose(this,"Гражданство",ordered.Select(pair=>pair.Value).ToArray());
-                        if(country<0) continue;
-                        var created=profiles.Add(name,genders[gender],ordered[country].Key);
+                        var created=DriverCreationScreen.Create(this,profiles,ordered);
+                        if(created==null) continue;
                         money.GrantStartingMoney(created);
                         profiles.Save(root);
                         await StartInstalledTrip(profiles,true);
@@ -254,7 +251,7 @@ namespace AudioDrive {
                     if(action==1) {
                         string country;
                         if(!countries.TryGetValue(driver.Country,out country)) country=driver.Country;
-                        DetailScreen.Show(this,"Карточка персонажа",new[]{driver.Name,"Пол: "+driver.Gender,"Гражданство: "+country,
+                        DetailScreen.Show(this,"Карточка персонажа",new[]{driver.FullName,"Пол: "+driver.Gender,"Гражданство: "+country,
                             "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),"Голод: 0%","Жажда: 0%","Бодрость: 100%",
                             "Игровое время. "+FormatTime(DriverTime(driver)),"Кошелёк."}.Concat(money.DescribeWallet(driver)));
                     }
@@ -270,7 +267,7 @@ namespace AudioDrive {
             while(true) {
                 var rows=countries.Select(country=>country.Value+". "+CountryAccess.Describe(CountryAccess.Effective(driver,country.Key)))
                     .Concat(new[]{"Назад"}).ToArray();
-                selected=ChoiceScreen.ChooseAt(this,"Страны и разрешения. "+driver.Name,selected,rows);
+                selected=ChoiceScreen.ChooseAt(this,"Страны и разрешения. "+driver.FullName,selected,rows);
                 if(selected<0 || selected==countries.Length) return;
                 string code=countries[selected].Key;
                 var current=CountryAccess.Effective(driver,code);
@@ -359,7 +356,7 @@ namespace AudioDrive {
         async Task OpenDriverTrip(DriverProfiles profiles,bool setupOnly) {
             var driver=profiles.Active;
             if(driver.Base==null || setupOnly) {
-                int action=ChoiceScreen.Choose(this,"База персонажа "+driver.Name,"Найти адрес базы","Управление картами","Назад");
+                int action=ChoiceScreen.Choose(this,"База персонажа "+driver.FullName,"Найти адрес базы","Управление картами","Назад");
                 if(action==1) { ManageMaps(); await StartInstalledTrip(profiles,setupOnly); return; }
                 if(action!=0) return;
                 var currentWorld=world;
@@ -724,9 +721,41 @@ namespace AudioDrive {
         void ReportSpeechSaveError() {
             MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Озвучивание");
         }
+        const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. F1 — справка. В поездке Tab — меню, E — двигатель, W — газ, S — тормоз, A и D — руление, пробел — ручной тормоз, R — передача, U — разворот, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон.";
         void ShowHelp() {
             Pause();
-            MessageBox.Show(ActiveScreen,HelpText,"Управление");
+            DetailScreen.Show(ActiveScreen,"Справка",new[]{
+                "Начало поездки",
+                "Скачайте нужный регион в разделе «Управление картами». Выберите «Начать поездку» и укажите адрес или место. Для персонажа первая поездка начинается с базы в стране его гражданства. Для знакомства с управлением есть учебная карта.",
+                "", "Управление", HelpText.Replace(" Tab открывает","\r\n\r\nTab открывает")
+                    .Replace(" F2 —","\r\n\r\nF2 —").Replace(" T — игровое","\r\n\r\nT — игровое"),
+                "", "Ориентиры, маршрут и взаимодействие",
+                "Откройте навигатор, чтобы выбрать адрес или место назначения. Меню ориентиров позволяет искать места по карте, смотреть их теги и строить маршрут. Для взаимодействия остановитесь в радиусе 50 метров от точки и нажмите F11."
+            });
+        }
+        void ShowChangeLog() {
+            const string title="Журнал изменений";
+            try {
+                var entries=ReadChangeLog();
+                var labels=entries.Select(entry=>entry[0].TrimEnd()).ToArray();
+                var items=labels.Select(label=>label=="Версия "+Updates.VersionText ? label+" — текущая" : label)
+                    .Concat(new[]{"Назад"}).ToArray();
+                int selected=0;
+                while(true) {
+                    selected=ChoiceScreen.ChooseAt(this,title,selected,items);
+                    if(selected<0 || selected>=entries.Length) return;
+                    DetailScreen.Show(this,labels[selected],new[]{entries[selected][1].Trim()});
+                }
+            } catch(IOException error) { MessageBox.Show(this,"Не удалось открыть журнал изменений. "+error.Message,title); }
+        }
+        internal static string[][] ReadChangeLog() {
+            using(var stream=typeof(GameWindow).Assembly.GetManifestResourceStream("ChangeLog.txt")) {
+                if(stream==null) throw new InvalidDataException("В сборке отсутствует история версий.");
+                using(var reader=new StreamReader(stream))
+                    return System.Text.RegularExpressions.Regex.Split(reader.ReadToEnd(),@"(?m)(?=^Версия [0-9])")
+                        .Select(entry=>entry.Trim()).Where(entry=>entry!="")
+                        .Select(entry=>entry.Split(new[]{'\n'},2)).Where(entry=>entry.Length==2).ToArray();
+            }
         }
 
 
