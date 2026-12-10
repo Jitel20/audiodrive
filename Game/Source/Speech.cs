@@ -4,8 +4,42 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Speech.Synthesis;
+using System.Windows.Forms;
 
 namespace AudioDrive {
+    sealed class SapiInterruption : IMessageFilter,IDisposable {
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll")] static extern IntPtr GetActiveWindow();
+        readonly Timer timer=new Timer {Interval=20};
+        readonly Action stop;
+        bool ctrlHeld;
+
+        internal SapiInterruption(Action stop) {
+            this.stop=stop;
+            Application.AddMessageFilter(this);
+            timer.Tick+=(s,e)=>{
+                bool pressed=GetAsyncKeyState((int)Keys.ControlKey)<0;
+                if(pressed && !ctrlHeld && GetActiveWindow()!=IntPtr.Zero) stop();
+                ctrlHeld=pressed;
+            };
+            timer.Start();
+        }
+        public bool PreFilterMessage(ref Message message) {
+            if(message.Msg!=0x100 && message.Msg!=0x101) return false;
+            var key=(Keys)message.WParam.ToInt32();
+            if(key!=Keys.ControlKey && key!=Keys.LControlKey && key!=Keys.RControlKey) return false;
+            if(message.Msg==0x101) ctrlHeld=GetAsyncKeyState((int)Keys.ControlKey)<0;
+            else if((message.LParam.ToInt64()&(1L<<30))==0 && !ctrlHeld) {
+                ctrlHeld=true;
+                stop();
+            }
+            return false;
+        }
+        public void Dispose() {
+            Application.RemoveMessageFilter(this);
+            timer.Dispose();
+        }
+    }
     enum SpeechGroup { Navigation, Warning, Road, Surroundings, Vehicle, Status, Requested }
     enum SpeechChannel { Sapi, Nvda, Silent }
     enum SpeechResult { Sapi, Nvda, Silent, Unavailable }

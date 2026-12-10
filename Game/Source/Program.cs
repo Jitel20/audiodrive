@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed partial class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, F11 — взаимодействовать с точкой в радиусе 50 метров, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. Ctrl+M открывает ориентиры, Ctrl+N — навигатор, Ctrl+T — телефон. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. F1 озвучивает сводку горячих клавиш в поездке. Ctrl+F1 открывает полную справку. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, F11 — взаимодействовать с точкой в радиусе 50 метров, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. Ctrl+M открывает ориентиры, Ctrl+N — навигатор, Ctrl+T — телефон. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -34,6 +34,7 @@ namespace AudioDrive {
         readonly LandmarkSettings landmarkSettings;
         readonly string landmarkPath;
         readonly Speech speech;
+        readonly SapiInterruption sapiInterruption;
         readonly SpeechSettings speechSettings;
         readonly string speechSettingsPath;
         readonly DrivingSound sound=new DrivingSound();
@@ -80,6 +81,7 @@ namespace AudioDrive {
             sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
             sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
+            sapiInterruption=new SapiInterruption(speech.Quiet);
             Text="Аудиодороги — проверка обновлений";
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
             Controls.Add(home);
@@ -107,7 +109,7 @@ namespace AudioDrive {
             };
             home.DoubleClick+=async (s,e)=>await SelectHome();
             timer.Tick+=(s,e)=>Tick();
-            FormClosed+=(s,e)=>{ timer.Stop(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
+            FormClosed+=(s,e)=>{ timer.Stop(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
             audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
         }
         public void MenuMoved() { sound.Play(Cue.MenuMove); }
@@ -522,137 +524,130 @@ namespace AudioDrive {
         string Toggle(bool value) { return value ? "включено" : "выключено"; }
         void ShowSettings() {
             Pause();
-            int selected=0;
-            while(true) {
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки",selected,
-                    "Автоматические подсказки: "+Toggle(guides.Checked),"Настройки громкости","Озвучивание",
-                    "Ориентиры","Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Назад");
+            const string hints="Автоматические подсказки: ";
+            bool checkUpdates=false;
+            ChoiceScreen.Interact(ActiveScreen,"Настройки",new object[]{
+                hints+Toggle(guides.Checked),"Настройки громкости","Озвучивание","Ориентиры",
+                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Назад"
+            },(screen,selected)=>{
                 switch(selected) {
-                    case 0: guides.Checked=!guides.Checked; break;
-                    case 1: ShowVolumeSettings(); break;
-                    case 2: ShowSpeechSettings(); break;
-                    case 3: ShowLandmarkSettings(); break;
-                    case 4: ShowWarningSettings(); break;
-                    case 5: CheckUpdatesFromSettings(); return;
-                    case 6: ShowTimeSettings(); break;
-                    case 7: if(ShowDataCleanup()) return; break;
-                    default: return;
+                    case 0: guides.Checked=!guides.Checked; screen.UpdateItem(0,hints+Toggle(guides.Checked)); break;
+                    case 1: ShowVolumeSettings(screen); break;
+                    case 2: ShowSpeechSettings(screen); break;
+                    case 3: ShowLandmarkSettings(screen); break;
+                    case 4: ShowWarningSettings(screen); break;
+                    case 5: checkUpdates=true; return false;
+                    case 6: ShowTimeSettings(screen); break;
+                    case 7: return !ShowDataCleanup(screen);
+                    default: return false;
                 }
-            }
+                return true;
+            });
+            if(checkUpdates) CheckUpdatesFromSettings();
         }
-        bool ShowDataCleanup() {
+        bool ShowDataCleanup(IWin32Window owner) {
             const string title="Очистить данные игры";
             if(trip!=null) {
-                MessageBox.Show(ActiveScreen,"Завершите поездку, чтобы очистить данные игры.",title);
+                MessageBox.Show(owner,"Завершите поездку, чтобы очистить данные игры.",title);
                 return false;
             }
             var categories=new[]{DataCategory.Profiles,DataCategory.Settings,DataCategory.Maps,DataCategory.MapCache};
             var labels=new[]{"Персонажи и их прогресс, включая заказы такси","Настройки",
                 "Установленные карты и список подключённых карт","Кеш карт"};
             DataCategory marked=0;
-            int selected=0;
-            while(true) {
-                var items=new[]{"Очистить все данные"}.Concat(labels.Select((label,i)=>label+
-                    ((marked&categories[i])!=0 ? ". Выбрано" : ". Не выбрано")))
-                    .Concat(new[]{"Удалить выбранное","Назад"}).ToArray();
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,title,selected,items);
-                if(selected<0 || selected==items.Length-1) return false;
+            bool restarting=false;
+            Func<int,string> labelAt=i=>labels[i]+((marked&categories[i])!=0 ? ". Выбрано" : ". Не выбрано");
+            var items=new[]{"Очистить все данные"}.Concat(Enumerable.Range(0,labels.Length).Select(labelAt))
+                .Concat(new[]{"Удалить выбранное","Назад"}).ToArray();
+            ChoiceScreen.Interact(owner,title,items,(screen,selected)=>{
+                if(selected==items.Length-1) return false;
                 if(selected>0 && selected<=categories.Length) {
                     marked^=categories[selected-1];
-                    continue;
+                    screen.UpdateItem(selected,labelAt(selected-1));
+                    return true;
                 }
                 var scope=selected==0 ? DataCategory.All : marked;
                 if(scope==0) {
-                    MessageBox.Show(this,"Выберите хотя бы одну категорию.",title);
-                    continue;
+                    MessageBox.Show(screen,"Выберите хотя бы одну категорию.",title);
+                    return true;
                 }
                 string summary=scope==DataCategory.All ? "Все данные игры" :
                     string.Join(", ",labels.Where((label,i)=>(scope&categories[i])!=0));
                 string explanation=(scope&DataCategory.Maps)!=0 ?
                     " Подключённые файлы за пределами папок игры останутся на диске." : "";
-                if(ChoiceScreen.Choose(ActiveScreen,summary+". Данные будут удалены без возможности восстановления."+
-                    explanation,"Отмена","Удалить данные")!=1) continue;
+                if(ChoiceScreen.Choose(screen,summary+". Данные будут удалены без возможности восстановления."+
+                    explanation,"Отмена","Удалить данные")!=1) return true;
                 var errors=GameData.Clear(root,scope);
-                MessageBox.Show(this,errors.Length==0 ? "Выбранные данные удалены. Игра будет перезапущена." :
+                MessageBox.Show(screen,errors.Length==0 ? "Выбранные данные удалены. Игра будет перезапущена." :
                     "Очистка завершилась с ошибками. Игра будет перезапущена.\r\n"+string.Join("\r\n",errors),title);
-                Application.Restart();
-                return true;
-            }
+                restarting=true;
+                return false;
+            });
+            if(restarting) Application.Restart();
+            return restarting;
         }
-        void ShowTimeSettings() {
-            int selected=0;
-            while(true) {
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Игровое время",selected,
-                    "Формат часов. "+(speechSettings.TwelveHourClock ? "12-часовой" : "24-часовой"),
-                    "Секунды: "+Toggle(speechSettings.ClockSeconds),
-                    "Формат даты. "+(speechSettings.NumericDate ? "числами" : "словами"),
-                    "Возврат к обычной скорости перед остановкой и развилкой: "+Toggle(speechSettings.SlowTimeForControls),"Назад");
+        void ShowTimeSettings(IWin32Window owner) {
+            Func<string[]> items=()=>new[]{
+                "Формат часов. "+(speechSettings.TwelveHourClock ? "12-часовой" : "24-часовой"),
+                "Секунды: "+Toggle(speechSettings.ClockSeconds),
+                "Формат даты. "+(speechSettings.NumericDate ? "числами" : "словами"),
+                "Возврат к обычной скорости перед остановкой и развилкой: "+Toggle(speechSettings.SlowTimeForControls),"Назад"};
+            ChoiceScreen.Interact(owner,"Игровое время",items(),(screen,selected)=>{
                 switch(selected) {
                     case 0: speechSettings.TwelveHourClock=!speechSettings.TwelveHourClock; break;
                     case 1: speechSettings.ClockSeconds=!speechSettings.ClockSeconds; break;
                     case 2: speechSettings.NumericDate=!speechSettings.NumericDate; break;
                     case 3: speechSettings.SlowTimeForControls=!speechSettings.SlowTimeForControls; break;
-                    default: return;
+                    default: return false;
                 }
+                screen.UpdateItem(selected,items()[selected]);
                 SaveSpeechSettings();
-            }
+                return true;
+            });
         }
-        void ShowVolumeSettings() {
-            int selected=0;
-            while(true) {
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки громкости",selected,
-                    "Громкость эффектов: "+speechSettings.EffectsVolume+" процентов",
-                    "Громкость фоновой музыки: "+speechSettings.MenuMusicVolume+" процентов",
-                    "Громкость речи SAPI: "+speechSettings.Volume+" процентов",
-                    "Звуковые эффекты: "+Toggle(audio.Checked),"Звуки окружения: "+Toggle(environmentEnabled),"Назад");
-                switch(selected) {
-                    case 0:
-                        VolumeScreen.Adjust(ActiveScreen,"Громкость эффектов",speechSettings.EffectsVolume,5,value=>{
-                            speechSettings.EffectsVolume=value; sound.Volume=value/100f;
-                        });
-                        break;
-                    case 1:
-                        VolumeScreen.Adjust(ActiveScreen,"Громкость фоновой музыки",speechSettings.MenuMusicVolume,5,value=>{
-                            speechSettings.MenuMusicVolume=value; sound.MusicVolume=value/100f;
-                        });
-                        break;
-                    case 2:
-                        VolumeScreen.Adjust(ActiveScreen,"Громкость речи SAPI",speechSettings.Volume,1,value=>speechSettings.Volume=value);
-                        break;
-                    case 3: audio.Checked=!audio.Checked; continue;
-                    case 4:
-                        environmentEnabled=!environmentEnabled;
-                        if(!environmentEnabled) sound.Environment=null;
-                        continue;
-                    default: return;
-                }
-                SaveSpeechSettings();
+        void ShowVolumeSettings(IWin32Window owner) {
+            using(var screen=new VolumeScreen(owner as IMenuSound)) {
+                screen.AddVolume("Громкость эффектов",speechSettings.EffectsVolume,5,value=>{
+                    speechSettings.EffectsVolume=value; sound.Volume=value/100f;
+                });
+                screen.AddVolume("Громкость фоновой музыки",speechSettings.MenuMusicVolume,5,value=>{
+                    speechSettings.MenuMusicVolume=value; sound.MusicVolume=value/100f;
+                });
+                screen.AddVolume("Громкость речи SAPI",speechSettings.Volume,1,value=>speechSettings.Volume=value);
+                screen.AddToggle("Звуковые эффекты",audio.Checked,value=>audio.Checked=value);
+                screen.AddToggle("Звуки окружения",environmentEnabled,value=>{
+                    environmentEnabled=value;
+                    if(!value) sound.Environment=null;
+                });
+                screen.AddBack();
+                var before=new[]{speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,speechSettings.Volume};
+                screen.ShowDialog(owner);
+                if(!before.SequenceEqual(new[]{speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,speechSettings.Volume}))
+                    SaveSpeechSettings();
             }
         }
         async void CheckUpdatesFromSettings() { await CheckUpdates(true); }
         static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки"};
         static readonly string[] warningModes={"Сигнал","Голос","Сигнал и голос","Выключено"};
         bool WarningAudioAvailable { get { return audio.Checked && speechSettings.EffectsVolume>0; } }
-        void ShowWarningSettings() {
-            int selected=0;
-            while(true) {
-                var rows=warningLabels.Select((label,i)=>(object)(label+": "+warningModes[(int)speechSettings.Warning((WarningKind)i)]))
+        void ShowWarningSettings(IWin32Window owner) {
+            Func<object[]> rows=()=>warningLabels.Select((label,i)=>(object)(label+": "+warningModes[(int)speechSettings.Warning((WarningKind)i)]))
                     .Concat(new object[] {"Безымянные дороги в автоматических объявлениях: "+
                         Toggle(speechSettings.SpeakUnnamedJunctionRoads),"Назад"}).ToArray();
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Дорожные предупреждения",selected,rows);
-                if(selected<0 || selected==warningLabels.Length+1) return;
+            ChoiceScreen.Interact(owner,"Дорожные предупреждения",rows(),(screen,selected)=>{
+                if(selected==warningLabels.Length+1) return false;
                 if(selected==warningLabels.Length) {
                     speechSettings.SpeakUnnamedJunctionRoads=!speechSettings.SpeakUnnamedJunctionRoads;
-                    SaveSpeechSettings();
-                    continue;
+                } else {
+                    var kind=(WarningKind)selected;
+                    int mode=ChoiceScreen.ChooseAt(screen,warningLabels[selected],(int)speechSettings.Warning(kind),warningModes);
+                    if(mode<0) return true;
+                    speechSettings.SetWarning(kind,(WarningMode)mode);
                 }
-                var kind=(WarningKind)selected;
-                int mode=ChoiceScreen.ChooseAt(ActiveScreen,warningLabels[selected],(int)speechSettings.Warning(kind),
-                    warningModes.Cast<object>().ToArray());
-                if(mode<0) continue;
-                speechSettings.SetWarning(kind,(WarningMode)mode);
+                screen.UpdateItem(selected,(string)rows()[selected]);
                 SaveSpeechSettings();
-            }
+                return true;
+            });
         }
         bool AlertWithSignal(WarningKind kind) {
             var mode=speechSettings.Warning(kind);
@@ -668,47 +663,53 @@ namespace AudioDrive {
         };
         static readonly string[] speechChannelLabels={"Системный SAPI","NVDA","Без озвучивания"};
         const string AutomaticVoice="Автоматически, русский при наличии";
-        void ShowSpeechSettings() {
-            int selected=0;
-            while(true) {
-                var voices=speech.Voices();
+        void ShowSpeechSettings(IWin32Window owner) {
+            var voices=speech.Voices();
+            Func<string[]> items=()=>{
                 int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
                 string voiceLabel=current>0 ? voices[current-1].Name : AutomaticVoice;
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Озвучивание",selected,
-                    "Каналы вывода по типам сообщений","Голос SAPI: "+voiceLabel,
-                    "Скорость SAPI: "+speechSettings.Rate,"Прослушать образец SAPI","Назад");
-                if(selected<0 || selected==4) return;
+                return new[]{"Каналы вывода по типам сообщений","Голос SAPI: "+voiceLabel,
+                    "Скорость SAPI: "+speechSettings.Rate,"Прослушать образец SAPI","Назад"};
+            };
+            ChoiceScreen.Interact(owner,"Озвучивание",items(),(screen,selected)=>{
                 int choice;
                 switch(selected) {
-                    case 0: ShowSpeechChannels(); break;
+                    case 0: ShowSpeechChannels(screen); break;
                     case 1:
                         if(voices.Length==0) { ReportNoSapi(); break; }
                         var labels=new[] {AutomaticVoice}.Concat(voices.Select(v=>v.Name+" — "+v.Culture.DisplayName)).ToArray();
-                        choice=ChoiceScreen.ChooseAt(ActiveScreen,"Голос SAPI",current,labels);
+                        int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
+                        choice=ChoiceScreen.ChooseAt(screen,"Голос SAPI",current,labels);
                         if(choice>=0) { speechSettings.VoiceName=choice==0 ? "" : voices[choice-1].Name; SaveSpeechSettings(); }
                         break;
                     case 2:
                         var rates=Enumerable.Range(-10,21).Select(v=>v==0 ? "0, обычная" : v.ToString("+0;-0")).ToArray();
-                        choice=ChoiceScreen.ChooseAt(ActiveScreen,"Скорость речи SAPI",speechSettings.Rate+10,rates);
+                        choice=ChoiceScreen.ChooseAt(screen,"Скорость речи SAPI",speechSettings.Rate+10,rates);
                         if(choice>=0) { speechSettings.Rate=choice-10; SaveSpeechSettings(); }
                         break;
                     case 3:
                         if(!speech.SaySapi("Навигатор. Через двести метров поверните направо.",true)) ReportNoSapi();
                         break;
+                    default: return false;
                 }
-            }
+                screen.UpdateItem(selected,items()[selected]);
+                return true;
+            });
         }
-        void ShowSpeechChannels() {
-            int selected=0;
-            while(true) {
-                var labels=speechGroupLabels.Select((label,index)=>label+": "+
+        void ShowSpeechChannels(IWin32Window owner) {
+            Func<string[]> labels=()=>speechGroupLabels.Select((label,index)=>label+": "+
                     speechChannelLabels[(int)speechSettings[(SpeechGroup)index]]).Concat(new[] {"Назад"}).ToArray();
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Каналы озвучивания",selected,labels);
-                if(selected<0 || selected==speechGroupLabels.Length) return;
+            ChoiceScreen.Interact(owner,"Каналы озвучивания",labels(),(screen,selected)=>{
+                if(selected==speechGroupLabels.Length) return false;
                 var group=(SpeechGroup)selected;
-                int channel=ChoiceScreen.ChooseAt(ActiveScreen,speechGroupLabels[selected],(int)speechSettings[group],speechChannelLabels);
-                if(channel>=0) { speechSettings[group]=(SpeechChannel)channel; SaveSpeechSettings(); }
-            }
+                int channel=ChoiceScreen.ChooseAt(screen,speechGroupLabels[selected],(int)speechSettings[group],speechChannelLabels);
+                if(channel>=0) {
+                    speechSettings[group]=(SpeechChannel)channel;
+                    screen.UpdateItem(selected,labels()[selected]);
+                    SaveSpeechSettings();
+                }
+                return true;
+            });
         }
         void ReportNoSapi() {
             MessageBox.Show(ActiveScreen,"SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.","Озвучивание");
@@ -721,7 +722,7 @@ namespace AudioDrive {
         void ReportSpeechSaveError() {
             MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Озвучивание");
         }
-        const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. F1 — справка. В поездке Tab — меню, E — двигатель, W — газ, S — тормоз, A и D — руление, пробел — ручной тормоз, R — передача, U — разворот, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон.";
+        const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, W — газ, S — тормоз, A и D — руление, пробел — ручной тормоз, R — передача, U — разворот, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон.";
         void ShowHelp() {
             Pause();
             DetailScreen.Show(ActiveScreen,"Справка",new[]{
@@ -1089,45 +1090,46 @@ namespace AudioDrive {
             return special+"Развилка через "+Math.Round(next.Item2)+" метров. "+(restricted ? "Разрешённые манёвры. " : "")+string.Join(". ",options)+". "+
                 (intended==null ? "Сместитесь в сторону нужного поворота." : "При текущем положении: "+intended.Name+".");
         }
-        void ShowLandmarkSettings() {
-            int selected=0;
-            while(true) {
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Настройки ориентиров",selected,
+        void ShowLandmarkSettings(IWin32Window owner) {
+            Func<string[]> items=()=>new[]{
                     "Категории для озвучивания","Автоматические объявления: "+Toggle(landmarkSettings.Automatic),
                     "Дальность автоматических объявлений: "+landmarkSettings.Range+" м",
                     "Называть категорию: "+Toggle(landmarkSettings.Category),
                     "Называть расстояние: "+Toggle(landmarkSettings.Distance),
                     "Называть сторону: "+Toggle(landmarkSettings.Direction),
-                    "Сигнал при автоматическом объявлении: "+Toggle(landmarkSettings.Signal),"Назад");
-                if(selected<0 || selected==7) return;
+                    "Сигнал при автоматическом объявлении: "+Toggle(landmarkSettings.Signal),"Назад"};
+            ChoiceScreen.Interact(owner,"Настройки ориентиров",items(),(screen,selected)=>{
+                if(selected==7) return false;
                 switch(selected) {
-                    case 0: SelectLandmarkCategories(); continue;
+                    case 0: SelectLandmarkCategories(screen); return true;
                     case 1: landmarkSettings.Automatic=!landmarkSettings.Automatic; break;
                     case 2:
                         var ranges=LandmarkSettings.AvailableRanges;
-                        int choice=ChoiceScreen.ChooseAt(ActiveScreen,"Дальность автоматических объявлений",
+                        int choice=ChoiceScreen.ChooseAt(screen,"Дальность автоматических объявлений",
                             Array.IndexOf(ranges,landmarkSettings.Range),ranges.Select(m=>(object)(m+" м")).ToArray());
-                        if(choice<0) continue;
+                        if(choice<0) return true;
                         landmarkSettings.Range=ranges[choice]; break;
                     case 3: landmarkSettings.Category=!landmarkSettings.Category; break;
                     case 4: landmarkSettings.Distance=!landmarkSettings.Distance; break;
                     case 5: landmarkSettings.Direction=!landmarkSettings.Direction; break;
                     case 6: landmarkSettings.Signal=!landmarkSettings.Signal; break;
                 }
+                screen.UpdateItem(selected,items()[selected]);
                 SaveLandmarkSettings();
-            }
+                return true;
+            });
         }
-        void SelectLandmarkCategories() {
-            int selected=0;
+        void SelectLandmarkCategories(IWin32Window owner) {
             var categories=LandmarkSettings.Categories;
-            while(true) {
-                var items=categories.Select(v=>(object)(LandmarkSettings.Label(v)+": "+Toggle(landmarkSettings.Includes(v))))
-                    .Concat(new object[] {"Назад"}).ToArray();
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Категории ориентиров",selected,items);
-                if(selected<0 || selected==categories.Length) return;
-                landmarkSettings.Toggle(categories[selected]);
+            Func<string,string> label=category=>LandmarkSettings.Label(category)+": "+Toggle(landmarkSettings.Includes(category));
+            ChoiceScreen.Interact(owner,"Категории ориентиров",categories.Select(label).Concat(new[]{"Назад"}).ToArray(),(screen,selected)=>{
+                if(selected==categories.Length) return false;
+                var category=categories[selected];
+                landmarkSettings.Toggle(category);
+                screen.UpdateItem(selected,label(category));
                 SaveLandmarkSettings();
-            }
+                return true;
+            });
         }
         void SaveLandmarkSettings() {
             try { landmarkSettings.Save(landmarkPath); }
@@ -1522,13 +1524,19 @@ namespace AudioDrive {
             }
         }
         void TripKeyDown(object sender,KeyEventArgs e) {
+            bool fullHelp=e.KeyData==(Keys.Control|Keys.F1);
             bool phone=e.KeyData==(Keys.Control|Keys.T), landmarks=e.KeyData==(Keys.Control|Keys.M),
                 navigator=e.KeyData==(Keys.Control|Keys.N);
-            bool control=phone || landmarks || navigator;
+            bool control=fullHelp || phone || landmarks || navigator;
             bool fullLocation=e.KeyData==(Keys.Shift|Keys.L);
             bool allowShift=fullLocation;
             if(trip==null || busy || (!allowShift && !control && e.Modifiers!=Keys.None) || trip.ModifiersHeld(allowShift,control)) return;
-            if(e.KeyCode==Keys.F1) { e.Handled=true; if(!trip.MenuOpen) trip.SetMenu(true); ShowHelp(); return; }
+            if(e.KeyCode==Keys.F1) {
+                e.Handled=true;
+                if(fullHelp) ShowHelp();
+                else SpeakStatus(HotkeySummary,SpeechGroup.Requested);
+                return;
+            }
             if(car==null || trip.MenuOpen) return;
             if (!driving.Focused) return;
             if(control) {

@@ -25,11 +25,15 @@ namespace AudioDrive {
             };
         }
     }
-    sealed class ChoiceScreen : Form {
+    sealed class ChoiceScreen : Form,IMenuSound {
         readonly ListBox options=new MenuListBox { Dock=DockStyle.Fill,IntegralHeight=false };
+        readonly Func<ChoiceScreen,int,bool> activate;
+        readonly IMenuSound sound;
         public int Choice { get; private set; }
-        public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null) {
-            Text=title; options.AccessibleName=title;
+        public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null,Func<ChoiceScreen,int,bool> activate=null) {
+            this.activate=activate;
+            this.sound=sound;
+            Text=title;
             Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             options.Items.AddRange(items);
             if(items.Length>0) options.SelectedIndex=Math.Max(0,Math.Min(items.Length-1,selected));
@@ -38,9 +42,15 @@ namespace AudioDrive {
             Shown+=(s,e)=>options.Focus();
             options.DoubleClick+=(s,e)=>SelectChoice();
         }
+        public void MenuMoved() { if(sound!=null) sound.MenuMoved(); }
         void SelectChoice() {
             if(options.SelectedIndex<0) return;
-            Choice=options.SelectedIndex; DialogResult=DialogResult.OK;
+            Choice=options.SelectedIndex;
+            if(activate==null || !activate(this,Choice)) DialogResult=DialogResult.OK;
+        }
+        public void UpdateItem(int index,string text) {
+            if(Equals(options.Items[index],text)) return;
+            options.Items[index]=text;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(key==Keys.Enter) { SelectChoice(); return true; }
@@ -54,29 +64,61 @@ namespace AudioDrive {
             using(var dialog=new ChoiceScreen(title,items,selected,owner as IMenuSound))
                 return dialog.ShowDialog(owner)==DialogResult.OK ? dialog.Choice : -1;
         }
+        public static void Interact(IWin32Window owner,string title,object[] items,Func<ChoiceScreen,int,bool> activate) {
+            using(var dialog=new ChoiceScreen(title,items,sound:owner as IMenuSound,activate:activate))
+                dialog.ShowDialog(owner);
+        }
     }
     sealed class VolumeScreen : Form {
-        readonly TrackBar slider;
-        VolumeScreen(string title,int initial,int step,Action<int> changed) {
-            Text=title;
-            Size=new Size(560,175);
+        readonly TableLayoutPanel rows=new TableLayoutPanel { Dock=DockStyle.Fill,ColumnCount=2,Padding=new Padding(12) };
+        readonly IMenuSound sound;
+        public VolumeScreen(IMenuSound sound=null) {
+            this.sound=sound;
+            Text="Настройки громкости";
+            Size=new Size(660,370);
             StartPosition=FormStartPosition.CenterParent;
-            var valueLabel=new Label {Dock=DockStyle.Top,AutoSize=true,Text=initial+" процентов"};
-            slider=new TrackBar {Minimum=0,Maximum=100,Value=initial,SmallChange=step,LargeChange=10,
-                TickFrequency=10,Dock=DockStyle.Fill,AccessibleName=title,
-                AccessibleDescription="Громкость в процентах. Стрелки влево и вправо меняют значение. Enter или Escape возвращают в меню."};
-            slider.ValueChanged+=(s,e)=>{ valueLabel.Text=slider.Value+" процентов"; changed(slider.Value); };
-            var done=new Button {Text="Готово",Dock=DockStyle.Bottom};
-            done.Click+=(s,e)=>Close();
-            Controls.Add(slider); Controls.Add(done); Controls.Add(valueLabel);
-            Shown+=(s,e)=>slider.Focus();
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            Controls.Add(rows);
+            Shown+=(s,e)=>SelectNextControl(null,true,true,true,false);
+        }
+        public void AddVolume(string label,int initial,int step,Action<int> changed) {
+            var slider=new TrackBar {Minimum=0,Maximum=100,Value=initial,SmallChange=step,LargeChange=10,
+                TickFrequency=10,Dock=DockStyle.Fill,AccessibleName=label};
+            var caption=new Label {Anchor=AnchorStyles.Left,AutoSize=true,TabStop=false,Text=label};
+            slider.ValueChanged+=(s,e)=>changed(slider.Value);
+            int row=AddRow(slider,1);
+            rows.Controls.Add(caption,0,row);
+        }
+        public void AddToggle(string label,bool state,Action<bool> changed) {
+            var toggle=new CheckBox {Text=label,AutoSize=true,Checked=state,Anchor=AnchorStyles.Left};
+            toggle.CheckedChanged+=(s,e)=>changed(toggle.Checked);
+            rows.SetColumnSpan(toggle,2);
+            AddRow(toggle,0);
+        }
+        public void AddBack() {
+            var done=new Button {Text="Назад",AutoSize=true,DialogResult=DialogResult.OK};
+            AddRow(done,0);
+        }
+        int AddRow(Control control,int column) {
+            int row=rows.RowCount++;
+            rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            control.TabIndex=row;
+            rows.Controls.Add(control,column,row);
+            return row;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
-            if(key==Keys.Enter || key==Keys.Escape) { Close(); return true; }
+            if(key==Keys.Escape) { Close(); return true; }
+            if(key==Keys.Up || key==Keys.Down) {
+                if(SelectNextControl(ActiveControl,key==Keys.Down,true,true,true) && sound!=null) sound.MenuMoved();
+                return true;
+            }
+            if(key==Keys.Enter && ActiveControl is CheckBox) {
+                var toggle=(CheckBox)ActiveControl;
+                toggle.Checked=!toggle.Checked;
+                return true;
+            }
             return base.ProcessCmdKey(ref message,key);
-        }
-        public static void Adjust(IWin32Window owner,string title,int value,int step,Action<int> changed) {
-            using(var screen=new VolumeScreen(title,value,step,changed)) screen.ShowDialog(owner);
         }
     }
     sealed class DetailScreen : Form {
@@ -84,7 +126,7 @@ namespace AudioDrive {
         DetailScreen(string title,string content,Action onOpened) {
             Text=title; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             details=new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
-                Dock=DockStyle.Fill,AccessibleName=title,Text=content };
+                Dock=DockStyle.Fill,Text=content };
             Controls.Add(details);
             Shown+=(s,e)=>{
                 details.Focus(); details.Select(0,0);
@@ -195,6 +237,10 @@ namespace AudioDrive {
                 GetAsyncKeyState((int)Keys.CapsLock)<0 || GetAsyncKeyState((int)Keys.Insert)<0;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.F1 || key==(Keys.Control|Keys.F1)) {
+                if((message.LParam.ToInt64()&(1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
+                return true;
+            }
             if(key==Keys.Tab || key==Keys.Escape) {
                 if(ModifiersHeld()) return base.ProcessCmdKey(ref message,key);
                 if(!MenuLocked) SetMenu(!MenuOpen);
