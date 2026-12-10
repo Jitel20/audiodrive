@@ -22,6 +22,7 @@ namespace AudioDrive {
         public string GameTime {get;set;}
         public bool TaxiRegistered {get;set;}
         public TaxiOrder TaxiOrder {get;set;}
+        public long Experience {get;set;}
         public ParkedVehicle VehiclePosition {get;set;}
     }
     sealed class DriverBase {

@@ -59,10 +59,11 @@ namespace AudioDrive {
         internal TaxiPoint Current { get { return OnBoard ? Dropoff : Pickup; } }
         internal string Action { get { return OnBoard ? "Высадить пассажира" : "Забрать пассажира"; } }
         internal BigInteger Payment { get { return BigInteger.Parse(Fare,CultureInfo.InvariantCulture); } }
+        internal int ExperienceReward { get { return 5+Math.Max(0,Math.Min(7,TripMeters/2000)); } }
         internal string Describe(GameCurrencies money) {
             return "Подача: "+Pickup.Label+". Назначение: "+Dropoff.Label+". До пассажира при заказе "+
                 (PickupMeters/1000.0).ToString("0.0")+" км. С пассажиром "+(TripMeters/1000.0).ToString("0.0")+
-                " км. Оплата "+money.DescribeAmount(Currency,Payment)+".";
+                " км. Оплата "+money.DescribeAmount(Currency,Payment)+". Опыт за заказ: "+ExperienceReward+".";
         }
     }
     static class TaxiService {
@@ -207,9 +208,17 @@ namespace AudioDrive {
                 order.OnBoard=true;
                 try { save(); } catch { order.OnBoard=false; throw; }
             } else {
+                long previousExperience=driver.Experience;
+                long experience=checked(previousExperience+order.ExperienceReward);
                 money.Credit(driver,order.Currency,order.Payment);
+                driver.Experience=experience;
                 driver.TaxiOrder=null;
-                try { save(); } catch { driver.TaxiOrder=order; money.Debit(driver,order.Currency,order.Payment); throw; }
+                try { save(); } catch {
+                    driver.TaxiOrder=order;
+                    driver.Experience=previousExperience;
+                    money.Debit(driver,order.Currency,order.Payment);
+                    throw;
+                }
             }
             return true;
         }

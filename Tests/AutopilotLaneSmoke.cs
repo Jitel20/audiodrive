@@ -478,6 +478,9 @@ static class AutopilotLaneSmoke {
             offer.TripMeters==4400 && offer.Currency=="RUB","order connects a routable address and a venue entrance in one country");
         Check(offer.Payment==bank.ConvertMinor(508,"USD","RUB") && TaxiService.Quote(bank,2000,"USD")==400,
             "fare is fixed from passenger distance and minimum fare");
+        Check(offer.ExperienceReward==7 && new TaxiOrder {TripMeters=3999}.ExperienceReward==6 &&
+            new TaxiOrder {TripMeters=8000}.ExperienceReward==9 && new TaxiOrder {TripMeters=15000}.ExperienceReward==12 &&
+            offer.Describe(bank).Contains("Опыт за заказ: 7"),"taxi experience is quoted from completed pairs of kilometres");
         driver.TaxiOrder=offer;
         Check(TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42)).Length==0,
             "an active order prevents new offers");
@@ -489,7 +492,8 @@ static class AutopilotLaneSmoke {
         Check(TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) && driver.TaxiOrder.OnBoard,
             "pickup changes stage without a credit");
         profiles=DriverProfiles.Load(dir); driver=profiles.Active;
-        Check(driver.TaxiOrder.OnBoard && bank.Balance(driver,"RUB")==10000000,"passenger stage persists");
+        Check(driver.TaxiOrder.OnBoard && bank.Balance(driver,"RUB")==10000000 && driver.Experience==0,
+            "passenger stage persists without payout or experience");
         car.SetStart(middle.Roads.Single(r=>r.Allowed),4000);
         map.Places.Clear();
         map.Places.Add(new Spot {X=venue.X,Y=venue.Y,Name=venue.Name,OsmId=100,OsmType="way"});
@@ -502,12 +506,13 @@ static class AutopilotLaneSmoke {
             "a removed entrance is not reused and a different same-named venue cannot replace the destination");
         map.Entrances.Add(entrance);
         try { TaxiService.Complete(map,car,driver,bank,()=>{ throw new IOException(); }); } catch(IOException) {}
-        Check(driver.TaxiOrder!=null && bank.Balance(driver,"RUB")==10000000,"failed save rolls back payout and order");
+        Check(driver.TaxiOrder!=null && bank.Balance(driver,"RUB")==10000000 && driver.Experience==0,
+            "failed save rolls back payout, experience and order");
         Check(TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) &&
             !TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)),"drop-off at a closed venue pays exactly once");
         profiles=DriverProfiles.Load(dir);
-        Check(profiles.Active.TaxiOrder==null && bank.Balance(profiles.Active,"RUB")==10000000+offer.Payment,
-            "completed order and payment persist together");
+        Check(profiles.Active.TaxiOrder==null && bank.Balance(profiles.Active,"RUB")==10000000+offer.Payment &&
+            profiles.Active.Experience==offer.ExperienceReward,"completed order, payment and experience persist together exactly once");
         map.Addresses.Add(new Spot {X=10,Y=720,Address="Улица 2",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=810,Address="Улица 3",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=5000,Address="Улица 100",Tags=address.Tags});

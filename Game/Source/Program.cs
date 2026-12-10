@@ -255,7 +255,7 @@ namespace AudioDrive {
                         if(!countries.TryGetValue(driver.Country,out country)) country=driver.Country;
                         DetailScreen.Show(this,"Карточка персонажа",new[]{driver.FullName,"Пол: "+driver.Gender,"Гражданство: "+country,
                             "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),"Голод: 0%","Жажда: 0%","Бодрость: 100%",
-                            "Игровое время. "+FormatTime(DriverTime(driver)),"Кошелёк."}.Concat(money.DescribeWallet(driver)));
+                            "Игровое время. "+FormatTime(DriverTime(driver)),"Опыт: "+driver.Experience,"Кошелёк."}.Concat(money.DescribeWallet(driver)));
                     }
                     if(action==2) {
                         string name=DriverProfiles.AskName(this,driver.Name);
@@ -1171,7 +1171,8 @@ namespace AudioDrive {
                     bool dropping=order.OnBoard;
                     if(TaxiService.Complete(world,car,driver,money,SaveTripTime)) {
                         ClearTaxiNavigation();
-                        if(dropping) feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+".";
+                        if(dropping) feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+
+                            ". Начислено опыта: "+order.ExperienceReward+".";
                         else if(ChoiceScreen.Choose(ActiveScreen,"Пассажир в машине","Построить маршрут к месту высадки","Вернуться к поездке")==0)
                             keepMenu=await RouteToTaxiPoint(order);
                         else feedback="Пассажир в машине.";
