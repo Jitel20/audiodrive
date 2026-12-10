@@ -270,7 +270,7 @@ static class AutopilotLaneSmoke {
         string index=Path.Combine(folder,"prepared-addresses.bin");
         File.Copy(fixture,source);
         var before=MapImport.Load(new[]{source},double.NaN,0,_=>{},addressIndex:index);
-        string archive=index+".map-v2.gz";
+        string archive=index+MapImport.PreparedMapSuffix;
         Check(File.Exists(archive),"initial import creates prepared data");
         File.Move(source,source+".bak");
         File.Delete(index);
@@ -591,6 +591,32 @@ static class AutopilotLaneSmoke {
         for(int i=0;i<400 && car.Speed>0.1;i++) car.Tick(0.03,false,true,true);
         Check(car.CanRefuel && bank.Debit(driver,"RUB",price) && car.Refuel() &&
             car.FuelLiters==car.Vehicle.TankLiters && bank.Balance(driver,"RUB")==10000000-price,"one paid full fill");
+        var restaurant=new Spot {X=24,Tags=new Dictionary<string,string>{
+            {"amenity","restaurant"},{"opening_hours","24/7"},{"opening_hours:kitchen","Mo-Fr 12:00-19:00"}}};
+        var pub=new Spot {Tags=new Dictionary<string,string>{{"amenity","pub"}}};
+        Check(PointInteraction.MealVenue(restaurant) && !PointInteraction.MealVenue(pub),"restaurants and pubs with no food tag");
+        pub.Tags["food"]="yes";
+        Check(PointInteraction.MealVenue(pub),"explicit food makes a pub eligible");
+        pub.Tags["access"]="private";
+        Check(!PointInteraction.MealVenue(pub),"staff-only venues are excluded");
+        pub.Tags.Remove("access"); pub.Tags["takeaway"]="only";
+        Check(!PointInteraction.MealVenue(pub),"takeaway-only venues are excluded");
+        map.Places.Add(restaurant); map.Places.Add(pub); map.Index();
+        Check(PointInteraction.Nearby(map,0,0).SequenceEqual(new[]{near,restaurant,boundary}),
+            "meals and fuel appear together in distance order");
+        Check(!PointInteraction.IsOpen(restaurant,time(7,11,59)) && PointInteraction.IsOpen(restaurant,time(7,12,0)) &&
+            !PointInteraction.IsOpen(restaurant,time(6,12,0)),"meal availability follows the venue and kitchen schedules");
+        var now=time(7,13,0);
+        var mealDriver=new DriverProfile();
+        DateTimeOffset after=now;
+        Check(!PointInteraction.BuyMeal(bank,mealDriver,"RUB",price,now,end=>after=end) && after==now,
+            "insufficient funds do not advance the clock");
+        bank.Credit(mealDriver,"RUB",price);
+        try { PointInteraction.BuyMeal(bank,mealDriver,"RUB",price,now,end=>{ throw new IOException(); }); }
+        catch(IOException) {}
+        Check(bank.Balance(mealDriver,"RUB")==price,"a failed save returns the meal price");
+        Check(PointInteraction.BuyMeal(bank,mealDriver,"RUB",price,now,end=>after=end) &&
+            after==now.AddMinutes(30) && bank.Balance(mealDriver,"RUB")==0,"a meal costs the local equivalent of 10 USD and advances exactly 30 minutes");
         Console.WriteLine("PASS point radius, opening hours, fallback schedule and paid refuelling.");
     }
 

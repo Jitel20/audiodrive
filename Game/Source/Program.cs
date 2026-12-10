@@ -1144,12 +1144,12 @@ namespace AudioDrive {
             bool homeNearby=BaseNearby();
             var points=PointInteraction.Nearby(world,car.X,car.Y);
             if(points.Length==0 && passenger==null && !homeNearby) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
-            var open=points.Where(point=>OpeningHours.Evaluate(OpeningHours.Schedule(point),tripTime.Now)==OpeningState.Open).ToArray();
+            var open=points.Where(point=>PointInteraction.IsOpen(point,tripTime.Now)).ToArray();
             if(open.Length==0 && passenger==null && !homeNearby) {
                 var point=points[0];
-                string hours=OpeningHours.Schedule(point);
-                bool unknown=OpeningHours.Evaluate(hours,tripTime.Now)==OpeningState.Unknown;
-                Say(point.Name+(unknown ? ". Не удалось определить, открыта ли точка. " : ". Сейчас закрыто. ")+"Часы работы: "+hours+".",
+                string hours;
+                bool unknown=PointInteraction.Availability(point,tripTime.Now,out hours)==OpeningState.Unknown;
+                Say(point.Name+(unknown ? ". Не удалось определить часы работы. " : ". Действие сейчас недоступно. ")+"Часы работы: "+hours+".",
                     true,SpeechGroup.Requested);
                 return;
             }
@@ -1165,7 +1165,10 @@ namespace AudioDrive {
                 if(homeNearby) options.Add("База. "+tripProfiles.Active.Base.Address);
                 int selected=options.Count==1 && passenger==null && !homeNearby ? 0 : ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
                     options.Concat(new[]{"Назад"}).ToArray());
-                if(selected>=0 && selected<open.Length) feedback=RefuelAt(open[selected]);
+                if(selected>=0 && selected<open.Length) {
+                    var point=open[selected];
+                    feedback=PointInteraction.FuelStation(point) ? RefuelAt(point) : EatAt(point);
+                }
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
                 else if(passenger!=null && selected==open.Length) {
                     bool dropping=order.OnBoard;
@@ -1184,27 +1187,48 @@ namespace AudioDrive {
         }
         string RefuelAt(Spot station) {
             if(!car.CanRefuel) return "Бак уже полон.";
-            if(money==null) money=GameCurrencies.Load(root);
-            string country=trainingTrip ? "US" : CountryAccess.At(world,station.X,station.Y);
-            string code;
-            if(!money.TryCurrencyFor(country,out code)) country=MapLocation.Tag(station.Tags,"addr:country");
-            if(!money.TryCurrencyFor(country,out code)) country=new MapManager(root).CountryBySource(station.MapSource);
-            if(!money.TryCurrencyFor(country,out code)) return "По карте не удалось определить страну и валюту заправки.";
-            var driver=tripProfiles==null ? sessionWallet : tripProfiles.Active;
-            if(driver==null) {
-                sessionWallet=driver=new DriverProfile {Country=country};
-                money.GrantStartingMoney(driver);
-            }
+            string country,code;
+            if(!PointCurrency(station,out country,out code)) return "По карте не удалось определить страну и валюту заправки.";
             var price=money.ConvertMinor(1000,"USD",code);
             string amount=money.DescribeAmount(code,price);
-            int action=ChoiceScreen.Choose(ActiveScreen,station.Name,"Заправить полный бак за "+amount,"Назад");
-            if(action!=0) return null;
+            if(ChoiceScreen.Choose(ActiveScreen,station.Name,"Заправить полный бак за "+amount,"Назад")!=0) return null;
+            var driver=PointWallet(country);
             if(!money.Debit(driver,code,price)) return "Недостаточно средств в валюте "+code+". Стоимость "+amount+".";
             double previousFuel=car.FuelLiters;
             car.Refuel();
             try { SaveTripTime(); }
             catch { car.RestoreFuel(previousFuel); money.Credit(driver,code,price); throw; }
             return "Бак заправлен. Списано "+amount+".";
+        }
+        string EatAt(Spot venue) {
+            string country,code;
+            if(!PointCurrency(venue,out country,out code)) return "По карте не удалось определить страну и валюту заведения.";
+            var price=money.ConvertMinor(1000,"USD",code);
+            string amount=money.DescribeAmount(code,price);
+            if(ChoiceScreen.Choose(ActiveScreen,venue.Name,"Поесть за "+amount+". "+
+                PointInteraction.MealMinutes+" минут игрового времени","Назад")!=0)
+                return null;
+            if(!PointInteraction.BuyMeal(money,PointWallet(country),code,price,tripTime.Now,time=>CommitParkedTime(time,car)))
+                return "Недостаточно средств в валюте "+code+". Стоимость "+amount+".";
+            car.AdvanceParkedTime(TimeSpan.FromMinutes(PointInteraction.MealMinutes).TotalSeconds);
+            return "Приём пищи завершён. Списано "+amount+". Прошло "+PointInteraction.MealMinutes+" минут.";
+        }
+        bool PointCurrency(Spot point,out string country,out string code) {
+            if(money==null) money=GameCurrencies.Load(root);
+            country=trainingTrip ? "US" : CountryAccess.At(world,point.X,point.Y);
+            if(money.TryCurrencyFor(country,out code)) return true;
+            country=MapLocation.Tag(point.Tags,"addr:country");
+            if(money.TryCurrencyFor(country,out code)) return true;
+            country=new MapManager(root).CountryBySource(point.MapSource);
+            return money.TryCurrencyFor(country,out code);
+        }
+        DriverProfile PointWallet(string country) {
+            var driver=tripProfiles==null ? sessionWallet : tripProfiles.Active;
+            if(driver==null) {
+                sessionWallet=driver=new DriverProfile {Country=country};
+                money.GrantStartingMoney(driver);
+            }
+            return driver;
         }
         async void OpenLandmarksShortcut() {
             if(busy || trip==null) return;

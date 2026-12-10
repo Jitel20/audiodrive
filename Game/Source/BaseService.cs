@@ -28,17 +28,19 @@ namespace AudioDrive {
             }
         }
         void AdvanceAtBase(TimeSpan elapsed) {
-            CommitBaseTime(tripTime.Now.Add(elapsed),car);
+            CommitParkedTime(tripTime.Now.Add(elapsed),car);
             car.AdvanceParkedTime(elapsed.TotalSeconds);
         }
-        void CommitBaseTime(DateTimeOffset time,Drive vehicle) {
-            var driver=tripProfiles.Active;
-            var before=driver.VehiclePosition;
-            string oldTime=driver.GameTime;
-            driver.VehiclePosition=ParkedVehicle.Capture(world,vehicle);
-            driver.GameTime=GameClock.Stamp(time);
-            try { tripProfiles.Save(root); }
-            catch { driver.GameTime=oldTime; driver.VehiclePosition=before; throw; }
+        void CommitParkedTime(DateTimeOffset time,Drive vehicle) {
+            var driver=tripProfiles==null ? null : tripProfiles.Active;
+            if(driver!=null) {
+                var before=driver.VehiclePosition;
+                string oldTime=driver.GameTime;
+                driver.VehiclePosition=ParkedVehicle.Capture(world,vehicle);
+                driver.GameTime=GameClock.Stamp(time);
+                try { tripProfiles.Save(root); }
+                catch { driver.GameTime=oldTime; driver.VehiclePosition=before; throw; }
+            }
             tripTime.JumpTo(time);
             clockSaveElapsed=0;
         }
@@ -64,7 +66,7 @@ namespace AudioDrive {
                 } finally { if(!IsDisposed) SetBusy(false); }
                 if(IsDisposed || trip==null) return;
                 if(transfer.Error!=null) { SpeakStatus(transfer.Error,SpeechGroup.Requested); return; }
-                try { CommitBaseTime(tripTime.Now.AddSeconds(transfer.Seconds),transfer.Arrival); }
+                try { CommitParkedTime(tripTime.Now.AddSeconds(transfer.Seconds),transfer.Arrival); }
                 catch(Exception error) { SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
                 car=transfer.Arrival;
                 tripCountry=CountryAccess.At(world,car.X,car.Y);

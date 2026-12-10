@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace AudioDrive {
@@ -78,9 +79,47 @@ namespace AudioDrive {
 
     static class PointInteraction {
         internal const int Radius=50;
+        internal const int MealMinutes=30;
         internal static bool FuelStation(Spot point) { return MapLocation.Tag(point.Tags,"amenity")=="fuel"; }
+        internal static bool MealVenue(Spot point) {
+            var tags=point.Tags;
+            switch(MapLocation.Tag(tags,"access")) {
+                case "private": case "no": case "employees": case "members": case "delivery": return false;
+            }
+            if(MapLocation.Tag(tags,"food")=="no" || MapLocation.Tag(tags,"delivery")=="only" ||
+                MapLocation.Tag(tags,"takeaway")=="only") return false;
+            switch(MapLocation.Tag(tags,"amenity")) {
+                case "restaurant": case "cafe": case "fast_food": case "food_court": case "canteen": case "ice_cream":
+                    return true;
+                case "pub": case "bar": case "biergarten":
+                    return MapLocation.Tag(tags,"food")=="yes";
+                default:
+                    return false;
+            }
+        }
+        internal static OpeningState Availability(Spot point,DateTimeOffset now,out string hours) {
+            hours=OpeningHours.Schedule(point);
+            var state=OpeningHours.Evaluate(hours,now);
+            if(state!=OpeningState.Open || !MealVenue(point)) return state;
+            var kitchen=MapLocation.Tag(point.Tags,"opening_hours:kitchen");
+            if(string.IsNullOrWhiteSpace(kitchen)) return state;
+            hours=kitchen;
+            return OpeningHours.Evaluate(kitchen,now);
+        }
+        internal static bool BuyMeal(GameCurrencies money,DriverProfile driver,string currency,BigInteger price,
+            DateTimeOffset now,Action<DateTimeOffset> commit) {
+            var end=now.AddMinutes(MealMinutes);
+            if(!money.Debit(driver,currency,price)) return false;
+            try { commit(end); }
+            catch { money.Credit(driver,currency,price); throw; }
+            return true;
+        }
+        internal static bool IsOpen(Spot point,DateTimeOffset now) {
+            string hours;
+            return Availability(point,now,out hours)==OpeningState.Open;
+        }
         internal static Spot[] Nearby(World world,double x,double y) {
-            return world.Around(x,y,Radius).Distinct().Where(FuelStation)
+            return world.Around(x,y,Radius).Distinct().Where(point=>FuelStation(point) || MealVenue(point))
                 .Select(point=>Tuple.Create(point,MapLocation.Distance(point,x,y)))
                 .Where(hit=>hit.Item2<=Radius).OrderBy(hit=>hit.Item2).Select(hit=>hit.Item1)
                 .GroupBy(point=>point.OsmId==0 ? null : Tuple.Create(point.OsmType,point.OsmId))

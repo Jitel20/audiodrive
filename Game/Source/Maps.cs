@@ -182,7 +182,7 @@ namespace AudioDrive {
             return Load(new[] {file},lat,lon,progress);
         }
         public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null,string addressIndex=null) {
-            string preparedPath=addressIndex==null ? null : addressIndex+".map-v2.gz";
+            string preparedPath=addressIndex==null ? null : addressIndex+PreparedMapSuffix;
             if(preparedPath!=null) try {
                 return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath);
             } catch(PreparedMapException) {
@@ -317,6 +317,11 @@ namespace AudioDrive {
                 case "park": return "Парк";
                 case "station": return "Станция";
                 case "cafe": return "Кафе";
+                case "fast_food": return "Фастфуд";
+                case "canteen": return "Столовая";
+                case "ice_cream": return "Кафе-мороженое";
+                case "bar": return "Бар";
+                case "biergarten": return "Пивной сад";
                 default: return "";
             }
         }
