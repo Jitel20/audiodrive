@@ -16,30 +16,35 @@ namespace AudioDrive {
                 int area=ChoiceScreen.Choose(ActiveScreen,"База","Жильё","Гараж","Назад");
                 if(area==0) {
                     if(ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Назад")!=0) continue;
-                    AdvanceAtBase(TimeSpan.FromHours(8));
-                    return "Вы поспали 8 часов. "+FormatTime(tripTime.Now);
+                    string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
+                    return ("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd();
                 }
                 if(area==1) {
                     if(ChoiceScreen.Choose(ActiveScreen,"Гараж","Осмотреть автомобиль. 15 минут","Назад")!=0) continue;
-                    AdvanceAtBase(TimeSpan.FromMinutes(15));
-                    return "Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут.";
+                    string warning=AdvanceAtBase(TimeSpan.FromMinutes(15));
+                    return ("Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. "+warning).TrimEnd();
                 }
                 return null;
             }
         }
-        void AdvanceAtBase(TimeSpan elapsed) {
-            CommitParkedTime(tripTime.Now.Add(elapsed),car);
+        string AdvanceAtBase(TimeSpan elapsed,NeedsActivity activity=NeedsActivity.Awake) {
+            var driver=tripProfiles.Active;
+            var previous=driver.CurrentNeeds;
+            CommitParkedTime(tripTime.Now.Add(elapsed),car,activity);
             car.AdvanceParkedTime(elapsed.TotalSeconds);
+            return driver.CurrentNeeds.WarningsSince(previous);
         }
-        void CommitParkedTime(DateTimeOffset time,Drive vehicle) {
+        void CommitParkedTime(DateTimeOffset time,Drive vehicle,NeedsActivity activity=NeedsActivity.Awake) {
             var driver=tripProfiles==null ? null : tripProfiles.Active;
             if(driver!=null) {
                 var before=driver.VehiclePosition;
                 string oldTime=driver.GameTime;
+                var oldNeeds=driver.CurrentNeeds;
                 driver.VehiclePosition=ParkedVehicle.Capture(world,vehicle);
                 driver.GameTime=GameClock.Stamp(time);
+                driver.Needs=oldNeeds.After(time-tripTime.Now,driver.Gender,activity);
                 try { tripProfiles.Save(root); }
-                catch { driver.GameTime=oldTime; driver.VehiclePosition=before; throw; }
+                catch { driver.GameTime=oldTime; driver.VehiclePosition=before; driver.Needs=oldNeeds; throw; }
             }
             tripTime.JumpTo(time);
             clockSaveElapsed=0;
@@ -66,6 +71,7 @@ namespace AudioDrive {
                 } finally { if(!IsDisposed) SetBusy(false); }
                 if(IsDisposed || trip==null) return;
                 if(transfer.Error!=null) { SpeakStatus(transfer.Error,SpeechGroup.Requested); return; }
+                var previousNeeds=driver.CurrentNeeds;
                 try { CommitParkedTime(tripTime.Now.AddSeconds(transfer.Seconds),transfer.Arrival); }
                 catch(Exception error) { SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
                 car=transfer.Arrival;
@@ -78,8 +84,9 @@ namespace AudioDrive {
                 speedWarnings.Update(car.SpeedLimit,0,0,false);
                 environment=new EnvironmentDirector(); environmentClock=0;
                 trip.SetMenu(false);
-                Say("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
-                    Math.Round(transfer.Seconds)+" секунд. Израсходовано "+transfer.Liters.ToString("0.00")+" л.",true,SpeechGroup.Requested);
+                Say(("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
+                    Math.Round(transfer.Seconds)+" секунд. Израсходовано "+transfer.Liters.ToString("0.00")+" л. "+
+                    driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd(),true,SpeechGroup.Requested);
             }
         }
     }

@@ -23,6 +23,8 @@ namespace AudioDrive {
         public bool TaxiRegistered {get;set;}
         public TaxiOrder TaxiOrder {get;set;}
         public long Experience {get;set;}
+        public DriverNeeds Needs {get;set;}
+        internal DriverNeeds CurrentNeeds { get { return Needs??(Needs=new DriverNeeds()); } }
         public ParkedVehicle VehiclePosition {get;set;}
     }
     sealed class DriverBase {

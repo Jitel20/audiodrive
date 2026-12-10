@@ -176,6 +176,7 @@ static class AutopilotLaneSmoke {
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
         CheckGameTime();
+        CheckDriverNeeds();
         CheckLandmarkCatalog();
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
         CheckTaxi(Path.GetDirectoryName(args[0]));
@@ -183,6 +184,42 @@ static class AutopilotLaneSmoke {
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
+    }
+
+    static void CheckDriverNeeds() {
+        var initial=new DriverNeeds();
+        var male=initial.After(TimeSpan.FromHours(8),"Мужской",NeedsActivity.Awake);
+        var female=initial.After(TimeSpan.FromHours(8),"Женский",NeedsActivity.Awake);
+        Check(male.Hunger==40 && male.Thirst==64 && Math.Abs(male.Alertness-72.8)<1e-9 &&
+            female.Hunger==34 && Math.Abs(female.Thirst-54.4)<1e-9 && female.Alertness==68,
+            "needs follow the agreed per-hour rates and gender modifiers");
+        var meal=male.After(TimeSpan.FromMinutes(30),"Мужской",NeedsActivity.Eating);
+        Check(meal.Hunger==0 && meal.Thirst==0 && Math.Abs(meal.Alertness-71.1)<1e-9,
+            "a meal clears hunger and thirst after 30 awake minutes");
+        var sleep=female.After(TimeSpan.FromHours(8),"Женский",NeedsActivity.Sleeping);
+        Check(sleep.Hunger==51 && Math.Abs(sleep.Thirst-81.6)<1e-9 && sleep.Alertness==100,
+            "sleep restores alertness while hunger and thirst grow at half their adjusted rates");
+        var exhausted=initial.After(TimeSpan.FromHours(100),"Мужской",NeedsActivity.Awake);
+        Check(exhausted.Hunger==100 && exhausted.Thirst==100 && exhausted.Alertness==0 &&
+            exhausted.WarningsSince(initial).Contains("сильная жажда") && exhausted.WarningsSince(exhausted)=="",
+            "needs stay within bounds and threshold warnings do not repeat");
+        var clock=new GameClock(DateTimeOffset.Now);
+        var start=clock.Now;
+        clock.SetRate(4);
+        clock.Advance(0.1,_=>{});
+        Check(clock.Now==start,"menus and stopped game time do not advance needs");
+        clock.Running=true;
+        clock.Advance(0.1,_=>{});
+        Check(Math.Abs(initial.After(clock.Now-start,"Женский",NeedsActivity.Awake).Hunger-4.25/3600)<1e-9,
+            "one simulated second at x10 advances needs by one game second");
+        string folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"driver-needs")).FullName;
+        File.WriteAllText(Path.Combine(folder,"Drivers.json"),"{\"Version\":1,\"ActiveId\":\"old\",\"Drivers\":[{\"Id\":\"old\"}]}");
+        var profiles=DriverProfiles.Load(folder);
+        Check(profiles.Active.CurrentNeeds.Describe()==initial.Describe(),"old saves begin at the agreed defaults");
+        profiles.Active.Needs=meal; profiles.Save(folder);
+        var loaded=DriverProfiles.Load(folder).Active.CurrentNeeds;
+        Check(loaded.Hunger==meal.Hunger && loaded.Thirst==meal.Thirst && loaded.Alertness==meal.Alertness,
+            "fractional needs persist per character");
     }
 
     static void CheckDriverCreationTabOrder() {

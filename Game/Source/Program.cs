@@ -23,7 +23,7 @@ namespace AudioDrive {
     }
 
     sealed partial class GameWindow : Form,IMenuSound {
-        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. F1 озвучивает сводку горячих клавиш в поездке. Ctrl+F1 открывает полную справку. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, F11 — взаимодействовать с точкой в радиусе 50 метров, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. Ctrl+M открывает ориентиры, Ctrl+N — навигатор, Ctrl+T — телефон. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
+        const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. F1 озвучивает сводку горячих клавиш в поездке. Ctrl+F1 открывает полную справку. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Q — голод, жажда и бодрость, F11 — взаимодействовать с точкой в радиусе 50 метров, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. Ctrl+M открывает ориентиры, Ctrl+N — навигатор, Ctrl+T — телефон. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
@@ -254,7 +254,7 @@ namespace AudioDrive {
                         string country;
                         if(!countries.TryGetValue(driver.Country,out country)) country=driver.Country;
                         DetailScreen.Show(this,"Карточка персонажа",new[]{driver.FullName,"Пол: "+driver.Gender,"Гражданство: "+country,
-                            "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),"Голод: 0%","Жажда: 0%","Бодрость: 100%",
+                            "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),driver.CurrentNeeds.Describe(),
                             "Игровое время. "+FormatTime(DriverTime(driver)),"Опыт: "+driver.Experience,"Кошелёк."}.Concat(money.DescribeWallet(driver)));
                     }
                     if(action==2) {
@@ -481,6 +481,7 @@ namespace AudioDrive {
                     break;
                 case 9: await ShowPhone(); break;
                 case 10: await ReturnToBase(); break;
+                case 11: SpeakStatus(NeedsStatus(),SpeechGroup.Requested); break;
             }
         }
         async Task Navigator() {
@@ -722,7 +723,7 @@ namespace AudioDrive {
         void ReportSpeechSaveError() {
             MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Озвучивание");
         }
-        const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, W — газ, S — тормоз, A и D — руление, пробел — ручной тормоз, R — передача, U — разворот, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон.";
+        const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, W — газ, S — тормоз, A и D — руление, пробел — ручной тормоз, R — передача, U — разворот, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, Q — голод, жажда и бодрость, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон.";
         void ShowHelp() {
             Pause();
             DetailScreen.Show(ActiveScreen,"Справка",new[]{
@@ -913,6 +914,10 @@ namespace AudioDrive {
             tripProfiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
             tripProfiles.Save(root);
             clockSaveElapsed=0;
+        }
+        string NeedsStatus() {
+            return tripProfiles==null ? "Показатели доступны в поездке за персонажа." :
+                tripProfiles.Active.CurrentNeeds.Describe();
         }
         void CheckpointTime() {
             try { SaveTripTime(); }
@@ -1208,10 +1213,14 @@ namespace AudioDrive {
             if(ChoiceScreen.Choose(ActiveScreen,venue.Name,"Поесть за "+amount+". "+
                 PointInteraction.MealMinutes+" минут игрового времени","Назад")!=0)
                 return null;
-            if(!PointInteraction.BuyMeal(money,PointWallet(country),code,price,tripTime.Now,time=>CommitParkedTime(time,car)))
+            var driver=PointWallet(country);
+            var previous=driver.CurrentNeeds;
+            if(!PointInteraction.BuyMeal(money,driver,code,price,tripTime.Now,time=>CommitParkedTime(time,car,NeedsActivity.Eating)))
                 return "Недостаточно средств в валюте "+code+". Стоимость "+amount+".";
             car.AdvanceParkedTime(TimeSpan.FromMinutes(PointInteraction.MealMinutes).TotalSeconds);
-            return "Приём пищи завершён. Списано "+amount+". Прошло "+PointInteraction.MealMinutes+" минут.";
+            string result="Приём пищи завершён. Списано "+amount+". Прошло "+PointInteraction.MealMinutes+" минут.";
+            return tripProfiles==null ? result :
+                (result+" Голод и жажда утолены. "+driver.CurrentNeeds.WarningsSince(previous)).TrimEnd();
         }
         bool PointCurrency(Spot point,out string country,out string code) {
             if(money==null) money=GameCurrencies.Load(root);
@@ -1382,7 +1391,15 @@ namespace AudioDrive {
             clock.Restart();
             if(paused || tripTime==null) return;
             SlowTimeIfNeeded(true);
+            var before=tripTime.Now;
             tripTime.Advance(real,dt=>{ Step(dt); SlowTimeIfNeeded(false); });
+            if(tripProfiles!=null && tripTime.Now>before) {
+                var driver=tripProfiles.Active;
+                var previous=driver.CurrentNeeds;
+                driver.Needs=previous.After(tripTime.Now-before,driver.Gender,NeedsActivity.Awake);
+                string warning=driver.Needs.WarningsSince(previous);
+                if(warning!="") Say(warning.TrimEnd(),false,SpeechGroup.Warning);
+            }
             clockSaveElapsed+=real;
             if(tripProfiles!=null && clockSaveElapsed>=30) CheckpointTime();
         }
@@ -1585,6 +1602,10 @@ namespace AudioDrive {
                 Say("Ручное управление.",true,SpeechGroup.Vehicle);
             }
             switch (e.KeyCode) {
+                case Keys.Q:
+                    e.Handled=true;
+                    if(held.Add(e.KeyCode)) Say(NeedsStatus(),true,SpeechGroup.Requested);
+                    return;
                 case Keys.T:
                     e.Handled=true;
                     if(held.Add(e.KeyCode)) Say(FormatTime(tripTime.Now),true,SpeechGroup.Requested);
