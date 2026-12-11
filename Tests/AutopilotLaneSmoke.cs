@@ -686,7 +686,10 @@ static class AutopilotLaneSmoke {
         var transfer=search(TaxiCategory.Transfer).Single();
         Check(transfer.Tariff==TaxiTariff.Transfer && transfer.Pickup.Name==hotel.Name && transfer.Dropoff.Name==terminal.Name,
             "transfer pairs an airport terminal with a hotel");
-        driver.TaxiReputation=750;
+        Check(TaxiRank.Current(549).Tariff==TaxiTariff.Transfer && TaxiRank.Current(550).Tariff==TaxiTariff.Intercity &&
+            TaxiRank.Current(749).Tariff==TaxiTariff.Intercity && TaxiRank.Current(750).Tariff==TaxiTariff.Business &&
+            TaxiRank.Progress(550).Contains("Откроется «Бизнес»"),"intercity unlocks at 550 and business unlocks at 750");
+        driver.TaxiReputation=550;
         var intercity=search(TaxiCategory.Intercity).Single();
         Check(intercity.Tariff==TaxiTariff.Intercity && intercity.TripMeters>=50000 && intercity.TripMeters<=200000,
             "intercity traverses the loaded road graph between different settlements");
@@ -695,6 +698,20 @@ static class AutopilotLaneSmoke {
         Check(TaxiService.Quote(bank,2000,"USD",TaxiTariff.Economy)==400 &&
             TaxiService.Quote(bank,2000,"USD",TaxiTariff.Metro)==440 &&
             TaxiService.Quote(bank,2000,"USD",TaxiTariff.Comfort)==500,"metro fare lies between economy and comfort");
+        Check(new[]{TaxiTariff.Economy,TaxiTariff.Metro,TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
+            .Select(tariff=>new TaxiOrder {QuotedExperience=TaxiService.QuoteExperience(tariff,8000)}.ExperienceReward)
+            .SequenceEqual(new[]{9,10,11,12,13,14}),"standard tariffs apply their agreed experience multipliers");
+        Check(TaxiService.QuoteExperience(TaxiTariff.Transfer,60000)==29 &&
+            new[]{50000,100000,150000,200000}.Select(meters=>TaxiService.QuoteExperience(TaxiTariff.Intercity,meters))
+            .SequenceEqual(new[]{30m,40m,50m,60m}),"transfer and intercity experience follow route length beyond the standard cap");
+        Check(new DriverNeeds {Hunger=90,Thirst=70}.TaxiExperience(TaxiService.QuoteExperience(TaxiTariff.Metro,8000))==5 &&
+            new DriverNeeds {Hunger=70}.TaxiExperience(TaxiService.QuoteExperience(TaxiTariff.Intercity,100000))==34,
+            "penalties apply before the only rounding operation");
+        var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+        var saved=serializer.Deserialize<TaxiOrder>(serializer.Serialize(new TaxiOrder {QuotedExperience=9.9m,PickupExperience=5}));
+        Check(saved.BaseExperience==9.9m && saved.AwardedExperience==5 &&
+            serializer.Deserialize<TaxiOrder>("{\"Tariff\":7,\"TripMeters\":100000}").BaseExperience==12,
+            "decimal quotes survive reload and legacy orders retain their original reward");
     }
     static void CheckSeatBelt() {
         var map=new World {Start=new Spot()};
