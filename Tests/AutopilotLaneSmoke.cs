@@ -773,6 +773,17 @@ static class AutopilotLaneSmoke {
         var intercity=search(TaxiCategory.Intercity).Single();
         Check(intercity.Tariff==TaxiTariff.Intercity && intercity.TripMeters>=50000 && intercity.TripMeters<=200000,
             "intercity traverses the loaded road graph between different settlements");
+        var administratorAccount=PhoneData.Account(driver,"RU");
+        administratorAccount.Reputation=0;
+        Check(TaxiService.Generate(world,car,driver,bank,country,new Random(7),"RU",TaxiCategory.Transfer,true).Any() &&
+            TaxiService.Generate(world,car,driver,bank,country,new Random(7),"RU",TaxiCategory.Intercity,true).Any() &&
+            TaxiRank.For(TaxiTariff.Business).Available(0,true) && administratorAccount.Reputation==0 &&
+            search(TaxiCategory.Intercity).Length==0,"administrator mode unlocks orders without changing reputation");
+        administratorAccount.Registered=false;
+        Check(TaxiService.Generate(world,car,driver,bank,country,new Random(7),"RU",TaxiCategory.Intercity,true).Length==0,
+            "administrator mode still requires registration");
+        administratorAccount.Registered=true;
+        administratorAccount.Reputation=550;
         address.Tags["addr:city"]="Первый город";
         Check(search(TaxiCategory.Intercity).Length==0,"intercity cannot stay in the same settlement");
         Check(TaxiService.Quote(bank,2000,"USD",TaxiTariff.Economy)==400 &&

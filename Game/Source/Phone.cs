@@ -182,8 +182,8 @@ namespace AudioDrive {
                     int category=ChoiceScreen.Choose(ActiveScreen,"Вид заказа","Стандартные заказы",
                         TaxiCategoryLabel(account,transfer),TaxiCategoryLabel(account,intercity),"Назад");
                     if(category<0 || category==3) continue;
-                    if(category==1 && account.Reputation<transfer.Threshold ||
-                        category==2 && account.Reputation<intercity.Threshold) {
+                    if(category==1 && !transfer.Available(account.Reputation,administratorMode) ||
+                        category==2 && !intercity.Available(account.Reputation,administratorMode)) {
                         ShowTaxiRank(name,account);
                         continue;
                     }
@@ -202,7 +202,8 @@ namespace AudioDrive {
                     try {
                         var maps=new MapManager(root);
                         var currencies=money;
-                        offered=await Task.Run(()=>TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,(TaxiCategory)category));
+                        bool unlockRanks=administratorMode;
+                        offered=await Task.Run(()=>TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,(TaxiCategory)category,unlockRanks));
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(trip==null || IsDisposed) return false;
                     if(offered.Length==0) {
@@ -214,6 +215,10 @@ namespace AudioDrive {
                     if(selected<0 || selected==offered.Length) continue;
                     var proposal=offered[selected];
                     if(ChoiceScreen.Choose(ActiveScreen,proposal.Describe(money,driver.CurrentNeeds),"Принять заказ","Назад")!=0) continue;
+                    if(!proposal.Terms.Available(account.Reputation,administratorMode)) {
+                        ShowTaxiRank(name,account);
+                        continue;
+                    }
                     driver.TaxiOrder=proposal;
                     try { SaveTripTime(); } catch { driver.TaxiOrder=null; throw; }
                     continue;
@@ -234,8 +239,8 @@ namespace AudioDrive {
             }
             return false;
         }
-        static string TaxiCategoryLabel(TaxiAccount account,TaxiRank rank) {
-            return rank.Label+(account.Reputation>=rank.Threshold ? "" : ". Откроется при "+rank.Threshold+" репутации.");
+        string TaxiCategoryLabel(TaxiAccount account,TaxiRank rank) {
+            return rank.Label+(rank.Available(account.Reputation,administratorMode) ? "" : ". Откроется при "+rank.Threshold+" репутации.");
         }
         void ShowTaxiRank(string name,TaxiAccount account) {
             DetailScreen.Show(ActiveScreen,"Ранг и репутация. "+name,new[]{TaxiRank.Progress(account.Reputation)});

@@ -29,6 +29,7 @@ namespace AudioDrive {
         };
         static readonly TaxiRank[] Progression=Ranks.OrderBy(rank=>rank.Threshold).ToArray();
         internal static TaxiRank For(TaxiTariff tariff) { return Ranks[(int)tariff]; }
+        internal bool Available(long reputation,bool administratorMode) { return administratorMode || reputation>=Threshold; }
         internal static TaxiRank Current(long reputation) { return Progression.Last(rank=>reputation>=rank.Threshold || rank.Threshold==0); }
         internal static string Progress(long reputation) {
             var current=Current(reputation);
@@ -210,20 +211,20 @@ namespace AudioDrive {
                     MapLocation.Distance(first,second.X,second.Y)<=75);
         }
         internal static TaxiOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,Func<string,string> sourceCountry,Random random,
-            string appCountry,TaxiCategory category=TaxiCategory.Standard) {
+            string appCountry,TaxiCategory category=TaxiCategory.Standard,bool administratorMode=false) {
             var account=PhoneData.Account(driver,appCountry);
             if(world.Location==null || account==null || !account.Registered || driver.TaxiOrder!=null ||
                 CountryAccess.Effective(driver,appCountry).Status<CountryStatus.Work) return new TaxiOrder[0];
             string currentCountry=CountryAccess.At(world,car.X,car.Y);
             if(currentCountry!=null && !string.Equals(currentCountry,appCountry,StringComparison.OrdinalIgnoreCase)) return new TaxiOrder[0];
             long reputation=account.Reputation;
-            if(category==TaxiCategory.Transfer && reputation<TaxiRank.For(TaxiTariff.Transfer).Threshold ||
-                category==TaxiCategory.Intercity && reputation<TaxiRank.For(TaxiTariff.Intercity).Threshold) return new TaxiOrder[0];
+            if(category==TaxiCategory.Transfer && !TaxiRank.For(TaxiTariff.Transfer).Available(reputation,administratorMode) ||
+                category==TaxiCategory.Intercity && !TaxiRank.For(TaxiTariff.Intercity).Available(reputation,administratorMode)) return new TaxiOrder[0];
             var offers=new List<TaxiOrder>(3);
             var usedVenues=new List<Spot>(3);
             var usedStops=new List<Spot>(3);
             bool transfers=category==TaxiCategory.Transfer, intercity=category==TaxiCategory.Intercity;
-            bool metroAvailable=category==TaxiCategory.Standard && reputation>=TaxiRank.For(TaxiTariff.Metro).Threshold;
+            bool metroAvailable=category==TaxiCategory.Standard && TaxiRank.For(TaxiTariff.Metro).Available(reputation,administratorMode);
             var transferPoints=transfers ? world.Places.Where(point=>Hotel(point) || Terminal(point)).ToArray() : new Spot[0];
             var localities=intercity ? world.Localities.Where(Settlement)
                 .Where(place=>MapLocation.Distance(place,car.X,car.Y)<=220000).ToArray() : new Spot[0];
@@ -247,7 +248,7 @@ namespace AudioDrive {
             var entrances=world.Entrances.Where(door=>MapLocation.Distance(door,car.X,car.Y)<=searchRadius+400 &&
                 (door.Address!="" || door.Name!="" || door.OsmId>0)).ToArray();
             var premium=new[]{TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
-                .Where(tariff=>reputation>=TaxiRank.For(tariff).Threshold).ToArray();
+                .Where(tariff=>TaxiRank.For(tariff).Available(reputation,administratorMode)).ToArray();
             var metroByPickup=pickups.ToDictionary(pickup=>pickup,pickup=>NearestMetro(pickup,metros));
             pickups=pickups.OrderByDescending(pickup=>metroByPickup[pickup]!=null).ToArray();
             bool metroOffered=false;

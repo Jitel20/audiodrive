@@ -22,7 +22,8 @@ namespace AudioDrive {
         }
     }
 
-    sealed partial class GameWindow : Form,IMenuSound {
+    sealed partial class GameWindow : Form,IMenuSound,IMessageFilter {
+        bool administratorMode;
         const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. F1 озвучивает сводку горячих клавиш в поездке. Ctrl+F1 открывает полную справку. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Удерживайте A или D, чтобы смещаться внутри полосы и перестраиваться через её границу. Короткий сигнал отмечает пересечение. Тон показывает сторону смещения от центра текущей полосы. Возле развилки удержание к границе выбирает доступную ветку, а при остановке у развилки достаточно нажатия. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Для разрешённого выезда на встречную нажмите ту же клавишу повторно в течение полутора секунд. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, U разворачивает. F2 — скорость и ограничение, F3 — развилка, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Q — голод, жажда и бодрость, F11 — взаимодействовать с точкой в радиусе 50 метров, B — ремень безопасности, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. Ctrl+M открывает ориентиры, Ctrl+N — навигатор, Ctrl+T — телефон. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
@@ -82,6 +83,7 @@ namespace AudioDrive {
             sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
             sapiInterruption=new SapiInterruption(speech.Quiet);
+            Application.AddMessageFilter(this);
             Text="Аудиодороги — проверка обновлений";
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
             Controls.Add(home);
@@ -109,7 +111,7 @@ namespace AudioDrive {
             };
             home.DoubleClick+=async (s,e)=>await SelectHome();
             timer.Tick+=(s,e)=>Tick();
-            FormClosed+=(s,e)=>{ timer.Stop(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
+            FormClosed+=(s,e)=>{ Application.RemoveMessageFilter(this); timer.Stop(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
             audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
         }
         public void MenuMoved() { sound.Play(Cue.MenuMove); }
@@ -118,6 +120,15 @@ namespace AudioDrive {
             home.Items.Clear();
             home.Items.AddRange(new object[] {"Начать поездку","Справка и обучение","Управление картами","Настройки","Журнал изменений","Персонажи","Выход"});
             home.SelectedIndex=index;
+        }
+        bool IMessageFilter.PreFilterMessage(ref Message message) {
+            if(message.Msg!=0x100 || message.WParam.ToInt64()!=(int)Keys.A ||
+                ModifierKeys!=(Keys.Control|Keys.Shift)) return false;
+            if((message.LParam.ToInt64()&(1L<<30))==0) {
+                administratorMode=!administratorMode;
+                SpeakStatus(administratorMode ? "Режим администратора включён." : "Режим администратора выключен.",SpeechGroup.Requested);
+            }
+            return true;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(starting && (key==Keys.Enter || key==Keys.F1)) return true;
