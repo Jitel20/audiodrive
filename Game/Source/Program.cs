@@ -1184,14 +1184,15 @@ namespace AudioDrive {
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
                 else if(passenger!=null && selected==open.Length) {
                     bool dropping=order.OnBoard;
-                    var priorRank=TaxiRank.Current(driver.TaxiReputation);
-                    if(TaxiService.Complete(world,car,driver,money,SaveTripTime)) {
+                    var account=PhoneData.Account(driver,order.Country);
+                    var priorRank=account==null ? null : TaxiRank.Current(account.Reputation);
+                    if(TaxiService.Complete(world,car,driver,money,SaveTripTime,tripTime.Now)) {
                         ClearTaxiNavigation();
                         if(dropping) {
-                            var rank=TaxiRank.Current(driver.TaxiReputation);
+                            var rank=TaxiRank.Current(account.Reputation);
                             feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+
                                 ". Начислено опыта: "+order.AwardedExperience+". Репутация: плюс "+order.Terms.Reward+".";
-                            if(rank!=priorRank) feedback+=" Новый ранг: "+rank.Name+". Открылся тариф «"+rank.Label+"».";
+                            if(rank!=priorRank) feedback+=" Новый ранг: "+rank.Name+". Открылся тариф «"+rank.Label+"». В почте новое письмо.";
                         }
                         else {
                             string pickup="Пассажир в машине. Опыт за заказ: "+order.AwardedExperience+".";

@@ -210,15 +210,20 @@ namespace AudioDrive {
                     MapLocation.Distance(first,second.X,second.Y)<=75);
         }
         internal static TaxiOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,Func<string,string> sourceCountry,Random random,
-            TaxiCategory category=TaxiCategory.Standard) {
-            if(world.Location==null || !driver.TaxiRegistered || driver.TaxiOrder!=null) return new TaxiOrder[0];
-            if(category==TaxiCategory.Transfer && driver.TaxiReputation<TaxiRank.For(TaxiTariff.Transfer).Threshold ||
-                category==TaxiCategory.Intercity && driver.TaxiReputation<TaxiRank.For(TaxiTariff.Intercity).Threshold) return new TaxiOrder[0];
+            string appCountry,TaxiCategory category=TaxiCategory.Standard) {
+            var account=PhoneData.Account(driver,appCountry);
+            if(world.Location==null || account==null || !account.Registered || driver.TaxiOrder!=null ||
+                CountryAccess.Effective(driver,appCountry).Status<CountryStatus.Work) return new TaxiOrder[0];
+            string currentCountry=CountryAccess.At(world,car.X,car.Y);
+            if(currentCountry!=null && !string.Equals(currentCountry,appCountry,StringComparison.OrdinalIgnoreCase)) return new TaxiOrder[0];
+            long reputation=account.Reputation;
+            if(category==TaxiCategory.Transfer && reputation<TaxiRank.For(TaxiTariff.Transfer).Threshold ||
+                category==TaxiCategory.Intercity && reputation<TaxiRank.For(TaxiTariff.Intercity).Threshold) return new TaxiOrder[0];
             var offers=new List<TaxiOrder>(3);
             var usedVenues=new List<Spot>(3);
             var usedStops=new List<Spot>(3);
             bool transfers=category==TaxiCategory.Transfer, intercity=category==TaxiCategory.Intercity;
-            bool metroAvailable=category==TaxiCategory.Standard && driver.TaxiReputation>=TaxiRank.For(TaxiTariff.Metro).Threshold;
+            bool metroAvailable=category==TaxiCategory.Standard && reputation>=TaxiRank.For(TaxiTariff.Metro).Threshold;
             var transferPoints=transfers ? world.Places.Where(point=>Hotel(point) || Terminal(point)).ToArray() : new Spot[0];
             var localities=intercity ? world.Localities.Where(Settlement)
                 .Where(place=>MapLocation.Distance(place,car.X,car.Y)<=220000).ToArray() : new Spot[0];
@@ -242,16 +247,14 @@ namespace AudioDrive {
             var entrances=world.Entrances.Where(door=>MapLocation.Distance(door,car.X,car.Y)<=searchRadius+400 &&
                 (door.Address!="" || door.Name!="" || door.OsmId>0)).ToArray();
             var premium=new[]{TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
-                .Where(tariff=>driver.TaxiReputation>=TaxiRank.For(tariff).Threshold).ToArray();
-            string currentCountry=CountryAccess.At(world,car.X,car.Y);
+                .Where(tariff=>reputation>=TaxiRank.For(tariff).Threshold).ToArray();
             var metroByPickup=pickups.ToDictionary(pickup=>pickup,pickup=>NearestMetro(pickup,metros));
             pickups=pickups.OrderByDescending(pickup=>metroByPickup[pickup]!=null).ToArray();
             bool metroOffered=false;
             bool economyOffered=false;
             foreach(var pickup in pickups) {
                 string country=Country(world,pickup,sourceCountry),currency;
-                if(!money.TryCurrencyFor(country,out currency) || currentCountry!=null && !string.Equals(currentCountry,country,StringComparison.OrdinalIgnoreCase) ||
-                    CountryAccess.Effective(driver,country).Status<CountryStatus.Work) continue;
+                if(!string.Equals(appCountry,country,StringComparison.OrdinalIgnoreCase) || !money.TryCurrencyFor(country,out currency)) continue;
                 var pickupDoor=Entrance(pickup,entrances);
                 var pickupTarget=pickupDoor==null ? pickup : TaxiPoint.AtEntrance(pickup,pickupDoor);
                 var toPickup=RoutePlan.Build(world,car.Lane,car.Offset,pickupTarget,car.Turns,car.PhysicalLane,approachNodes);
@@ -307,7 +310,7 @@ namespace AudioDrive {
                     economyOffered|=tariff==TaxiTariff.Economy;
                     metroOffered|=toMetro;
                     offers.Add(new TaxiOrder { Pickup=TaxiPoint.From(world,pickup,pickupDoor),Dropoff=TaxiPoint.From(world,destination,destinationDoor),
-                        Country=country,Currency=currency,PickupMeters=(int)Math.Round(Length(toPickup,car.Lane,car.Offset)),
+                        Country=appCountry.ToUpperInvariant(),Currency=currency,PickupMeters=(int)Math.Round(Length(toPickup,car.Lane,car.Offset)),
                         Tariff=tariff,TripMeters=trip,QuotedExperience=QuoteExperience(tariff,trip),
                         Fare=Quote(money,trip,currency,tariff).ToString(CultureInfo.InvariantCulture)});
                     usedVenues.Add(destination);
@@ -344,26 +347,35 @@ namespace AudioDrive {
             return point!=null && RoadLinks.Level(car.Lane)==point.Level &&
                 MapLocation.Distance(point,car.X,car.Y)<=PointInteraction.Radius ? point : null;
         }
-        internal static bool Complete(World world,Drive car,DriverProfile driver,GameCurrencies money,Action save) {
+        internal static bool Complete(World world,Drive car,DriverProfile driver,GameCurrencies money,Action save,DateTimeOffset? time=null) {
             var order=driver.TaxiOrder;
             if(car.Speed>0.1 || car.SeatBeltFastened || Interaction(world,car,order)==null) return false;
+            var account=PhoneData.Account(driver,order.Country);
+            if(account==null || !account.Registered) return false;
             if(!order.OnBoard) {
                 var before=order.PickupExperience;
                 order.PickupExperience=driver.CurrentNeeds.TaxiExperience(order.BaseExperience);
                 order.OnBoard=true;
                 try { save(); } catch { order.OnBoard=false; order.PickupExperience=before; throw; }
             } else {
-                long previousExperience=driver.Experience, previousReputation=driver.TaxiReputation;
+                long previousExperience=driver.Experience, previousReputation=account.Reputation;
                 long experience=checked(previousExperience+order.AwardedExperience);
                 long reputation=checked(previousReputation+order.Terms.Reward);
+                var before=TaxiRank.Current(previousReputation);
+                var after=TaxiRank.Current(reputation);
                 money.Credit(driver,order.Currency,order.Payment);
                 driver.Experience=experience;
-                driver.TaxiReputation=reputation;
+                account.Reputation=reputation;
                 driver.TaxiOrder=null;
+                PhoneLetter letter=after==before ? null : PhoneData.Send(driver,order.Country,"Новый ранг: "+after.Name,
+                    "Поздравляем, "+driver.FullName+"! Вы заработали "+reputation+
+                    " репутации в нашей службе. Теперь вам доступны заказы «"+after.Label+
+                    "». Ваша диспетчерская желает вам удачных поездок.",time??DateTimeOffset.Now);
                 try { save(); } catch {
                     driver.TaxiOrder=order;
                     driver.Experience=previousExperience;
-                    driver.TaxiReputation=previousReputation;
+                    account.Reputation=previousReputation;
+                    if(letter!=null) driver.Mailbox.Remove(letter);
                     money.Debit(driver,order.Currency,order.Payment);
                     throw;
                 }

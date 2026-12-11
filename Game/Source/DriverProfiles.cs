@@ -23,10 +23,16 @@ namespace AudioDrive {
         public bool TaxiRegistered {get;set;}
         public TaxiOrder TaxiOrder {get;set;}
         public long TaxiReputation {get;set;}
+        public Dictionary<string,TaxiAccount> TaxiApps {get;set;}
+        public List<PhoneLetter> Mailbox {get;set;}
         public long Experience {get;set;}
         public DriverNeeds Needs {get;set;}
         internal DriverNeeds CurrentNeeds { get { return Needs??(Needs=new DriverNeeds()); } }
         public ParkedVehicle VehiclePosition {get;set;}
+        public DriverProfile() {
+            TaxiApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
+            Mailbox=new List<PhoneLetter>();
+        }
     }
     sealed class DriverBase {
         public string Address {get;set;}
@@ -50,6 +56,7 @@ namespace AudioDrive {
             if(!File.Exists(path)) return new DriverProfiles();
             var data=new JavaScriptSerializer().Deserialize<DriverProfiles>(File.ReadAllText(path));
             if(data==null || data.Version!=1 || data.Drivers==null) throw new InvalidDataException("Не удалось прочитать сохранение персонажей.");
+            foreach(var driver in data.Drivers) PhoneData.Migrate(driver);
             return data;
         }
         internal void Save(string root) {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -20,39 +21,152 @@ namespace AudioDrive {
             }
         }
         async Task ShowPhone() {
-            while(trip!=null && ChoiceScreen.Choose(ActiveScreen,"Телефон","Такси","Назад")==0) {
-                if(await ShowTaxi()) return;
-            }
-        }
-        async Task<bool> ShowTaxi() {
             var driver=TaxiDriver;
             if(driver==null || trainingTrip) {
-                SpeakStatus("Такси доступно в поездке за персонажа по загруженным картам.",SpeechGroup.Requested);
-                return false;
+                SpeakStatus("Телефон доступен в поездке за персонажа по загруженным картам.",SpeechGroup.Requested);
+                return;
             }
-            if(!driver.TaxiRegistered) {
-                if(ChoiceScreen.Choose(ActiveScreen,"Такси. Водитель не зарегистрирован","Зарегистрироваться","Назад")!=0) return false;
-                driver.TaxiRegistered=true;
-                try { SaveTripTime(); } catch { driver.TaxiRegistered=false; throw; }
-            }
+            var countries=PhoneData.Countries(root);
             while(trip!=null) {
+                int unread=driver.Mailbox.Count(letter=>!letter.Read);
+                int item=ChoiceScreen.Choose(ActiveScreen,"Телефон",unread==0 ? "Почта" : "Почта. Непрочитанных: "+unread,
+                    "Установленные приложения","Магазин приложений","Назад");
+                if(item==0) ShowMail(driver);
+                else if(item==1) { if(await ShowInstalledApps(driver,countries)) return; }
+                else if(item==2) ShowAppStore(driver,countries);
+                else return;
+            }
+        }
+        const string MailDescription="Внутриигровая почта персонажа. Здесь хранятся подтверждения регистрации и письма о новых рангах.";
+        const string StoreDescription="Внутриигровой магазин приложений. Основные приложения находятся в стандартном разделе. Местные службы отсортированы по странам. Установка бесплатна.";
+        void AboutApp(string title,string description) {
+            DetailScreen.Show(ActiveScreen,"О приложении «"+title+"»",new[]{description},
+                ()=>speech.Say(SpeechGroup.Requested,description,true));
+        }
+        void ShowMail(DriverProfile driver) {
+            int selected=0;
+            while(true) {
+                var letters=driver.Mailbox.AsEnumerable().Reverse().ToArray();
+                var items=letters.Select(message=>(message.Read ? "" : "Новое. ")+message.Sender+". "+message.Subject)
+                    .Concat(new[]{"О приложении","Назад"}).ToArray();
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,letters.Length==0 ? "Почта. Писем пока нет." : "Почта",selected,items);
+                if(selected<0 || selected==letters.Length+1) return;
+                if(selected==letters.Length) { AboutApp("Почта",MailDescription); continue; }
+                var letter=letters[selected];
+                if(!letter.Read) {
+                    letter.Read=true;
+                    try { SaveTripTime(); } catch { letter.Read=false; throw; }
+                }
+                DateTimeOffset date;
+                string timestamp=GameClock.TryRead(letter.Date,out date) ? FormatTime(date) : "";
+                DetailScreen.Show(ActiveScreen,letter.Subject,new[]{"Отправитель: "+letter.Sender,timestamp,"",letter.Body});
+            }
+        }
+        void ShowAppStore(DriverProfile driver,KeyValuePair<string,string>[] countries) {
+            int selected=0;
+            while(true) {
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Магазин приложений",selected,new[]{"Стандартные приложения"}
+                    .Concat(countries.Select(country=>country.Value)).Concat(new[]{"О приложении","Назад"}).ToArray());
+                if(selected<0 || selected==countries.Length+2) return;
+                if(selected==countries.Length+1) { AboutApp("Магазин приложений",StoreDescription); continue; }
+                if(selected==0) {
+                    if(ChoiceScreen.Choose(ActiveScreen,"Стандартные приложения","Почта","Назад")==0) ShowStoreCard(driver,null);
+                } else {
+                    var country=countries[selected-1];
+                    if(ChoiceScreen.Choose(ActiveScreen,country.Value,PhoneData.TaxiName(country.Key),"Назад")==0)
+                        ShowStoreCard(driver,country);
+                }
+            }
+        }
+        static string TaxiDescription(KeyValuePair<string,string> country) {
+            return "Игровая служба такси. Страна: "+country.Value+
+                ". Здесь можно принимать стандартные заказы, трансферы и межгород. Новые тарифы открываются за репутацию в этой службе. "+
+                "Для регистрации нужно находиться в стране, иметь право на работу и оплатить взнос в местной валюте.";
+        }
+        void ShowStoreCard(DriverProfile driver,KeyValuePair<string,string>? country) {
+            string name=country.HasValue ? PhoneData.TaxiName(country.Value.Key) : "Почта";
+            string description=country.HasValue ? TaxiDescription(country.Value) : MailDescription;
+            while(true) {
+                bool installed=!country.HasValue || PhoneData.Account(driver,country.Value.Key)!=null;
+                int action=ChoiceScreen.Choose(ActiveScreen,name,installed ? "Уже установлено" : "Установить","О приложении","Назад");
+                if(action==1) { AboutApp(name,description); continue; }
+                if(action!=0 || installed) return;
+                string code=country.Value.Key;
+                driver.TaxiApps.Add(code,new TaxiAccount());
+                try { SaveTripTime(); } catch { driver.TaxiApps.Remove(code); throw; }
+            }
+        }
+        async Task<bool> ShowInstalledApps(DriverProfile driver,KeyValuePair<string,string>[] countries) {
+            var installed=countries.Where(country=>PhoneData.Account(driver,country.Key)!=null).ToArray();
+            int selected=0;
+            while(true) {
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,installed.Length==0 ?
+                    "Установленные приложения. Приложений из магазина пока нет." : "Установленные приложения",selected,
+                    installed.Select(country=>country.Value).Concat(new[]{"Назад"}).ToArray());
+                if(selected<0 || selected>=installed.Length) return false;
+                var entry=installed[selected];
+                if(ChoiceScreen.Choose(ActiveScreen,entry.Value,PhoneData.TaxiName(entry.Key),"Назад")==0 &&
+                    await ShowTaxi(driver,entry)) return true;
+            }
+        }
+        void RegisterTaxi(DriverProfile driver,KeyValuePair<string,string> country) {
+            string code=country.Key;
+            string name=PhoneData.TaxiName(code);
+            string current=CountryAccess.At(world,car.X,car.Y);
+            if(!string.Equals(code,current,StringComparison.OrdinalIgnoreCase)) {
+                SpeakStatus(current==null ? "По карте не удалось определить страну. Регистрация доступна на территории страны приложения." :
+                    "Регистрация доступна только на территории страны приложения. "+country.Value+".",SpeechGroup.Requested);
+                return;
+            }
+            if(!PhoneData.CanRegister(driver,code,current)) {
+                SpeakStatus("Для регистрации требуется разрешение на работу в этой стране.",SpeechGroup.Requested);
+                return;
+            }
+            string currency=money.CurrencyFor(code);
+            string price=money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(50,currency));
+            if(ChoiceScreen.Choose(ActiveScreen,name,"Отмена","Зарегистрироваться за "+price)!=1) return;
+            if(PhoneData.Register(driver,code,current,money,tripTime.Now,SaveTripTime))
+                SpeakStatus("Регистрация завершена. В почте новое письмо.",SpeechGroup.Requested);
+            else SpeakStatus("Недостаточно средств. Взнос: "+price+".",SpeechGroup.Requested);
+        }
+        async Task<bool> ShowTaxi(DriverProfile driver,KeyValuePair<string,string> country) {
+            string code=country.Key;
+            string name=PhoneData.TaxiName(code);
+            var account=PhoneData.Account(driver,code);
+            while(trip!=null) {
+                if(!account.Registered) {
+                    int registration=ChoiceScreen.Choose(ActiveScreen,name,"Зарегистрироваться","О приложении","Назад");
+                    if(registration==0) RegisterTaxi(driver,country);
+                    else if(registration==1) AboutApp(name,TaxiDescription(country));
+                    else return false;
+                    continue;
+                }
                 var order=driver.TaxiOrder;
-                if(order==null) {
-                    int menu=ChoiceScreen.Choose(ActiveScreen,"Такси","Найти заказы","Ранг и репутация","Назад");
-                    if(menu==1) { ShowTaxiRank(driver); continue; }
+                if(order==null || !string.Equals(order.Country,code,StringComparison.OrdinalIgnoreCase)) {
+                    int menu=ChoiceScreen.Choose(ActiveScreen,name,"Найти заказы","Ранг и репутация","О приложении","Назад");
+                    if(menu==1) { ShowTaxiRank(name,account); continue; }
+                    if(menu==2) { AboutApp(name,TaxiDescription(country)); continue; }
                     if(menu!=0) return false;
+                    if(order!=null) {
+                        SpeakStatus("Сначала завершите или отмените заказ в приложении "+PhoneData.TaxiName(order.Country)+".",SpeechGroup.Requested);
+                        continue;
+                    }
                     var transfer=TaxiRank.For(TaxiTariff.Transfer);
                     var intercity=TaxiRank.For(TaxiTariff.Intercity);
                     int category=ChoiceScreen.Choose(ActiveScreen,"Вид заказа","Стандартные заказы",
-                        TaxiCategoryLabel(driver,transfer),TaxiCategoryLabel(driver,intercity),"Назад");
+                        TaxiCategoryLabel(account,transfer),TaxiCategoryLabel(account,intercity),"Назад");
                     if(category<0 || category==3) continue;
-                    if(category==1 && driver.TaxiReputation<transfer.Threshold ||
-                        category==2 && driver.TaxiReputation<intercity.Threshold) {
-                        ShowTaxiRank(driver);
+                    if(category==1 && account.Reputation<transfer.Threshold ||
+                        category==2 && account.Reputation<intercity.Threshold) {
+                        ShowTaxiRank(name,account);
                         continue;
                     }
                     string currentCountry=CountryAccess.At(world,car.X,car.Y);
-                    if(currentCountry!=null && CountryAccess.Effective(driver,currentCountry).Status<CountryStatus.Work) {
+                    if(currentCountry!=null && !string.Equals(currentCountry,code,StringComparison.OrdinalIgnoreCase)) {
+                        SpeakStatus("Эта служба принимает заказы только в своей стране. "+country.Value+".",SpeechGroup.Requested);
+                        continue;
+                    }
+                    if(CountryAccess.Effective(driver,code).Status<CountryStatus.Work) {
                         SpeakStatus("Для заказов в этой стране нужно право на работу. Откройте «Страны и разрешения» в меню персонажа.",SpeechGroup.Requested);
                         continue;
                     }
@@ -62,7 +176,7 @@ namespace AudioDrive {
                     try {
                         var maps=new MapManager(root);
                         var currencies=money;
-                        offered=await Task.Run(()=>TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,(TaxiCategory)category));
+                        offered=await Task.Run(()=>TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,(TaxiCategory)category));
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(trip==null || IsDisposed) return false;
                     if(offered.Length==0) {
@@ -78,8 +192,8 @@ namespace AudioDrive {
                     try { SaveTripTime(); } catch { driver.TaxiOrder=null; throw; }
                     continue;
                 }
-                int action=ChoiceScreen.Choose(ActiveScreen,order.OnBoard ? "Такси. Пассажир в машине" : "Такси. Подача автомобиля",
-                    "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Ранг и репутация","Назад");
+                int action=ChoiceScreen.Choose(ActiveScreen,name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),
+                    "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Ранг и репутация","О приложении","Назад");
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
                 if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds),"Следующее действие. "+order.Action});
                 else if(action==2) {
@@ -89,16 +203,17 @@ namespace AudioDrive {
                         ClearTaxiNavigation();
                         SpeakStatus("Заказ отменён.",SpeechGroup.Requested);
                     }
-                } else if(action==3) ShowTaxiRank(driver);
+                } else if(action==3) ShowTaxiRank(name,account);
+                else if(action==4) AboutApp(name,TaxiDescription(country));
                 else return false;
             }
             return false;
         }
-        static string TaxiCategoryLabel(DriverProfile driver,TaxiRank rank) {
-            return rank.Label+(driver.TaxiReputation>=rank.Threshold ? "" : ". Откроется при "+rank.Threshold+" репутации.");
+        static string TaxiCategoryLabel(TaxiAccount account,TaxiRank rank) {
+            return rank.Label+(account.Reputation>=rank.Threshold ? "" : ". Откроется при "+rank.Threshold+" репутации.");
         }
-        void ShowTaxiRank(DriverProfile driver) {
-            DetailScreen.Show(ActiveScreen,"Ранг и репутация в такси",new[]{TaxiRank.Progress(driver.TaxiReputation)});
+        void ShowTaxiRank(string name,TaxiAccount account) {
+            DetailScreen.Show(ActiveScreen,"Ранг и репутация. "+name,new[]{TaxiRank.Progress(account.Reputation)});
         }
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
             var point=order.Current.Resolve(world);

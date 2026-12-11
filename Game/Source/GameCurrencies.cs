@@ -94,6 +94,13 @@ namespace AudioDrive {
             return amount*source.RateScale*target.Rate*target.MinorScale/
                 (source.MinorScale*source.Rate*target.RateScale);
         }
+        internal BigInteger RoundUsdToLeadingDigit(int dollars,string code) {
+            var currency=currencies[code];
+            BigInteger amount=dollars*currency.Rate;
+            BigInteger step=currency.RateScale;
+            while(amount>=step*10) step*=10;
+            return BigInteger.Max(1,(amount*2+step)/(2*step))*(step/currency.RateScale)*currency.MinorScale;
+        }
 
         internal bool GrantStartingMoney(DriverProfile driver) {
             if(driver.StartingMoneyGranted) return false;

@@ -1,0 +1,74 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace AudioDrive {
+    sealed class TaxiAccount {
+        public bool Registered {get;set;}
+        public long Reputation {get;set;}
+    }
+    sealed class PhoneLetter {
+        public string Sender {get;set;}
+        public string Subject {get;set;}
+        public string Body {get;set;}
+        public string Date {get;set;}
+        public bool Read {get;set;}
+    }
+    static class PhoneData {
+        internal static string TaxiName(string country) {
+            return "Такси."+(string.Equals(country,"GB",StringComparison.OrdinalIgnoreCase) ? "uk" : country.ToLowerInvariant());
+        }
+        internal static KeyValuePair<string,string>[] Countries(string root) {
+            return File.ReadLines(Path.Combine(root,"Countries.tsv")).Select(line=>line.Split('\t'))
+                .Where(row=>row.Length>=2).Select(row=>new KeyValuePair<string,string>(row[0],row[1]))
+                .OrderBy(country=>country.Value).ToArray();
+        }
+        internal static TaxiAccount Account(DriverProfile driver,string country) {
+            TaxiAccount account;
+            return country!=null && driver.TaxiApps.TryGetValue(country.ToUpperInvariant(),out account) ? account : null;
+        }
+        internal static void Migrate(DriverProfile driver) {
+            if(!driver.TaxiRegistered && driver.TaxiReputation==0 && driver.TaxiOrder==null) return;
+            if(driver.TaxiApps.Count==0) {
+                string country=driver.TaxiOrder==null ? driver.Country : driver.TaxiOrder.Country;
+                if(!string.IsNullOrEmpty(country))
+                    driver.TaxiApps.Add(country.ToUpperInvariant(),new TaxiAccount {Registered=true,Reputation=driver.TaxiReputation});
+            }
+            driver.TaxiRegistered=false;
+            driver.TaxiReputation=0;
+        }
+        internal static bool CanRegister(DriverProfile driver,string country,string currentCountry) {
+            var account=Account(driver,country);
+            return account!=null && !account.Registered &&
+                string.Equals(country,currentCountry,StringComparison.OrdinalIgnoreCase) &&
+                CountryAccess.Effective(driver,country).Status>=CountryStatus.Work;
+        }
+        internal static bool Register(DriverProfile driver,string country,string currentCountry,
+            GameCurrencies money,DateTimeOffset now,Action save) {
+            if(!CanRegister(driver,country,currentCountry)) return false;
+            string currency=money.CurrencyFor(country);
+            var price=money.RoundUsdToLeadingDigit(50,currency);
+            if(!money.Debit(driver,currency,price)) return false;
+            var account=Account(driver,country);
+            account.Registered=true;
+            var letter=Send(driver,country,"Вы зарегистрированы",
+                "Здравствуйте, "+driver.FullName+"! Ваш профиль водителя активирован. Вступительный взнос: "+
+                money.DescribeAmount(currency,price)+
+                ". Вам доступен тариф «Эконом». За выполненные заказы начисляется репутация. До встречи на дороге!\r\nДиспетчерская служба",now);
+            try { save(); }
+            catch {
+                account.Registered=false;
+                driver.Mailbox.Remove(letter);
+                money.Credit(driver,currency,price);
+                throw;
+            }
+            return true;
+        }
+        internal static PhoneLetter Send(DriverProfile driver,string country,string subject,string body,DateTimeOffset now) {
+            var letter=new PhoneLetter {Sender=TaxiName(country),Subject=subject,Body=body,Date=GameClock.Stamp(now)};
+            driver.Mailbox.Add(letter);
+            return letter;
+        }
+    }
+}

@@ -183,6 +183,7 @@ static class AutopilotLaneSmoke {
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
         CheckTaxi(Path.GetDirectoryName(args[0]));
         CheckTaxiCategories(Path.GetDirectoryName(args[0]));
+        CheckPhoneData(Path.GetDirectoryName(args[0]));
         CheckSeatBelt();
         CheckDataCleanup();
         CheckBaseAndParking();
@@ -559,15 +560,16 @@ static class AutopilotLaneSmoke {
         map.Entrances.Add(entrance);
         map.Index();
         var car=new Drive(map);
-        var guest=new DriverProfile {Country="US",TaxiRegistered=true};
+        var guest=new DriverProfile {Country="US"}; guest.TaxiApps.Add("RU",new TaxiAccount {Registered=true});
         CountryAccess.Apply(guest,"RU",CountryStatus.Guest);
-        Check(TaxiService.Generate(map,car,guest,bank,_=>null,new Random(42)).Length==0,"guest cannot receive taxi work");
+        Check(TaxiService.Generate(map,car,guest,bank,_=>null,new Random(42),"RU").Length==0,"guest cannot receive taxi work");
         string dir=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"taxi")).FullName;
         var profiles=DriverProfiles.Load(dir);
         var driver=profiles.Add("Таксист","Мужской","RU");
-        driver.TaxiRegistered=true;
+        driver.TaxiApps.Add("RU",new TaxiAccount {Registered=true});
+        driver.TaxiApps.Add("BY",new TaxiAccount {Registered=true,Reputation=750});
         bank.GrantStartingMoney(driver);
-        var offer=TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42)).Single();
+        var offer=TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42),"RU").Single();
         Check(offer.Pickup.Address==address.Address && offer.Dropoff.Name==venue.Name && offer.Dropoff.EntranceLatitude.HasValue &&
             offer.TripMeters==4400 && offer.Currency=="RUB","order connects a routable address and a venue entrance in one country");
         Check(offer.Payment==bank.ConvertMinor(508,"USD","RUB") && TaxiService.Quote(bank,2000,"USD")==400,
@@ -582,15 +584,15 @@ static class AutopilotLaneSmoke {
             new DriverNeeds {Hunger=90,Thirst=90,Alertness=0}.TaxiExperience(12)==3,
             "taxi experience uses inclusive 70 and 90 thresholds, sums penalties, caps at 75 percent and rounds up");
         driver.Needs=new DriverNeeds {Thirst=75,Alertness=10};
-        driver.TaxiReputation=30;
+        PhoneData.Account(driver,"RU").Reputation=30;
         Check(offer.Describe(bank,driver.CurrentNeeds).Contains("По текущему состоянию: 4"),"offer shows its current penalized reward");
         Check(new TaxiOrder {TripMeters=8000,OnBoard=true}.AwardedExperience==9,"an old ongoing ride retains the original reward");
         driver.TaxiOrder=offer;
-        Check(TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42)).Length==0,
+        Check(TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42),"RU").Length==0,
             "an active order prevents new offers");
         profiles.Save(dir);
         profiles=DriverProfiles.Load(dir); driver=profiles.Active;
-        Check(driver.TaxiRegistered && !driver.TaxiOrder.OnBoard && TaxiService.Interaction(map,car,driver.TaxiOrder)==null,
+        Check(PhoneData.Account(driver,"RU").Registered && !driver.TaxiOrder.OnBoard && TaxiService.Interaction(map,car,driver.TaxiOrder)==null,
             "registration and accepted offer survive restart and distant pickup is unavailable");
         car.SetStart(map.Start.Roads[0],600);
         car.ToggleSeatBelt();
@@ -619,29 +621,75 @@ static class AutopilotLaneSmoke {
         map.Entrances.Add(entrance);
         try { TaxiService.Complete(map,car,driver,bank,()=>{ throw new IOException(); }); } catch(IOException) {}
         Check(driver.TaxiOrder!=null && bank.Balance(driver,"RUB")==10000000 && driver.Experience==0 &&
-            driver.TaxiReputation==30,"failed save rolls back payout, experience, reputation and order");
+            PhoneData.Account(driver,"RU").Reputation==30 && driver.Mailbox.Count==0,"failed save rolls back payout, experience, reputation and rank letter");
         Check(TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) &&
             !TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)),"drop-off at a closed venue pays exactly once");
         profiles=DriverProfiles.Load(dir);
         Check(profiles.Active.TaxiOrder==null && bank.Balance(profiles.Active,"RUB")==10000000+offer.Payment &&
-            profiles.Active.Experience==4 && profiles.Active.TaxiReputation==40 &&
-            TaxiRank.Current(profiles.Active.TaxiReputation).Tariff==TaxiTariff.Metro,
-            "completed order preserves full payment, locked experience and new rank exactly once");
+            profiles.Active.Experience==4 && PhoneData.Account(profiles.Active,"RU").Reputation==40 &&
+            TaxiRank.Current(PhoneData.Account(profiles.Active,"RU").Reputation).Tariff==TaxiTariff.Metro &&
+            profiles.Active.Mailbox.Single().Sender=="Такси.ru" && profiles.Active.Mailbox.Single().Subject.Contains("Новый ранг") &&
+            PhoneData.Account(profiles.Active,"BY").Reputation==750,
+            "completed order preserves payment, locked experience, new rank and a single letter");
         map.Addresses.Add(new Spot {X=10,Y=720,Address="Улица 2",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=810,Address="Улица 3",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=5000,Address="Улица 100",Tags=address.Tags});
         map.Index();
         car.SetStart(map.Start.Roads[0],0);
         for(int seed=0;seed<8;seed++)
-            Check(TaxiService.Generate(map,car,profiles.Active,bank,_=>null,new Random(seed)).Length==1,
+            Check(TaxiService.Generate(map,car,profiles.Active,bank,_=>null,new Random(seed),"RU").Length==1,
                 "multiple pickups and overlapping address and entrance yield only one offer");
         map.Addresses.Add(new Spot {X=10,Y=3400,Address="Улица 70",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=5800,Address="Улица 120",Tags=address.Tags});
         map.Index();
-        var distinct=TaxiService.Generate(map,car,profiles.Active,bank,_=>null,new Random(42));
+        var distinct=TaxiService.Generate(map,car,profiles.Active,bank,_=>null,new Random(42),"RU");
         Check(distinct.Length==3 && distinct.Select(order=>order.Dropoff.Label).Distinct().Count()==3,
             "three different destinations can still be offered");
         Console.WriteLine("PASS taxi offers, work rights, entrances, fare, restart, missing maps and one-time payment.");
+    }
+    static void CheckPhoneData(string game) {
+        var countries=PhoneData.Countries(game);
+        Check(countries.Length==197 && countries.Select(country=>PhoneData.TaxiName(country.Key)).Distinct().Count()==197 &&
+            PhoneData.TaxiName("RU")=="Такси.ru" && PhoneData.TaxiName("BY")=="Такси.by" &&
+            PhoneData.TaxiName("LV")=="Такси.lv" && PhoneData.TaxiName("GB")=="Такси.uk" &&
+            PhoneData.TaxiName("XK")=="Такси.xk","the phone catalog has a distinct service for each supported country");
+        var bank=GameCurrencies.Load(game);
+        var dir=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"phone")).FullName;
+        var profiles=DriverProfiles.Load(dir);
+        var driver=profiles.Add("Анна","Женский","RU");
+        Check(driver.TaxiApps.Count==0 && driver.Mailbox.Count==0,"a new phone has an empty app list and inbox");
+        bank.GrantStartingMoney(driver);
+        driver.TaxiApps.Add("RU",new TaxiAccount());
+        driver.TaxiApps.Add("BY",new TaxiAccount());
+        var price=bank.RoundUsdToLeadingDigit(50,"RUB");
+        var now=new DateTimeOffset(2026,12,11,10,30,0,TimeSpan.FromHours(3));
+        Check(price==400000 && bank.RoundUsdToLeadingDigit(50,"USD")==5000,"registration price is rounded to one leading digit");
+        Check(!PhoneData.Register(driver,"RU","BY",bank,now,()=>{}) &&
+            !PhoneData.Register(driver,"RU",null,bank,now,()=>{}) &&
+            !PhoneData.Register(driver,"BY","BY",bank,now,()=>{}),"no registration abroad, in unknown territory or without work rights");
+        bool rolledBack=false;
+        try { PhoneData.Register(driver,"RU","RU",bank,now,()=>{ throw new IOException(); }); }
+        catch(IOException) { rolledBack=true; }
+        Check(rolledBack && !driver.TaxiApps["RU"].Registered && driver.Mailbox.Count==0 &&
+            bank.Balance(driver,"RUB")==10000000,"failed registration save rolls back the fee and letter");
+        Check(PhoneData.Register(driver,"RU","RU",bank,now,()=>profiles.Save(dir)) &&
+            !PhoneData.Register(driver,"RU","RU",bank,now,()=>profiles.Save(dir)),"registration can be charged only once");
+        profiles=DriverProfiles.Load(dir); driver=profiles.Active;
+        Check(driver.TaxiApps["RU"].Registered && !driver.TaxiApps["BY"].Registered &&
+            bank.Balance(driver,"RUB")==10000000-price && driver.Mailbox.Single().Date==GameClock.Stamp(now),
+            "installation, country registration, wallet and dated message survive reload");
+        var guest=new DriverProfile {Country="US"};
+        guest.TaxiApps.Add("RU",new TaxiAccount());
+        CountryAccess.Apply(guest,"RU",CountryStatus.Guest);
+        CountryAccess.AddDistance(guest,"RU",10000);
+        CountryAccess.Apply(guest,"RU",CountryStatus.Work);
+        Check(PhoneData.CanRegister(guest,"RU","RU") && !PhoneData.Register(guest,"RU","RU",bank,now,()=>{}),
+            "work permission is sufficient but the fee must be affordable in local currency");
+        var legacy=new DriverProfile {Country="BY",TaxiRegistered=true,TaxiReputation=92,TaxiOrder=new TaxiOrder {Country="RU"}};
+        PhoneData.Migrate(legacy);
+        PhoneData.Migrate(legacy);
+        Check(legacy.TaxiApps.Count==1 && legacy.TaxiApps["RU"].Reputation==92 && legacy.TaxiApps["RU"].Registered &&
+            legacy.TaxiOrder.Country=="RU","legacy account is moved to the active order country exactly once");
     }
     static void CheckTaxiCategories(string game) {
         var bank=GameCurrencies.Load(game);
@@ -650,7 +698,7 @@ static class AutopilotLaneSmoke {
         Edge(world,world.Start,mid,411,1);
         Edge(world,mid,new Spot {Y=220000},412,1);
         var car=new Drive(world);
-        var driver=new DriverProfile {Country="RU",TaxiRegistered=true};
+        var driver=new DriverProfile {Country="RU"}; driver.TaxiApps.Add("RU",new TaxiAccount {Registered=true});
         var pickup=new Spot {Y=300,Address="Адрес подачи",OsmType="node",OsmId=900,
             Tags=new Dictionary<string,string>{{"addr:city","Первый город"}}};
         var metro=new Spot {Y=1700,X=100,Name="Ближняя",Level=-1,OsmType="node",OsmId=901,
@@ -668,11 +716,11 @@ static class AutopilotLaneSmoke {
         world.Localities.Add(city);
         world.Index();
         Func<string,string> country=_=>"RU";
-        Func<TaxiCategory,TaxiOrder[]> search=category=>TaxiService.Generate(world,car,driver,bank,country,new Random(7),category);
+        Func<TaxiCategory,TaxiOrder[]> search=category=>TaxiService.Generate(world,car,driver,bank,country,new Random(7),"RU",category);
         Check(search(TaxiCategory.Standard).All(item=>item.Tariff==TaxiTariff.Economy) &&
             search(TaxiCategory.Transfer).Length==0 && search(TaxiCategory.Intercity).Length==0,
             "trainees can only receive economy orders");
-        driver.TaxiReputation=40;
+        PhoneData.Account(driver,"RU").Reputation=40;
         var subway=search(TaxiCategory.Standard).Single(item=>item.Tariff==TaxiTariff.Metro);
         Check(subway.Dropoff.Name==metro.Name && subway.Dropoff.Resolve(world).Level==0 &&
             Math.Abs(subway.Dropoff.Resolve(world).Y-entrance.Y)<0.001 &&
@@ -681,7 +729,7 @@ static class AutopilotLaneSmoke {
         metro.Y=1100; world.Index();
         Check(search(TaxiCategory.Standard).All(item=>item.Tariff!=TaxiTariff.Metro),
             "pickup closer than 1 km to the nearest station is rejected rather than routed to a farther station");
-        driver.TaxiReputation=400;
+        PhoneData.Account(driver,"RU").Reputation=400;
         world.Places.Add(hotel); world.Index();
         var transfer=search(TaxiCategory.Transfer).Single();
         Check(transfer.Tariff==TaxiTariff.Transfer && transfer.Pickup.Name==hotel.Name && transfer.Dropoff.Name==terminal.Name,
@@ -689,7 +737,7 @@ static class AutopilotLaneSmoke {
         Check(TaxiRank.Current(549).Tariff==TaxiTariff.Transfer && TaxiRank.Current(550).Tariff==TaxiTariff.Intercity &&
             TaxiRank.Current(749).Tariff==TaxiTariff.Intercity && TaxiRank.Current(750).Tariff==TaxiTariff.Business &&
             TaxiRank.Progress(550).Contains("Откроется «Бизнес»"),"intercity unlocks at 550 and business unlocks at 750");
-        driver.TaxiReputation=550;
+        PhoneData.Account(driver,"RU").Reputation=550;
         var intercity=search(TaxiCategory.Intercity).Single();
         Check(intercity.Tariff==TaxiTariff.Intercity && intercity.TripMeters>=50000 && intercity.TripMeters<=200000,
             "intercity traverses the loaded road graph between different settlements");
