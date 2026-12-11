@@ -22,6 +22,7 @@ namespace AudioDrive {
         public string GameTime {get;set;}
         public bool TaxiRegistered {get;set;}
         public TaxiOrder TaxiOrder {get;set;}
+        public long TaxiReputation {get;set;}
         public long Experience {get;set;}
         public DriverNeeds Needs {get;set;}
         internal DriverNeeds CurrentNeeds { get { return Needs??(Needs=new DriverNeeds()); } }

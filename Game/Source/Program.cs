@@ -1184,10 +1184,15 @@ namespace AudioDrive {
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
                 else if(passenger!=null && selected==open.Length) {
                     bool dropping=order.OnBoard;
+                    var priorRank=TaxiRank.Current(driver.TaxiReputation);
                     if(TaxiService.Complete(world,car,driver,money,SaveTripTime)) {
                         ClearTaxiNavigation();
-                        if(dropping) feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+
-                            ". Начислено опыта: "+order.AwardedExperience+".";
+                        if(dropping) {
+                            var rank=TaxiRank.Current(driver.TaxiReputation);
+                            feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+
+                                ". Начислено опыта: "+order.AwardedExperience+". Репутация: плюс "+order.Terms.Reward+".";
+                            if(rank!=priorRank) feedback+=" Новый ранг: "+rank.Name+". Открылся тариф «"+rank.Label+"».";
+                        }
                         else {
                             string pickup="Пассажир в машине. Опыт за заказ: "+order.AwardedExperience+".";
                             if(ChoiceScreen.Choose(ActiveScreen,pickup,"Построить маршрут к месту высадки","Вернуться к поездке")==0)

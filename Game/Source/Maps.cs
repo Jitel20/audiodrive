@@ -295,7 +295,7 @@ namespace AudioDrive {
             if(city=="") city=Get(tags,"addr:suburb");
             return street+" "+number+(city=="" ? "" : ", "+city);
         }
-        static readonly string[] PlaceKeys={"amenity","shop","tourism","leisure","historic","natural","railway","building"};
+        static readonly string[] PlaceKeys={"amenity","shop","tourism","leisure","historic","natural","railway","aeroway","building"};
         static string Place(Dictionary<string,string> tags,PlaceVoice voice) {
             string type="";
             foreach(var key in PlaceKeys) {
@@ -316,6 +316,10 @@ namespace AudioDrive {
                 case "parking": return "Парковка";
                 case "park": return "Парк";
                 case "station": return "Станция";
+                case "subway_entrance": return "Вход в метро";
+                case "terminal": return "Терминал аэропорта";
+                case "bus_station": return "Автовокзал";
+                case "hotel": return "Отель";
                 case "cafe": return "Кафе";
                 case "fast_food": return "Фастфуд";
                 case "canteen": return "Столовая";

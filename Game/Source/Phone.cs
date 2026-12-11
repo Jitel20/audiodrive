@@ -38,7 +38,19 @@ namespace AudioDrive {
             while(trip!=null) {
                 var order=driver.TaxiOrder;
                 if(order==null) {
-                    if(ChoiceScreen.Choose(ActiveScreen,"Такси","Найти заказы","Назад")!=0) return false;
+                    int menu=ChoiceScreen.Choose(ActiveScreen,"Такси","Найти заказы","Ранг и репутация","Назад");
+                    if(menu==1) { ShowTaxiRank(driver); continue; }
+                    if(menu!=0) return false;
+                    var transfer=TaxiRank.For(TaxiTariff.Transfer);
+                    var intercity=TaxiRank.For(TaxiTariff.Intercity);
+                    int category=ChoiceScreen.Choose(ActiveScreen,"Вид заказа","Стандартные заказы",
+                        TaxiCategoryLabel(driver,transfer),TaxiCategoryLabel(driver,intercity),"Назад");
+                    if(category<0 || category==3) continue;
+                    if(category==1 && driver.TaxiReputation<transfer.Threshold ||
+                        category==2 && driver.TaxiReputation<intercity.Threshold) {
+                        ShowTaxiRank(driver);
+                        continue;
+                    }
                     string currentCountry=CountryAccess.At(world,car.X,car.Y);
                     if(currentCountry!=null && CountryAccess.Effective(driver,currentCountry).Status<CountryStatus.Work) {
                         SpeakStatus("Для заказов в этой стране нужно право на работу. Откройте «Страны и разрешения» в меню персонажа.",SpeechGroup.Requested);
@@ -50,11 +62,11 @@ namespace AudioDrive {
                     try {
                         var maps=new MapManager(root);
                         var currencies=money;
-                        offered=await Task.Run(()=>TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom));
+                        offered=await Task.Run(()=>TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,(TaxiCategory)category));
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(trip==null || IsDisposed) return false;
                     if(offered.Length==0) {
-                        SpeakStatus("Подходящих заказов рядом нет. Проверьте право на работу и наличие адресов на включённых картах.",SpeechGroup.Requested);
+                        SpeakStatus("На включённых картах нет подходящих заказов выбранного вида.",SpeechGroup.Requested);
                         continue;
                     }
                     int selected=ChoiceScreen.Choose(ActiveScreen,"Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds))
@@ -67,7 +79,7 @@ namespace AudioDrive {
                     continue;
                 }
                 int action=ChoiceScreen.Choose(ActiveScreen,order.OnBoard ? "Такси. Пассажир в машине" : "Такси. Подача автомобиля",
-                    "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Назад");
+                    "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Ранг и репутация","Назад");
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
                 if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds),"Следующее действие. "+order.Action});
                 else if(action==2) {
@@ -77,9 +89,16 @@ namespace AudioDrive {
                         ClearTaxiNavigation();
                         SpeakStatus("Заказ отменён.",SpeechGroup.Requested);
                     }
-                } else return false;
+                } else if(action==3) ShowTaxiRank(driver);
+                else return false;
             }
             return false;
+        }
+        static string TaxiCategoryLabel(DriverProfile driver,TaxiRank rank) {
+            return rank.Label+(driver.TaxiReputation>=rank.Threshold ? "" : ". Откроется при "+rank.Threshold+" репутации.");
+        }
+        void ShowTaxiRank(DriverProfile driver) {
+            DetailScreen.Show(ActiveScreen,"Ранг и репутация в такси",new[]{TaxiRank.Progress(driver.TaxiReputation)});
         }
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
             var point=order.Current.Resolve(world);

@@ -5,6 +5,36 @@ using System.Linq;
 using System.Numerics;
 
 namespace AudioDrive {
+    enum TaxiCategory { Standard, Transfer, Intercity }
+    enum TaxiTariff { Economy, Metro, Comfort, Child, ComfortPlus, Transfer, Business, Intercity }
+
+    sealed class TaxiRank {
+        internal readonly TaxiTariff Tariff;
+        internal readonly string Name, Label;
+        internal readonly int Threshold, Rate, Reward;
+        TaxiRank(TaxiTariff tariff,string name,string label,int threshold,int rate,int reward) {
+            Tariff=tariff; Name=name; Label=label; Threshold=threshold; Rate=rate; Reward=reward;
+        }
+        static readonly TaxiRank[] Ranks={
+            new TaxiRank(TaxiTariff.Economy,"Стажёр","Эконом",0,100,10),
+            new TaxiRank(TaxiTariff.Metro,"Водитель","До метро",40,110,11),
+            new TaxiRank(TaxiTariff.Comfort,"Опытный водитель","Комфорт",100,125,12),
+            new TaxiRank(TaxiTariff.Child,"Профессионал","Детский",180,135,13),
+            new TaxiRank(TaxiTariff.ComfortPlus,"Старший водитель","Комфорт плюс",280,145,14),
+            new TaxiRank(TaxiTariff.Transfer,"Водитель трансферов","Трансфер",400,150,16),
+            new TaxiRank(TaxiTariff.Business,"Водитель бизнес-класса","Бизнес",550,175,17),
+            new TaxiRank(TaxiTariff.Intercity,"Водитель дальних поездок","Межгород",750,125,20)
+        };
+        internal static TaxiRank For(TaxiTariff tariff) { return Ranks[(int)tariff]; }
+        internal static TaxiRank Current(long reputation) { return Ranks.Last(rank=>reputation>=rank.Threshold || rank.Threshold==0); }
+        internal static string Progress(long reputation) {
+            var current=Current(reputation);
+            var next=Ranks.FirstOrDefault(rank=>rank.Threshold>reputation);
+            return current.Name+". Репутация: "+reputation+(next==null ? ". Высший ранг." :
+                " из "+next.Threshold+". До ранга «"+next.Name+"» осталось "+(next.Threshold-reputation)+
+                ". Откроется «"+next.Label+"».");
+        }
+    }
     sealed class TaxiPoint {
         public string Name {get;set;}
         public string Address {get;set;}
@@ -15,6 +45,8 @@ namespace AudioDrive {
         public double Longitude {get;set;}
         public double? EntranceLatitude {get;set;}
         public double? EntranceLongitude {get;set;}
+        public long EntranceId {get;set;}
+        public string EntranceType {get;set;}
         public string Label { get { return string.IsNullOrEmpty(Name) ? Address :
             string.IsNullOrEmpty(Address) ? Name : Name+", "+Address; } }
 
@@ -23,7 +55,8 @@ namespace AudioDrive {
             var door=entrance==null ? null : world.Location.Geographic(entrance.X,entrance.Y);
             return new TaxiPoint {Name=point.Name,Address=point.Address,OsmType=point.OsmType,OsmId=point.OsmId,
                 Latitude=geo.Item1,Longitude=geo.Item2,Level=point.Level,
-                EntranceLatitude=door==null ? (double?)null : door.Item1,EntranceLongitude=door==null ? (double?)null : door.Item2};
+                EntranceLatitude=door==null ? (double?)null : door.Item1,EntranceLongitude=door==null ? (double?)null : door.Item2,
+                EntranceId=entrance==null ? 0 : entrance.OsmId,EntranceType=entrance==null ? null : entrance.OsmType};
         }
         internal Spot Resolve(World world) {
             if(world.Location==null) return null;
@@ -36,15 +69,16 @@ namespace AudioDrive {
                 .OrderBy(point=>MapLocation.Distance(point,location.X,location.Y)).FirstOrDefault();
             if(resolved==null || !EntranceLatitude.HasValue || !EntranceLongitude.HasValue) return resolved;
             var access=world.Location.Point(EntranceLatitude.Value,EntranceLongitude.Value);
-            var entrance=world.Entrances.Where(door=>door.Level==Level &&
-                (resolved.Address!="" && resolved.Address==door.Address || resolved.Name!="" && resolved.Name==door.Name) &&
+            var entrance=world.Entrances.Concat(EntranceId>0 ? world.Around(access.X,access.Y,8) : Enumerable.Empty<Spot>())
+                .Where(door=>(EntranceId>0 ? door.OsmId==EntranceId && door.OsmType==EntranceType :
+                door.Level==Level && (resolved.Address!="" && resolved.Address==door.Address || resolved.Name!="" && resolved.Name==door.Name)) &&
                 MapLocation.Distance(door,access.X,access.Y)<=8)
                 .OrderBy(door=>MapLocation.Distance(door,access.X,access.Y)).FirstOrDefault();
             return entrance==null ? resolved : AtEntrance(resolved,entrance);
         }
         internal static Spot AtEntrance(Spot venue,Spot entrance) {
-            return new Spot {X=entrance.X,Y=entrance.Y,Name=venue.Name,Address=venue.Address,Level=venue.Level,
-                HasLevel=venue.HasLevel,Tags=venue.Tags,MapSource=venue.MapSource,OsmType=venue.OsmType,OsmId=venue.OsmId};
+            return new Spot {X=entrance.X,Y=entrance.Y,Name=venue.Name,Address=venue.Address,Level=entrance.Level,
+                HasLevel=entrance.HasLevel,Tags=venue.Tags,MapSource=venue.MapSource,OsmType=venue.OsmType,OsmId=venue.OsmId};
         }
     }
     sealed class TaxiOrder {
@@ -57,6 +91,8 @@ namespace AudioDrive {
         public int TripMeters {get;set;}
         public bool OnBoard {get;set;}
         public int? PickupExperience {get;set;}
+        public TaxiTariff Tariff {get;set;}
+        internal TaxiRank Terms { get { return TaxiRank.For(Tariff); } }
         internal TaxiPoint Current { get { return OnBoard ? Dropoff : Pickup; } }
         internal string Action { get { return OnBoard ? "Высадить пассажира" : "Забрать пассажира"; } }
         internal BigInteger Payment { get { return BigInteger.Parse(Fare,CultureInfo.InvariantCulture); } }
@@ -68,16 +104,16 @@ namespace AudioDrive {
                 experience="Базовый опыт: "+ExperienceReward+". Будет начислено: "+AwardedExperience+".";
             else if(!OnBoard && needs!=null && needs.TaxiExperience(ExperienceReward)!=ExperienceReward)
                 experience="Базовый опыт: "+ExperienceReward+". По текущему состоянию: "+needs.TaxiExperience(ExperienceReward)+".";
-            return "Подача: "+Pickup.Label+". Назначение: "+Dropoff.Label+". До пассажира при заказе "+
+            return Terms.Label+". Подача: "+Pickup.Label+". Назначение: "+Dropoff.Label+". До пассажира при заказе "+
                 (PickupMeters/1000.0).ToString("0.0")+" км. С пассажиром "+(TripMeters/1000.0).ToString("0.0")+
-                " км. Оплата "+money.DescribeAmount(Currency,Payment)+". "+experience;
+                " км. Оплата "+money.DescribeAmount(Currency,Payment)+". "+experience+" Репутация: "+Terms.Reward+".";
         }
     }
     static class TaxiService {
-        internal static BigInteger Quote(GameCurrencies money,int meters,string currency) {
+        internal static BigInteger Quote(GameCurrencies money,int meters,string currency,TaxiTariff tariff=TaxiTariff.Economy) {
             // 2 USD base fare plus 70 cents per kilometre, with a minimum of 4 USD.
             int usdCents=Math.Max(400,200+(meters*70+500)/1000);
-            return money.ConvertMinor(usdCents,"USD",currency);
+            return money.ConvertMinor((usdCents*TaxiRank.For(tariff).Rate+50)/100,"USD",currency);
         }
         static double Length(RoutePlan route,Road current,double offset) {
             var first=route.Roads[0];
@@ -129,6 +165,32 @@ namespace AudioDrive {
             }
             return sample.Distinct().OrderBy(point=>random.Next()).ToArray();
         }
+        static string Tag(Spot point,string key) { return MapLocation.Tag(point.Tags,key); }
+        static bool Metro(Spot point) {
+            return (Tag(point,"railway")=="station" || Tag(point,"public_transport")=="station") &&
+                (Tag(point,"station")=="subway" || Tag(point,"subway")=="yes");
+        }
+        static bool Hotel(Spot point) { return Tag(point,"tourism")=="hotel"; }
+        static bool Terminal(Spot point) {
+            if(Tag(point,"access")=="private" || Tag(point,"access")=="no" || Tag(point,"passenger")=="no") return false;
+            return Tag(point,"aeroway")=="terminal" || Tag(point,"amenity")=="bus_station" ||
+                (Tag(point,"railway")=="station" || Tag(point,"public_transport")=="station" && Tag(point,"train")=="yes") &&
+                !Metro(point) && Tag(point,"station")!="light_rail" && Tag(point,"station")!="tram" && Tag(point,"usage")!="freight";
+        }
+        static bool Settlement(Spot point) {
+            switch(Tag(point,"place")) {
+                case "city": case "town": case "village": case "hamlet": return true;
+                default: return false;
+            }
+        }
+        static string SettlementAt(Spot point,Spot[] localities) {
+            string city=Tag(point,"addr:city");
+            if(city!="") return city;
+            var nearest=localities.Select(place=>new {Place=place,Distance=MapLocation.Distance(place,point.X,point.Y)})
+                .Where(hit=>hit.Distance<=(Tag(hit.Place,"place")=="city" ? 15000 : Tag(hit.Place,"place")=="town" ? 7000 : 2500))
+                .OrderBy(hit=>hit.Distance).FirstOrDefault();
+            return nearest==null ? "" : nearest.Place.Name;
+        }
         static bool SameStop(Spot first,Spot second) {
             return first.Level==second.Level &&
                 (first.OsmId>0 && first.OsmId==second.OsmId && first.OsmType==second.OsmType ||
@@ -136,18 +198,45 @@ namespace AudioDrive {
                     first.Address!="" && string.Equals(first.Address,second.Address,StringComparison.OrdinalIgnoreCase) &&
                     MapLocation.Distance(first,second.X,second.Y)<=75);
         }
-        internal static TaxiOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,Func<string,string> sourceCountry,Random random) {
+        internal static TaxiOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,Func<string,string> sourceCountry,Random random,
+            TaxiCategory category=TaxiCategory.Standard) {
             if(world.Location==null || !driver.TaxiRegistered || driver.TaxiOrder!=null) return new TaxiOrder[0];
+            if(category==TaxiCategory.Transfer && driver.TaxiReputation<TaxiRank.For(TaxiTariff.Transfer).Threshold ||
+                category==TaxiCategory.Intercity && driver.TaxiReputation<TaxiRank.For(TaxiTariff.Intercity).Threshold) return new TaxiOrder[0];
             var offers=new List<TaxiOrder>(3);
             var usedVenues=new List<Spot>(3);
             var usedStops=new List<Spot>(3);
-            var pickups=Sample(world,car.X,car.Y,65,3000,10,random);
+            bool transfers=category==TaxiCategory.Transfer, intercity=category==TaxiCategory.Intercity;
+            bool metroAvailable=category==TaxiCategory.Standard && driver.TaxiReputation>=TaxiRank.For(TaxiTariff.Metro).Threshold;
+            var transferPoints=transfers ? world.Places.Where(point=>Hotel(point) || Terminal(point)).ToArray() : new Spot[0];
+            var localities=intercity ? world.Localities.Where(Settlement)
+                .Where(place=>MapLocation.Distance(place,car.X,car.Y)<=220000).ToArray() : new Spot[0];
+            var metros=metroAvailable ? world.Places.Where(Metro)
+                .Where(point=>MapLocation.Distance(point,car.X,car.Y)<=19000).ToArray() : new Spot[0];
+            var pickups=transfers ? transferPoints.Where(point=>{
+                    double distance=MapLocation.Distance(point,car.X,car.Y);
+                    return distance>=65 && distance<=3000;
+                }).OrderBy(point=>random.Next()).Take(20).ToArray()
+                : Sample(world,car.X,car.Y,65,3000,metroAvailable ? 24 : 10,random);
             if(pickups.Length==0) return offers.ToArray();
-            var destinations=Sample(world,car.X,car.Y,900,18000,48,random);
-            var approachNodes=LocalApproaches(world,car.X,car.Y,18050);
-            var entrances=world.Entrances.Where(door=>MapLocation.Distance(door,car.X,car.Y)<=18200 &&
-                (door.Address!="" || door.Name!="")).ToArray();
+            int searchRadius=intercity ? 203000 : transfers ? 63000 : 18000;
+            var destinations=transfers ? transferPoints.Where(point=>MapLocation.Distance(point,car.X,car.Y)<=searchRadius)
+                    .OrderBy(point=>random.Next()).ToArray()
+                : intercity ? localities.Where(place=>MapLocation.Distance(place,car.X,car.Y)<=searchRadius)
+                    .OrderByDescending(place=>MapLocation.Distance(place,car.X,car.Y)>=47000)
+                    .ThenBy(place=>random.Next()).Take(24).SelectMany(place=>
+                    Sample(world,place.X,place.Y,0,2000,3,random)).Distinct().ToArray()
+                : Sample(world,car.X,car.Y,900,18000,48,random);
+            var approachNodes=LocalApproaches(world,car.X,car.Y,searchRadius+450);
+            var entrances=world.Entrances.Where(door=>MapLocation.Distance(door,car.X,car.Y)<=searchRadius+400 &&
+                (door.Address!="" || door.Name!="" || door.OsmId>0)).ToArray();
+            var premium=new[]{TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
+                .Where(tariff=>driver.TaxiReputation>=TaxiRank.For(tariff).Threshold).ToArray();
             string currentCountry=CountryAccess.At(world,car.X,car.Y);
+            var metroByPickup=pickups.ToDictionary(pickup=>pickup,pickup=>NearestMetro(pickup,metros));
+            pickups=pickups.OrderByDescending(pickup=>metroByPickup[pickup]!=null).ToArray();
+            bool metroOffered=false;
+            bool economyOffered=false;
             foreach(var pickup in pickups) {
                 string country=Country(world,pickup,sourceCountry),currency;
                 if(!money.TryCurrencyFor(country,out currency) || currentCountry!=null && !string.Equals(currentCountry,country,StringComparison.OrdinalIgnoreCase) ||
@@ -163,30 +252,52 @@ namespace AudioDrive {
                     !StaysInCountry(world,toPickup,country,car.Lane,car.Offset)) continue;
                 var from=toPickup.Roads.Last();
                 double offset=toPickup.DestinationOffset;
-                var candidates=destinations.Where(point=>{
+                string pickupSettlement=intercity ? SettlementAt(pickup,localities) : "";
+                if(intercity && pickupSettlement=="") continue;
+                var nearestMetro=metroOffered ? null : metroByPickup[pickup];
+                var options=(nearestMetro==null ? destinations : new[]{nearestMetro}.Concat(destinations.Where(point=>point!=nearestMetro))).Where(point=>{
                     double meters=MapLocation.Distance(point,pickup.X,pickup.Y);
-                    return meters>=400 && meters<=15000 && !usedVenues.Any(used=>SameStop(used,point)) &&
+                    if(transfers && !(Hotel(pickup) && Terminal(point) || Terminal(pickup) && Hotel(point))) return false;
+                    if(intercity) {
+                        string settlement=SettlementAt(point,localities);
+                        if(settlement=="" || string.Equals(settlement,pickupSettlement,StringComparison.OrdinalIgnoreCase)) return false;
+                    }
+                    return meters>=400 && meters<=(intercity ? 200000 : transfers ? 60000 : 15000) &&
+                        !usedVenues.Any(used=>SameStop(used,point)) &&
                         string.Equals(Country(world,point,sourceCountry),country,StringComparison.OrdinalIgnoreCase);
                 });
                 int attempts=0;
-                foreach(var destination in candidates) {
-                    var destinationDoor=Entrance(destination,entrances);
-                    var target=destinationDoor==null ? destination : TaxiPoint.AtEntrance(destination,destinationDoor);
-                    if(usedStops.Any(used=>SameStop(used,target))) continue;
+                foreach(var destination in options) {
+                    bool toMetro=destination==nearestMetro;
+                    if(toMetro && !economyOffered && offers.Count==2) continue;
                     if(attempts++==8) break;
-                    var route=RoutePlan.Build(world,from,offset,target,turnState:toPickup.ArrivalTurns,approachNodes:approachNodes);
-                    if(route==null && destinationDoor!=null) {
-                        destinationDoor=null;
-                        target=destination;
-                        if(usedStops.Any(used=>SameStop(used,target))) continue;
-                        route=RoutePlan.Build(world,from,offset,destination,turnState:toPickup.ArrivalTurns,approachNodes:approachNodes);
+                    var namedDoor=Entrance(destination,entrances);
+                    IEnumerable<Spot> doors=namedDoor==null ? Enumerable.Empty<Spot>() : new[]{namedDoor};
+                    if(toMetro) doors=doors.Concat(MetroEntrances(world,destination,metros)).Distinct().Take(6);
+                    Spot destinationDoor=null,target=null;
+                    RoutePlan route=null;
+                    foreach(var door in doors.Concat(new Spot[]{null})) {
+                        var stop=door==null ? destination : TaxiPoint.AtEntrance(destination,door);
+                        if(usedStops.Any(used=>SameStop(used,stop))) continue;
+                        route=RoutePlan.Build(world,from,offset,stop,turnState:toPickup.ArrivalTurns,approachNodes:approachNodes);
+                        if(route==null) continue;
+                        destinationDoor=door;
+                        target=stop;
+                        break;
                     }
                     if(route==null) continue;
-                    int trip=(int)Math.Round(Length(route,from,offset));
-                    if(trip<2000 || trip>15000 || !StaysInCountry(world,route,country,from,offset)) continue;
+                    double length=Length(route,from,offset);
+                    int min=intercity ? 50000 : toMetro ? 1000 : 2000;
+                    int max=intercity ? 200000 : transfers ? 60000 : 15000;
+                    if(length<min || length>max || !StaysInCountry(world,route,country,from,offset)) continue;
+                    int trip=(int)Math.Round(length);
+                    var tariff=intercity ? TaxiTariff.Intercity : transfers ? TaxiTariff.Transfer : toMetro ? TaxiTariff.Metro :
+                        !economyOffered || premium.Length==0 ? TaxiTariff.Economy : premium[random.Next(premium.Length)];
+                    economyOffered|=tariff==TaxiTariff.Economy;
+                    metroOffered|=toMetro;
                     offers.Add(new TaxiOrder { Pickup=TaxiPoint.From(world,pickup,pickupDoor),Dropoff=TaxiPoint.From(world,destination,destinationDoor),
                         Country=country,Currency=currency,PickupMeters=(int)Math.Round(Length(toPickup,car.Lane,car.Offset)),
-                        TripMeters=trip,Fare=Quote(money,trip,currency).ToString(CultureInfo.InvariantCulture)});
+                        Tariff=tariff,TripMeters=trip,Fare=Quote(money,trip,currency,tariff).ToString(CultureInfo.InvariantCulture)});
                     usedVenues.Add(destination);
                     usedStops.Add(target);
                     break;
@@ -194,6 +305,19 @@ namespace AudioDrive {
                 if(offers.Count==3) break;
             }
             return offers.ToArray();
+        }
+        static Spot NearestMetro(Spot pickup,Spot[] stations) {
+            var nearest=stations.OrderBy(station=>MapLocation.Distance(station,pickup.X,pickup.Y)).FirstOrDefault();
+            if(nearest==null) return null;
+            double meters=MapLocation.Distance(nearest,pickup.X,pickup.Y);
+            return meters>=1000 && meters<=15000 ? nearest : null;
+        }
+        static IEnumerable<Spot> MetroEntrances(World world,Spot station,Spot[] stations) {
+            return world.Around(station.X,station.Y,320)
+                .Where(door=>Tag(door,"railway")=="subway_entrance" && Tag(door,"access")!="no" && Tag(door,"access")!="private" &&
+                    Tag(door,"entrance")!="exit" && MapLocation.Distance(door,station.X,station.Y)<=320 &&
+                    stations.OrderBy(candidate=>MapLocation.Distance(candidate,door.X,door.Y)).FirstOrDefault()==station)
+                .OrderBy(door=>MapLocation.Distance(door,station.X,station.Y));
         }
         static Spot[] LocalApproaches(World world,double x,double y,double radius) {
             double left=x-radius,right=x+radius,bottom=y-radius,top=y+radius;
@@ -217,14 +341,17 @@ namespace AudioDrive {
                 order.OnBoard=true;
                 try { save(); } catch { order.OnBoard=false; order.PickupExperience=before; throw; }
             } else {
-                long previousExperience=driver.Experience;
+                long previousExperience=driver.Experience, previousReputation=driver.TaxiReputation;
                 long experience=checked(previousExperience+order.AwardedExperience);
+                long reputation=checked(previousReputation+order.Terms.Reward);
                 money.Credit(driver,order.Currency,order.Payment);
                 driver.Experience=experience;
+                driver.TaxiReputation=reputation;
                 driver.TaxiOrder=null;
                 try { save(); } catch {
                     driver.TaxiOrder=order;
                     driver.Experience=previousExperience;
+                    driver.TaxiReputation=previousReputation;
                     money.Debit(driver,order.Currency,order.Payment);
                     throw;
                 }

@@ -182,6 +182,7 @@ static class AutopilotLaneSmoke {
         CheckLandmarkCatalog();
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
         CheckTaxi(Path.GetDirectoryName(args[0]));
+        CheckTaxiCategories(Path.GetDirectoryName(args[0]));
         CheckSeatBelt();
         CheckDataCleanup();
         CheckBaseAndParking();
@@ -581,6 +582,7 @@ static class AutopilotLaneSmoke {
             new DriverNeeds {Hunger=90,Thirst=90,Alertness=0}.TaxiExperience(12)==3,
             "taxi experience uses inclusive 70 and 90 thresholds, sums penalties, caps at 75 percent and rounds up");
         driver.Needs=new DriverNeeds {Thirst=75,Alertness=10};
+        driver.TaxiReputation=30;
         Check(offer.Describe(bank,driver.CurrentNeeds).Contains("По текущему состоянию: 4"),"offer shows its current penalized reward");
         Check(new TaxiOrder {TripMeters=8000,OnBoard=true}.AwardedExperience==9,"an old ongoing ride retains the original reward");
         driver.TaxiOrder=offer;
@@ -616,13 +618,15 @@ static class AutopilotLaneSmoke {
             "a removed entrance is not reused and a different same-named venue cannot replace the destination");
         map.Entrances.Add(entrance);
         try { TaxiService.Complete(map,car,driver,bank,()=>{ throw new IOException(); }); } catch(IOException) {}
-        Check(driver.TaxiOrder!=null && bank.Balance(driver,"RUB")==10000000 && driver.Experience==0,
-            "failed save rolls back payout, experience and order");
+        Check(driver.TaxiOrder!=null && bank.Balance(driver,"RUB")==10000000 && driver.Experience==0 &&
+            driver.TaxiReputation==30,"failed save rolls back payout, experience, reputation and order");
         Check(TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)) &&
             !TaxiService.Complete(map,car,driver,bank,()=>profiles.Save(dir)),"drop-off at a closed venue pays exactly once");
         profiles=DriverProfiles.Load(dir);
         Check(profiles.Active.TaxiOrder==null && bank.Balance(profiles.Active,"RUB")==10000000+offer.Payment &&
-            profiles.Active.Experience==4,"completed order preserves full payment and the locked experience exactly once");
+            profiles.Active.Experience==4 && profiles.Active.TaxiReputation==40 &&
+            TaxiRank.Current(profiles.Active.TaxiReputation).Tariff==TaxiTariff.Metro,
+            "completed order preserves full payment, locked experience and new rank exactly once");
         map.Addresses.Add(new Spot {X=10,Y=720,Address="Улица 2",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=810,Address="Улица 3",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=5000,Address="Улица 100",Tags=address.Tags});
@@ -638,6 +642,59 @@ static class AutopilotLaneSmoke {
         Check(distinct.Length==3 && distinct.Select(order=>order.Dropoff.Label).Distinct().Count()==3,
             "three different destinations can still be offered");
         Console.WriteLine("PASS taxi offers, work rights, entrances, fare, restart, missing maps and one-time payment.");
+    }
+    static void CheckTaxiCategories(string game) {
+        var bank=GameCurrencies.Load(game);
+        var world=new World {Start=new Spot(),Location=new MapLocation(48,20,75000)};
+        var mid=new Spot {Y=12000};
+        Edge(world,world.Start,mid,411,1);
+        Edge(world,mid,new Spot {Y=220000},412,1);
+        var car=new Drive(world);
+        var driver=new DriverProfile {Country="RU",TaxiRegistered=true};
+        var pickup=new Spot {Y=300,Address="Адрес подачи",OsmType="node",OsmId=900,
+            Tags=new Dictionary<string,string>{{"addr:city","Первый город"}}};
+        var metro=new Spot {Y=1700,X=100,Name="Ближняя",Level=-1,OsmType="node",OsmId=901,
+            Tags=new Dictionary<string,string>{{"railway","station"},{"station","subway"}}};
+        var entrance=new Spot {Y=1670,X=12,OsmType="node",OsmId=902,
+            Tags=new Dictionary<string,string>{{"railway","subway_entrance"}}};
+        var farMetro=new Spot {Y=3500,Name="Дальняя",
+            Tags=new Dictionary<string,string>{{"railway","station"},{"station","subway"}}};
+        var terminal=new Spot {Y=5000,Name="Терминал",Tags=new Dictionary<string,string>{{"aeroway","terminal"}}};
+        var hotel=new Spot {Y=500,Name="Гостиница",Tags=new Dictionary<string,string>{{"tourism","hotel"}}};
+        var city=new Spot {Y=60400,Name="Другой город",Tags=new Dictionary<string,string>{{"place","town"}}};
+        var address=new Spot {Y=60500,Address="Адрес назначения",Tags=new Dictionary<string,string>{{"addr:city",city.Name}}};
+        world.Addresses.AddRange(new[]{pickup,address});
+        world.Places.AddRange(new[]{metro,entrance,farMetro,terminal});
+        world.Localities.Add(city);
+        world.Index();
+        Func<string,string> country=_=>"RU";
+        Func<TaxiCategory,TaxiOrder[]> search=category=>TaxiService.Generate(world,car,driver,bank,country,new Random(7),category);
+        Check(search(TaxiCategory.Standard).All(item=>item.Tariff==TaxiTariff.Economy) &&
+            search(TaxiCategory.Transfer).Length==0 && search(TaxiCategory.Intercity).Length==0,
+            "trainees can only receive economy orders");
+        driver.TaxiReputation=40;
+        var subway=search(TaxiCategory.Standard).Single(item=>item.Tariff==TaxiTariff.Metro);
+        Check(subway.Dropoff.Name==metro.Name && subway.Dropoff.Resolve(world).Level==0 &&
+            Math.Abs(subway.Dropoff.Resolve(world).Y-entrance.Y)<0.001 &&
+            subway.Payment==TaxiService.Quote(bank,subway.TripMeters,"RUB",TaxiTariff.Metro),
+            "metro goes to the nearest station via its street-level entrance and uses its own fare");
+        metro.Y=1100; world.Index();
+        Check(search(TaxiCategory.Standard).All(item=>item.Tariff!=TaxiTariff.Metro),
+            "pickup closer than 1 km to the nearest station is rejected rather than routed to a farther station");
+        driver.TaxiReputation=400;
+        world.Places.Add(hotel); world.Index();
+        var transfer=search(TaxiCategory.Transfer).Single();
+        Check(transfer.Tariff==TaxiTariff.Transfer && transfer.Pickup.Name==hotel.Name && transfer.Dropoff.Name==terminal.Name,
+            "transfer pairs an airport terminal with a hotel");
+        driver.TaxiReputation=750;
+        var intercity=search(TaxiCategory.Intercity).Single();
+        Check(intercity.Tariff==TaxiTariff.Intercity && intercity.TripMeters>=50000 && intercity.TripMeters<=200000,
+            "intercity traverses the loaded road graph between different settlements");
+        address.Tags["addr:city"]="Первый город";
+        Check(search(TaxiCategory.Intercity).Length==0,"intercity cannot stay in the same settlement");
+        Check(TaxiService.Quote(bank,2000,"USD",TaxiTariff.Economy)==400 &&
+            TaxiService.Quote(bank,2000,"USD",TaxiTariff.Metro)==440 &&
+            TaxiService.Quote(bank,2000,"USD",TaxiTariff.Comfort)==500,"metro fare lies between economy and comfort");
     }
     static void CheckSeatBelt() {
         var map=new World {Start=new Spot()};
