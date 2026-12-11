@@ -178,7 +178,32 @@ namespace AudioDrive {
             return Get(tags,"boundary")=="administrative" && Name(tags)!="" &&
                 int.TryParse(Get(tags,"admin_level"),out level) && level>=2 && level<=12 ? level : 0;
         }
+        readonly List<Tuple<string,long>[]> railStopAreas=new List<Tuple<string,long>[]>();
+        static Tuple<string,long> StopKey(OsmMember member) {
+            return Tuple.Create(member.Type==0 ? "node" : member.Type==1 ? "way" : "relation",member.Id);
+        }
+        bool ReadRailStops(long id,OsmMember[] members,Dictionary<string,string> tags) {
+            if(Get(tags,"type")=="route" && Get(tags,"route")=="train") {
+                string service=Get(tags,"service");
+                if(service!="long_distance" && service!="high_speed" && service!="night") return true;
+                var stops=members.Where(member=>member.Role=="stop" || member.Role=="stop_entry_only" ||
+                    member.Role=="stop_exit_only" || member.Role=="platform" || member.Role=="platform_entry_only" ||
+                    member.Role=="platform_exit_only").ToArray();
+                if(stops.Length>0) {
+                    RecordRelation(Record.Relation,id,stops,tags);
+                    world.LongDistanceStops.UnionWith(stops.Select(StopKey));
+                }
+                return true;
+            }
+            if(Get(tags,"public_transport")!="stop_area") return false;
+            if(Get(tags,"train")=="no" || Get(tags,"train")!="yes" &&
+                (Get(tags,"subway")=="yes" || Get(tags,"tram")=="yes" || Get(tags,"bus")=="yes")) return true;
+            RecordRelation(Record.Relation,id,members,tags);
+            railStopAreas.Add(members.Select(StopKey).ToArray());
+            return true;
+        }
         void MapRelation(long id,OsmMember[] members,Dictionary<string,string> tags) {
+            if(ReadRailStops(id,members,tags)) return;
             string type=Get(tags,"type");
             if(type!="boundary" && type!="multipolygon") return;
             int level=AdminLevel(tags);

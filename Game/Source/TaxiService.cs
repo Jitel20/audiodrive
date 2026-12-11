@@ -183,11 +183,17 @@ namespace AudioDrive {
                 (Tag(point,"station")=="subway" || Tag(point,"subway")=="yes");
         }
         static bool Hotel(Spot point) { return Tag(point,"tourism")=="hotel"; }
-        static bool Terminal(Spot point) {
+        internal static bool Terminal(World world,Spot point) {
             if(Tag(point,"access")=="private" || Tag(point,"access")=="no" || Tag(point,"passenger")=="no") return false;
-            return Tag(point,"aeroway")=="terminal" || Tag(point,"amenity")=="bus_station" ||
-                (Tag(point,"railway")=="station" || Tag(point,"public_transport")=="station" && Tag(point,"train")=="yes") &&
-                !Metro(point) && Tag(point,"station")!="light_rail" && Tag(point,"station")!="tram" && Tag(point,"usage")!="freight";
+            if(Tag(point,"aeroway")=="terminal" || Tag(point,"amenity")=="bus_station") return true;
+            string railway=Tag(point,"railway"),kind=Tag(point,"station");
+            if(Metro(point) || kind=="light_rail" || kind=="tram" || Tag(point,"usage")=="freight" ||
+                Tag(point,"train")=="no" || Tag(point,"disused")=="yes" || Tag(point,"abandoned")=="yes" ||
+                railway!="" && railway!="station") return false;
+            if(railway!="station" && !(Tag(point,"public_transport")=="station" && Tag(point,"train")=="yes")) return false;
+            string wikidata=Tag(point,"wikidata");
+            return world.LongDistanceStops.Contains(Tuple.Create(point.OsmType,point.OsmId)) ||
+                wikidata=="Q801196" || wikidata=="Q1344454";
         }
         static bool Settlement(Spot point) {
             switch(Tag(point,"place")) {
@@ -225,7 +231,7 @@ namespace AudioDrive {
             var usedStops=new List<Spot>(3);
             bool transfers=category==TaxiCategory.Transfer, intercity=category==TaxiCategory.Intercity;
             bool metroAvailable=category==TaxiCategory.Standard && TaxiRank.For(TaxiTariff.Metro).Available(reputation,administratorMode);
-            var transferPoints=transfers ? world.Places.Where(point=>Hotel(point) || Terminal(point)).ToArray() : new Spot[0];
+            var transferPoints=transfers ? world.Places.Where(point=>Hotel(point) || Terminal(world,point)).ToArray() : new Spot[0];
             var localities=intercity ? world.Localities.Where(Settlement)
                 .Where(place=>MapLocation.Distance(place,car.X,car.Y)<=220000).ToArray() : new Spot[0];
             var metros=metroAvailable ? world.Places.Where(Metro)
@@ -272,7 +278,7 @@ namespace AudioDrive {
                 var nearestMetro=metroOffered ? null : metroByPickup[pickup];
                 var options=(nearestMetro==null ? destinations : new[]{nearestMetro}.Concat(destinations.Where(point=>point!=nearestMetro))).Where(point=>{
                     double meters=MapLocation.Distance(point,pickup.X,pickup.Y);
-                    if(transfers && !(Hotel(pickup) && Terminal(point) || Terminal(pickup) && Hotel(point))) return false;
+                    if(transfers && !(Hotel(pickup) && Terminal(world,point) || Terminal(world,pickup) && Hotel(point))) return false;
                     if(intercity) {
                         string settlement=SettlementAt(point,localities);
                         if(settlement=="" || string.Equals(settlement,pickupSettlement,StringComparison.OrdinalIgnoreCase)) return false;

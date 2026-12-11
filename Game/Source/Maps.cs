@@ -69,6 +69,7 @@ namespace AudioDrive {
     sealed class World {
         public readonly List<Spot> Junctions=new List<Spot>();
         public readonly List<Spot> Places=new List<Spot>();
+        internal readonly HashSet<Tuple<string,long>> LongDistanceStops=new HashSet<Tuple<string,long>>();
         public readonly List<Spot> Addresses=new List<Spot>();
         public readonly List<Spot> NamedPlaces=new List<Spot>();
         public readonly Dictionary<string,List<StreetNames>> StreetAliases=new Dictionary<string,List<StreetNames>>(StringComparer.Ordinal);
@@ -613,6 +614,9 @@ namespace AudioDrive {
             world.Junctions.AddRange(nodes.Values.OfType<Spot>().Where(p=>p.HasRoads).Distinct());
             ways.Clear();
             BuildGeography();
+            foreach(var area in railStopAreas.Where(area=>area.Any(world.LongDistanceStops.Contains)).ToArray())
+                world.LongDistanceStops.UnionWith(area);
+            railStopAreas.Clear();
             geometry.Clear(); geography.Clear(); extraNodes.Clear();
             trackNodes.Clear(); tramSegments.Clear(); privateAccessNodes.Clear(); laneRules.Clear();
             foreach(var point in world.Junctions) foreach(var road in point.Roads) {
@@ -970,12 +974,14 @@ namespace AudioDrive {
             }
             if(keys.Count!=values.Count || ids.Count!=types.Count || ids.Count!=roles.Count) return;
             bool relevant=false;
-            for(int i=0;i<keys.Count;i++)
-                if(strings[(int)keys[i]]=="type") {
-                    string type=strings[(int)values[i]];
-                    relevant=type=="restriction" || type=="boundary" || type=="multipolygon";
+            for(int i=0;i<keys.Count;i++) {
+                string key=strings[(int)keys[i]], value=strings[(int)values[i]];
+                if(key=="type" && (value=="restriction" || value=="boundary" || value=="multipolygon") ||
+                    key=="route" && value=="train" || key=="public_transport" && value=="stop_area") {
+                    relevant=true;
                     break;
                 }
+            }
             if(!relevant) return;
             var tags=new Dictionary<string,string>();
             for(int i=0;i<keys.Count;i++) tags[strings[(int)keys[i]]]=strings[(int)values[i]];

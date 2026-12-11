@@ -184,6 +184,7 @@ static class AutopilotLaneSmoke {
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
         CheckTaxi(Path.GetDirectoryName(args[0]));
         CheckTaxiCategories(Path.GetDirectoryName(args[0]));
+        CheckTransferStations();
         CheckPhoneData(Path.GetDirectoryName(args[0]));
         CheckSeatBelt();
         CheckDataCleanup();
@@ -803,6 +804,29 @@ static class AutopilotLaneSmoke {
         Check(saved.BaseExperience==9.9m && saved.AwardedExperience==5 &&
             serializer.Deserialize<TaxiOrder>("{\"Tariff\":7,\"TripMeters\":100000}").BaseExperience==12,
             "decimal quotes survive reload and legacy orders retain their original reward");
+    }
+    static void CheckTransferStations() {
+        string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"transfer-stations.osm");
+        File.WriteAllText(file,@"<osm version='0.6'>
+          <node id='1' lat='0' lon='0'/><node id='2' lat='0' lon='0.03'/>
+          <node id='3' lat='0' lon='0.010'><tag k='railway' v='station'/></node>
+          <node id='4' lat='0' lon='0.011'><tag k='railway' v='stop'/></node>
+          <node id='5' lat='0' lon='0.012'><tag k='railway' v='station'/></node>
+          <node id='6' lat='0' lon='0.013'><tag k='railway' v='station'/><tag k='station' v='subway'/></node>
+          <node id='7' lat='0' lon='0.014'><tag k='railway' v='station'/><tag k='wikidata' v='Q801196'/></node>
+          <way id='10'><nd ref='1'/><nd ref='2'/><tag k='highway' v='primary'/></way>
+          <relation id='20'><member type='node' ref='3' role=''/><member type='node' ref='4' role='stop'/>
+            <tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area'/></relation>
+          <relation id='21'><member type='node' ref='4' role='stop'/><member type='node' ref='5' role=''/>
+            <member type='node' ref='6' role='stop'/><tag k='type' v='route'/><tag k='route' v='train'/>
+            <tag k='service' v='long_distance'/></relation>
+          </osm>");
+        string index=file+".bin";
+        for(int pass=0;pass<2;pass++) {
+            var world=MapImport.Load(new[]{file},0,0,_=>{},addressIndex:index);
+            var eligible=world.Places.Where(point=>TaxiService.Terminal(world,point)).Select(point=>point.OsmId).OrderBy(id=>id);
+            Check(eligible.SequenceEqual(new long[]{3,7}),"transfer accepts linked long-distance stations and verified fallback, excluding metro and pass-through stations");
+        }
     }
     static void CheckSeatBelt() {
         var map=new World {Start=new Spot()};
