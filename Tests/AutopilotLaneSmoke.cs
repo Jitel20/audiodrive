@@ -164,6 +164,7 @@ static class AutopilotLaneSmoke {
         ReservedAndUnmarkedLanes();
         CheckCruiseControls();
         CheckNavigationGuidance();
+        CheckRouteModes();
         TrainingMapSmoke.Run(args[0]);
         CheckMapMigration();
         CheckInstalledMapManagement();
@@ -189,6 +190,27 @@ static class AutopilotLaneSmoke {
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
+    }
+    static void CheckRouteModes() {
+        var map=new World {Start=new Spot {Y=-100}};
+        var fork=new Spot();
+        var bend=new Spot {X=400,Y=500};
+        var join=new Spot {Y=1000};
+        var end=new Spot {Y=1200};
+        var start=Edge(map,map.Start,fork,100,1);
+        MapImport.Connect(fork,join,"Slow","asphalt",1,way:101,
+            traffic:TrafficRules.Read(new Dictionary<string,string>{{"maxspeed","20"}},"primary",1));
+        var slow=fork.Roads.Last();
+        var fast=Edge(map,fork,bend,102,1);
+        Edge(map,bend,join,102,1);
+        Edge(map,join,end,103,1);
+        var target=new Spot {Y=1100};
+        var shortest=RoutePlan.Build(map,start,25,target,mode:RouteMode.Shortest);
+        var fastest=RoutePlan.Build(map,start,25,target,mode:RouteMode.Fastest);
+        Check(shortest!=null && fastest!=null && shortest.Roads.Contains(slow) && fastest.Roads.Contains(fast) &&
+            shortest.Meters<fastest.Meters && fastest.EstimatedSeconds<shortest.EstimatedSeconds,
+            "shortest optimizes driven meters while fastest optimizes travel time");
+        Check(Math.Abs(shortest.Meters-1175)<0.001,"route metrics include only the driven portions of the first and last roads");
     }
     static void CheckCruiseControls() {
         var cases=new[]{

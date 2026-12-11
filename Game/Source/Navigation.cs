@@ -56,7 +56,12 @@ namespace AudioDrive {
             return point.X>=minX-margin && point.X<=maxX+margin && point.Y>=minY-margin && point.Y<=maxY+margin;
         }
     }
+    enum RouteMode { Existing, Fastest, Shortest }
+
     sealed class RoutePlan {
+        internal RouteMode Mode { get; private set; }
+        internal double Meters { get; private set; }
+        internal double EstimatedSeconds { get; private set; }
         public readonly Spot Address;
         public readonly Road[] Roads;
         public readonly double DestinationOffset;
@@ -265,7 +270,7 @@ namespace AudioDrive {
             public double Arrival;
         }
         public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null,int startLane=0,
-            IEnumerable<Spot> approachNodes=null) {
+            IEnumerable<Spot> approachNodes=null,RouteMode mode=RouteMode.Existing,double maxSpeed=180) {
             var targets=Targets(world,address,MaxApproachDistance,approachNodes:approachNodes);
             if(targets.Count==0) return null;
             turnState=turnState??TurnState.Empty;
@@ -274,8 +279,44 @@ namespace AudioDrive {
             var lockedLanes=new HashSet<Road>();
             for(var road=current;road!=null && !Drive.CanLeaveStartingLane(road,startLane) &&
                 lockedLanes.Count<100 && lockedLanes.Add(road);road=Drive.NextLockedLaneRoad(road,startLane)) {}
-            var plan=FindRoute(current,offset,address,turnState,preferred,lockedLanes,startLane);
-            return plan??(preferred.Count<targets.Count ? FindRoute(current,offset,address,turnState,targets,lockedLanes,startLane) : null);
+            var plan=FindRoute(current,offset,address,turnState,preferred,lockedLanes,startLane,mode,maxSpeed)??
+                (preferred.Count<targets.Count ? FindRoute(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed) : null);
+            if(plan!=null) {
+                plan.Mode=mode;
+                bool reverse=plan.Roads[0]==current.Back;
+                if(reverse) plan.EstimatedSeconds=12;
+                for(int i=0;i<plan.Roads.Length;i++) {
+                    var road=plan.Roads[i];
+                    double start=i==0 ? (reverse ? current.Length-offset : offset) : 0;
+                    double end=i==plan.Roads.Length-1 ? plan.DestinationOffset : road.Length;
+                    double meters=Math.Max(0,end-start);
+                    plan.Meters+=meters;
+                    plan.EstimatedSeconds+=meters/TravelSpeed(road,maxSpeed);
+                    if(i>0) plan.EstimatedSeconds+=TransitionSeconds(plan.Roads[i-1],road);
+                }
+            }
+            return plan;
+        }
+        static double TravelSpeed(Road road,double maxSpeed) {
+            double speed=Math.Min(maxSpeed,road.Rules.Standard.Kph);
+            var surface=AudioMix.Classify(road.Surface);
+            if(surface==RoadSound.Gravel || surface==RoadSound.Dirt) speed=Math.Min(speed,46.8);
+            if((road.Context&RoadContext.Ford)!=0) speed=Math.Min(speed,16.2);
+            return Math.Max(1,speed)/3.6;
+        }
+        static double TransitionSeconds(Road from,Road to) {
+            double delay=0;
+            if(from.Control!=null) switch(from.Control.Kind) {
+                case ControlKind.Signal: delay+=6; break;
+                case ControlKind.Stop: delay+=4; break;
+                case ControlKind.Yield: delay+=2; break;
+                case ControlKind.Pedestrian: delay+=2; break;
+                case ControlKind.Railway: delay+=5; break;
+            }
+            if(Math.Abs(Drive.Angle(to.Angle-from.Angle))>0.35) delay+=3;
+            if(from.To.Gate==EntranceGate.Timed && RoadLinks.GateAffects(from,to)) delay+=8;
+            if(SpecialRoad.WholeReversible(to) && !SpecialRoad.SameCorridor(from,to)) delay+=8;
+            return delay;
         }
         static bool MayReach(Road current,bool reverse,List<Target> targets) {
             // A small reverse search can rule out isolated roads before searching the whole network.
@@ -297,7 +338,7 @@ namespace AudioDrive {
             }
             return seen.Count>=probeLimit;
         }
-        static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,HashSet<Road> lockedLanes,int startLane) {
+        static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             if(!MayReach(current,reverse,targets)) return null;
             var starts=new HashSet<Road>(); LocalGroup(current,starts);
@@ -308,7 +349,10 @@ namespace AudioDrive {
                 if(target.Edge.Back.Allowed) goalRoads[target.Edge.Back]=target;
                 LocalGroup(target.Edge,destinations);
             }
-            double minimumPenalty=targets.Min(t=>t.Penalty-Math.Sqrt(t.DistanceSquared));
+            double heuristicScale=mode==RouteMode.Fastest ? 3.6/Math.Max(1,maxSpeed) : 1;
+            Func<Target,double> endpoint=t=>mode==RouteMode.Existing ? t.Penalty : 0;
+            Func<Road,double,double> weight=(edge,meters)=>mode==RouteMode.Fastest ? meters/TravelSpeed(edge,maxSpeed) : meters;
+            double minimumPenalty=targets.Min(t=>endpoint(t)-Math.Sqrt(t.DistanceSquared)*heuristicScale);
             var queue=new SortedSet<Entry>(Comparer<Entry>.Create((a,b)=>{
                 int compare=a.Score.CompareTo(b.Score);
                 return compare==0 ? a.Order.CompareTo(b.Order) : compare;
@@ -322,7 +366,7 @@ namespace AudioDrive {
                     if(old.Cost<=cost) return;
                     queue.Remove(old);
                 }
-                double remaining=target!=null ? 0 : Math.Sqrt(Square(p,address.X,address.Y))+minimumPenalty;
+                double remaining=target!=null ? 0 : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
                 var entry=new Entry {Point=p,Cost=cost,Score=cost+remaining,Order=order++,
                     Edge=edge,Turns=turns,Previous=previous,Goal=target,Arrival=arrival};
                 best[key]=entry; queue.Add(entry);
@@ -330,15 +374,15 @@ namespace AudioDrive {
             Target direct;
             if(goalRoads.TryGetValue(current,out direct)) {
                 double arrival=direct.Edge==current ? direct.Offset : current.Length-direct.Offset;
-                if(arrival>=offset-0.01) visit(null,Math.Max(0,arrival-offset)+direct.Penalty,current,turnState,null,direct,arrival);
+                if(arrival>=offset-0.01) visit(null,weight(current,Math.Max(0,arrival-offset))+endpoint(direct),current,turnState,null,direct,arrival);
             }
             if(reverse && goalRoads.TryGetValue(current.Back,out direct)) {
                 double arrival=direct.Edge==current.Back ? direct.Offset : current.Length-direct.Offset;
                 if(arrival>=current.Length-offset-0.01)
-                    visit(null,Math.Max(0,arrival-current.Length+offset)+direct.Penalty+12,current.Back,TurnState.Empty,null,direct,arrival);
+                    visit(null,weight(current.Back,Math.Max(0,arrival-current.Length+offset))+endpoint(direct)+(mode==RouteMode.Shortest ? 0 : 12),current.Back,TurnState.Empty,null,direct,arrival);
             }
-            visit(current.To,current.Length-offset,current,turnState,null,null,0);
-            if(reverse) visit(current.Back.To,offset+12,current.Back,TurnState.Empty,null,null,0);
+            visit(current.To,weight(current,current.Length-offset),current,turnState,null,null,0);
+            if(reverse) visit(current.Back.To,weight(current.Back,offset)+(mode==RouteMode.Shortest ? 0 : 12),current.Back,TurnState.Empty,null,null,0);
             while(queue.Count>0) {
                 var next=queue.Min;
                 queue.Remove(next);
@@ -355,15 +399,19 @@ namespace AudioDrive {
                     if(Local(next.Edge) && !starts.Contains(next.Edge) && !Local(edge)) continue;
                     var turns=next.Turns.Advance(next.Edge,edge);
                     if(turns==null) continue;
-                    double cost=next.Cost+(SpecialRoad.WholeReversible(edge) && !SpecialRoad.SameCorridor(next.Edge,edge) ? 85 : 0);
-                    if(next.Edge.To.Gate==EntranceGate.Timed && RoadLinks.GateAffects(next.Edge,edge)) cost+=75;
-                    if(edge.Access!=null && edge.Access.Service) cost+=edge.Length*0.14;
+                    double cost=next.Cost;
+                    if(mode==RouteMode.Fastest) cost+=TransitionSeconds(next.Edge,edge);
+                    if(mode==RouteMode.Existing) {
+                        if(SpecialRoad.WholeReversible(edge) && !SpecialRoad.SameCorridor(next.Edge,edge)) cost+=85;
+                        if(next.Edge.To.Gate==EntranceGate.Timed && RoadLinks.GateAffects(next.Edge,edge)) cost+=75;
+                        if(edge.Access!=null && edge.Access.Service) cost+=edge.Length*0.14;
+                    }
                     Target target;
                     if(goalRoads.TryGetValue(edge,out target)) {
                         double arrival=edge==target.Edge ? target.Offset : edge.Length-target.Offset;
-                        visit(null,cost+arrival+target.Penalty,edge,turns,next,target,arrival);
+                        visit(null,cost+weight(edge,arrival)+endpoint(target),edge,turns,next,target,arrival);
                     }
-                    visit(edge.To,cost+edge.Length,edge,turns,next,null,0);
+                    visit(edge.To,cost+weight(edge,edge.Length),edge,turns,next,null,0);
                 }
             }
             return null;

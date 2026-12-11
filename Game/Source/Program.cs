@@ -836,9 +836,21 @@ namespace AudioDrive {
                 await RouteToTaxiPoint(TaxiDriver.TaxiOrder);
                 return;
             }
-            await BuildRoute(car.Route.Address);
+            await BuildRoute(car.Route.Address,mode:car.Route.Mode);
         }
-        async Task BuildRoute(Spot address,Func<RoutePlan,Road,double,bool> allowed=null) {
+        static string RouteSummary(RoutePlan route) {
+            string name=route.Mode==RouteMode.Fastest ? "Быстрый маршрут" : "Короткий маршрут";
+            return name+". "+(route.Meters/1000).ToString("0.##")+" км. Примерно "+
+                Math.Max(1,Math.Round(route.EstimatedSeconds/60))+" мин.";
+        }
+        async Task BuildRoute(Spot address,Func<RoutePlan,Road,double,bool> allowed=null,RouteMode? mode=null) {
+            bool both=false;
+            if(!mode.HasValue && allowed==null) {
+                int choice=ChoiceScreen.Choose(ActiveScreen,"Как построить маршрут","Самый быстрый","Самый короткий","Рассчитать оба","Назад");
+                if(choice<0 || choice==3) return;
+                both=choice==2;
+                mode=choice==1 ? RouteMode.Shortest : RouteMode.Fastest;
+            }
             Pause(); SetBusy(true);
             Status("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".");
 
@@ -846,23 +858,39 @@ namespace AudioDrive {
             Road road=car.Lane; double offset=car.Offset; var turns=car.Turns; int lane=car.PhysicalLane;
             try {
                 var driver=tripProfiles==null ? null : tripProfiles.Active;
-                var result=await Task.Run(()=>{
-                    var route=RoutePlan.Build(world,road,offset,address,turns,lane);
-                    bool permitted=route==null || allowed==null || allowed(route,road,offset);
-                    return Tuple.Create(route,route==null || driver==null || !permitted ? "" :
-                        CountryAccess.RouteWarning(world,route,driver,road,offset),permitted);
-                });
-                var planned=result.Item1;
+                var map=world;
+                double maxSpeed=car.Vehicle.MaxSpeedKph;
+                var plans=await Task.Run(()=>(both ? new[]{RouteMode.Fastest,RouteMode.Shortest} :
+                    new[]{mode??RouteMode.Existing}).Select(kind=>
+                    RoutePlan.Build(map,road,offset,address,turns,lane,mode:kind,maxSpeed:maxSpeed))
+                    .Where(plan=>plan!=null).ToArray());
                 if(IsDisposed) return;
+                var planned=plans.FirstOrDefault();
+                if(both && planned!=null) {
+                    if(plans.Length==2 && plans[0].Roads.SequenceEqual(plans[1].Roads) &&
+                        Math.Abs(plans[0].DestinationOffset-plans[1].DestinationOffset)<0.01) {
+                        if(ChoiceScreen.Choose(ActiveScreen,"Быстрый и короткий маршруты совпадают.",
+                            "Выбрать. "+RouteSummary(planned),"Назад")!=0) return;
+                    } else {
+                        int chosen=ChoiceScreen.Choose(ActiveScreen,"Выберите маршрут",
+                            plans.Select(RouteSummary).Concat(new[]{"Назад"}).ToArray());
+                        if(chosen<0 || chosen>=plans.Length) return;
+                        planned=plans[chosen];
+                    }
+                }
                 if(planned==null) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
-                else if(!result.Item3) message="Построенный маршрут такси пересекает границу страны заказа.";
+                else if(allowed!=null && !allowed(planned,road,offset)) message="Построенный маршрут такси пересекает границу страны заказа.";
                 else {
+                    string warning=driver==null ? "" : await Task.Run(()=>CountryAccess.RouteWarning(map,planned,driver,road,offset));
+                    if(IsDisposed) return;
                     bool wasAuto=car.AutopilotActive;
                     car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
-                    message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+result.Item2+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
+                    string summary=planned.Mode==RouteMode.Existing ? "" : RouteSummary(planned)+" ";
+                    message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+summary+warning+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
                 }
             } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
-            SetBusy(false); SpeakStatus(message,SpeechGroup.Requested);
+            finally { if(!IsDisposed) SetBusy(false); }
+            SpeakStatus(message,SpeechGroup.Requested);
         }
         void ReportRoute() {
             if(car==null) { SpeakStatus("Сначала откройте карты или учебный район.",SpeechGroup.Requested); return; }
