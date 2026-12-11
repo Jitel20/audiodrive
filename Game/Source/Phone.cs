@@ -28,7 +28,7 @@ namespace AudioDrive {
             }
             var countries=PhoneData.Countries(root);
             while(trip!=null) {
-                int unread=driver.Mailbox.Count(letter=>!letter.Read);
+                int unread=driver.Mailbox.Count(letter=>!letter.Read && !letter.Deleted);
                 int item=ChoiceScreen.Choose(ActiveScreen,"Телефон",unread==0 ? "Почта" : "Почта. Непрочитанных: "+unread,
                     "Установленные приложения","Магазин приложений","Назад");
                 if(item==0) ShowMail(driver);
@@ -39,36 +39,65 @@ namespace AudioDrive {
         }
         const string MailDescription="Внутриигровая почта персонажа. Здесь хранятся подтверждения регистрации и письма о новых рангах.";
         const string StoreDescription="Внутриигровой магазин приложений. Основные приложения находятся в стандартном разделе. Местные службы отсортированы по странам. Установка бесплатна.";
-        void AboutApp(string title,string description) {
-            DetailScreen.Show(ActiveScreen,"О приложении «"+title+"»",new[]{description},
-                ()=>speech.Say(SpeechGroup.Requested,description,true));
+        int ChooseApp(string title,string description,int about,int selected,params object[] items) {
+            using(var screen=new ChoiceScreen(title,items,selected,ActiveScreen as IMenuSound,(window,index)=>{
+                if(index!=about) return false;
+                speech.SayNvda(description,true);
+                return true;
+            }))
+                return screen.ShowDialog(ActiveScreen)==System.Windows.Forms.DialogResult.OK ? screen.Choice : -1;
         }
         void ShowMail(DriverProfile driver) {
+            var folders=new[]{"Входящие","Непрочитанные","Корзина"};
+            int folder=0;
+            while(true) {
+                var items=folders.Concat(new[]{"О приложении","Назад"}).ToArray();
+                folder=ChooseApp("Почта",MailDescription,3,folder,items);
+                if(folder<0 || folder>=folders.Length) return;
+                ShowMailFolder(driver,folders[folder],folder==1,folder==2);
+            }
+        }
+        void ShowMailFolder(DriverProfile driver,string folder,bool unreadOnly,bool trash) {
             int selected=0;
             while(true) {
-                var letters=driver.Mailbox.AsEnumerable().Reverse().ToArray();
+                var letters=driver.Mailbox.AsEnumerable().Reverse().Where(message=>message.Deleted==trash &&
+                    (!unreadOnly || !message.Read)).ToArray();
                 var items=letters.Select(message=>(message.Read ? "" : "Новое. ")+message.Sender+". "+message.Subject)
-                    .Concat(new[]{"О приложении","Назад"}).ToArray();
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,letters.Length==0 ? "Почта. Писем пока нет." : "Почта",selected,items);
-                if(selected<0 || selected==letters.Length+1) return;
-                if(selected==letters.Length) { AboutApp("Почта",MailDescription); continue; }
+                    .Concat(new[]{"Назад"}).ToArray();
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,folder+(letters.Length==0 ? ". Папка пуста." : ""),selected,items);
+                if(selected<0 || selected==letters.Length) return;
                 var letter=letters[selected];
-                if(!letter.Read) {
-                    letter.Read=true;
-                    try { SaveTripTime(); } catch { letter.Read=false; throw; }
+                int action;
+                while((action=ChoiceScreen.Choose(ActiveScreen,letter.Subject,trash ?
+                    new[]{"Прочитать","Восстановить","Удалить навсегда","Назад"} :
+                    new[]{"Прочитать","Удалить","Назад"}))>=0) {
+                    if(action==0) {
+                        if(!letter.Read) {
+                            letter.Read=true;
+                            try { SaveTripTime(); } catch { letter.Read=false; throw; }
+                        }
+                        DateTimeOffset date;
+                        string timestamp=GameClock.TryRead(letter.Date,out date) ? FormatTime(date) : "";
+                        DetailScreen.Show(ActiveScreen,letter.Subject,new[]{"Отправитель: "+letter.Sender,timestamp,"",letter.Body});
+                        continue;
+                    }
+                    if(action==1) PhoneData.ChangeLetter(driver,letter,!trash,false,SaveTripTime);
+                    if(trash && action==2) {
+                        if(ChoiceScreen.Choose(ActiveScreen,"Удалить письмо навсегда?","Отмена","Удалить")==1)
+                            PhoneData.ChangeLetter(driver,letter,true,true,SaveTripTime);
+                        else continue;
+                    }
+                    break;
                 }
-                DateTimeOffset date;
-                string timestamp=GameClock.TryRead(letter.Date,out date) ? FormatTime(date) : "";
-                DetailScreen.Show(ActiveScreen,letter.Subject,new[]{"Отправитель: "+letter.Sender,timestamp,"",letter.Body});
+                selected=Math.Min(selected,Math.Max(0,letters.Length-2));
             }
         }
         void ShowAppStore(DriverProfile driver,KeyValuePair<string,string>[] countries) {
             int selected=0;
             while(true) {
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,"Магазин приложений",selected,new[]{"Стандартные приложения"}
+                selected=ChooseApp("Магазин приложений",StoreDescription,countries.Length+1,selected,new[]{"Стандартные приложения"}
                     .Concat(countries.Select(country=>country.Value)).Concat(new[]{"О приложении","Назад"}).ToArray());
                 if(selected<0 || selected==countries.Length+2) return;
-                if(selected==countries.Length+1) { AboutApp("Магазин приложений",StoreDescription); continue; }
                 if(selected==0) {
                     if(ChoiceScreen.Choose(ActiveScreen,"Стандартные приложения","Почта","Назад")==0) ShowStoreCard(driver,null);
                 } else {
@@ -88,8 +117,7 @@ namespace AudioDrive {
             string description=country.HasValue ? TaxiDescription(country.Value) : MailDescription;
             while(true) {
                 bool installed=!country.HasValue || PhoneData.Account(driver,country.Value.Key)!=null;
-                int action=ChoiceScreen.Choose(ActiveScreen,name,installed ? "Уже установлено" : "Установить","О приложении","Назад");
-                if(action==1) { AboutApp(name,description); continue; }
+                int action=ChooseApp(name,description,1,0,installed ? "Уже установлено" : "Установить","О приложении","Назад");
                 if(action!=0 || installed) return;
                 string code=country.Value.Key;
                 driver.TaxiApps.Add(code,new TaxiAccount());
@@ -135,17 +163,15 @@ namespace AudioDrive {
             var account=PhoneData.Account(driver,code);
             while(trip!=null) {
                 if(!account.Registered) {
-                    int registration=ChoiceScreen.Choose(ActiveScreen,name,"Зарегистрироваться","О приложении","Назад");
+                    int registration=ChooseApp(name,TaxiDescription(country),1,0,"Зарегистрироваться","О приложении","Назад");
                     if(registration==0) RegisterTaxi(driver,country);
-                    else if(registration==1) AboutApp(name,TaxiDescription(country));
                     else return false;
                     continue;
                 }
                 var order=driver.TaxiOrder;
                 if(order==null || !string.Equals(order.Country,code,StringComparison.OrdinalIgnoreCase)) {
-                    int menu=ChoiceScreen.Choose(ActiveScreen,name,"Найти заказы","Ранг и репутация","О приложении","Назад");
+                    int menu=ChooseApp(name,TaxiDescription(country),2,0,"Найти заказы","Ранг и репутация","О приложении","Назад");
                     if(menu==1) { ShowTaxiRank(name,account); continue; }
-                    if(menu==2) { AboutApp(name,TaxiDescription(country)); continue; }
                     if(menu!=0) return false;
                     if(order!=null) {
                         SpeakStatus("Сначала завершите или отмените заказ в приложении "+PhoneData.TaxiName(order.Country)+".",SpeechGroup.Requested);
@@ -192,7 +218,7 @@ namespace AudioDrive {
                     try { SaveTripTime(); } catch { driver.TaxiOrder=null; throw; }
                     continue;
                 }
-                int action=ChoiceScreen.Choose(ActiveScreen,name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),
+                int action=ChooseApp(name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),TaxiDescription(country),4,0,
                     "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Ранг и репутация","О приложении","Назад");
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
                 if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds),"Следующее действие. "+order.Action});
@@ -204,7 +230,6 @@ namespace AudioDrive {
                         SpeakStatus("Заказ отменён.",SpeechGroup.Requested);
                     }
                 } else if(action==3) ShowTaxiRank(name,account);
-                else if(action==4) AboutApp(name,TaxiDescription(country));
                 else return false;
             }
             return false;

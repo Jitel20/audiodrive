@@ -14,8 +14,21 @@ namespace AudioDrive {
         public string Body {get;set;}
         public string Date {get;set;}
         public bool Read {get;set;}
+        public bool Deleted {get;set;}
     }
     static class PhoneData {
+        internal static void ChangeLetter(DriverProfile driver,PhoneLetter letter,bool deleted,bool permanent,Action save) {
+            bool previous=letter.Deleted;
+            int index=driver.Mailbox.IndexOf(letter);
+            if(permanent) driver.Mailbox.RemoveAt(index);
+            else letter.Deleted=deleted;
+            try { save(); }
+            catch {
+                if(permanent) driver.Mailbox.Insert(index,letter);
+                else letter.Deleted=previous;
+                throw;
+            }
+        }
         internal static string TaxiName(string country) {
             return "Такси."+(string.Equals(country,"GB",StringComparison.OrdinalIgnoreCase) ? "uk" : country.ToLowerInvariant());
         }

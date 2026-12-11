@@ -700,6 +700,16 @@ static class AutopilotLaneSmoke {
         Check(driver.TaxiApps["RU"].Registered && !driver.TaxiApps["BY"].Registered &&
             bank.Balance(driver,"RUB")==10000000-price && driver.Mailbox.Single().Date==GameClock.Stamp(now),
             "installation, country registration, wallet and dated message survive reload");
+        var mail=driver.Mailbox.Single();
+        PhoneData.ChangeLetter(driver,mail,true,false,()=>profiles.Save(dir));
+        Check(DriverProfiles.Load(dir).Active.Mailbox.Single().Deleted,"deleted mail survives in trash");
+        PhoneData.ChangeLetter(driver,mail,false,false,()=>profiles.Save(dir));
+        Check(!DriverProfiles.Load(dir).Active.Mailbox.Single().Deleted,"restored mail returns to inbox");
+        PhoneData.ChangeLetter(driver,mail,true,false,()=>profiles.Save(dir));
+        try { PhoneData.ChangeLetter(driver,mail,true,true,()=>{ throw new IOException(); }); } catch(IOException) {}
+        Check(driver.Mailbox.Single()==mail && mail.Deleted,"failed permanent deletion preserves mail in trash");
+        PhoneData.ChangeLetter(driver,mail,true,true,()=>profiles.Save(dir));
+        Check(DriverProfiles.Load(dir).Active.Mailbox.Count==0,"permanent deletion removes mail");
         var guest=new DriverProfile {Country="US"};
         guest.TaxiApps.Add("RU",new TaxiAccount());
         CountryAccess.Apply(guest,"RU",CountryStatus.Guest);

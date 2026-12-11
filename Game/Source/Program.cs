@@ -844,13 +844,7 @@ namespace AudioDrive {
                 Math.Max(1,Math.Round(route.EstimatedSeconds/60))+" мин.";
         }
         async Task BuildRoute(Spot address,Func<RoutePlan,Road,double,bool> allowed=null,RouteMode? mode=null) {
-            bool both=false;
-            if(!mode.HasValue && allowed==null) {
-                int choice=ChoiceScreen.Choose(ActiveScreen,"Как построить маршрут","Самый быстрый","Самый короткий","Рассчитать оба","Назад");
-                if(choice<0 || choice==3) return;
-                both=choice==2;
-                mode=choice==1 ? RouteMode.Shortest : RouteMode.Fastest;
-            }
+            bool both=!mode.HasValue && allowed==null;
             Pause(); SetBusy(true);
             Status("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".");
 
@@ -867,16 +861,10 @@ namespace AudioDrive {
                 if(IsDisposed) return;
                 var planned=plans.FirstOrDefault();
                 if(both && planned!=null) {
-                    if(plans.Length==2 && plans[0].Roads.SequenceEqual(plans[1].Roads) &&
-                        Math.Abs(plans[0].DestinationOffset-plans[1].DestinationOffset)<0.01) {
-                        if(ChoiceScreen.Choose(ActiveScreen,"Быстрый и короткий маршруты совпадают.",
-                            "Выбрать. "+RouteSummary(planned),"Назад")!=0) return;
-                    } else {
-                        int chosen=ChoiceScreen.Choose(ActiveScreen,"Выберите маршрут",
-                            plans.Select(RouteSummary).Concat(new[]{"Назад"}).ToArray());
-                        if(chosen<0 || chosen>=plans.Length) return;
-                        planned=plans[chosen];
-                    }
+                    int chosen=ChoiceScreen.Choose(ActiveScreen,"Выберите маршрут",
+                        plans.Select(RouteSummary).Concat(new[]{"Назад"}).ToArray());
+                    if(chosen<0 || chosen>=plans.Length) return;
+                    planned=plans[chosen];
                 }
                 if(planned==null) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
                 else if(allowed!=null && !allowed(planned,road,offset)) message="Построенный маршрут такси пересекает границу страны заказа.";
