@@ -44,7 +44,6 @@ namespace AudioDrive {
         bool environmentEnabled=true;
         double environmentClock;
         readonly string root=AppDomain.CurrentDomain.BaseDirectory;
-        readonly int uiThread=System.Threading.Thread.CurrentThread.ManagedThreadId;
 
         Drive car;
         World world;
@@ -325,9 +324,8 @@ namespace AudioDrive {
                     world=null;
                     car=null;
                     SetBusy(true);
-                    SpeakStatus("Открываю включённые карты. Файлов: "+files.Length+".");
                     try {
-                        loaded=await Task.Run(()=>{
+                        loaded=await LoadWithStatus("Загрузка карт. Файлов: "+files.Length+".",progress=>Task.Run(()=>{
                             var readable=files.ToList();
                             while(readable.Count>0) {
                                 try {
@@ -337,12 +335,12 @@ namespace AudioDrive {
                                     catch(IOException) {}
                                     catch(UnauthorizedAccessException) {}
                                     if(index!=null) try {
-                                        return MapImport.Load(source,double.NaN,0,Status,sides,labels,index);
+                                        return MapImport.Load(source,double.NaN,0,progress,sides,labels,index);
                                     } catch(AddressIndexException) {}
                                       catch(MapFileException) { throw; }
                                       catch(IOException) {}
                                       catch(UnauthorizedAccessException) {}
-                                    return MapImport.Load(source,double.NaN,0,Status,sides,labels);
+                                    return MapImport.Load(source,double.NaN,0,progress,sides,labels);
                                 }
                                 catch(MapFileException ex) {
                                     if(!readable.Remove(ex.FilePath)) throw;
@@ -350,7 +348,7 @@ namespace AudioDrive {
                                 }
                             }
                             return null;
-                        });
+                        }));
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(IsDisposed) return;
                     if(loaded==null) {
@@ -390,7 +388,7 @@ namespace AudioDrive {
                 Drive resumed;
                 var loadedMap=world;
                 SetBusy(true);
-                try { resumed=await Task.Run(()=>driver.VehiclePosition.Restore(loadedMap)); }
+                try { resumed=await LoadWithStatus("Восстанавливаю положение автомобиля.",_=>Task.Run(()=>driver.VehiclePosition.Restore(loadedMap))); }
                 finally { if(!IsDisposed) SetBusy(false); }
                 if(IsDisposed) return;
                 if(resumed==null) {
@@ -772,17 +770,8 @@ namespace AudioDrive {
         }
 
 
-        void Status(string message) {
-            if(System.Threading.Thread.CurrentThread.ManagedThreadId!=uiThread) {
-                if(!IsDisposed && IsHandleCreated) try { BeginInvoke(new Action<string>(Status),message); } catch(InvalidOperationException) {}
-                return;
-            }
-            if(trip==null && busy) home.AccessibleDescription=message;
-        }
         void SpeakStatus(string message,SpeechGroup group=SpeechGroup.Status) {
             if(IsDisposed || Disposing) return;
-            Status(message);
-
             if(trip!=null) Say(message,true,group);
             else if(speech.Say(group,message,true)==SpeechResult.Unavailable) MessageBox.Show(this,message,"Аудиодороги");
         }
@@ -797,17 +786,43 @@ namespace AudioDrive {
         void SetBusy(bool value) {
             busy=value;
             if(trip!=null) trip.MenuLocked=value;
-            if(!value) home.AccessibleDescription=null;
             home.Enabled=!value;
             if(!value && trip==null) home.Focus();
         }
-        async Task<bool> WithMap(Func<Task<World>> job,string name) {
+        async Task<T> LoadWithStatus<T>(string message,Func<Action<string>,Task<T>> load,string title="Загрузка") {
+            speech.QuietNvda();
+            using(var status=new Form {Text=title,StartPosition=FormStartPosition.CenterParent,
+                ControlBox=false,Size=new Size(650,150),ShowInTaskbar=false})
+            using(var text=new TextBox {Text=message,Dock=DockStyle.Fill,Multiline=true,ReadOnly=true})
+            using(var details=new Label {Dock=DockStyle.Bottom,Height=48,TabStop=false}) {
+                var result=new TaskCompletionSource<T>();
+                status.Controls.Add(text);
+                status.Controls.Add(details);
+                status.FormClosing+=(sender,args)=>args.Cancel=!result.Task.IsCompleted;
+                status.Shown+=async (sender,args)=>{
+                    text.Focus();
+                    text.Select(0,0);
+                    await Task.Yield();
+                    try {
+                        var announcement=Task.Delay(500);
+                        IProgress<string> progress=new Progress<string>(value=>{ if(!details.IsDisposed) details.Text=value; });
+                        var loaded=await load(progress.Report);
+                        await announcement;
+                        result.SetResult(loaded);
+                    } catch(Exception error) { result.SetException(error); }
+                    finally { status.Close(); }
+                };
+                status.ShowDialog(ActiveScreen);
+                return await result.Task;
+            }
+        }
+        async Task<bool> WithMap(Func<Action<string>,Task<World>> job,string name) {
             if(busy) return false;
             Pause(); SetBusy(true);
             string message=null; bool success=false;
 
             try {
-                var loaded=await job();
+                var loaded=await LoadWithStatus("Загружаю учебную карту.",job);
                 if(IsDisposed) return false;
                 world=loaded;
                 car=new Drive(world);
@@ -829,7 +844,7 @@ namespace AudioDrive {
         }
         Task<bool> OpenTraining() {
             string file=Path.Combine(root,"junction-course.osm");
-            return WithMap(()=>Task.Run(()=>Training.BuildMap(file,Status)),"Учебная карта");
+            return WithMap(progress=>Task.Run(()=>Training.BuildMap(file,progress)),"Учебная карта");
         }
         Spot ChooseTrainingPoint(bool start) {
             var points=Training.CoursePoints(world,start).ToArray();
@@ -865,7 +880,6 @@ namespace AudioDrive {
         async Task BuildRoute(Spot address,Func<RoutePlan,Road,double,bool> allowed=null,RouteMode? mode=null) {
             bool both=!mode.HasValue && allowed==null;
             Pause(); SetBusy(true);
-            Status("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".");
 
             string message;
             Road road=car.Lane; double offset=car.Offset; var turns=car.Turns; int lane=car.PhysicalLane;
@@ -873,10 +887,11 @@ namespace AudioDrive {
                 var driver=tripProfiles==null ? null : tripProfiles.Active;
                 var map=world;
                 double maxSpeed=car.Vehicle.MaxSpeedKph;
-                var plans=await Task.Run(()=>(both ? new[]{RouteMode.Fastest,RouteMode.Shortest} :
+                var plans=await LoadWithStatus("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".",
+                    _=>Task.Run(()=>(both ? new[]{RouteMode.Fastest,RouteMode.Shortest} :
                     new[]{mode??RouteMode.Existing}).Select(kind=>
                     RoutePlan.Build(map,road,offset,address,turns,lane,mode:kind,maxSpeed:maxSpeed))
-                    .Where(plan=>plan!=null).ToArray());
+                    .Where(plan=>plan!=null).ToArray()),"Навигатор");
                 if(IsDisposed) return;
                 var planned=plans.FirstOrDefault();
                 if(both && planned!=null) {

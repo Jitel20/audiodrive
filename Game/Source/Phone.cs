@@ -6,6 +6,11 @@ using System.Windows.Forms;
 
 namespace AudioDrive {
     sealed partial class GameWindow {
+        sealed class PhoneMenuSounds : IMenuSound {
+            readonly DrivingSound sound;
+            internal PhoneMenuSounds(DrivingSound sound) { this.sound=sound; }
+            public void MenuMoved() { sound.Play(Cue.PhoneMove); }
+        }
         readonly Random taxiRandom=new Random();
         RoutePlan taxiNavigation;
         DriverProfile TaxiDriver { get { return tripProfiles==null ? null : tripProfiles.Active; } }
@@ -30,7 +35,7 @@ namespace AudioDrive {
             var countries=PhoneData.Countries(root);
             while(trip!=null) {
                 int unread=driver.Mailbox.Count(letter=>!letter.Read && !letter.Deleted);
-                int item=ChoiceScreen.Choose(ActiveScreen,"Телефон",unread==0 ? "Почта" : "Почта. Непрочитанных: "+unread,
+                int item=PhoneChoose("Телефон",unread==0 ? "Почта" : "Почта. Непрочитанных: "+unread,
                     "Установленные приложения","Магазин приложений","Назад");
                 if(item==0) ShowMail(driver);
                 else if(item==1) { if(await ShowInstalledApps(driver,countries)) return; }
@@ -41,12 +46,17 @@ namespace AudioDrive {
         const string MailDescription="Внутриигровая почта персонажа. Здесь хранятся подтверждения регистрации и письма о новых рангах.";
         const string StoreDescription="Внутриигровой магазин приложений. Основные приложения находятся в стандартном разделе. Местные службы отсортированы по странам. Установка бесплатна.";
         int ChooseApp(string title,string description,int about,int selected,params object[] items) {
-            using(var screen=new ChoiceScreen(title,items,selected,ActiveScreen as IMenuSound,(window,index)=>{
+            using(var screen=new ChoiceScreen(title,items,selected,new PhoneMenuSounds(sound),(window,index)=>{
+                sound.Play(Cue.PhoneSelect);
                 if(index!=about) return false;
                 speech.SayNvda(description,true);
                 return true;
             }))
                 return screen.ShowDialog(ActiveScreen)==System.Windows.Forms.DialogResult.OK ? screen.Choice : -1;
+        }
+        int PhoneChoose(string title,params object[] items) { return PhoneChooseAt(title,0,items); }
+        int PhoneChooseAt(string title,int selected,params object[] items) {
+            return ChooseApp(title,null,-1,selected,items);
         }
         void ShowMail(DriverProfile driver) {
             var folders=new[]{"Входящие","Непрочитанные","Корзина"};
@@ -65,11 +75,11 @@ namespace AudioDrive {
                     (!unreadOnly || !message.Read)).ToArray();
                 var items=letters.Select(message=>(message.Read ? "" : "Новое. ")+message.Sender+". "+message.Subject)
                     .Concat(new[]{"Назад"}).ToArray();
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,folder+(letters.Length==0 ? ". Папка пуста." : ""),selected,items);
+                selected=PhoneChooseAt(folder+(letters.Length==0 ? ". Папка пуста." : ""),selected,items);
                 if(selected<0 || selected==letters.Length) return;
                 var letter=letters[selected];
                 int action;
-                while((action=ChoiceScreen.Choose(ActiveScreen,letter.Subject,trash ?
+                while((action=PhoneChoose(letter.Subject,trash ?
                     new[]{"Прочитать","Восстановить","Удалить навсегда","Назад"} :
                     new[]{"Прочитать","Удалить","Назад"}))>=0) {
                     if(action==0) {
@@ -84,7 +94,7 @@ namespace AudioDrive {
                     }
                     if(action==1) PhoneData.ChangeLetter(driver,letter,!trash,false,SaveTripTime);
                     if(trash && action==2) {
-                        if(ChoiceScreen.Choose(ActiveScreen,"Удалить письмо навсегда?","Отмена","Удалить")==1)
+                        if(PhoneChoose("Удалить письмо навсегда?","Отмена","Удалить")==1)
                             PhoneData.ChangeLetter(driver,letter,true,true,SaveTripTime);
                         else continue;
                     }
@@ -100,18 +110,16 @@ namespace AudioDrive {
                     .Concat(countries.Select(country=>country.Value)).Concat(new[]{"О приложении","Назад"}).ToArray());
                 if(selected<0 || selected==countries.Length+2) return;
                 if(selected==0) {
-                    if(ChoiceScreen.Choose(ActiveScreen,"Стандартные приложения","Почта","Назад")==0) ShowStoreCard(driver,null);
+                    if(PhoneChoose("Стандартные приложения","Почта","Назад")==0) ShowStoreCard(driver,null);
                 } else {
                     var country=countries[selected-1];
-                    if(ChoiceScreen.Choose(ActiveScreen,country.Value,PhoneData.TaxiName(country.Key),"Назад")==0)
+                    if(PhoneChoose(country.Value,PhoneData.TaxiName(country.Key),"Назад")==0)
                         ShowStoreCard(driver,country);
                 }
             }
         }
         static string TaxiDescription(KeyValuePair<string,string> country) {
-            return "Игровая служба такси. Страна: "+country.Value+
-                ". Здесь можно принимать стандартные заказы, трансферы и межгород. Новые тарифы открываются за репутацию в этой службе. "+
-                "Для регистрации нужно находиться в стране, иметь право на работу и оплатить взнос в местной валюте.";
+            return PhoneData.TaxiDescription(country.Key);
         }
         void ShowStoreCard(DriverProfile driver,KeyValuePair<string,string>? country) {
             string name=country.HasValue ? PhoneData.TaxiName(country.Value.Key) : "Почта";
@@ -129,12 +137,12 @@ namespace AudioDrive {
             var installed=countries.Where(country=>PhoneData.Account(driver,country.Key)!=null).ToArray();
             int selected=0;
             while(true) {
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,installed.Length==0 ?
+                selected=PhoneChooseAt(installed.Length==0 ?
                     "Установленные приложения. Приложений из магазина пока нет." : "Установленные приложения",selected,
                     installed.Select(country=>country.Value).Concat(new[]{"Назад"}).ToArray());
                 if(selected<0 || selected>=installed.Length) return false;
                 var entry=installed[selected];
-                if(ChoiceScreen.Choose(ActiveScreen,entry.Value,PhoneData.TaxiName(entry.Key),"Назад")==0 &&
+                if(PhoneChoose(entry.Value,PhoneData.TaxiName(entry.Key),"Назад")==0 &&
                     await ShowTaxi(driver,entry)) return true;
             }
         }
@@ -184,7 +192,7 @@ namespace AudioDrive {
                     }
                     var transfer=TaxiRank.For(TaxiTariff.Transfer);
                     var intercity=TaxiRank.For(TaxiTariff.Intercity);
-                    int category=ChoiceScreen.Choose(ActiveScreen,"Вид заказа","Стандартные заказы",
+                    int category=PhoneChoose("Вид заказа","Стандартные заказы",
                         TaxiCategoryLabel(account,transfer),TaxiCategoryLabel(account,intercity),"Назад");
                     if(category<0 || category==3) continue;
                     if(category==1 && !transfer.Available(account.Reputation,administratorMode) ||
@@ -203,23 +211,24 @@ namespace AudioDrive {
                     }
                     TaxiOrder[] offered;
                     SetBusy(true);
-                    SpeakStatus("Ищу заказы такси рядом с автомобилем.",SpeechGroup.Requested);
+                    sound.Play(Cue.PhoneSearch);
                     try {
                         var maps=new MapManager(root);
                         var currencies=money;
                         bool unlockRanks=administratorMode;
-                        offered=await Task.Run(()=>TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,(TaxiCategory)category,unlockRanks));
+                        offered=await LoadWithStatus("Ищу заказы такси.",_=>Task.Run(()=>
+                            TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,(TaxiCategory)category,unlockRanks)),name);
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(trip==null || IsDisposed) return false;
                     if(offered.Length==0) {
                         ShowResult("На включённых картах нет подходящих заказов выбранного вида.",name);
                         continue;
                     }
-                    int selected=ChoiceScreen.Choose(ActiveScreen,"Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds))
+                    int selected=PhoneChoose("Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds))
                         .Concat(new[]{"Назад"}).ToArray());
                     if(selected<0 || selected==offered.Length) continue;
                     var proposal=offered[selected];
-                    if(ChoiceScreen.Choose(ActiveScreen,proposal.Describe(money,driver.CurrentNeeds),"Принять заказ","Назад")!=0) continue;
+                    if(PhoneChoose(proposal.Describe(money,driver.CurrentNeeds),"Принять заказ","Назад")!=0) continue;
                     if(!proposal.Terms.Available(account.Reputation,administratorMode)) {
                         ShowTaxiRank(name,account);
                         continue;
@@ -233,7 +242,7 @@ namespace AudioDrive {
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
                 if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds),"Следующее действие. "+order.Action});
                 else if(action==2) {
-                    if(ChoiceScreen.Choose(ActiveScreen,"Отменить заказ такси?","Назад","Отменить заказ")==1) {
+                    if(PhoneChoose("Отменить заказ такси?","Назад","Отменить заказ")==1) {
                         driver.TaxiOrder=null;
                         try { SaveTripTime(); } catch { driver.TaxiOrder=order; throw; }
                         ClearTaxiNavigation();

@@ -700,6 +700,9 @@ static class AutopilotLaneSmoke {
             PhoneData.TaxiName("RU")=="Такси.ru" && PhoneData.TaxiName("BY")=="Такси.by" &&
             PhoneData.TaxiName("LV")=="Такси.lv" && PhoneData.TaxiName("GB")=="Такси.uk" &&
             PhoneData.TaxiName("XK")=="Такси.xk","the phone catalog has a distinct service for each supported country");
+        var descriptions=countries.Select(country=>PhoneData.TaxiDescription(country.Key)).ToArray();
+        Check(descriptions.All(description=>!string.IsNullOrWhiteSpace(description)) &&
+            descriptions.Distinct().Count()==197,"all supported countries have distinct descriptions");
         var bank=GameCurrencies.Load(game);
         var dir=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"phone")).FullName;
         var profiles=DriverProfiles.Load(dir);
@@ -795,9 +798,14 @@ static class AutopilotLaneSmoke {
             TaxiRank.Current(749).Tariff==TaxiTariff.Intercity && TaxiRank.Current(750).Tariff==TaxiTariff.Business &&
             TaxiRank.Progress(550).Contains("Откроется «Бизнес»"),"intercity unlocks at 550 and business unlocks at 750");
         PhoneData.Account(driver,"RU").Reputation=550;
+        pickup.Y=7000; world.Index();
         var intercity=search(TaxiCategory.Intercity).Single();
         Check(intercity.Tariff==TaxiTariff.Intercity && intercity.TripMeters>=50000 && intercity.TripMeters<=200000,
             "intercity traverses the loaded road graph between different settlements");
+        Check(intercity.PickupMeters==7000,"intercity pickup can exceed 3 km");
+        pickup.Y=10001; world.Index();
+        Check(search(TaxiCategory.Intercity).Length==0,"intercity pickup cannot exceed 10 km");
+        pickup.Y=7000; world.Index();
         var administratorAccount=PhoneData.Account(driver,"RU");
         administratorAccount.Reputation=0;
         Check(TaxiService.Generate(world,car,driver,bank,country,new Random(7),"RU",TaxiCategory.Transfer,true).Any() &&
@@ -814,6 +822,28 @@ static class AutopilotLaneSmoke {
         Check(TaxiService.Quote(bank,2000,"USD",TaxiTariff.Economy)==400 &&
             TaxiService.Quote(bank,2000,"USD",TaxiTariff.Metro)==440 &&
             TaxiService.Quote(bank,2000,"USD",TaxiTariff.Comfort)==500,"metro fare lies between economy and comfort");
+        Check(TaxiService.PickupBonus(bank,3000,"USD")==0 &&
+            TaxiService.PickupBonus(bank,4000,"USD")==35 &&
+            TaxiService.PickupBonus(bank,10000,"USD")==245,"distant pickup bonus is proportional to the excess");
+        var station=new Spot {Y=2700,Name="Вокзал",Tags=new Dictionary<string,string>{
+            {"railway","station"},{"wikidata","Q801196"}}};
+        world.Places.Add(station);
+        world.Index();
+        Check(Enumerable.Range(0,20).All(seed=>TaxiService.Generate(world,car,driver,bank,country,new Random(seed),"RU",
+            TaxiCategory.Transfer).Any(item=>item.Pickup.Name==terminal.Name || item.Dropoff.Name==terminal.Name)),
+            "transfer results reserve an airport order even when a station competes");
+        world.Places.Clear();
+        world.Addresses.Clear();
+        world.Addresses.AddRange(new[]{new Spot { Y=4000,Address="Дальняя подача" },
+            new Spot { Y=8500,Address="Назначение" }});
+        world.Index();
+        foreach(int seed in Enumerable.Range(0,30)) {
+            bool extended=new Random(seed).Next(100)<15;
+            var orders=TaxiService.Generate(world,car,driver,bank,country,new Random(seed),"RU",TaxiCategory.Standard);
+            Check(extended ? orders.Any(item=>item.PickupMeters==4000 &&
+                item.Payment==TaxiService.Quote(bank,item.TripMeters,"RUB",item.Tariff)+TaxiService.PickupBonus(bank,4000,"RUB")) :
+                orders.Length==0,"a standard order with a distant pickup is rare and includes the bonus in its final fare");
+        }
         Check(new[]{TaxiTariff.Economy,TaxiTariff.Metro,TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
             .Select(tariff=>new TaxiOrder {QuotedExperience=TaxiService.QuoteExperience(tariff,8000)}.ExperienceReward)
             .SequenceEqual(new[]{9,10,11,12,13,14}),"standard tariffs apply their agreed experience multipliers");

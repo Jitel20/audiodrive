@@ -59,13 +59,12 @@ namespace AudioDrive {
                 var origin=car;
                 BaseTransfer transfer;
                 SetBusy(true);
-                SpeakStatus("Рассчитываю поездку до базы.",SpeechGroup.Requested);
                 try {
-                    transfer=await Task.Run(()=>{
+                    transfer=await LoadWithStatus("Рассчитываю поездку до базы.",_=>Task.Run(()=>{
                         var address=DriverProfiles.FindBase(map,driver);
                         return address==null ? new BaseTransfer {Error="Адрес базы недоступен на включённых картах."} :
                             BaseTransfer.Plan(map,origin,address);
-                    });
+                    }),"Возврат на базу");
                 } catch(Exception error) {
                     transfer=new BaseTransfer {Error="Не удалось рассчитать поездку. "+error.Message};
                 } finally { if(!IsDisposed) SetBusy(false); }

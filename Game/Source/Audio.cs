@@ -11,7 +11,7 @@ namespace AudioDrive {
         ControlWait, ControlClear, RailBell, LaneRequest, LaneCenter, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
-        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail }
+        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -93,7 +93,8 @@ namespace AudioDrive {
                 {Cue.BeltFastened,ReadWave(folder,"belt-fastened")}, {Cue.BeltReleased,ReadWave(folder,"belt-released")},
                 {Cue.BeltWarning,ReadWave(folder,"belt-warning")}, {Cue.LaneAdded,ReadWave(folder,"lane-added")},
                 {Cue.LaneAddedBoth,RightThenLeft(ReadWave(folder,"lane-added"))},
-                {Cue.NewMail,ReadWave(folder,"new-mail")}
+                {Cue.NewMail,ReadWave(folder,"new-mail")}, {Cue.PhoneMove,ReadWave(folder,"phone-move")},
+                {Cue.PhoneSelect,ReadWave(folder,"phone-select")}, {Cue.PhoneSearch,ReadWave(folder,"phone-search")}
             };
         }
         internal static RoadSound Classify(string surface) {
@@ -158,12 +159,13 @@ namespace AudioDrive {
             if(preview) foreach(var effect in effects) if(effect.Preview) effect.Releasing=true;
             if(effects.Count>=8) return;
             bool update=cue==Cue.UpdateFound;
-            float gain=update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
+            bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
+            float gain=phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
                 cue==Cue.LaneRequest || cue==Cue.LaneChange || cue==Cue.LaneCenter ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : 0.42f;
             effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
-                Preview=preview,InMenu=preview || update || cue==Cue.NewMail || cue==Cue.Menu || cue==Cue.MenuMove });
+                Preview=preview,InMenu=preview || update || phone || cue==Cue.NewMail || cue==Cue.Menu || cue==Cue.MenuMove });
         }
         public void Play(RoadContact contact,bool preview=false) {
             short[] samples;

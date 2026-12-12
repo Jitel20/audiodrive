@@ -43,9 +43,10 @@ namespace AudioDrive {
             results.Enter+=(s,e)=>AcceptButton=route;
             search.Click+=async (s,e)=>{
                 if(String.IsNullOrWhiteSpace(query.Text)) { query.Focus(); return; }
-                search.Enabled=query.Enabled=route.Enabled=false;
                 string text=query.Text;
                 status.Text=start ? "Ищу стартовую точку…" : "Ищу адрес или место в загруженных картах…";
+                status.Focus();
+                search.Enabled=query.Enabled=route.Enabled=false;
                 try {
                     var matches=await Task.Run(()=>{
                         double lat,lon;
@@ -77,8 +78,9 @@ namespace AudioDrive {
                 if(result==null || choosing || !route.Enabled) return;
                 if(start) {
                     choosing=true;
-                    route.Enabled=search.Enabled=query.Enabled=results.Enabled=false;
                     status.Text="Ищу автомобильную дорогу рядом с точкой…";
+                    status.Focus();
+                    route.Enabled=search.Enabled=query.Enabled=results.Enabled=false;
                     try {
                         var road=await Task.Run(()=>RoutePlan.StartAt(world,result.Point));
                         if(IsDisposed) return;

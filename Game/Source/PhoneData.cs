@@ -17,6 +17,20 @@ namespace AudioDrive {
         public bool Deleted {get;set;}
     }
     static class PhoneData {
+        static readonly Lazy<Dictionary<string,string>> taxiDescriptions=new Lazy<Dictionary<string,string>>(()=>{
+            var descriptions=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            using(var reader=new StreamReader(typeof(PhoneData).Assembly.GetManifestResourceStream("TaxiDescriptions.tsv"))) {
+                string line;
+                while((line=reader.ReadLine())!=null) {
+                    var fields=line.Split(new[]{'\t'},2);
+                    descriptions.Add(fields[0],fields[1]);
+                }
+            }
+            return descriptions;
+        });
+        internal static string TaxiDescription(string country) {
+            return taxiDescriptions.Value[country];
+        }
         internal static void ChangeLetter(DriverProfile driver,PhoneLetter letter,bool deleted,bool permanent,Action save) {
             bool previous=letter.Deleted;
             int index=driver.Mailbox.IndexOf(letter);

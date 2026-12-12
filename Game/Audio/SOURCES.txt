@@ -195,3 +195,10 @@ https://freesound.org/s/380482/
 Сигнал приведён к моно WAV PCM 22 050 Гц, 16 бит, с коротким затуханием.
 
 new-mail.wav — New mail.ogg, предоставленный для проекта. Моно WAV PCM, 22 050 Гц, 16 бит.
+
+phone-move.wav — Normal click, Breviceps, CC0.
+https://freesound.org/people/Breviceps/sounds/448086/
+phone-select.wav — UI Hover Digital Blip, Qvantor, CC0.
+https://freesound.org/people/Qvantor/sounds/878246/
+phone-search.wav — Radar, Sonar, Scan, wubitog, CC0.
+https://freesound.org/people/wubitog/sounds/188386/
