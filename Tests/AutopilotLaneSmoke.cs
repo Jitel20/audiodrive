@@ -204,12 +204,18 @@ static class AutopilotLaneSmoke {
         Edge(map,bend,join,102,1);
         Edge(map,join,end,103,1);
         var target=new Spot {Y=1100};
-        var shortest=RoutePlan.Build(map,start,25,target,mode:RouteMode.Shortest);
-        var fastest=RoutePlan.Build(map,start,25,target,mode:RouteMode.Fastest);
+        var alternatives=RoutePlan.Alternatives(map,start,25,target,TurnState.Empty,0,180);
+        Check(alternatives.Select(plan=>plan.Mode).SequenceEqual(new[]{RouteMode.Fastest,RouteMode.Shortest}),
+            "navigator returns both alternatives in menu order");
+        var fastest=alternatives[0];
+        var shortest=alternatives[1];
         Check(shortest!=null && fastest!=null && shortest.Roads.Contains(slow) && fastest.Roads.Contains(fast) &&
             shortest.Meters<fastest.Meters && fastest.EstimatedSeconds<shortest.EstimatedSeconds,
             "shortest optimizes driven meters while fastest optimizes travel time");
         Check(Math.Abs(shortest.Meters-1175)<0.001,"route metrics include only the driven portions of the first and last roads");
+        Check(RoutePlan.Build(map,start,25,target,mode:RouteMode.Shortest,maxCost:1174)==null &&
+            RoutePlan.Build(map,start,25,target,mode:RouteMode.Shortest,maxCost:1175)!=null,
+            "distance-limited searches stop at the bound and accept arrivals exactly at the limit");
     }
     static void CheckManualLaneTransitions() {
         foreach(int side in new[]{-1,1,2}) {
@@ -828,10 +834,20 @@ static class AutopilotLaneSmoke {
         var station=new Spot {Y=2700,Name="Вокзал",Tags=new Dictionary<string,string>{
             {"railway","station"},{"wikidata","Q801196"}}};
         world.Places.Add(station);
+        world.Places.AddRange(Enumerable.Range(0,300).Select(i=>new Spot { X=200+i*50,Y=5000,Name="Аэродром "+i,
+            Tags=new Dictionary<string,string>{{"aeroway","aerodrome"},{"name","Аэродром "+i}} }));
         world.Index();
         Check(Enumerable.Range(0,20).All(seed=>TaxiService.Generate(world,car,driver,bank,country,new Random(seed),"RU",
             TaxiCategory.Transfer).Any(item=>item.Pickup.Name==terminal.Name || item.Dropoff.Name==terminal.Name)),
-            "transfer results reserve an airport order even when a station competes");
+            "transfer results reserve a reachable airport even alongside a station and hundreds of airports without road approaches");
+        using(var cancel=new System.Threading.CancellationTokenSource()) {
+            cancel.Cancel();
+            bool cancelled=false;
+            try { TaxiService.Generate(world,car,driver,bank,country,new Random(7),"RU",TaxiCategory.Transfer,
+                cancel:cancel.Token); }
+            catch(OperationCanceledException) { cancelled=true; }
+            Check(cancelled,"taxi generation can be interrupted");
+        }
         world.Places.Clear();
         world.Addresses.Clear();
         world.Addresses.AddRange(new[]{new Spot { Y=4000,Address="Дальняя подача" },

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -216,8 +217,12 @@ namespace AudioDrive {
                         var maps=new MapManager(root);
                         var currencies=money;
                         bool unlockRanks=administratorMode;
-                        offered=await LoadWithStatus("Ищу заказы такси.",_=>Task.Run(()=>
-                            TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,(TaxiCategory)category,unlockRanks)),name);
+                        using(var cancel=new CancellationTokenSource())
+                            offered=await LoadWithStatus("Ищу заказы такси. Escape отменяет поиск.",_=>Task.Run(()=>
+                                TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,
+                                    (TaxiCategory)category,unlockRanks,cancel.Token)),name,cancel);
+                    } catch(OperationCanceledException) {
+                        continue;
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(trip==null || IsDisposed) return false;
                     if(offered.Length==0) {
