@@ -11,7 +11,7 @@ namespace AudioDrive {
         ControlWait, ControlClear, RailBell, LaneRequest, LaneCenter, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
-        BeltFastened, BeltReleased, BeltWarning }
+        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -91,7 +91,8 @@ namespace AudioDrive {
                 {Cue.EngineStart,ReadWave(folder,"engine-start")}, {Cue.EngineStop,ReadWave(folder,"engine-stop")},
                 {Cue.UpdateFound,ReadWave(folder,"update-found",2)}, {Cue.AreaChanged,ReadWave(folder,"area-changed")},
                 {Cue.BeltFastened,ReadWave(folder,"belt-fastened")}, {Cue.BeltReleased,ReadWave(folder,"belt-released")},
-                {Cue.BeltWarning,ReadWave(folder,"belt-warning")}
+                {Cue.BeltWarning,ReadWave(folder,"belt-warning")}, {Cue.LaneAdded,ReadWave(folder,"lane-added")},
+                {Cue.LaneAddedBoth,RightThenLeft(ReadWave(folder,"lane-added"))}
             };
         }
         internal static RoadSound Classify(string surface) {
@@ -160,7 +161,7 @@ namespace AudioDrive {
                 cue==Cue.LaneRequest || cue==Cue.LaneChange || cue==Cue.LaneCenter ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : 0.42f;
-            effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth ? 2 : 1,Pan=pan,Gain=gain,
+            effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
                 Preview=preview,InMenu=preview || update || cue==Cue.Menu || cue==Cue.MenuMove });
         }
         public void Play(RoadContact contact,bool preview=false) {

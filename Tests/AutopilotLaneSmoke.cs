@@ -58,7 +58,7 @@ static class AutopilotLaneSmoke {
         Check(car.Arrived && car.Lane==exit && crossings==1,"one deliberate lane change, then correct turn");
     }
 
-    static void Reduction(int before,int after,bool startsLeft,string marks,string change,bool blocked) {
+    static void Reduction(int before,int after,bool startsLeft,string marks,string change) {
         var a=new Spot(); var b=new Spot{Y=105}; var c=new Spot{Y=170}; var d=new Spot{Y=280};
         var map=new World{Start=a};
         var approach=Edge(map,a,b,1,before,change:change);
@@ -73,10 +73,7 @@ static class AutopilotLaneSmoke {
             if(drive.LaneCrossed!=0) shifts++;
             if(drive.Lane==narrow) passed=true;
         });
-        if(blocked)
-            Check(!car.AutopilotActive && !passed && car.AutopilotNotice!=null &&
-                car.AutopilotNotice.Contains("Нет разрешённого перестроения"),"prohibited merge stops with a reason");
-        else Check(passed && car.Arrived && shifts>=before-after,"completes the required lane reductions");
+        Check(passed && car.Arrived && shifts>=1,"automatically joins the surviving lane without stopping");
     }
 
     static void TwoPlusOne() {
@@ -153,12 +150,13 @@ static class AutopilotLaneSmoke {
     }
     [STAThread] static void Main(string[] args) {
         SegmentedApproach();
-        Reduction(2,1,false,null,null,false);
-        Reduction(3,1,false,null,null,false);
-        Reduction(2,1,false,"through|merge_to_left","yes|no",false);
-        Reduction(2,1,true,"merge_to_right|through","no|yes",false);
-        Reduction(2,1,false,null,"no|no",true);
+        Reduction(2,1,false,null,null);
+        Reduction(3,1,false,null,null);
+        Reduction(2,1,false,"through|merge_to_left","yes|no");
+        Reduction(2,1,true,"merge_to_right|through","no|yes");
+        Reduction(2,1,false,null,"no|no");
         TwoPlusOne();
+        CheckManualLaneTransitions();
         ExitLaneSplitsOff();
         LockedStartDetour();
         ReservedAndUnmarkedLanes();
@@ -212,6 +210,32 @@ static class AutopilotLaneSmoke {
             shortest.Meters<fastest.Meters && fastest.EstimatedSeconds<shortest.EstimatedSeconds,
             "shortest optimizes driven meters while fastest optimizes travel time");
         Check(Math.Abs(shortest.Meters-1175)<0.001,"route metrics include only the driven portions of the first and last roads");
+    }
+    static void CheckManualLaneTransitions() {
+        foreach(int side in new[]{-1,1,2}) {
+            var map=new World {Start=new Spot()};
+            var begin=new Spot {Y=40};
+            var end=new Spot {Y=80};
+            var start=Edge(map,map.Start,begin,201,1);
+            var wider=Edge(map,begin,end,202,side==2 ? 3 : 2);
+            var narrow=Edge(map,end,new Spot {Y=150},203,1);
+            int preserved=side==1 ? wider.Rules.FirstLane : wider.Rules.FirstLane+1;
+            wider.AxisStart=start.Rules.Center(start.Rules.FirstLane,start.HalfWidth)-
+                wider.Rules.Center(preserved,wider.HalfWidth);
+            var drive=new Drive(map);
+            drive.SetStart(start,39);
+            drive.Speed=8;
+            drive.Tick(0.20,false,false,false);
+            Check(drive.Lane==wider && drive.LaneAdded==side,"expansion signals the correct side at the boundary");
+            drive.Tick(0.03,false,false,false);
+            Check(drive.LaneAdded==0,"expansion signals only once");
+            drive.SetStart(wider,39);
+            drive.Lateral=wider.Rules.Center(wider.Rules.LastLane,wider.HalfWidth);
+            drive.Speed=8;
+            drive.Tick(0.20,false,false,false);
+            Check(drive.Lane==narrow && drive.Speed>0 && drive.CurrentFlow==LaneFlow.WithTraffic,
+                "manual driving carries an ending lane into the available through lane without stopping");
+        }
     }
     static void CheckCruiseControls() {
         var cases=new[]{

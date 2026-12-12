@@ -1,5 +1,6 @@
-﻿﻿using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace AudioDrive {
     sealed partial class Drive {
@@ -118,7 +119,7 @@ namespace AudioDrive {
         }
         static int CarriedAutopilotLane(Road from,Road to,int lane,double angle) {
             var drop=LaneNarrowing.Drop(from,to,0);
-            if(drop!=null && from.Rules.FlowAt(lane)==LaneFlow.WithTraffic) return drop.Carry(lane);
+            if(drop!=null && from.Rules.FlowAt(lane)==LaneFlow.WithTraffic) return LaneAfterDrop(to,drop.Carry(lane));
             var widening=AddedLanes(from,to);
             if(widening!=null && from.Rules.FlowAt(lane)==LaneFlow.WithTraffic) return widening.Carry(from,to,lane);
             if(SameLaneLayout(from,to) && (from.WayId==to.WayId || Math.Abs(angle)<=0.28))
@@ -126,12 +127,12 @@ namespace AudioDrive {
             double projected=(from.Rules.Center(lane,from.HalfWidth)+from.AxisEnd)*Math.Cos(angle)-to.AxisStart;
             return to.Rules.DrivingLane(to.Rules.LaneAt(projected,to.HalfWidth));
         }
-        static bool IsIndicatedMerge(Road road,LaneNarrowing drop,int from,int to) {
-            return drop!=null && drop.Ends(from) && Math.Sign(to-from)==-drop.Side &&
-                road.Rules.FlowAt(to)==LaneFlow.WithTraffic && road.Features!=null &&
-                road.Features.MergeSide(road.Rules.Toward)==drop.Side;
+        static int LaneAfterDrop(Road road,int lane) {
+            return Enumerable.Range(road.Rules.DrivingFirstLane,road.Rules.LastLane-road.Rules.DrivingFirstLane+1)
+                .Where(candidate=>road.Rules.FlowAt(candidate)==LaneFlow.WithTraffic && UseAt(road,candidate)==LaneUse.General)
+                .OrderBy(candidate=>Math.Abs(candidate-lane)).DefaultIfEmpty(lane).First();
         }
-        static bool CanPlanLaneChange(Road road,LaneNarrowing drop,int from,int to) {
+        static bool CanPlanLaneChange(Road road,int from,int to) {
             var flow=road.Rules.FlowAt(to);
             if(to<=0 || to>road.Rules.Total || UseAt(road,to)!=LaneUse.General ||
                 flow==LaneFlow.Oncoming || flow==LaneFlow.Reversible || flow==LaneFlow.Unknown && road.Rules.FirstLane>0) return false;
@@ -139,7 +140,7 @@ namespace AudioDrive {
             if(features==null) return true;
             if(features.Divider==RoadDivider.Physical && CrossesCenter(road,road.Rules.Center(from,road.HalfWidth),
                 road.Rules.Center(to,road.HalfWidth))) return false;
-            return features.CanChange(from,to,road.Rules.FirstLane,road.Rules.Toward) || IsIndicatedMerge(road,drop,from,to);
+            return features.CanChange(from,to,road.Rules.FirstLane,road.Rules.Toward);
         }
         internal static Road NextLockedLaneRoad(Road road,int lane) {
             if(road.WayId==0 || lane<=0 || lane>road.Rules.Total) return null;
@@ -148,16 +149,9 @@ namespace AudioDrive {
                 Math.Abs(Angle(next.Angle-road.Angle))<=0.45);
         }
         internal static bool CanLeaveStartingLane(Road road,int lane) {
-            return lane<=0 || CanPlanLaneChange(road,null,lane,lane-1) || CanPlanLaneChange(road,null,lane,lane+1);
+            return lane<=0 || CanPlanLaneChange(road,lane,lane-1) || CanPlanLaneChange(road,lane,lane+1);
         }
         internal static bool LockedLaneCanFollow(Road road,Road next,int lane) {
-            var drop=LaneNarrowing.Drop(road,next,0);
-            while(drop!=null && drop.Ends(lane)) {
-                int adjacent=lane-drop.Side;
-                if(!IsIndicatedMerge(road,drop,lane,adjacent) || !CanPlanLaneChange(road,drop,lane,adjacent))
-                    return false;
-                lane=adjacent;
-            }
             return MarkedAutopilotLaneAllows(road,next,lane);
         }
         void PlanAutopilotLanes(double horizon) {
@@ -170,11 +164,10 @@ namespace AudioDrive {
             for(int i=end-1;i>=RouteIndex;i--) {
                 var road=roads[i]; var next=roads[i+1];
                 double angle=Angle(next.Angle-road.Angle);
-                var drop=LaneNarrowing.Drop(road,next,0);
                 int count=Math.Max(0,road.Rules.Total);
                 var exitCosts=new double[count+1];
                 for(int lane=0;lane<=count;lane++) {
-                    if(!AutopilotLaneAllows(road,next,lane) || drop!=null && drop.Ends(lane)) {
+                    if(!AutopilotLaneAllows(road,next,lane)) {
                         exitCosts[lane]=double.PositiveInfinity;
                         continue;
                     }
@@ -191,7 +184,7 @@ namespace AudioDrive {
                     int direction=0;
                     if(lane>0) for(int side=-1;side<=1;side+=2) {
                         for(int other=lane+side;other>0 && other<=count;other+=side) {
-                            if(!CanPlanLaneChange(road,drop,other-side,other)) break;
+                            if(!CanPlanLaneChange(road,other-side,other)) break;
                             if(i==RouteIndex && other==lane+side &&
                                 BarrierLimit(Lateral,road.Rules.Center(other,road.HalfWidth))<1) break;
                             double cost=exitCosts[other]+Math.Abs(other-lane)*changeCost;
@@ -216,9 +209,9 @@ namespace AudioDrive {
         }
         bool AutopilotHoldsLaneChange(Road next,int desiredLane) {
             int currentLane=PhysicalLane;
-            if(next==null || desiredLane<=0 || currentLane==desiredLane) return false;
+            if(next==null || desiredLane<=0 || currentLane==desiredLane || LaneNarrowing.Drop(Lane,next,0)!=null) return false;
             return !SameLaneLayout(Lane,next) || Math.Abs(Angle(next.Angle-Lane.Angle))>0.45 ||
-                !CanPlanLaneChange(next,null,currentLane,desiredLane);
+                !CanPlanLaneChange(next,currentLane,desiredLane);
         }
         int AutopilotReturnToGeneralLane() {
             int lane=PhysicalLane;
@@ -226,7 +219,7 @@ namespace AudioDrive {
             if(UseAt(Lane,lane)==LaneUse.General) return 0;
             for(int side=-1;side<=1;side+=2) {
                 int adjacent=lane+side;
-                if(Lane.Rules.FlowAt(adjacent)==LaneFlow.WithTraffic && CanPlanLaneChange(Lane,null,lane,adjacent))
+                if(Lane.Rules.FlowAt(adjacent)==LaneFlow.WithTraffic && CanPlanLaneChange(Lane,lane,adjacent))
                     return side;
             }
             return 0;
@@ -240,7 +233,6 @@ namespace AudioDrive {
             double lookahead=Math.Max(150,Speed*Speed/4+35);
             steer=CurrentFlow==LaneFlow.Oncoming ? ReturnDirection : PlannedAutopilotSteering(Math.Max(260,lookahead),dt);
             if(steer==0) steer=AutopilotReturnToGeneralLane();
-            var drop=narrowing;
             bool laneBlocked=UseAt(Lane,PhysicalLane)!=LaneUse.General;
             if(laneBlocked) target=Math.Min(target,steer!=0 || ChangingLane ? 3.5 : 0);
             int routeEnd=Route.Roads.Length-1;
@@ -256,8 +248,7 @@ namespace AudioDrive {
                 double nextSpeed=to.Rules.LimitAt(to.Rules.DrivingLane(to.Rules.LaneAt(Lateral,to.HalfWidth))).Kph/3.6;
                 if(angle>=0.16) nextSpeed=Math.Min(nextSpeed,CornerSpeed(from,to,angle,grip)*0.94);
                 target=Math.Min(target,BrakingTarget(nextSpeed,distance-2));
-                if(i==RouteIndex && (!AutopilotLaneAllows(from,to,PhysicalLane) ||
-                    drop!=null && drop.Road==from && drop.Ends(PhysicalLane))) {
+                if(i==RouteIndex && !AutopilotLaneAllows(from,to,PhysicalLane)) {
                     target=Math.Min(target,BrakingTarget(0,distance-2.7));
                     laneBlocked=distance<5;
                 }
@@ -270,12 +261,9 @@ namespace AudioDrive {
                 double line=Math.Min(1.4,RoadControls.Approach.Length*0.45);
                 target=Math.Min(target,BrakingTarget(0,RoadControls.Distance-line-0.14));
             }
-            if(drop!=null)
-                target=Math.Min(target,BrakingTarget(0,drop.Distance-2.0));
             if(laneBlocked && Speed<0.3) autopilotWait+=dt;
             else autopilotWait=0;
-            if(autopilotWait>20) autopilotFault=drop!=null ? "Нет разрешённого перестроения перед сужением." :
-                "Не удалось занять полосу для поворота.";
+            if(autopilotWait>20) autopilotFault="Не удалось занять полосу для поворота.";
             if(CurrentFlow==LaneFlow.Oncoming) target=Math.Min(target,3.5);
             autopilotLaneRetry-=dt;
             if(steer==0 || ChangingLane || autopilotLaneRetry>0) steer=0;

@@ -189,3 +189,7 @@ https://creativecommons.org/licenses/by/4.0/
 belt-warning.wav — bajko, sfx_seatbelt warning_auto.wav, CC0.
 https://freesound.org/people/bajko/sounds/384967/
 Два сигнала из записи. Все три файла приведены к моно WAV PCM 22 050 Гц, 16 бит.
+
+lane-added.wav — Chime Notification, josepharaoh99, CC0 1.0.
+https://freesound.org/s/380482/
+Сигнал приведён к моно WAV PCM 22 050 Гц, 16 бит, с коротким затуханием.

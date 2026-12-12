@@ -129,6 +129,16 @@ static class RoadWarningAudioSmoke {
     }
 
     public static void Run(string folder) {
+        int frames=AudioMix.ReadWave(folder,"lane-added").Length;
+        Check(frames>0 && frames<AudioMix.Rate/2,"short lane expansion recording");
+        foreach(int side in new[]{-1,1}) {
+            var expansionMix=new AudioMix(folder);
+            var output=new short[frames*2];
+            expansionMix.Play(Cue.LaneAdded,side);
+            expansionMix.Render(output,true,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+            Check(output.Any(value=>value!=0) && output.Where((value,index)=>index%2==(side<0 ? 1 : 0)).All(value=>value==0),
+                "new lane cue plays on the announced side only");
+        }
         CheckSeatBeltSounds(folder);
         CheckTrackPasses(folder);
         CheckJunctionChannels(folder);

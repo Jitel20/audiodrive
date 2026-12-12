@@ -1,16 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace AudioDrive {
     sealed partial class Drive {
         sealed class Expansion {
-            public int Delta,Side;
-            public bool Estimated;
+            public int Left,Right;
             public int Carry(Road from,Road to,int lane) {
-                return to.Rules.DrivingLane(to.Rules.DrivingFirstLane+lane-from.Rules.DrivingFirstLane+(Side<0 ? Delta : 0));
+                return to.Rules.DrivingLane(to.Rules.DrivingFirstLane+lane-from.Rules.DrivingFirstLane+Left);
             }
-            public string Where { get { return Side<0 ? "слева" : "справа"; } }
         }
         sealed class Passage {
             public Road Road;
@@ -46,8 +44,8 @@ namespace AudioDrive {
 
         double alignmentPending;
         double lastNarrowHalf;
-        Road expansionAnnounced,activePassage,announcedLaneDrop;
-        LaneNarrowing narrowing;
+        Road activePassage;
+        public int LaneAdded { get; private set; }
         static bool SameLaneLayout(Road a,Road b) {
             return a.Rules.Total==b.Rules.Total && a.Rules.FirstLane==b.Rules.FirstLane &&
                 a.Rules.LastLane==b.Rules.LastLane && a.Rules.Reversible==b.Rules.Reversible;
@@ -64,17 +62,22 @@ namespace AudioDrive {
                 Math.Abs(Angle(to.Angle-from.Angle))>0.40 ||
                 to.Features!=null && to.Features.Exit && (from.Features==null || !from.Features.Exit)) return null;
             int addition=newCount-oldCount;
-            double left=0,right=0;
-            for(int i=0;i<oldCount;i++) {
-                double current=from.Rules.Center(from.Rules.FirstLane+i,from.HalfWidth)+from.AxisEnd;
-                left+=Math.Abs(current-to.Rules.Center(to.Rules.FirstLane+i+addition,to.HalfWidth)-to.AxisStart);
-                right+=Math.Abs(current-to.Rules.Center(to.Rules.FirstLane+i,to.HalfWidth)-to.AxisStart);
+            int left=0;
+            double best=double.PositiveInfinity,second=double.PositiveInfinity;
+            for(int shift=0;shift<=addition;shift++) {
+                double error=0;
+                for(int i=0;i<oldCount;i++) {
+                    double current=from.Rules.Center(from.Rules.FirstLane+i,from.HalfWidth)+from.AxisEnd;
+                    error+=Math.Abs(current-to.Rules.Center(to.Rules.FirstLane+i+shift,to.HalfWidth)-to.AxisStart);
+                }
+                if(error<best) { second=best; best=error; left=shift; }
+                else second=Math.Min(second,error);
             }
-            bool estimated=Math.Abs(left-right)<oldCount*0.36;
-            bool leftDriving=to.TrafficSide<0 || to.TrafficSide==0 && to.Rules.FirstLane==1 && to.Rules.Away>0;
-            int side=estimated ? (SpecialRoad.TwoPlusOne(to) ? (leftDriving ? 1 : -1) : leftDriving ? -1 : 1) :
-                left<right ? -1 : 1;
-            return new Expansion {Delta=addition,Side=side,Estimated=estimated};
+            if(second-best<oldCount*0.36) {
+                bool leftDriving=to.TrafficSide<0 || to.TrafficSide==0 && to.Rules.FirstLane==1 && to.Rules.Away>0;
+                left=(SpecialRoad.TwoPlusOne(to) ? !leftDriving : leftDriving) ? addition : 0;
+            }
+            return new Expansion {Left=left,Right=addition-left};
         }
         static double NarrowHalf(Road road) {
             var f=road.Features;
@@ -152,38 +155,19 @@ namespace AudioDrive {
             return half;
         }
         void ObserveRoadGeometry(double dt) {
-            upcomingPassage=null; narrowing=null;
+            upcomingPassage=null;
             if(Reverse) return;
             var road=Lane;
             var turns=Turns;
             double distance=Lane.Length-Offset;
-            bool sawExpansion=false,carryLanes=true,foundLaneDrop=false;
             for(int i=0;i<65 && distance<131;i++) {
                 if(upcomingPassage==null) upcomingPassage=MappedBarrierPassage(road,distance)??PointPassage(road,road.To,distance);
                 var next=Choose(road,Choices(road,turns));
                 if(next==null) break;
-                if(carryLanes && !foundLaneDrop) {
-                    var drop=LaneNarrowing.Drop(road,next,distance);
-                    foundLaneDrop=drop!=null;
-                    if(foundLaneDrop && drop.Ends(PhysicalLane)) narrowing=drop;
-                }
-                carryLanes=carryLanes && SameLaneLayout(road,next) && Math.Abs(Angle(next.Angle-road.Angle))<=0.45;
                 if(upcomingPassage==null) upcomingPassage=WayPassage(road,next,distance);
-                var widening=AddedLanes(road,next);
-                if(!sawExpansion && widening!=null && distance<125 &&
-                    !(SpecialRoad.TwoPlusOne(next) && (!SpecialRoad.TwoPlusOne(road) || road.Rules.Toward!=next.Rules.Toward))) {
-                    sawExpansion=true;
-                    if(expansionAnnounced!=next) {
-                        expansionAnnounced=next;
-                        string side=widening.Estimated ? "По оценке, полоса добавляется "+widening.Where+"." : "Полоса добавляется "+widening.Where+".";
-                        SpecialMessage("Расширение через "+Math.Round(distance)+" метров. "+side);
-                    }
-                }
                 turns=turns.Advance(road,next);
                 distance+=next.Length; road=next;
             }
-            if(narrowing!=null && narrowing.Road!=announcedLaneDrop) SpecialMessage(LaneDropStatus());
-            announcedLaneDrop=narrowing==null ? null : narrowing.Road;
             ObservePassage();
             UpdateExitSeries(dt);
         }
@@ -199,12 +183,7 @@ namespace AudioDrive {
             mappedPassage=passage.Geometry ? passage : null;
             if(passage.Closed && passage.Distance<gateDistance) { gateRoad=null; gateDistance=passage.Distance; }
         }
-        string LaneDropStatus() {
-            return narrowing==null ? "" : (narrowing.Side>0 ? "Правая" : "Левая")+" полоса заканчивается через "+
-                Math.Round(narrowing.Distance)+" метров. Перестройтесь "+(narrowing.Side>0 ? "влево. " : "вправо. ");
-        }
         public string RoadGeometryStatus() {
-            if(narrowing!=null) return LaneDropStatus();
             if(upcomingPassage!=null)
                 return "Сужение через "+Math.Round(upcomingPassage.Distance)+" метров. "+
                     (upcomingPassage.Closed ? "Проезд слишком узок для машины. " : "");
@@ -254,7 +233,7 @@ namespace AudioDrive {
         void ResetRoadGeometry() {
             alignmentPending=exitScanDelay=0; upcomingPassage=passageAnnounced=mappedPassage=null;
             lastNarrowHalf=double.PositiveInfinity;
-            expansionAnnounced=activePassage=announcedLaneDrop=null; narrowing=null;
+            activePassage=null; LaneAdded=0;
             exitSeries=manualExitSeries=null; ExitNotice=null; NarrowEdge=0;
         }
         void UpdateExitSeries(double dt) {

@@ -32,6 +32,8 @@ namespace AudioDrive {
             new Sample("Нужна повышенная осторожность, впереди изгиб слева",Cue.Curve,-.84f),
             new Sample("Команда перестроения вправо принята",Cue.LaneRequest,.8f),
             new Sample("Пересечение границы полосы справа",Cue.LaneChange,.72f),
+            new Sample("Начинается новая полоса слева",Cue.LaneAdded,-1),
+            new Sample("Начинается новая полоса справа",Cue.LaneAdded,1),
             new Sample("Машина выровнялась по центру новой полосы",Cue.LaneCenter),
             new Sample("Манёвр вправо отклонён: край дороги или встречная полоса",Cue.SteeringRejected,.84f),
             new Sample("Край проезда справа",Cue.Edge,.85f),

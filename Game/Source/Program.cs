@@ -49,7 +49,7 @@ namespace AudioDrive {
         Drive car;
         World world;
         Road lastNotice;
-        bool paused=true,busy,atEnd,started,edgeNotice,routeNotice,forkNotice,mergeNotice,barrierNotice,specialStopNotice;
+        bool paused=true,busy,atEnd,started,edgeNotice,routeNotice,forkNotice,barrierNotice,specialStopNotice;
         double sceneClock;
         int lastGuidedTurn=-1;
         readonly Queue<int> steeringCommands=new Queue<int>();
@@ -447,7 +447,7 @@ namespace AudioDrive {
             speedWarnings=new SpeedWarnings();
             speedWarnings.Update(car.SpeedLimit,0,0,false);
             environment=new EnvironmentDirector(); environmentClock=0; sound.Environment=null;
-            discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=mergeNotice=barrierNotice=specialStopNotice=false; 
+            discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=barrierNotice=specialStopNotice=false;
             sound.Verge=0;
             pendingExitNotice=null; pendingSpeedCue=null; warningCueDelay=0;
             lastGuidedTurn=-1; sceneClock=0; steeringCommands.Clear(); curveNotice=0; curveQuiet=0;
@@ -1468,6 +1468,8 @@ namespace AudioDrive {
             if(car.ExitNotice!=null) pendingExitNotice=car.ExitNotice;
             if(car.LaneRequested!=0) sound.Play(Cue.LaneRequest,car.LaneRequested*0.8f);
             if(car.LaneCrossed!=0) sound.Play(Cue.LaneChange,car.LaneCrossed*0.72f);
+            if(car.LaneAdded==2) sound.Play(Cue.LaneAddedBoth);
+            else if(car.LaneAdded!=0) sound.Play(Cue.LaneAdded,car.LaneAdded);
             if(car.LaneSettled!=0) sound.Play(Cue.LaneCenter);
             if(car.SteeringRejected!=0) sound.Play(Cue.SteeringRejected,car.SteeringRejected*0.84f);
             if(car.EnteredOncoming) sound.Play(Cue.Oncoming,-car.ReturnDirection*0.85f);
@@ -1557,13 +1559,10 @@ namespace AudioDrive {
             }
             if(speedNotice==null && car.CruiseLowered)
                 speedNotice="Круиз снижен до "+SpeedRule.Unit(car.CruiseTarget)+".";
-            bool newMerge=car.WaitingForMerge && !mergeNotice;
-            mergeNotice=car.WaitingForMerge;
             var notices=new[] {car.OncomingNotice,controlNotice,
                 car.LaneSituation,
                 newBarrier ? "Физический разделитель. Перестроение закрыто." : null,
                 car.MarkedCrossing && car.OncomingNotice==null ? "Пересечение сплошной разметки." : null,
-                newMerge ? "Полоса закончилась. Перестройтесь в соседнюю полосу." : null,
                 speedNotice}
                 .Where(message=>message!=null).ToArray();
             if(notices.Length>0) {
