@@ -193,3 +193,5 @@ https://freesound.org/people/bajko/sounds/384967/
 lane-added.wav — Chime Notification, josepharaoh99, CC0 1.0.
 https://freesound.org/s/380482/
 Сигнал приведён к моно WAV PCM 22 050 Гц, 16 бит, с коротким затуханием.
+
+new-mail.wav — New mail.ogg, предоставленный для проекта. Моно WAV PCM, 22 050 Гц, 16 бит.

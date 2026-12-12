@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace AudioDrive {
     sealed partial class GameWindow {
@@ -15,7 +16,7 @@ namespace AudioDrive {
             var previous=car.Route;
             screen.SetMenu(true);
             try { await open(); }
-            catch(Exception error) { SpeakStatus(error.Message,SpeechGroup.Requested); }
+            catch(Exception error) { ShowResult(error.Message); }
             finally {
                 if(trip==screen && screen.MenuOpen && previous==car.Route) screen.SetMenu(false);
             }
@@ -23,7 +24,7 @@ namespace AudioDrive {
         async Task ShowPhone() {
             var driver=TaxiDriver;
             if(driver==null || trainingTrip) {
-                SpeakStatus("Телефон доступен в поездке за персонажа по загруженным картам.",SpeechGroup.Requested);
+                ShowResult("Телефон доступен в поездке за персонажа по загруженным картам.","Телефон");
                 return;
             }
             var countries=PhoneData.Countries(root);
@@ -142,20 +143,24 @@ namespace AudioDrive {
             string name=PhoneData.TaxiName(code);
             string current=CountryAccess.At(world,car.X,car.Y);
             if(!string.Equals(code,current,StringComparison.OrdinalIgnoreCase)) {
-                SpeakStatus(current==null ? "По карте не удалось определить страну. Регистрация доступна на территории страны приложения." :
-                    "Регистрация доступна только на территории страны приложения. "+country.Value+".",SpeechGroup.Requested);
+                ShowResult(current==null ? "По карте не удалось определить страну. Регистрация доступна на территории страны приложения." :
+                    "Регистрация доступна только на территории страны приложения. "+country.Value+".",name);
                 return;
             }
             if(!PhoneData.CanRegister(driver,code,current)) {
-                SpeakStatus("Для регистрации требуется разрешение на работу в этой стране.",SpeechGroup.Requested);
+                ShowResult("Для регистрации требуется разрешение на работу в этой стране.",name);
                 return;
             }
             string currency=money.CurrencyFor(code);
             string price=money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(50,currency));
-            if(ChoiceScreen.Choose(ActiveScreen,name,"Отмена","Зарегистрироваться за "+price)!=1) return;
-            if(PhoneData.Register(driver,code,current,money,tripTime.Now,SaveTripTime))
-                SpeakStatus("Регистрация завершена. В почте новое письмо.",SpeechGroup.Requested);
-            else SpeakStatus("Недостаточно средств. Взнос: "+price+".",SpeechGroup.Requested);
+            string prompt="Регистрация нужна, чтобы принимать заказы и получать репутацию в этой службе. "+
+                "Разовый взнос составляет "+price+". Зарегистрироваться?";
+            if(MessageBox.Show(ActiveScreen,prompt,"Регистрация. "+name,MessageBoxButtons.YesNo,
+                MessageBoxIcon.None,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+            if(PhoneData.Register(driver,code,current,money,tripTime.Now,SaveTripTime)) {
+                ShowResult("Регистрация завершена.",name);
+                NotifyNewMail();
+            } else ShowResult("Недостаточно средств. Взнос: "+price+".",name);
         }
         async Task<bool> ShowTaxi(DriverProfile driver,KeyValuePair<string,string> country) {
             string code=country.Key;
@@ -174,7 +179,7 @@ namespace AudioDrive {
                     if(menu==1) { ShowTaxiRank(name,account); continue; }
                     if(menu!=0) return false;
                     if(order!=null) {
-                        SpeakStatus("Сначала завершите или отмените заказ в приложении "+PhoneData.TaxiName(order.Country)+".",SpeechGroup.Requested);
+                        ShowResult("Сначала завершите или отмените заказ в приложении "+PhoneData.TaxiName(order.Country)+".",name);
                         continue;
                     }
                     var transfer=TaxiRank.For(TaxiTariff.Transfer);
@@ -189,11 +194,11 @@ namespace AudioDrive {
                     }
                     string currentCountry=CountryAccess.At(world,car.X,car.Y);
                     if(currentCountry!=null && !string.Equals(currentCountry,code,StringComparison.OrdinalIgnoreCase)) {
-                        SpeakStatus("Эта служба принимает заказы только в своей стране. "+country.Value+".",SpeechGroup.Requested);
+                        ShowResult("Эта служба принимает заказы только в своей стране. "+country.Value+".",name);
                         continue;
                     }
                     if(CountryAccess.Effective(driver,code).Status<CountryStatus.Work) {
-                        SpeakStatus("Для заказов в этой стране нужно право на работу. Откройте «Страны и разрешения» в меню персонажа.",SpeechGroup.Requested);
+                        ShowResult("Для заказов в этой стране нужно право на работу. Откройте «Страны и разрешения» в меню персонажа.",name);
                         continue;
                     }
                     TaxiOrder[] offered;
@@ -207,7 +212,7 @@ namespace AudioDrive {
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(trip==null || IsDisposed) return false;
                     if(offered.Length==0) {
-                        SpeakStatus("На включённых картах нет подходящих заказов выбранного вида.",SpeechGroup.Requested);
+                        ShowResult("На включённых картах нет подходящих заказов выбранного вида.",name);
                         continue;
                     }
                     int selected=ChoiceScreen.Choose(ActiveScreen,"Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds))
@@ -232,7 +237,7 @@ namespace AudioDrive {
                         driver.TaxiOrder=null;
                         try { SaveTripTime(); } catch { driver.TaxiOrder=order; throw; }
                         ClearTaxiNavigation();
-                        SpeakStatus("Заказ отменён.",SpeechGroup.Requested);
+                        ShowResult("Заказ отменён.",name);
                     }
                 } else if(action==3) ShowTaxiRank(name,account);
                 else return false;
@@ -248,7 +253,7 @@ namespace AudioDrive {
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
             var point=order.Current.Resolve(world);
             if(point==null) {
-                SpeakStatus("Точка заказа недоступна. Включите нужную карту. Заказ сохранён.",SpeechGroup.Requested);
+                ShowResult("Точка заказа недоступна. Включите нужную карту. Заказ сохранён.","Такси");
                 return false;
             }
             var previous=car.Route;

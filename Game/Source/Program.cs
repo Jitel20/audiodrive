@@ -364,7 +364,7 @@ namespace AudioDrive {
                 world=installedWorld;
                 if(profiles==null) OpenTrip(true);
                 else await OpenDriverTrip(profiles,setupOnly);
-            } catch(Exception ex) { SpeakStatus("Не удалось открыть загруженные карты. "+ex.Message); }
+            } catch(Exception ex) { ShowResult("Не удалось открыть загруженные карты. "+ex.Message); }
         }
         async Task OpenDriverTrip(DriverProfiles profiles,bool setupOnly) {
             var driver=profiles.Active;
@@ -377,7 +377,7 @@ namespace AudioDrive {
                     point=>point.Address!="" && DriverProfiles.InCountry(currentWorld,point,driver.Country))) {
                     if(dialog.ShowDialog(this)!=DialogResult.OK) return;
                     if(DriverProfiles.BaseRoad(world,dialog.Address,driver)==null) {
-                        SpeakStatus("Рядом с адресом нет доступной дороги в стране гражданства.");
+                        ShowResult("Рядом с адресом нет доступной дороги в стране гражданства.","База персонажа");
                         return;
                     }
                     var coords=world.Location.Geographic(dialog.Address.X,dialog.Address.Y);
@@ -459,7 +459,7 @@ namespace AudioDrive {
             screen.KeyUp+=(s,e)=>held.Remove(e.KeyCode);
             screen.Deactivate+=(s,e)=>Pause();
             screen.Activated+=(s,e)=>{ if(started) Resume(); };
-            screen.MenuChange+=open=>{ if(open) Pause(); else Resume(); };
+            screen.MenuChange+=open=>{ if(open) { speech.QuietNvda(); Pause(); } else Resume(); };
             screen.MenuChoice+=TripMenuChoice;
             screen.Shown+=(s,e)=>Resume();
             screen.FormClosing+=(s,e)=>{ if(busy) { e.Cancel=true; return; } Pause(); screen.ReleaseSurface(); };
@@ -786,16 +786,25 @@ namespace AudioDrive {
             if(trip!=null) Say(message,true,group);
             else if(speech.Say(group,message,true)==SpeechResult.Unavailable) MessageBox.Show(this,message,"Аудиодороги");
         }
+        void ShowResult(string message,string title="Аудиодороги") {
+            speech.QuietNvda();
+            MessageBox.Show(ActiveScreen,message,title,MessageBoxButtons.OK,MessageBoxIcon.None);
+        }
+        void NotifyNewMail() {
+            sound.Play(Cue.NewMail);
+            ShowResult("Получено новое письмо.","Почта");
+        }
         void SetBusy(bool value) {
             busy=value;
             if(trip!=null) trip.MenuLocked=value;
+            if(!value) home.AccessibleDescription=null;
             home.Enabled=!value;
             if(!value && trip==null) home.Focus();
         }
         async Task<bool> WithMap(Func<Task<World>> job,string name) {
             if(busy) return false;
             Pause(); SetBusy(true);
-            string message; bool success=false;
+            string message=null; bool success=false;
 
             try {
                 var loaded=await job();
@@ -805,11 +814,10 @@ namespace AudioDrive {
                 discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=false;  sceneClock=0;
                 lastGuidedTurn=-1;
                 driving.TabStop=true;
-                message=name+" готова. Выберите стартовую точку.";
                 success=true;
-            } catch(Exception ex) { message="Не удалось открыть карту. "+ex.Message; }
+            } catch(Exception ex) { message="Не удалось открыть карту «"+name+"». "+ex.Message; }
             SetBusy(false);
-            SpeakStatus(message);
+            if(!success) ShowResult(message);
             return success;
         }
         void ManageMaps() {
@@ -889,7 +897,7 @@ namespace AudioDrive {
                 }
             } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
             finally { if(!IsDisposed) SetBusy(false); }
-            SpeakStatus(message,SpeechGroup.Requested);
+            ShowResult(message,"Навигатор");
         }
         void ReportRoute() {
             if(car==null) { SpeakStatus("Сначала откройте карты или учебный район.",SpeechGroup.Requested); return; }
@@ -918,7 +926,7 @@ namespace AudioDrive {
             if(!started) {
                 started=true;
                 Say(JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);
-            } else if(speech.SayNvda("Поездка продолжена.",true)) sound.Duck(1500);
+            }
         }
         void Pause() {
             held.Clear(); steeringCommands.Clear(); sound.Throttle = false;
@@ -1068,7 +1076,6 @@ namespace AudioDrive {
             var result=speech.Say(group,message,interrupt);
             if(result==SpeechResult.Silent) return;
             lastMessage=message;
-            driving.Report(message,false);
             if(result==SpeechResult.Unavailable) driving.Report(message,true);
             else if(result==SpeechResult.Nvda || (result==SpeechResult.Sapi && speechSettings.Volume>0)) {
                 double pace=result==SpeechResult.Sapi ? Math.Pow(1.12,speechSettings.Rate) : 1;
@@ -1195,6 +1202,7 @@ namespace AudioDrive {
             if(car.Speed>0.1) { Say("Остановитесь, чтобы взаимодействовать с точкой.",true,SpeechGroup.Requested); return; }
             screen.SetMenu(true);
             string feedback=null;
+            bool newMail=false;
             bool keepMenu=false;
             try {
                 var options=open.Select(point=>point.Name+", "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+" м"+
@@ -1219,19 +1227,25 @@ namespace AudioDrive {
                             var rank=TaxiRank.Current(account.Reputation);
                             feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+
                                 ". Начислено опыта: "+order.AwardedExperience+". Репутация: плюс "+order.Terms.Reward+".";
-                            if(rank!=priorRank) feedback+=" Новый ранг: "+rank.Name+". Открылся тариф «"+rank.Label+"». В почте новое письмо.";
+                            if(rank!=priorRank) {
+                                feedback+=" Новый ранг: "+rank.Name+". Открылся тариф «"+rank.Label+"».";
+                                newMail=true;
+                            }
                         }
                         else {
                             string pickup="Пассажир в машине. Опыт за заказ: "+order.AwardedExperience+".";
                             if(ChoiceScreen.Choose(ActiveScreen,pickup,"Построить маршрут к месту высадки","Вернуться к поездке")==0)
                                 keepMenu=await RouteToTaxiPoint(order);
-                            else feedback=pickup;
                         }
                     }
                 }
             } catch(Exception error) { feedback="Не удалось выполнить действие. "+error.Message; }
-            finally { if(trip==screen && !keepMenu) screen.SetMenu(false); }
-            if(feedback!=null) Say(feedback,true,SpeechGroup.Requested);
+            finally {
+                try {
+                    if(trip==screen && feedback!=null) ShowResult(feedback,"Взаимодействие с точкой");
+                    if(trip==screen && newMail) NotifyNewMail();
+                } finally { if(trip==screen && !keepMenu) screen.SetMenu(false); }
+            }
         }
         string RefuelAt(Spot station) {
             if(!car.CanRefuel) return "Бак уже полон.";
@@ -1302,7 +1316,7 @@ namespace AudioDrive {
                         if(query!=null && await ShowLandmarkResults("Ориентиры на включённых картах",query)) return true;
                     } else if(await ShowLandmarkCategories()) return true;
                 }
-            } catch(Exception error) { SpeakStatus("Не удалось открыть ориентиры. "+error.Message,SpeechGroup.Requested); }
+            } catch(Exception error) { ShowResult("Не удалось открыть ориентиры. "+error.Message,"Ориентиры"); }
             return false;
         }
         async Task<bool> ShowLandmarkCategories() {

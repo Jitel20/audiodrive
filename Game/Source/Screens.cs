@@ -157,6 +157,10 @@ namespace AudioDrive {
             AccessibleDescription=text;
             if(notify && Focused) AccessibilityNotifyClients(AccessibleEvents.DescriptionChange,-1);
         }
+        protected override void OnLostFocus(EventArgs e) {
+            AccessibleDescription=null;
+            base.OnLostFocus(e);
+        }
     }
     sealed class TripScreen : Form,IMenuSound {
         [StructLayout(LayoutKind.Sequential)]
@@ -262,12 +266,14 @@ namespace AudioDrive {
             return base.ProcessCmdKey(ref message,key);
         }
         public void SetMenu(bool open) {
+            driving.Report(null,false);
             if(!open) {
                 menu.Hide(); driving.Show(); driving.Focus();
+                if(MenuChange!=null) MenuChange(false);
             } else {
+                if(!MenuOpen && MenuChange!=null) MenuChange(true);
                 driving.Hide(); menu.Show(); menu.SelectedIndex=0; menu.Focus();
             }
-            if(MenuChange!=null) MenuChange(open);
         }
         void SelectMenu() { if(MenuChoice!=null) MenuChoice(menu.SelectedIndex); }
         public void ReleaseSurface() { Controls.Remove(driving); }

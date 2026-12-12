@@ -84,10 +84,10 @@ namespace AudioDrive {
                 speedWarnings=new SpeedWarnings();
                 speedWarnings.Update(car.SpeedLimit,0,0,false);
                 environment=new EnvironmentDirector(); environmentClock=0;
-                trip.SetMenu(false);
-                Say(("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
+                ShowResult(("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
                     Math.Round(transfer.Seconds)+" секунд. Израсходовано "+transfer.Liters.ToString("0.00")+" л. "+
-                    driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd(),true,SpeechGroup.Requested);
+                    driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd(),"Возврат на базу");
+                trip.SetMenu(false);
             }
         }
     }

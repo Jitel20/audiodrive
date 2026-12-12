@@ -136,6 +136,13 @@ namespace AudioDrive {
                     return SayNvda(text,interrupt) ? SpeechResult.Nvda : SpeechResult.Unavailable;
             }
         }
+        internal void QuietNvda() {
+            if(!missingLibrary) try {
+                if(nvdaController_testIfRunning()==0) nvdaController_cancelSpeech();
+            } catch(DllNotFoundException) { missingLibrary=true; }
+              catch(EntryPointNotFoundException) { missingLibrary=true; }
+              catch(BadImageFormatException) { missingLibrary=true; }
+        }
         public bool SayNvda(string text,bool interrupt) {
             if(!missingLibrary) try {
                 if(nvdaController_testIfRunning()==0) {

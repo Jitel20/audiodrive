@@ -11,7 +11,7 @@ namespace AudioDrive {
         ControlWait, ControlClear, RailBell, LaneRequest, LaneCenter, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
-        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth }
+        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -92,7 +92,8 @@ namespace AudioDrive {
                 {Cue.UpdateFound,ReadWave(folder,"update-found",2)}, {Cue.AreaChanged,ReadWave(folder,"area-changed")},
                 {Cue.BeltFastened,ReadWave(folder,"belt-fastened")}, {Cue.BeltReleased,ReadWave(folder,"belt-released")},
                 {Cue.BeltWarning,ReadWave(folder,"belt-warning")}, {Cue.LaneAdded,ReadWave(folder,"lane-added")},
-                {Cue.LaneAddedBoth,RightThenLeft(ReadWave(folder,"lane-added"))}
+                {Cue.LaneAddedBoth,RightThenLeft(ReadWave(folder,"lane-added"))},
+                {Cue.NewMail,ReadWave(folder,"new-mail")}
             };
         }
         internal static RoadSound Classify(string surface) {
@@ -162,7 +163,7 @@ namespace AudioDrive {
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : 0.42f;
             effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
-                Preview=preview,InMenu=preview || update || cue==Cue.Menu || cue==Cue.MenuMove });
+                Preview=preview,InMenu=preview || update || cue==Cue.NewMail || cue==Cue.Menu || cue==Cue.MenuMove });
         }
         public void Play(RoadContact contact,bool preview=false) {
             short[] samples;

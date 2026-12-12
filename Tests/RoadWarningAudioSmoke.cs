@@ -129,6 +129,12 @@ static class RoadWarningAudioSmoke {
     }
 
     public static void Run(string folder) {
+        int mailFrames=AudioMix.ReadWave(folder,"new-mail").Length;
+        var mail=new short[mailFrames*2];
+        var mailMix=new AudioMix(folder);
+        mailMix.Play(Cue.NewMail,0);
+        mailMix.Render(mail,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+        Check(mail.Any(value=>value!=0),"mail notification plays while the trip is paused in the phone menu");
         int frames=AudioMix.ReadWave(folder,"lane-added").Length;
         Check(frames>0 && frames<AudioMix.Rate/2,"short lane expansion recording");
         foreach(int side in new[]{-1,1}) {
