@@ -35,6 +35,8 @@ namespace AudioDrive {
         public TaxiPoint Pickup {get;set;}
         public TaxiPoint Dropoff {get;set;}
         public string Country {get;set;}
+        public string BrandAppKey {get;set;}
+        internal string AppName { get { var brand=GroceryBrand.Find(BrandAppKey); return brand==null ? PhoneData.AppName(Country,true) : brand.Name; } }
         public string Currency {get;set;}
         public FoodCategory Category {get;set;}
         public int PickupMeters {get;set;}
@@ -89,20 +91,22 @@ namespace AudioDrive {
         }
         internal static FoodOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,
             Func<string,string> sourceCountry,Random random,string country,FoodCategory category,DateTimeOffset now,
-            bool administrator,CancellationToken cancel) {
+            bool administrator,CancellationToken cancel,GroceryBrand brand=null) {
             cancel.ThrowIfCancellationRequested();
-            var account=PhoneData.Account(driver,country,true);
+            var account=brand==null ? PhoneData.Account(driver,country,true) : brand.Account(driver);
             string current=CountryAccess.At(world,car.X,car.Y),currency;
             if(world.Location==null || driver.TaxiOrder!=null || driver.FoodOrder!=null || account==null || !account.Registered ||
                 !FoodRank.For(category).Available(account.Reputation,administrator) ||
                 CountryAccess.Effective(driver,country).Status<CountryStatus.Work ||
                 current!=null && !string.Equals(current,country,StringComparison.OrdinalIgnoreCase) ||
                 !money.TryCurrencyFor(country,out currency)) return new FoodOrder[0];
-            const int pickupLimit=5000, deliveryLimit=12000;
+            const int standardPickup=5000;
+            int pickupLimit=brand!=null && random.Next(100)<15 ? 10000 : standardPickup;
+            int deliveryLimit=brand==null ? 12000 : 20000;
             Func<Spot,bool> local=point=>string.Equals(TaxiService.Country(world,point,sourceCountry),country,StringComparison.OrdinalIgnoreCase);
             var venues=world.Around(car.X,car.Y,pickupLimit).Distinct()
                 .Where(point=>MapLocation.Distance(point,car.X,car.Y)<=pickupLimit &&
-                    Category(point)==category && IsOpen(point,now) && local(point))
+                    Category(point)==category && (brand==null || brand.Matches(point)) && IsOpen(point,now) && local(point))
                 .OrderBy(point=>random.Next()).Take(32).ToArray();
             if(venues.Length==0) return new FoodOrder[0];
             var approaches=new TaxiService.TaxiApproaches(
@@ -123,18 +127,20 @@ namespace AudioDrive {
                     toVenue=RoutePlan.Build(world,car.Lane,car.Offset,venue,car.Turns,car.PhysicalLane,
                         approaches.Near(venue),RouteMode.Shortest,maxCost:pickupLimit,cancel:cancel);
                 }
-                if(toVenue==null || !TaxiService.StaysInCountry(world,toVenue,country,car.Lane,car.Offset)) continue;
+                if(toVenue==null || brand!=null && toVenue.Meters>pickupLimit || !TaxiService.StaysInCountry(world,toVenue,country,car.Lane,car.Offset)) continue;
+                if(toVenue.Meters>standardPickup && offers.Any(order=>order.PickupMeters>standardPickup)) continue;
                 var from=toVenue.Roads.Last();
                 double offset=toVenue.DestinationOffset;
-                foreach(var destination in Addresses(world,venue,local,random,cancel)) {
+                foreach(var destination in Addresses(world,venue,local,random,cancel,brand==null ? 6500 : deliveryLimit)) {
                     if(destinations.Any(point=>TaxiService.SameStop(point,destination))) continue;
                     var route=RoutePlan.Build(world,from,offset,destination,toVenue.ArrivalTurns,approachNodes:approaches.Near(destination),
                         mode:RouteMode.Shortest,maxCost:deliveryLimit,cancel:cancel);
-                    if(route==null || route.Meters<400 || !TaxiService.StaysInCountry(world,route,country,from,offset)) continue;
+                    if(route==null || route.Meters<400 || brand!=null && route.Meters>deliveryLimit ||
+                        !TaxiService.StaysInCountry(world,route,country,from,offset)) continue;
                     int pickupMeters=(int)Math.Round(toVenue.Meters),deliveryMeters=(int)Math.Round(route.Meters);
                     offers.Add(new FoodOrder {Pickup=TaxiPoint.From(world,venue,door),Dropoff=TaxiPoint.From(world,destination),
-                        Country=country,Currency=currency,Category=category,PickupMeters=pickupMeters,DeliveryMeters=deliveryMeters,
-                        Fare=Quote(money,category,pickupMeters,deliveryMeters,currency).ToString(CultureInfo.InvariantCulture)});
+                        Country=country,BrandAppKey=brand==null ? null : brand.Key,Currency=currency,Category=category,PickupMeters=pickupMeters,DeliveryMeters=deliveryMeters,
+                        Fare=DeliveryPayment(money,category,pickupMeters,deliveryMeters,currency,brand!=null).ToString(CultureInfo.InvariantCulture)});
                     origins.Add(venue);
                     destinations.Add(destination);
                     break;
@@ -143,8 +149,12 @@ namespace AudioDrive {
             }
             return offers.ToArray();
         }
-        static IEnumerable<Spot> Addresses(World world,Spot venue,Func<Spot,bool> local,Random random,CancellationToken cancel) {
-            const int radius=6500, limit=14;
+        internal static BigInteger DeliveryPayment(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency,bool branded) {
+            var payment=Quote(money,category,pickup,delivery,currency);
+            return branded ? (payment*73+50)/100 : payment;
+        }
+        static IEnumerable<Spot> Addresses(World world,Spot venue,Func<Spot,bool> local,Random random,CancellationToken cancel,int radius) {
+            const int limit=14;
             var sample=new List<Spot>(limit);
             int seen=0;
             foreach(var point in world.Around(venue.X,venue.Y,radius,false)) {
@@ -167,7 +177,8 @@ namespace AudioDrive {
             newMail=false;
             var order=driver.FoodOrder;
             if(order==null || car.Speed>0.1 || car.SeatBeltFastened || Interaction(world,car,order)==null) return false;
-            var account=PhoneData.Account(driver,order.Country,true);
+            var brand=GroceryBrand.Find(order.BrandAppKey);
+            var account=order.BrandAppKey==null ? PhoneData.Account(driver,order.Country,true) : brand==null ? null : brand.Account(driver);
             if(account==null || !account.Registered || CountryAccess.Effective(driver,order.Country).Status<CountryStatus.Work) return false;
             if(!order.Collected) {
                 if(!IsOpen(order.Pickup.Resolve(world),now)) return false;
@@ -184,8 +195,9 @@ namespace AudioDrive {
             account.Reputation=reputation;
             driver.FoodOrder=null;
             var letter=FoodRank.Current(previousReputation)==rank ? null : PhoneData.Send(driver,order.Country,
-                "Новая категория доставки",driver.FullName+", теперь вы можете принимать заказы из категории «"+rank.Label+
-                "». Ваша репутация: "+reputation+".",now,true);
+                brand==null ? "Новая категория доставки" : "Новый уровень курьера",brand==null ?
+                driver.FullName+", теперь вы можете принимать заказы из категории «"+rank.Label+"». Ваша репутация: "+reputation+"." :
+                driver.FullName+", вы достигли нового уровня в нашей сети. "+GroceryBrand.Progress(reputation),now,true,brand==null ? null : brand.Name);
             try { save(); }
             catch {
                 driver.FoodOrder=order;

@@ -25,6 +25,7 @@ namespace AudioDrive {
         public long TaxiReputation {get;set;}
         public Dictionary<string,TaxiAccount> TaxiApps {get;set;}
         public Dictionary<string,TaxiAccount> FoodApps {get;set;}
+        public Dictionary<string,TaxiAccount> BrandApps {get;set;}
         public FoodOrder FoodOrder {get;set;}
         public List<PhoneLetter> Mailbox {get;set;}
         public long Experience {get;set;}
@@ -33,6 +34,7 @@ namespace AudioDrive {
         public ParkedVehicle VehiclePosition {get;set;}
         public DriverProfile() {
             TaxiApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
+            BrandApps=new Dictionary<string,TaxiAccount>(StringComparer.Ordinal);
             FoodApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
             Mailbox=new List<PhoneLetter>();
         }

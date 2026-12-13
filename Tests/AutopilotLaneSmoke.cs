@@ -1087,6 +1087,64 @@ static class AutopilotLaneSmoke {
         Check(driver.FoodOrder==null && driver.Experience==5 && driver.FoodApps["RU"].Reputation==25 &&
             driver.FoodApps["BY"].Reputation==0 && driver.Mailbox.Count==2 && money.Balance(driver,"RUB")==9700000+order.Payment,
             "cash, XP, independent reputation and rank mail survive restart");
+
+        var brands=PhoneData.Countries(game).SelectMany(country=>GroceryBrand.For(country.Key)).ToArray();
+        Check(brands.Length==452 && brands.All(brand=>brand.Count>=150) &&
+            brands.Select(brand=>brand.Key).Distinct().Count()==brands.Length,"offline grocery catalog is complete and has unique app keys");
+        Check(GroceryBrand.For("JP").Single(brand=>brand.Id=="Q259340").Name.Contains("Япония") &&
+            GroceryBrand.For("TW").Single(brand=>brand.Id=="Q259340").Name.Contains("Тайвань"),"multinational brands show country names");
+        world.Administration.Add(new AdministrativeArea("Россия",2,new[]{new GeoPoint[]{
+            new Spot {X=-100,Y=-100},new Spot {X=100,Y=-100},new Spot {X=100,Y=6001},new Spot {X=-100,Y=6001}
+        }},new GeoPoint[0][],"RU"));
+        var chain=GroceryBrand.Find("RU/Q1768969");
+        var other=GroceryBrand.Find("RU/Q940518");
+        driver.BrandApps.Add(chain.Key,new TaxiAccount());
+        driver.BrandApps.Add(other.Key,new TaxiAccount());
+        venues[0].Tags["brand:wikidata"]=chain.Id;
+        var stationShop=new Spot {Y=170,Name="Магазин при АЗС",Tags=new Dictionary<string,string>{
+            {"shop","convenience"},{"brand:wikidata",chain.Id},{"opening_hours","24/7"}
+        }};
+        var station=new Spot {Y=160,Tags=new Dictionary<string,string>{{"amenity","fuel"},{"shop","convenience"},{"brand:wikidata",chain.Id}}};
+        world.Addresses.RemoveAll(point=>point.OsmId==21);
+        world.Places.Add(stationShop);
+        world.Places.Add(station);
+        world.Index();
+        car.SetStart(road,0);
+        Check(chain.CanWork(driver,"RU") && !chain.CanWork(driver,"BY") && chain.Matches(stationShop) && !chain.Matches(station) &&
+            chain.Nearest(world,car,_=>"RU",CancellationToken.None).Label==stationShop.Name, "adjacent branch qualifies and the fuel station itself does not");
+        world.Places.Remove(stationShop);
+        world.Index();
+        Check(
+            chain.Nearest(world,car,_=>"RU",CancellationToken.None).OsmId==10,
+            "registration selects the closest matching non-fuel store in the right country");
+        chain.Account(driver).RegistrationPoint=chain.Nearest(world,car,_=>"RU",CancellationToken.None);
+        profiles.Save(root);
+        profiles=DriverProfiles.Load(root); driver=profiles.Active;
+        var balance=money.Balance(driver,"RUB");
+        Check(chain.Account(driver).RegistrationPoint.OsmId==10 &&
+            !chain.Register(world,car,driver,money,now,()=>{}),"registration persists and requires arrival");
+        car.SetStart(road,300);
+        try { chain.Register(world,car,driver,money,now,()=>{throw new IOException();}); } catch(IOException) {}
+        Check(!chain.Account(driver).Registered && chain.Account(driver).RegistrationPoint!=null &&
+            money.Balance(driver,"RUB")==balance && driver.Mailbox.Count==2,"failed registration rolls back fee and mail");
+        Check(chain.Register(world,car,driver,money,now,()=>profiles.Save(root)) &&
+            !chain.Register(world,car,driver,money,now,()=>{}) && !other.Account(driver).Registered &&
+            money.Balance(driver,"RUB")==balance-money.RoundUsdToLeadingDigit(20,"RUB"),
+            "brand registration charges once and is independent of other apps");
+        car.SetStart(road,0);
+        var branded=FoodService.Generate(world,car,driver,money,_=>"RU",new Random(12),"RU",FoodCategory.Grocery,now,
+            false,CancellationToken.None,chain).Single();
+        Check(branded.BrandAppKey==chain.Key && branded.Pickup.OsmId==10 && branded.Dropoff.OsmId==20 &&
+            branded.Payment==(order.Payment*73+50)/100,"delivery uses the matching branch and pays 73 percent");
+        driver.FoodOrder=branded;
+        chain.Account(driver).Reputation=20;
+        car.SetStart(road,300);
+        Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && !mail,"brand pickup");
+        car.SetStart(road,4200);
+        Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && mail &&
+            chain.Account(driver).Reputation==25 && other.Account(driver).Reputation==0 &&
+            driver.FoodApps["RU"].Reputation==25 && driver.Mailbox.Last().Sender==chain.Name,"brand delivery advances only its own rank");
+        Console.WriteLine("PASS grocery catalog, fuel exclusion, registration, recovery, branch orders, payment and independent reputation.");
     }
     static void CheckTaxiCategories(string game) {
         var bank=GameCurrencies.Load(game);

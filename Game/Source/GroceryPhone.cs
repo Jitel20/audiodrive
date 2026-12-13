@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AudioDrive {
+    sealed partial class GameWindow {
+        void ShowBrandCard(DriverProfile driver,GroceryBrand brand) {
+            while(true) {
+                bool installed=brand.Account(driver)!=null;
+                int action=ChooseApp(brand.Name,brand.Description,1,0,installed ? "Уже установлено" : "Установить","О приложении","Назад");
+                if(action!=0 || installed) return;
+                driver.BrandApps.Add(brand.Key,new TaxiAccount());
+                try { SaveTripTime(); } catch { driver.BrandApps.Remove(brand.Key); throw; }
+            }
+        }
+
+        string BrandRegistrationPrice(GroceryBrand brand) {
+            string currency=money.CurrencyFor(brand.Country);
+            return money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(20,currency));
+        }
+
+        async Task<bool> ShowBrandRegistration(DriverProfile driver,GroceryBrand brand,TaxiAccount account) {
+            var target=account.RegistrationPoint;
+            if(target==null) {
+                int action=ChooseApp(brand.Name,brand.Description,1,0,"Начать регистрацию","О приложении","Назад");
+                if(action!=0) return false;
+                if(!brand.CanWork(driver,CountryAccess.At(world,car.X,car.Y))) {
+                    ShowResult("Начать регистрацию можно в стране приложения при наличии разрешения на работу.",brand.Name);
+                    return false;
+                }
+                string prompt="Для регистрации посетите ближайший филиал в пределах 50 км. В магазине выберите действие продолжения регистрации клавишей F11. Взнос: "+
+                    BrandRegistrationPrice(brand)+".";
+                if(PhoneChoose(prompt,"Назад","Начать регистрацию")!=1) return false;
+                try {
+                    var maps=new MapManager(root);
+                    using(var cancellation=new CancellationTokenSource())
+                        target=await LoadWithStatus("Ищу ближайший магазин сети. Escape отменяет поиск.",_=>Task.Run(()=>
+                            brand.Nearest(world,car,maps.CountryBySource,cancellation.Token)),brand.Name,cancellation);
+                } catch(OperationCanceledException) { return false; }
+                if(trip==null || IsDisposed) return false;
+                if(target==null) {
+                    ShowResult("В пределах 50 км нет магазина сети на загруженных картах.",brand.Name);
+                    return false;
+                }
+                account.RegistrationPoint=target;
+                try { SaveTripTime(); } catch { account.RegistrationPoint=null; throw; }
+            }
+            int next=ChooseApp("Регистрация. "+target.Label,brand.Description,2,0,
+                "Построить маршрут к магазину","Отменить регистрацию","О приложении","Назад");
+            if(next==0) {
+                var point=target.Resolve(world);
+                if(point==null) {
+                    ShowResult("Филиал недоступен. Включите карту, на которой находится магазин.",brand.Name);
+                    return false;
+                }
+                var previous=car.Route;
+                await BuildRoute(point,(route,road,offset)=>TaxiService.StaysInCountry(world,route,brand.Country,road,offset));
+                return trip!=null && car.Route!=null && car.Route!=previous;
+            }
+            if(next==1 && PhoneChoose("Отменить начатую регистрацию?","Назад","Отменить")==1) {
+                account.RegistrationPoint=null;
+                try { SaveTripTime(); } catch { account.RegistrationPoint=target; throw; }
+            }
+            return false;
+        }
+
+        GroceryBrand[] NearbyBrandRegistrations(DriverProfile driver) {
+            if(driver==null) return new GroceryBrand[0];
+            return driver.BrandApps.Where(entry=>!entry.Value.Registered && entry.Value.RegistrationPoint!=null)
+                .Select(entry=>GroceryBrand.Find(entry.Key)).Where(brand=>brand!=null && brand.RegistrationStop(world,car,brand.Account(driver))!=null)
+                .ToArray();
+        }
+
+        string FinishBrandRegistration(DriverProfile driver,GroceryBrand brand,out bool newMail) {
+            newMail=false;
+            var account=brand.Account(driver);
+            var point=brand.RegistrationStop(world,car,account);
+            if(account.Registered || point==null || !brand.CanWork(driver,CountryAccess.At(world,car.X,car.Y)))
+                return "Регистрация в этом месте недоступна.";
+            if(!FoodService.IsOpen(point,tripTime.Now))
+                return "Магазин закрыт. Часы работы: "+OpeningHours.Schedule(point)+".";
+            string currency=money.CurrencyFor(brand.Country);
+            var fee=money.RoundUsdToLeadingDigit(20,currency);
+            string price=money.DescribeAmount(currency,fee);
+            if(PhoneChoose("Завершить регистрацию в приложении "+brand.Name+"? Взнос: "+price+".","Назад","Оплатить")!=1)
+                return null;
+            if(!brand.Register(world,car,driver,money,tripTime.Now,SaveTripTime))
+                return "Не удалось завершить регистрацию. Проверьте баланс. Взнос: "+price+".";
+            newMail=true;
+            return "Регистрация завершена. "+brand.Name+".";
+        }
+    }
+}

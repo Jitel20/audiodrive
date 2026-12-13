@@ -5,6 +5,7 @@ using System.Linq;
 
 namespace AudioDrive {
     sealed class TaxiAccount {
+        public TaxiPoint RegistrationPoint {get;set;}
         public bool Registered {get;set;}
         public long Reputation {get;set;}
     }
@@ -98,8 +99,8 @@ namespace AudioDrive {
             }
             return true;
         }
-        internal static PhoneLetter Send(DriverProfile driver,string country,string subject,string body,DateTimeOffset now,bool food=false) {
-            var letter=new PhoneLetter {Sender=AppName(country,food),Subject=subject,Body=body,Date=GameClock.Stamp(now)};
+        internal static PhoneLetter Send(DriverProfile driver,string country,string subject,string body,DateTimeOffset now,bool food=false,string sender=null) {
+            var letter=new PhoneLetter {Sender=sender??AppName(country,food),Subject=subject,Body=body,Date=GameClock.Stamp(now)};
             driver.Mailbox.Add(letter);
             return letter;
         }

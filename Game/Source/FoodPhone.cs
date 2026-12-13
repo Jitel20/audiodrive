@@ -10,9 +10,12 @@ namespace AudioDrive {
             return "Игровая служба доставки еды и продуктов. Страна: "+country.Value+
                 ". Забирайте готовые заказы в заведениях и отвозите их по адресам. Репутация в этой службе открывает новые категории.";
         }
-        async Task<bool> ShowFood(DriverProfile driver,KeyValuePair<string,string> country) {
-            string code=country.Key,name=PhoneData.AppName(code,true),description=FoodDescription(country);
-            var account=PhoneData.Account(driver,code,true);
+        async Task<bool> ShowFood(DriverProfile driver,KeyValuePair<string,string> country,GroceryBrand brand=null) {
+            string code=country.Key,name=brand==null ? PhoneData.AppName(code,true) : brand.Name;
+            string description=brand==null ? FoodDescription(country) : brand.Description;
+            var account=brand==null ? PhoneData.Account(driver,code,true) : brand.Account(driver);
+            if(brand!=null && !account.Registered) return await ShowBrandRegistration(driver,brand,account);
+            Func<string> progress=()=>brand==null ? FoodRank.Progress(account.Reputation) : GroceryBrand.Progress(account.Reputation);
             while(trip!=null) {
                 if(!account.Registered) {
                     if(ChooseApp(name,description,1,0,"Зарегистрироваться","О приложении","Назад")!=0) return false;
@@ -20,7 +23,7 @@ namespace AudioDrive {
                     continue;
                 }
                 var order=driver.FoodOrder;
-                if(order!=null && string.Equals(order.Country,code,StringComparison.OrdinalIgnoreCase)) {
+                if(order!=null && order.BrandAppKey==(brand==null ? null : brand.Key) && string.Equals(order.Country,code,StringComparison.OrdinalIgnoreCase)) {
                     int action=ChooseApp(name+(order.Collected ? ". Заказ в машине" : ". Заказ ожидает получения"),description,4,0,
                         "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Уровень и репутация","О приложении","Назад");
                     if(action==0) {
@@ -34,26 +37,26 @@ namespace AudioDrive {
                             ClearWorkNavigation();
                             ShowResult("Доставка отменена.",name);
                         }
-                    } else if(action==3) SpeakStatus(FoodRank.Progress(account.Reputation),SpeechGroup.Requested);
+                    } else if(action==3) SpeakStatus(progress(),SpeechGroup.Requested);
                     else return false;
                     continue;
                 }
                 int selected=ChooseApp(name,description,2,0,"Найти заказы","Уровень и репутация","О приложении","Назад");
-                if(selected==1) { SpeakStatus(FoodRank.Progress(account.Reputation),SpeechGroup.Requested); continue; }
+                if(selected==1) { SpeakStatus(progress(),SpeechGroup.Requested); continue; }
                 if(selected!=0) return false;
                 if(order!=null || driver.TaxiOrder!=null) {
-                    string active=order==null ? PhoneData.TaxiName(driver.TaxiOrder.Country) : PhoneData.AppName(order.Country,true);
+                    string active=order==null ? PhoneData.TaxiName(driver.TaxiOrder.Country) : order.AppName;
                     ShowResult("Сначала завершите или отмените заказ в приложении "+active+".",name);
                     continue;
                 }
                 string current=CountryAccess.At(world,car.X,car.Y);
-                if(current!=null && !string.Equals(current,code,StringComparison.OrdinalIgnoreCase) ||
+                if((current!=null || brand!=null) && !string.Equals(current,code,StringComparison.OrdinalIgnoreCase) ||
                     CountryAccess.Effective(driver,code).Status<CountryStatus.Work) {
                     ShowResult("Заказы доступны на территории страны приложения при наличии разрешения на работу.",name);
                     continue;
                 }
                 var categories=(FoodCategory[])Enum.GetValues(typeof(FoodCategory));
-                int index=PhoneChoose("Категория доставки",categories.Select(category=>{
+                int index=brand!=null ? 0 : PhoneChoose("Категория доставки",categories.Select(category=>{
                     var rank=FoodRank.For(category);
                     return rank.Label+(rank.Available(account.Reputation,administratorMode) ? "" : ". Откроется при "+rank.Threshold+" репутации.");
                 }).Concat(new[]{"Назад"}).ToArray());
@@ -73,7 +76,7 @@ namespace AudioDrive {
                     using(var cancellation=new CancellationTokenSource())
                         offers=await LoadWithStatus("Ищу заказы на доставку. Escape отменяет поиск.",_=>Task.Run(()=>
                             FoodService.Generate(world,car,driver,money,maps.CountryBySource,taxiRandom,code,kind,now,
-                                administrator,cancellation.Token)),name,cancellation);
+                                administrator,cancellation.Token,brand)),name,cancellation);
                 } catch(OperationCanceledException) { continue; }
                 finally { if(!IsDisposed) SetBusy(false); }
                 if(trip==null || IsDisposed) return false;

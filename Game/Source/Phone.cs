@@ -114,8 +114,11 @@ namespace AudioDrive {
                     if(PhoneChoose("Стандартные приложения","Почта","Назад")==0) ShowStoreCard(driver,null);
                 } else {
                     var country=countries[selected-1];
-                    int app=PhoneChoose(country.Value,PhoneData.TaxiName(country.Key),PhoneData.AppName(country.Key,true),"Назад");
+                    var brands=GroceryBrand.For(country.Key);
+                    int app=PhoneChoose(country.Value,new[]{PhoneData.TaxiName(country.Key),PhoneData.AppName(country.Key,true)}
+                        .Concat(brands.Select(brand=>brand.Name)).Concat(new[]{"Назад"}).ToArray());
                     if(app==0 || app==1) ShowStoreCard(driver,country,app==1);
+                    else if(app>=2 && app<brands.Length+2) ShowBrandCard(driver,brands[app-2]);
                 }
             }
         }
@@ -137,7 +140,7 @@ namespace AudioDrive {
         }
         async Task<bool> ShowInstalledApps(DriverProfile driver,KeyValuePair<string,string>[] countries) {
             var installed=countries.Where(country=>PhoneData.Account(driver,country.Key)!=null ||
-                PhoneData.Account(driver,country.Key,true)!=null).ToArray();
+                PhoneData.Account(driver,country.Key,true)!=null || GroceryBrand.For(country.Key).Any(brand=>brand.Account(driver)!=null)).ToArray();
             int selected=0;
             while(true) {
                 selected=PhoneChooseAt(installed.Length==0 ?
@@ -146,8 +149,11 @@ namespace AudioDrive {
                 if(selected<0 || selected>=installed.Length) return false;
                 var entry=installed[selected];
                 var apps=new[]{false,true}.Where(food=>PhoneData.Account(driver,entry.Key,food)!=null).ToArray();
-                int app=PhoneChoose(entry.Value,apps.Select(food=>PhoneData.AppName(entry.Key,food)).Concat(new[]{"Назад"}).ToArray());
+                var brands=GroceryBrand.For(entry.Key).Where(brand=>brand.Account(driver)!=null).ToArray();
+                int app=PhoneChoose(entry.Value,apps.Select(food=>PhoneData.AppName(entry.Key,food))
+                    .Concat(brands.Select(brand=>brand.Name)).Concat(new[]{"Назад"}).ToArray());
                 if(app>=0 && app<apps.Length && await (apps[app] ? ShowFood(driver,entry) : ShowTaxi(driver,entry))) return true;
+                if(app>=apps.Length && app<apps.Length+brands.Length && await ShowFood(driver,entry,brands[app-apps.Length])) return true;
             }
         }
         void RegisterWorkApp(DriverProfile driver,KeyValuePair<string,string> country,bool food=false) {
@@ -195,7 +201,7 @@ namespace AudioDrive {
                         continue;
                     }
                     if(driver.FoodOrder!=null) {
-                        ShowResult("Сначала завершите или отмените доставку в приложении "+PhoneData.AppName(driver.FoodOrder.Country,true)+".",name);
+                        ShowResult("Сначала завершите или отмените доставку в приложении "+driver.FoodOrder.AppName+".",name);
                         continue;
                     }
                     var transfer=TaxiRank.For(TaxiTariff.Transfer);

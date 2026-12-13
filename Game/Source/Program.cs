@@ -892,7 +892,7 @@ namespace AudioDrive {
             }
             if(car.Route==workNavigation && TaxiDriver!=null && TaxiDriver.FoodOrder!=null) {
                 var delivery=TaxiDriver.FoodOrder;
-                await RouteToWorkPoint(delivery.Current,delivery.Country,"Еда");
+                await RouteToWorkPoint(delivery.Current,delivery.Country,delivery.AppName);
                 return;
             }
             await BuildRoute(car.Route.Address);
@@ -1245,11 +1245,12 @@ namespace AudioDrive {
             var passenger=TaxiService.Interaction(world,car,order);
             var delivery=driver==null ? null : driver.FoodOrder;
             var foodStop=FoodService.Interaction(world,car,delivery);
+            var registrations=NearbyBrandRegistrations(driver);
             bool homeNearby=BaseNearby();
             var points=PointInteraction.Nearby(world,car.X,car.Y);
-            if(points.Length==0 && passenger==null && foodStop==null && !homeNearby) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
+            if(points.Length==0 && passenger==null && foodStop==null && !homeNearby && registrations.Length==0) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
             var open=points.Where(point=>PointInteraction.IsOpen(point,tripTime.Now)).ToArray();
-            if(open.Length==0 && passenger==null && foodStop==null && !homeNearby) {
+            if(open.Length==0 && passenger==null && foodStop==null && !homeNearby && registrations.Length==0) {
                 var point=points[0];
                 string hours;
                 bool unknown=PointInteraction.Availability(point,tripTime.Now,out hours)==OpeningState.Unknown;
@@ -1270,7 +1271,9 @@ namespace AudioDrive {
                 if(foodStop!=null) options.Add(delivery.Action+". "+delivery.Current.Label);
                 int homeIndex=options.Count;
                 if(homeNearby) options.Add("База. "+tripProfiles.Active.Base.Address);
-                int selected=options.Count==1 && passenger==null && foodStop==null && !homeNearby ? 0 : ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
+                int registrationIndex=options.Count;
+                options.AddRange(registrations.Select(brand=>"Продолжить регистрацию. "+brand.Name));
+                int selected=open.Length==1 && options.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
                     options.Concat(new[]{"Назад"}).ToArray());
                 if(selected>=0 && selected<open.Length) {
                     var point=open[selected];
@@ -1278,6 +1281,8 @@ namespace AudioDrive {
                         PointInteraction.FuelStation(point) ? RefuelAt(point) : EatAt(point);
                 }
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
+                else if(selected>=registrationIndex && selected<registrationIndex+registrations.Length)
+                    feedback=FinishBrandRegistration(driver,registrations[selected-registrationIndex],out newMail);
                 else if(foodStop!=null && selected==foodIndex) {
                     bool delivering=delivery.Collected;
                     if(!delivering && !FoodService.IsOpen(foodStop,tripTime.Now))
@@ -1287,7 +1292,7 @@ namespace AudioDrive {
                         if(delivering) feedback="Заказ доставлен. Получено "+money.DescribeAmount(delivery.Currency,delivery.Payment)+
                             ". Начислено опыта: "+delivery.PickupExperience+". Репутация: плюс "+delivery.Rank.Reputation+".";
                         else if(PhoneChoose("Заказ получен.","Построить маршрут к получателю","Вернуться к поездке")==0)
-                            keepMenu=await RouteToWorkPoint(delivery.Current,delivery.Country,"Еда");
+                            keepMenu=await RouteToWorkPoint(delivery.Current,delivery.Country,delivery.AppName);
                     } else feedback="Действие с заказом недоступно.";
                 }
                 else if(passenger!=null && selected==open.Length) {
