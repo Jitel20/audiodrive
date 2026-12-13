@@ -30,6 +30,7 @@ namespace AudioDrive {
             new Sample("Звонок активного железнодорожного переезда",Cue.RailBell),
             new Sample("Открывается шлагбаум",Cue.GateOpen),
             new Sample("Нужна повышенная осторожность, впереди изгиб слева",Cue.Curve,-.84f),
+            new Sample("Впереди сужение дороги",Cue.Narrowing),
             new Sample("Пересечение границы полосы справа",Cue.LaneChange,.72f),
             new Sample("Начинается новая полоса слева",Cue.LaneAdded,-1),
             new Sample("Начинается новая полоса справа",Cue.LaneAdded,1),

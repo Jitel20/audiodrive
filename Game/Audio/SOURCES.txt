@@ -202,3 +202,5 @@ phone-select.wav — UI Hover Digital Blip, Qvantor, CC0.
 https://freesound.org/people/Qvantor/sounds/878246/
 phone-search.wav — Radar, Sonar, Scan, wubitog, CC0.
 https://freesound.org/people/wubitog/sounds/188386/
+
+road-narrowing.wav — dland, hint.wav, CC0. https://freesound.org/people/dland/sounds/320181/

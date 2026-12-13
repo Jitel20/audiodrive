@@ -404,7 +404,9 @@ static class AutopilotLaneSmoke {
         var boundary=new Spot {Y=150};
         var approach=Edge(virtualWorld,virtualWorld.Start,entry,801,1);
         var section=Edge(virtualWorld,entry,boundary,802,1);
-        var extension=Edge(virtualWorld,boundary,new Spot {Y=220},803,1);
+        var exit=new Spot {Y=2590};
+        var extension=Edge(virtualWorld,boundary,exit,803,1);
+        var afterExit=Edge(virtualWorld,exit,new Spot {Y=2800},804,1);
         section.Toll=extension.Toll=virtualEntry;
         var manual=new Drive(virtualWorld);
         for(int i=0;i<1800 && !manual.AtToll;i++) manual.Tick(0.03,true,false,false);
@@ -414,6 +416,16 @@ static class AutopilotLaneSmoke {
         Check(manual.PayToll(visitor,money,local,fallback,()=>{}),"the virtual entry accepts its posted fallback");
         for(int i=0;i<2000 && manual.Lane!=extension;i++) manual.Tick(0.03,true,false,false);
         Check(manual.Lane==extension && !manual.AtToll,"a continuous paid section is charged once");
+        BigInteger balanceBeforeExit=money.Balance(visitor,local);
+        manual.SettleToll=journey=>false;
+        for(int i=0;i<12000 && !manual.TollExitPending;i++) manual.Tick(0.03,true,false,false);
+        Check(manual.TollExitPending && Math.Abs(manual.TollJourney.Meters-2500)<0.01 &&
+            manual.TollJourney.Copy().Balance==(fallback*3+1)/2,"the remaining 1.5 km is measured across OSM ways");
+        manual.SettleToll=journey=>money.Debit(visitor,journey.Currency,journey.Balance);
+        Check(manual.FinishToll(),"the exit retries payment after an unsuccessful attempt");
+        for(int i=0;i<500 && manual.Lane!=afterExit;i++) manual.Tick(0.03,true,false,false);
+        Check(manual.Lane==afterExit && manual.TollJourney==null &&
+            money.Balance(visitor,local)==balanceBeforeExit-(fallback*3+1)/2,"the exit balance is debited once");
         Check(new DriverNeeds {Alertness=40}.After(TimeSpan.FromMinutes(30),"Мужской",NeedsActivity.Resting).Alertness==46,
             "a half-hour rest restores six points of alertness");
     }

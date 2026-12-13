@@ -8,7 +8,6 @@ namespace AudioDrive {
     sealed class RoadToll {
         internal readonly string Charge,Source,Country;
         internal readonly long Node;
-        internal bool HasPlaza;
         RoadToll(string charge,string source,string country,long node=0) {
             Charge=charge; Source=source; Country=country; Node=node;
         }
@@ -33,29 +32,6 @@ namespace AudioDrive {
             if(charge=="") charge=Tag(tags,"charge");
             return toll=="yes" ? new RoadToll(charge,source,Tag(tags,"addr:country")) : null;
         }
-        internal static void LinkCorridors(World world) {
-            var seen=new HashSet<Road>();
-            foreach(var road in world.Junctions.SelectMany(node=>node.Roads)) {
-                if(!road.Allowed || road.Toll==null || !seen.Add(road)) continue;
-                var component=new List<Road>{road};
-                bool plaza=false;
-                for(int i=0;i<component.Count;i++) {
-                    var link=component[i];
-                    plaza|=link.TollAtEnd!=null;
-                    foreach(var next in link.To.Roads)
-                        if(next!=link.Back && RoadLinks.Legal(link,next)) {
-                            if(next.Toll!=null && seen.Add(next)) component.Add(next);
-                        }
-                    foreach(var back in link.Back.To.Roads) {
-                        var previous=back.Back;
-                        if(previous==link.Back || !RoadLinks.Legal(previous,link)) continue;
-                        plaza|=previous.TollAtEnd!=null;
-                        if(previous.Toll!=null && seen.Add(previous)) component.Add(previous);
-                    }
-                }
-                if(plaza) foreach(var link in component) link.Toll.HasPlaza=true;
-            }
-        }
         internal static RoadToll At(Road from,Road to) {
             if(to==null) return null;
             var point=from.TollAtEnd;
@@ -66,12 +42,12 @@ namespace AudioDrive {
                         point.Country=="" ? section.Country : point.Country,point.Node);
                 return point;
             }
-            return to.Toll!=null && from.Toll==null && !to.Toll.HasPlaza ? to.Toll : null;
+            return to.Toll!=null && from.Toll==null ? to.Toll : null;
         }
         internal string Key(Road from,Road to) {
             return Node!=0 ? "node/"+Node : "way/"+to.WayId+"/"+from.WayId+"/"+(to.MappedForward ? "f" : "b");
         }
-        static readonly Regex amount=new Regex(@"^([0-9]+(?:[.,][0-9]+)?)\s*([A-Z]{3})?(?:\s*/\s*motorcar)?$",RegexOptions.CultureInvariant);
+        static readonly Regex amount=new Regex(@"^([0-9]+(?:[.,][0-9]+)?)\s*([A-Z]{3})?(?:\s*/\s*(?:motorcar|km))?$",RegexOptions.CultureInvariant);
         internal bool Price(GameCurrencies money,string local,out string currency,out BigInteger value) {
             var match=amount.Match((Charge??"").Trim());
             if(match.Success && money.TryAmount(match.Groups[2].Success ? match.Groups[2].Value : local,match.Groups[1].Value,out value)) {
@@ -84,12 +60,30 @@ namespace AudioDrive {
         }
     }
 
+    sealed class TollJourney {
+        public string Currency {get;set;}
+        public string Rate {get;set;}
+        public double Meters {get;set;}
+        internal BigInteger PerKilometer { get { return BigInteger.Parse(Rate,System.Globalization.CultureInfo.InvariantCulture); } }
+        internal BigInteger BalanceAt(double meters) {
+            long extraMillimeters=(long)Math.Round(Math.Max(0,meters-1000)*1000);
+            return (PerKilometer*extraMillimeters+500000)/1000000;
+        }
+        internal BigInteger Balance { get { return BalanceAt(Meters); } }
+        internal TollJourney Copy() { return new TollJourney {Currency=Currency,Rate=Rate,Meters=Meters}; }
+    }
+
     sealed partial class Drive {
         readonly bool hasTolls;
         internal RoadToll UpcomingToll { get; private set; }
         internal Road TollApproach { get; private set; }
         internal string UpcomingTollKey { get; private set; }
         internal string PaidTollKey { get; set; }
+        internal TollJourney TollJourney { get; set; }
+        internal Func<TollJourney,bool> SettleToll { get; set; }
+        internal bool TollExitPending { get; private set; }
+        Road tollExit;
+        bool tollStartsSection;
         string announcedToll;
         double tollDistance;
         internal bool AtToll { get { return UpcomingToll!=null && PaidTollKey!=UpcomingTollKey &&
@@ -97,13 +91,35 @@ namespace AudioDrive {
         internal bool PayToll(DriverProfile driver,GameCurrencies money,string currency,BigInteger amount,Action save) {
             if(!AtToll || !money.Debit(driver,currency,amount)) return false;
             string previous=PaidTollKey;
+            var previousJourney=TollJourney;
             PaidTollKey=UpcomingTollKey;
+            if(tollStartsSection) TollJourney=new TollJourney {Currency=currency,
+                Rate=amount.ToString(System.Globalization.CultureInfo.InvariantCulture)};
             try { save(); }
             catch {
                 PaidTollKey=previous;
+                TollJourney=previousJourney;
                 money.Credit(driver,currency,amount);
                 throw;
             }
+            return true;
+        }
+        internal bool FinishToll(Road next=null) {
+            if(TollJourney==null) return true;
+            var trip=TollJourney;
+            tollExit=next??tollExit;
+            var point=RoadToll.At(Lane,tollExit);
+            string previousKey=PaidTollKey;
+            if(point!=null) PaidTollKey=point.Key(Lane,tollExit);
+            TollJourney=null;
+            if(trip.Balance>0 && (SettleToll==null || !SettleToll(trip))) {
+                TollJourney=trip;
+                PaidTollKey=previousKey;
+                TollExitPending=true;
+                return false;
+            }
+            TollExitPending=false;
+            tollExit=null;
             return true;
         }
         void ObserveTolls() {
@@ -117,9 +133,10 @@ namespace AudioDrive {
                     if(Route!=null && !OffRoute && Route.Roads.Last()==road && Route.DestinationOffset<road.Length) break;
                     var next=Choose(road,Choices(road,turns));
                     if(next==null) break;
-                    var toll=RoadToll.At(road,next);
+                    var toll=ActiveTollAt(road,next);
                     if(toll!=null && PaidTollKey!=toll.Key(road,next)) {
                         UpcomingToll=toll; TollApproach=road; UpcomingTollKey=toll.Key(road,next); tollDistance=distance;
+                        tollStartsSection=next.Toll!=null;
                         if(distance<gateDistance) { gateRoad=null; gateDistance=distance; }
                         if(announcedToll!=UpcomingTollKey)
                             SpecialMessage("Пункт оплаты через "+Math.Round(distance)+" метров. Автомобиль остановится. Для оплаты нажмите F11.");
@@ -131,8 +148,11 @@ namespace AudioDrive {
             }
             announcedToll=UpcomingTollKey;
         }
+        RoadToll ActiveTollAt(Road from,Road to) {
+            return TollJourney!=null && from.Toll!=null ? null : RoadToll.At(from,to);
+        }
         bool TollBlocks(Road from,Road to) {
-            var toll=RoadToll.At(from,to);
+            var toll=ActiveTollAt(from,to);
             return toll!=null && PaidTollKey!=toll.Key(from,to);
         }
         void PassToll(Road from,Road to) {

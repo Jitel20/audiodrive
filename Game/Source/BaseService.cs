@@ -75,6 +75,7 @@ namespace AudioDrive {
                 catch(Exception error) { SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
                 if(car.SeatBeltFastened) transfer.Arrival.ToggleSeatBelt();
                 car=transfer.Arrival;
+                car.SettleToll=SettleRoadToll;
                 tripCountry=CountryAccess.At(world,car.X,car.Y);
                 countryTravel=car.Travel; countryClock=0;
                 workNavigation=null; lastNotice=null; routeNotice=false; pendingExitNotice=null; lastGuidedTurn=-1;
@@ -99,6 +100,7 @@ namespace AudioDrive {
         public double Lateral {get;set;}
         public double Fuel {get;set;}
         public string PaidTollKey {get;set;}
+        public TollJourney TollJourney {get;set;}
 
         internal static ParkedVehicle Capture(World world,Drive car) {
             var road=car.Lane;
@@ -106,7 +108,8 @@ namespace AudioDrive {
             double fraction=car.Offset/road.Length;
             var geo=world.Location.Geographic(start.X+(road.To.X-start.X)*fraction,start.Y+(road.To.Y-start.Y)*fraction);
             return new ParkedVehicle {Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
-                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,PaidTollKey=car.PaidTollKey};
+                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,PaidTollKey=car.PaidTollKey,
+                TollJourney=car.TollJourney==null ? null : car.TollJourney.Copy()};
         }
         internal Drive Restore(World world) {
             if(world.Location==null || !(Math.Abs(Latitude)<=90) || !(Math.Abs(Longitude)<=180) ||
@@ -132,6 +135,7 @@ namespace AudioDrive {
             var car=new Drive(world,engineRunning:false);
             car.RestoreParked(best,bestOffset,Lateral,Fuel);
             car.PaidTollKey=PaidTollKey;
+            car.TollJourney=TollJourney==null ? null : TollJourney.Copy();
             return car;
         }
     }
@@ -141,6 +145,7 @@ namespace AudioDrive {
         internal double Seconds,Liters,Meters;
         internal string Error;
         internal static BaseTransfer Plan(World world,Drive origin,Spot address) {
+            if(origin.TollJourney!=null) return new BaseTransfer {Error="Для мгновенного возврата сначала завершите проезд по платной дороге."};
             var car=new Drive(world,engineRunning:true,vehicle:origin.Vehicle);
             car.RestoreParked(origin.Lane,origin.Offset,origin.Lateral,origin.FuelLiters);
             car.CopyTransferContext(origin);

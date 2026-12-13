@@ -47,21 +47,54 @@ namespace AudioDrive {
         string RouteFees(RoutePlan route) {
             var amounts=new Dictionary<string,BigInteger>();
             bool unknown=false;
-            for(int i=1;i<route.Roads.Length;i++) {
-                var previous=route.Roads[i-1];
-                var next=route.Roads[i];
-                var toll=RoadToll.At(previous,next);
-                if(toll==null || i==1 && toll.Key(previous,next)==car.PaidTollKey) continue;
-                string currency;
-                BigInteger amount,total;
-                if(!TryTollPrice(toll,previous.To,out currency,out amount)) { unknown=true; continue; }
+            var journey=car.TollJourney==null ? null : car.TollJourney.Copy();
+            Action<string,BigInteger> add=(currency,amount)=>{
+                BigInteger total;
                 amounts.TryGetValue(currency,out total);
                 amounts[currency]=total+amount;
+            };
+            for(int i=0;i<route.Roads.Length;i++) {
+                var previous=route.Roads[i];
+                double start=i!=0 ? 0 : previous==car.Lane ? car.Offset : car.Lane.Length-car.Offset;
+                double end=i==route.Roads.Length-1 ? route.DestinationOffset : previous.Length;
+                if(journey!=null && previous.Toll!=null) journey.Meters+=Math.Max(0,end-start);
+                if(i==route.Roads.Length-1) break;
+                var next=route.Roads[i+1];
+                if(journey!=null && previous.Toll!=null) {
+                    if(next.Toll==null) { add(journey.Currency,journey.Balance); journey=null; }
+                    continue;
+                }
+                var toll=RoadToll.At(previous,next);
+                if(toll==null || i==0 && toll.Key(previous,next)==car.PaidTollKey) continue;
+                string currency;
+                BigInteger amount;
+                if(!TryTollPrice(toll,previous.To,out currency,out amount)) { unknown=true; continue; }
+                add(currency,amount);
+                if(next.Toll!=null) journey=new TollJourney {Currency=currency,
+                    Rate=amount.ToString(System.Globalization.CultureInfo.InvariantCulture)};
             }
+            if(journey!=null) add(journey.Currency,journey.Balance);
             if(amounts.Count==0 && !unknown) return "";
             var parts=amounts.Select(item=>money.DescribeAmount(item.Key,item.Value)).ToList();
             if(unknown) parts.Add("часть стоимости неизвестна");
             return " Плата за проезд: "+string.Join(", ",parts)+".";
+        }
+        bool SettleRoadToll(TollJourney journey) {
+            if(money==null) money=GameCurrencies.Load(root);
+            var wallet=tripProfiles==null ? sessionWallet : tripProfiles.Active;
+            string price=money.DescribeAmount(journey.Currency,journey.Balance);
+            if(wallet==null || !money.Debit(wallet,journey.Currency,journey.Balance)) {
+                Say("Для съезда оплатите остаток "+price+". Недостаточно средств. F11 повторяет оплату.",true,SpeechGroup.Warning);
+                return false;
+            }
+            try { SaveTripTime(); }
+            catch(Exception error) {
+                money.Credit(wallet,journey.Currency,journey.Balance);
+                Say("Не удалось сохранить оплату. "+error.Message+" Нажмите F11.",true,SpeechGroup.Warning);
+                return false;
+            }
+            Say("За оставшееся расстояние списано "+price+".",false,SpeechGroup.Requested);
+            return true;
         }
         void PayRoadToll() {
             var toll=car.UpcomingToll;
@@ -73,7 +106,7 @@ namespace AudioDrive {
             }
             var driver=PointWallet(TollCountry(toll,car.TollApproach.To)??"US");
             string price=money.DescribeAmount(currency,amount);
-            if(ChoiceScreen.Choose(ActiveScreen,"Пункт оплаты. Стоимость проезда "+price+".","Оплатить проезд","Назад")!=0) return;
+            if(ChoiceScreen.Choose(ActiveScreen,"Пункт оплаты. Тариф за первый километр "+price+".","Оплатить","Назад")!=0) return;
             try {
                 if(!car.PayToll(driver,money,currency,amount,SaveTripTime)) {
                     ShowResult("Недостаточно средств или автомобиль уже не у пункта оплаты. Стоимость проезда "+price+".","Платная дорога");

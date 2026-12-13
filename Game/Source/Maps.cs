@@ -644,7 +644,6 @@ namespace AudioDrive {
             SpecialRoad.GroupReversibleRoads(world);
             ConnectRestrictions();
             ConnectLaneRelations();
-            if(world.HasTolls) RoadToll.LinkCorridors(world);
             nodes=null; restrictions.Clear();
             if(world.Junctions.Count==0) throw new InvalidDataException("В сборке карт нет автомобильных дорог.");
             double cx=0,cy=0;

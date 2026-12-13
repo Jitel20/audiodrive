@@ -11,7 +11,7 @@ namespace AudioDrive {
         ControlWait, ControlClear, RailBell, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
-        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch }
+        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -94,7 +94,8 @@ namespace AudioDrive {
                 {Cue.BeltWarning,ReadWave(folder,"belt-warning")}, {Cue.LaneAdded,ReadWave(folder,"lane-added")},
                 {Cue.LaneAddedBoth,RightThenLeft(ReadWave(folder,"lane-added"))},
                 {Cue.NewMail,ReadWave(folder,"new-mail")}, {Cue.PhoneMove,ReadWave(folder,"phone-move")},
-                {Cue.PhoneSelect,ReadWave(folder,"phone-select")}, {Cue.PhoneSearch,ReadWave(folder,"phone-search")}
+                {Cue.PhoneSelect,ReadWave(folder,"phone-select")}, {Cue.PhoneSearch,ReadWave(folder,"phone-search")},
+                {Cue.Narrowing,ReadWave(folder,"road-narrowing")}
             };
         }
         internal static RoadSound Classify(string surface) {
@@ -160,7 +161,7 @@ namespace AudioDrive {
             if(effects.Count>=8) return;
             bool update=cue==Cue.UpdateFound;
             bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
-            float gain=phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
+            float gain=cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
                 cue==Cue.LaneChange ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : 0.42f;

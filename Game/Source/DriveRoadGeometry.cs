@@ -54,6 +54,7 @@ namespace AudioDrive {
         ExitSeries exitSeries,manualExitSeries;
         double exitScanDelay;
         public string ExitNotice { get; private set; }
+        internal string NarrowingNotice { get; private set; }
         public double NarrowEdge { get; private set; }
 
         static Expansion AddedLanes(Road from,Road to) {
@@ -155,6 +156,7 @@ namespace AudioDrive {
             return half;
         }
         void ObserveRoadGeometry(double dt) {
+            NarrowingNotice=null;
             upcomingPassage=null;
             if(Reverse) return;
             var road=Lane;
@@ -176,9 +178,9 @@ namespace AudioDrive {
             if(passage==null) { mappedPassage=passageAnnounced=null; return; }
             if(!passage.Same(passageAnnounced)) {
                 passageAnnounced=passage;
-                SpecialMessage("Сужение через "+Math.Round(passage.Distance)+" метров. "+
+                NarrowingNotice="Сужение через "+Math.Round(passage.Distance)+" метров. "+
                     (passage.SignOnly ? "" : passage.Closed ? "Проезд слишком узок для машины." :
-                        passage.Single ? "Проезд шириной в одну полосу." : "Следите за краями полосы."));
+                        passage.Single ? "Проезд шириной в одну полосу." : "Следите за краями полосы.");
             }
             mappedPassage=passage.Geometry ? passage : null;
             if(passage.Closed && passage.Distance<gateDistance) { gateRoad=null; gateDistance=passage.Distance; }

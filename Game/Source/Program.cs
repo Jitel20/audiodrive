@@ -443,6 +443,7 @@ namespace AudioDrive {
             clockSaveElapsed=0;
             trainingTrip=training;
             car=next;
+            car.SettleToll=SettleRoadToll;
             speedWarnings=new SpeedWarnings();
             speedWarnings.Update(car.SpeedLimit,0,0,false);
             environment=new EnvironmentDirector(); environmentClock=0; sound.Environment=null;
@@ -640,7 +641,7 @@ namespace AudioDrive {
             }
         }
         async void CheckUpdatesFromSettings() { await CheckUpdates(true); }
-        static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки"};
+        static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки","Сужение дороги"};
         static readonly string[] warningModes={"Сигнал","Голос","Сигнал и голос","Выключено"};
         bool WarningAudioAvailable { get { return audio.Checked && speechSettings.EffectsVolume>0; } }
         void ShowWarningSettings(IWin32Window owner) {
@@ -1223,10 +1224,13 @@ namespace AudioDrive {
             catch(UnauthorizedAccessException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
         }
         async void InteractWithPoint() {
-            if(car.AtToll) {
+            if(car.AtToll || car.TollExitPending) {
                 var owner=trip;
                 owner.SetMenu(true);
-                try { PayRoadToll(); }
+                try {
+                    if(car.TollExitPending) car.FinishToll();
+                    else PayRoadToll();
+                }
                 catch(Exception error) { ShowResult("Не удалось оплатить проезд. "+error.Message,"Платная дорога"); }
                 finally { if(trip==owner) owner.SetMenu(false); }
                 return;
@@ -1642,7 +1646,9 @@ namespace AudioDrive {
             }
             if(speedNotice==null && car.CruiseLowered)
                 speedNotice="Круиз снижен до "+SpeedRule.Unit(car.CruiseTarget)+".";
+            if(car.NarrowingNotice!=null && AlertWithSignal(WarningKind.Narrowing)) sound.Play(Cue.Narrowing);
             var notices=new[] {car.OncomingNotice,controlNotice,
+                AlertWithVoice(WarningKind.Narrowing) ? car.NarrowingNotice : null,
                 car.LaneSituation,
                 newBarrier ? "Физический разделитель. Перестроение закрыто." : null,
                 car.MarkedCrossing && car.OncomingNotice==null ? "Пересечение сплошной разметки." : null,

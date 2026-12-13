@@ -1007,6 +1007,7 @@ namespace AudioDrive {
                     }
                 }
                 double moved=Math.Min(room,remaining);
+                if(TollJourney!=null && Lane.Toll!=null) TollJourney.Meters+=moved;
                 Offset+=Reverse ? -moved : moved;
                 remaining-=moved;
                 Travel+=moved;
@@ -1027,6 +1028,9 @@ namespace AudioDrive {
                     Blocked=!WaitingForTurn; Speed=0; CancelCruise(); break;
                 }
                 if(choices.Count>1) Crossings++;
+                if(Lane.Toll!=null && next.Toll==null && (TollExitPending || !FinishToll(next))) {
+                    Speed=0; CancelCruise(); break;
+                }
                 Turns=Turns.Advance(Lane,next);
                 double beforeBoundary=Speed;
                 Contact(RoadTags.Boundary(Lane.Context,next.Context));
@@ -1060,6 +1064,7 @@ namespace AudioDrive {
         }
         public bool TurnAround() {
             if(Speed>0.1 || !CanTurnAround(Lane,Offset,Turns)) return false;
+            if(Lane.Toll!=null && Lane.Back.Toll==null && !FinishToll(Lane.Back)) return false;
             rearAxle.Clear(); CancelCruise();
             Turns=TurnState.Empty;
             From=Lane.To; Offset=Lane.Length-Offset; Lane=Lane.Back;
