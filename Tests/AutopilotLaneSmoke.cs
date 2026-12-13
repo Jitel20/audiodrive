@@ -892,6 +892,17 @@ static class AutopilotLaneSmoke {
         world.Index();
         Check(Enumerable.Range(0,20).All(seed=>TaxiService.Generate(world,car,driver,bank,country,new Random(seed),"RU",
             TaxiCategory.Transfer).First().Dropoff.Name==localStation.Name),"transfers prioritize a station in the pickup city");
+        localStation.Tags.Remove("amenity");
+        localStation.Tags["building"]="train_station";
+        localStation.OsmId=303; localStation.OsmType="relation"; localStation.X=120;
+        world.LongDistanceStops.Add(Tuple.Create("relation",303L));
+        var stationDoor=new Spot {X=19,Y=localStation.Y,Name="Вход",Entrance=true};
+        world.Entrances.Add(stationDoor); world.Index();
+        var stationTransfer=search(TaxiCategory.Transfer).First();
+        Check(stationTransfer.Dropoff.Name==localStation.Name && stationTransfer.Dropoff.RoadAccessLevel==0 &&
+            Math.Abs(stationTransfer.Dropoff.Resolve(world).X)<0.001,
+            "a confirmed rail terminal building uses the road near an entrance");
+        world.Entrances.Remove(stationDoor);
         world.Places.Remove(localStation); world.Index();
         Check(search(TaxiCategory.Transfer).Any(item=>item.Dropoff.Name==outsideStation.Name),
             "transfers fall back to another city when there is no suitable local station");
@@ -939,8 +950,11 @@ static class AutopilotLaneSmoke {
           <node id='5' lat='0' lon='0.012'><tag k='railway' v='station'/></node>
           <node id='6' lat='0' lon='0.013'><tag k='railway' v='station'/><tag k='station' v='subway'/></node>
           <node id='7' lat='0' lon='0.014'><tag k='railway' v='station'/><tag k='wikidata' v='Q801196'/></node>
+          <node id='8' lat='0' lon='0.015'><tag k='building' v='train_station'/><tag k='name' v='Вокзал'/></node>
+          <node id='9' lat='0' lon='0.016'><tag k='building' v='train_station'/><tag k='name' v='Малая станция'/></node>
           <way id='10'><nd ref='1'/><nd ref='2'/><tag k='highway' v='primary'/></way>
           <relation id='20'><member type='node' ref='3' role=''/><member type='node' ref='4' role='stop'/>
+            <member type='node' ref='8' role=''/>
             <tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area'/></relation>
           <relation id='21'><member type='node' ref='4' role='stop'/><member type='node' ref='5' role=''/>
             <member type='node' ref='6' role='stop'/><tag k='type' v='route'/><tag k='route' v='train'/>
@@ -950,7 +964,7 @@ static class AutopilotLaneSmoke {
         for(int pass=0;pass<2;pass++) {
             var world=MapImport.Load(new[]{file},0,0,_=>{},addressIndex:index);
             var eligible=world.Places.Where(point=>TaxiService.Terminal(world,point)).Select(point=>point.OsmId).OrderBy(id=>id);
-            Check(eligible.SequenceEqual(new long[]{3,7}),"transfer accepts linked long-distance stations and verified fallback, excluding metro and pass-through stations");
+            Check(eligible.SequenceEqual(new long[]{3,7,8}),"transfer accepts linked long-distance stations and buildings, excluding metro, pass-through and unverified stations");
         }
     }
     static void CheckSeatBelt() {
