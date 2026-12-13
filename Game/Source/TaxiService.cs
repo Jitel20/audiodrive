@@ -191,14 +191,31 @@ namespace AudioDrive {
                 (Tag(point,"station")=="subway" || Tag(point,"subway")=="yes");
         }
         static bool Hotel(Spot point) { return Tag(point,"tourism")=="hotel"; }
-        static bool Airport(Spot point) {
-            string kind=Tag(point,"aeroway");
-            return kind=="terminal" || kind=="aerodrome" && Tag(point,"name")!="" &&
-                Tag(point,"aerodrome")!="military" && Tag(point,"disused")!="yes" && Tag(point,"abandoned")!="yes";
+        static bool ExcludedAviation(Spot point) {
+            string types=Tag(point,"aerodrome")+";"+Tag(point,"aerodrome:type");
+            return Tag(point,"access")=="private" || Tag(point,"access")=="no" || Tag(point,"passenger")=="no" ||
+                Tag(point,"disused")=="yes" || Tag(point,"abandoned")=="yes" || Tag(point,"military")=="airfield" ||
+                Tag(point,"terminal")=="cargo" || Tag(point,"aeroway:terminal")=="cargo" || Tag(point,"usage")=="freight" ||
+                Tag(point,"club")=="aeronautics" || Tag(point,"club")=="aviation" ||
+                types.Split(';').Any(type=>type=="military" || type=="airstrip" || type=="airfield" ||
+                    type=="gliding" || type=="airsport" || type=="private" || type=="cargo");
+        }
+        static bool PassengerAerodrome(Spot point) {
+            if(Tag(point,"aeroway")!="aerodrome" || ExcludedAviation(point)) return false;
+            string iata=Tag(point,"iata");
+            return Tag(point,"passenger")=="yes" || Tag(point,"scheduled_service")=="yes" ||
+                iata.Length==3 && iata.All(letter=>letter>='A' && letter<='Z');
+        }
+        static bool Airport(World world,Spot point) {
+            if(Tag(point,"aeroway")!="terminal") return PassengerAerodrome(point);
+            if(ExcludedAviation(point)) return false;
+            return Tag(point,"passenger")=="yes" || Tag(point,"scheduled_service")=="yes" ||
+                world.Around(point.X,point.Y,2500).Any(airport=>PassengerAerodrome(airport) &&
+                    MapLocation.Distance(airport,point.X,point.Y)<=2500);
         }
         internal static bool Terminal(World world,Spot point) {
             if(Tag(point,"access")=="private" || Tag(point,"access")=="no" || Tag(point,"passenger")=="no") return false;
-            if(Airport(point) || Tag(point,"amenity")=="bus_station") return true;
+            if(Airport(world,point) || Tag(point,"amenity")=="bus_station") return true;
             string railway=Tag(point,"railway"),kind=Tag(point,"station");
             if(Metro(point) || kind=="light_rail" || kind=="tram" || Tag(point,"usage")=="freight" ||
                 Tag(point,"train")=="no" || Tag(point,"disused")=="yes" || Tag(point,"abandoned")=="yes" ||
@@ -248,8 +265,9 @@ namespace AudioDrive {
             bool extendedPickup=!intercity && random.Next(100)<15;
             bool metroAvailable=category==TaxiCategory.Standard && TaxiRank.For(TaxiTariff.Metro).Available(reputation,administratorMode);
             var transferPoints=transfers ? world.Places.Where(point=>Hotel(point) || Terminal(world,point)).ToArray() : new Spot[0];
-            var localities=intercity ? world.Localities.Where(Settlement)
-                .Where(place=>MapLocation.Distance(place,car.X,car.Y)<=220000).ToArray() : new Spot[0];
+            var localities=intercity || transfers ? world.Localities.Where(place=>intercity ? Settlement(place) :
+                Tag(place,"place")=="city" || Tag(place,"place")=="town")
+                .Where(place=>MapLocation.Distance(place,car.X,car.Y)<=(intercity ? 220000 : 85000)).ToArray() : new Spot[0];
             var metros=metroAvailable ? world.Places.Where(Metro)
                 .Where(point=>MapLocation.Distance(point,car.X,car.Y)<=25000).ToArray() : new Spot[0];
             int pickupRadius=intercity || transfers || extendedPickup ? 10000 : 3000;
@@ -293,13 +311,26 @@ namespace AudioDrive {
                 var target=TaxiPoint.AtEntrance(point,door);
                 return RoutePlan.HasApproach(world,target,approaches.Near(target));
             };
-            var airports=transfers ? destinations.Where(Airport).Where(hasApproach).ToArray() : new Spot[0];
+            var mappedAirports=new HashSet<Spot>(transfers ? destinations.Where(point=>Airport(world,point)) : Enumerable.Empty<Spot>());
+            var airports=mappedAirports.Where(hasApproach).ToArray();
             var hotels=transfers ? destinations.Where(Hotel).ToArray() : new Spot[0];
-            var terminals=transfers ? destinations.Where(point=>!Hotel(point) && !Airport(point)).Concat(airports).ToArray() : new Spot[0];
+            var stations=transfers ? destinations.Where(point=>!Hotel(point) && !mappedAirports.Contains(point)).ToArray() : new Spot[0];
+            var terminals=stations.Concat(airports).ToArray();
             var airportSet=new HashSet<Spot>(airports);
             var airportPickups=transfers ? pickups.Where(point=>airportSet.Contains(point) || Hotel(point))
                 .OrderByDescending(point=>airportSet.Contains(point)).ToArray() : pickups;
             var pickupRoutes=new Dictionary<Spot,Tuple<RoutePlan,Spot>>();
+            var settlements=new Dictionary<Spot,string>();
+            Func<Spot,string> settlementOf=point=>{
+                string value;
+                if(!settlements.TryGetValue(point,out value)) settlements.Add(point,value=SettlementAt(point,localities));
+                return value;
+            };
+            var stationCities=new HashSet<string>(stations.Select(settlementOf).Where(city=>city!=""),StringComparer.OrdinalIgnoreCase);
+            var hotelCities=new HashSet<string>(hotels.Select(settlementOf).Where(city=>city!=""),StringComparer.OrdinalIgnoreCase);
+            if(transfers) pickups=pickups.Where(point=>!mappedAirports.Contains(point) || airportSet.Contains(point))
+                .OrderByDescending(point=>Hotel(point) ? stationCities.Contains(settlementOf(point)) :
+                    !airportSet.Contains(point) && hotelCities.Contains(settlementOf(point))).ToArray();
             var countries=new Dictionary<Spot,string>();
             Func<Spot,string> countryOf=point=>{
                 string value;
@@ -337,7 +368,7 @@ namespace AudioDrive {
                 if(toPickup==null || pickupLength>maximum || phase==2 && pickupLength<=3000) continue;
                 var from=toPickup.Roads.Last();
                 double offset=toPickup.DestinationOffset;
-                string pickupSettlement=intercity ? SettlementAt(pickup,localities) : "";
+                string pickupSettlement=intercity || transfers && !airportOnly ? settlementOf(pickup) : "";
                 if(intercity && pickupSettlement=="") continue;
                 var nearestMetro=metroOffered ? null : metroByPickup[pickup];
                 var options=(nearestMetro==null ? candidates : new[]{nearestMetro}.Concat(candidates.Where(point=>point!=nearestMetro))).Where(point=>{
@@ -345,19 +376,26 @@ namespace AudioDrive {
                     if(transfers && !airportOnly && !airportOffered && phases.Length>1 &&
                         (airportSet.Contains(point) || airportSet.Contains(pickup))) return false;
                     if(intercity) {
-                        string settlement=SettlementAt(point,localities);
+                        string settlement=settlementOf(point);
                         if(settlement=="" || string.Equals(settlement,pickupSettlement,StringComparison.OrdinalIgnoreCase)) return false;
                     }
                     return meters>=400 && meters<=(intercity ? 200000 : transfers ? 60000 : 15000) &&
                         !usedVenues.Any(used=>SameStop(used,point)) &&
                         string.Equals(countryOf(point),country,StringComparison.OrdinalIgnoreCase);
                 });
-                int attempts=0;
+                Func<Spot,bool> sameCityStation=point=>transfers && !airportOnly && !airportSet.Contains(pickup) &&
+                    !airportSet.Contains(point) && pickupSettlement!="" &&
+                    string.Equals(pickupSettlement,settlementOf(point),StringComparison.OrdinalIgnoreCase);
+                if(transfers && !airportOnly) options=options.OrderByDescending(sameCityStation);
+                int attempts=0,localAttempts=0;
                 foreach(var destination in options) {
                     cancel.ThrowIfCancellationRequested();
                     bool toMetro=destination==nearestMetro;
                     if(toMetro && !economyOffered && offers.Count==2) continue;
-                    if(!airportOnly && attempts++==8) break;
+                    if(!airportOnly) {
+                        if(sameCityStation(destination)) { if(localAttempts++>=8) continue; }
+                        else if(attempts++>=8) break;
+                    }
                     var namedDoor=entranceFor(destination);
                     IEnumerable<Spot> doors=namedDoor==null ? Enumerable.Empty<Spot>() : new[]{namedDoor};
                     if(toMetro) doors=doors.Concat(MetroEntrances(world,destination,metros)).Distinct().Take(6);
@@ -390,7 +428,7 @@ namespace AudioDrive {
                         PickupBonusMinor=bonus.IsZero ? null : bonus.ToString(CultureInfo.InvariantCulture),
                         Tariff=tariff,TripMeters=trip,QuotedExperience=QuoteExperience(tariff,trip),
                         Fare=(Quote(money,trip,currency,tariff)+bonus).ToString(CultureInfo.InvariantCulture)});
-                    airportOffered|=Airport(pickup) || Airport(destination);
+                    airportOffered|=airportSet.Contains(pickup) || airportSet.Contains(destination);
                     extendedOffered|=pickupLength>3000;
                     usedVenues.Add(destination);
                     usedStops.Add(target);

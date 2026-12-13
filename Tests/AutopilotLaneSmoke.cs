@@ -773,7 +773,8 @@ static class AutopilotLaneSmoke {
             Tags=new Dictionary<string,string>{{"railway","subway_entrance"}}};
         var farMetro=new Spot {Y=3500,Name="Дальняя",
             Tags=new Dictionary<string,string>{{"railway","station"},{"station","subway"}}};
-        var terminal=new Spot {Y=5000,Name="Терминал",Tags=new Dictionary<string,string>{{"aeroway","terminal"}}};
+        var terminal=new Spot {Y=5000,Name="Терминал",Tags=new Dictionary<string,string>{
+            {"aeroway","terminal"},{"passenger","yes"}}};
         var hotel=new Spot {Y=500,Name="Гостиница",Tags=new Dictionary<string,string>{{"tourism","hotel"}}};
         var city=new Spot {Y=60400,Name="Другой город",Tags=new Dictionary<string,string>{{"place","town"}}};
         var address=new Spot {Y=60500,Address="Адрес назначения",Tags=new Dictionary<string,string>{{"addr:city",city.Name}}};
@@ -835,11 +836,36 @@ static class AutopilotLaneSmoke {
             {"railway","station"},{"wikidata","Q801196"}}};
         world.Places.Add(station);
         world.Places.AddRange(Enumerable.Range(0,300).Select(i=>new Spot { X=200+i*50,Y=5000,Name="Аэродром "+i,
-            Tags=new Dictionary<string,string>{{"aeroway","aerodrome"},{"name","Аэродром "+i}} }));
+            Tags=new Dictionary<string,string>{{"aeroway","aerodrome"},{"passenger","yes"},{"name","Аэродром "+i}} }));
         world.Index();
         Check(Enumerable.Range(0,20).All(seed=>TaxiService.Generate(world,car,driver,bank,country,new Random(seed),"RU",
             TaxiCategory.Transfer).Any(item=>item.Pickup.Name==terminal.Name || item.Dropoff.Name==terminal.Name)),
             "transfer results reserve a reachable airport even alongside a station and hundreds of airports without road approaches");
+        var club=new Spot {Y=5200,Name="Аэроклуб",Tags=new Dictionary<string,string>{
+            {"aeroway","aerodrome"},{"aerodrome:type","airfield"}}};
+        var cargo=new Spot {Y=5300,Name="Грузовой терминал",Tags=new Dictionary<string,string>{
+            {"aeroway","terminal"},{"terminal","cargo"}}};
+        var passengerAerodrome=new Spot {Y=6000,Name="Пассажирский аэропорт",Tags=new Dictionary<string,string>{
+            {"aeroway","aerodrome"},{"iata","ABC"}}};
+        var untaggedTerminal=new Spot {Y=6100,Name="Пассажирский терминал",Tags=new Dictionary<string,string>{{"aeroway","terminal"}}};
+        world.Places.AddRange(new[]{club,cargo,passengerAerodrome,untaggedTerminal});
+        world.Index();
+        Check(!TaxiService.Terminal(world,club) && !TaxiService.Terminal(world,cargo) &&
+            TaxiService.Terminal(world,passengerAerodrome) && TaxiService.Terminal(world,untaggedTerminal),
+            "a transfer excludes aviation clubs and cargo terminals but accepts evidence of passenger aviation");
+        hotel.Tags["addr:city"]="Первый город";
+        var outsideStation=new Spot {Y=3800,Name="Чужой автовокзал",Tags=new Dictionary<string,string>{
+            {"amenity","bus_station"},{"addr:city","Второй город"}}};
+        var localStation=new Spot {Y=4700,Name="Местный автовокзал",Tags=new Dictionary<string,string>{
+            {"amenity","bus_station"},{"addr:city","Первый город"}}};
+        world.Places.Clear();
+        world.Places.AddRange(new[]{hotel,club,cargo,outsideStation,localStation});
+        world.Index();
+        Check(Enumerable.Range(0,20).All(seed=>TaxiService.Generate(world,car,driver,bank,country,new Random(seed),"RU",
+            TaxiCategory.Transfer).First().Dropoff.Name==localStation.Name),"transfers prioritize a station in the pickup city");
+        world.Places.Remove(localStation); world.Index();
+        Check(search(TaxiCategory.Transfer).Any(item=>item.Dropoff.Name==outsideStation.Name),
+            "transfers fall back to another city when there is no suitable local station");
         using(var cancel=new System.Threading.CancellationTokenSource()) {
             cancel.Cancel();
             bool cancelled=false;

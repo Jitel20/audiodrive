@@ -897,6 +897,7 @@ namespace AudioDrive {
             Pause(); SetBusy(true);
 
             string message;
+            bool built=false;
             Road road=car.Lane; double offset=car.Offset; var turns=car.Turns; int lane=car.PhysicalLane;
             try {
                 var driver=tripProfiles==null ? null : tripProfiles.Active;
@@ -917,12 +918,14 @@ namespace AudioDrive {
                     if(IsDisposed) return;
                     bool wasAuto=car.AutopilotActive;
                     car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
+                    built=true;
                     string summary=RouteSummary(planned)+" ";
                     message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+summary+warning+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
                 }
             } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
             finally { if(!IsDisposed) SetBusy(false); }
-            ShowResult(message,"Навигатор");
+            if(built) Say(message,true,SpeechGroup.Navigation);
+            else ShowResult(message,"Навигатор");
         }
         void ReportRoute() {
             if(car==null) { SpeakStatus("Сначала откройте карты или учебный район.",SpeechGroup.Requested); return; }
