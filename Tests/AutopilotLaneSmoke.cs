@@ -157,6 +157,7 @@ static class AutopilotLaneSmoke {
         Reduction(2,1,false,null,"no|no");
         TwoPlusOne();
         CheckManualLaneTransitions();
+        CheckManualLaneCommands();
         ExitLaneSplitsOff();
         LockedStartDetour();
         ReservedAndUnmarkedLanes();
@@ -261,6 +262,44 @@ static class AutopilotLaneSmoke {
             Check(drive.Lane==narrow && drive.Speed>0 && drive.CurrentFlow==LaneFlow.WithTraffic,
                 "manual driving carries an ending lane into the available through lane without stopping");
         }
+    }
+    static void CheckManualLaneCommands() {
+        var map=new World {Start=new Spot()};
+        var fork=new Spot {Y=50};
+        var main=Edge(map,map.Start,fork,730,3);
+        Edge(map,fork,new Spot {Y=130},731,3);
+        var exit=Edge(map,fork,new Spot {X=80,Y=70},732,1);
+        var drive=new Drive(map);
+        drive.SetStart(main,0);
+        drive.Lateral=main.Rules.Center(main.Rules.FirstLane+1,main.HalfWidth);
+        drive.Speed=5;
+        int crosses=0;
+        for(int i=0;i<100;i++) {
+            drive.Tick(0.03,false,false,false,lateralInput:1);
+            if(drive.LaneCrossed!=0) crosses++;
+            Check(drive.BranchSelected==0,"holding the key cannot repeatedly change lanes or select a turn");
+        }
+        Check(crosses==1 && drive.PhysicalLane==main.Rules.LastLane,"one key press shifts by exactly one lane");
+        drive.Tick(0.03,false,false,false,steerPressed:1);
+        Check(drive.BranchSelected==1 && drive.IntendedBranch(main)==exit && drive.ExitNotice!=null,
+            "a new press toward the exit selects it from the outside lane");
+
+        var mergeMap=new World {Start=new Spot()};
+        var merge=new Spot {Y=60};
+        var wide=Edge(mergeMap,mergeMap.Start,merge,740,2);
+        var narrow=Edge(mergeMap,merge,new Spot {Y=200},741,1);
+        narrow.Features=new RoadFeatures {PhysicalWidth=3.25};
+        var merging=new Drive(mergeMap);
+        merging.SetStart(wide,38);
+        merging.Lateral=wide.Rules.Center(wide.Rules.FirstLane,wide.HalfWidth);
+        merging.Speed=8;
+        for(int step=0;step<150 && merging.Lane==wide;step++) {
+            merging.Tick(0.03,false,false,false);
+            Check(merging.LaneSituation==null,"a lane drop with width tags is not announced as a physical narrowing");
+        }
+        Check(merging.Lane==narrow && merging.Speed>0 && merging.PhysicalLane==narrow.Rules.FirstLane,
+            "the disappearing lane merges without stopping");
+        Check(new SpeechSettings()[SpeechGroup.Maneuvers]==SpeechChannel.Nvda,"maneuvers default to NVDA");
     }
     static void CheckCruiseControls() {
         var cases=new[]{

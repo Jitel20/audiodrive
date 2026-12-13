@@ -262,7 +262,7 @@ namespace AudioDrive {
             return rank.Label+(rank.Available(account.Reputation,administratorMode) ? "" : ". Откроется при "+rank.Threshold+" репутации.");
         }
         void ShowTaxiRank(string name,TaxiAccount account) {
-            DetailScreen.Show(ActiveScreen,"Ранг и репутация. "+name,new[]{TaxiRank.Progress(account.Reputation)});
+            SpeakStatus(TaxiRank.Progress(account.Reputation),SpeechGroup.Requested);
         }
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
             var point=order.Current.Resolve(world);

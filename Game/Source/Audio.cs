@@ -8,7 +8,7 @@ using System.Threading;
 namespace AudioDrive {
     enum RoadSound { Asphalt, Gravel, Dirt, Paving }
     enum Cue { Menu, Start, Horn, TurnLeft, TurnRight, Gear, Junction, Landmark, RoadEnd, Edge, SpeedWarning, LaneChange,
-        ControlWait, ControlClear, RailBell, LaneRequest, LaneCenter, Curve, Oncoming, OwnLane, MenuMove,
+        ControlWait, ControlClear, RailBell, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
         BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch }
@@ -84,7 +84,7 @@ namespace AudioDrive {
                 {Cue.SignalRed,ReadWave(folder,"signal-red")}, {Cue.SignalYellow,MakeCue(540,440,540)}, {Cue.SignalGreen,MakeCue(435,625)},
                 {Cue.CrossingAhead,MakeCue(1150,1150)}, {Cue.CrossingWait,ReadWave(folder,"crossing-wait")},
                 {Cue.CrossingClear,MakeCue(925)},
-                {Cue.LaneRequest,MakeCue(355)}, {Cue.LaneCenter,MakeCue(650,738)}, {Cue.Curve,MakeCue(560,420)},
+                {Cue.Curve,MakeCue(560,420)},
                 {Cue.Oncoming,MakeCue(380,640,380)}, {Cue.OwnLane,MakeCue(460,650)},
                 {Cue.DividerContact,ReadWave(folder,"divider-contact")}, {Cue.GateOpen,ReadWave(folder,"gate-open")},
                 {Cue.SteeringRejected,ReadWave(folder,"steering-rejected")},
@@ -161,7 +161,7 @@ namespace AudioDrive {
             bool update=cue==Cue.UpdateFound;
             bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
             float gain=phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
-                cue==Cue.LaneRequest || cue==Cue.LaneChange || cue==Cue.LaneCenter ||
+                cue==Cue.LaneChange ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : 0.42f;
             effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,

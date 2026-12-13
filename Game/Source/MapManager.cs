@@ -118,15 +118,15 @@ namespace AudioDrive {
             string id=Path.GetFileNameWithoutExtension(path);
             return id.EndsWith(".osm",StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(id) : id;
         }
-        public void Run(IWin32Window owner) {
+        public void Run(IWin32Window owner,Action<string> announce=null) {
             while(true) {
                 int mode=ChoiceScreen.Choose(owner,"Управление картами","Скачать карту по стране и региону",
                     "Добавить файлы с диска","Установленные карты ("+local.Count+", включено "+Files.Length+")","Антарктида и территории вне списка стран","Назад");
                 switch(mode) {
-                    case 0: SelectDownload(owner); break;
+                    case 0: SelectDownload(owner,announce); break;
                     case 1: AddLocal(owner); break;
                     case 2: ManageInstalled(owner); break;
-                    case 3: SelectRegion(owner,"ZZ","Антарктида и территории вне списка стран"); break;
+                    case 3: SelectRegion(owner,"ZZ","Антарктида и территории вне списка стран",announce); break;
                     default: return;
                 }
             }
@@ -219,13 +219,13 @@ namespace AudioDrive {
             var match=entries.FirstOrDefault(e=>e.Id.Equals(id,StringComparison.OrdinalIgnoreCase));
             return match==null ? Path.GetFileName(path) : match.Name;
         }
-        void SelectDownload(IWin32Window owner) {
+        void SelectDownload(IWin32Window owner,Action<string> announce) {
             int choice=ChoiceScreen.Choose(owner,"Выбор страны",countries);
             if(choice<0) return;
             var country=countries[choice];
-            SelectRegion(owner,country.Code,country.Name);
+            SelectRegion(owner,country.Code,country.Name,announce);
         }
-        void SelectRegion(IWin32Window owner,string code,string name) {
+        void SelectRegion(IWin32Window owner,string code,string name,Action<string> announce) {
             var regions=entries.Where(e=>e.Country==code).OrderBy(e=>e.Name).ToArray();
             var options=regions.Cast<object>().Concat(new object[] {"Скачать участок по координатам","Добавить другой регион из файла","Назад"}).ToArray();
             int region=ChoiceScreen.Choose(owner,"Регион: "+name,options);
@@ -236,16 +236,16 @@ namespace AudioDrive {
                 if(!SpawnPosition.Ask(owner,ref lat,ref lon,true)) return;
                 int y=Math.Min(89,(int)Math.Floor(lat)),x=lon>=180 ? -180 : (int)Math.Floor(lon);
                 string id=(y>=0 ? "N" : "S")+Math.Abs(y).ToString("D2")+(x>=0 ? "E" : "W")+Math.Abs(x).ToString("D3");
-                Install(owner,id,"Участок "+id,new Uri("https://osm.download.movisda.io/grid/"+id+"-latest.osm.pbf"));
+                Install(owner,id,"Участок "+id,new Uri("https://osm.download.movisda.io/grid/"+id+"-latest.osm.pbf"),announce);
                 return;
             }
             var entry=regions[region];
-            Install(owner,entry.Id,entry.Name,entry.Source);
+            Install(owner,entry.Id,entry.Name,entry.Source,announce);
         }
-        void Install(IWin32Window owner,string id,string name,Uri source) {
+        void Install(IWin32Window owner,string id,string name,Uri source,Action<string> announce) {
             string path=Path.Combine(folder,id+".pbf");
             if(!File.Exists(path)) {
-                if(!DownloadScreen.Run(owner,name,source,path)) return;
+                if(!DownloadScreen.Run(owner,name,source,path,announce)) return;
                 SaveEnabled(path,true);
             }
             if(!local.Contains(path,StringComparer.OrdinalIgnoreCase)) local.Add(path);
@@ -265,17 +265,25 @@ namespace AudioDrive {
     }
 
     static class DownloadScreen {
-        public static bool Run(IWin32Window owner,string name,Uri source,string path) {
+        public static bool Run(IWin32Window owner,string name,Uri source,string path,Action<string> announce=null) {
             using(var cancel=new CancellationTokenSource())
             using(var dialog=new Form { Text="Загрузка карты: "+name,Width=580,Height=155,StartPosition=FormStartPosition.CenterParent }) {
-                var status=new TextBox { AccessibleName="Ход загрузки",Dock=DockStyle.Top,ReadOnly=true,Text="Подключаюсь к источнику карты…" };
+                var status=new Label {Dock=DockStyle.Top,AutoSize=true,Text="Подключаюсь к источнику карты…"};
                 var stop=MapManager.ButtonFor("Отменить загрузку"); stop.Dock=DockStyle.Bottom;
                 dialog.Controls.Add(status); dialog.Controls.Add(stop);
                 bool running=true;
                 stop.Click+=(s,e)=>cancel.Cancel();
+                dialog.KeyPreview=true;
+                dialog.KeyDown+=(s,e)=>{
+                    if(e.KeyCode!=Keys.Space) return;
+                    if(announce!=null) announce(status.Text);
+                    e.SuppressKeyPress=true;
+                };
                 dialog.FormClosing+=(s,e)=>{ if(running) { e.Cancel=true; cancel.Cancel(); } };
                 dialog.Shown+=async (s,e)=>{
                     try {
+                        await Task.Yield();
+                        if(announce!=null) announce(status.Text);
                         var progress=new Progress<string>(value=>{ if(!status.IsDisposed) status.Text=value; });
                         await Download(source,path,progress,cancel.Token);
                         running=false;

@@ -13,7 +13,8 @@ namespace AudioDrive {
         }
         public Spot Address { get; private set; }
         public Tuple<Road,double> StartRoad { get; private set; }
-        public AddressDialog(World world,double x,double y,bool start=false,IMenuSound sound=null,bool allMaps=false,Func<Spot,bool> filter=null) {
+        public AddressDialog(World world,double x,double y,bool start=false,IMenuSound sound=null,bool allMaps=false,
+            Func<Spot,bool> filter=null,Action<string> announce=null) {
             Text=start ? (allMaps ? "Старт по загруженным картам" : "Стартовая точка") : "Маршрут к адресу или месту";
             if(filter!=null) Text="Выбор адреса базы";
             StartPosition=FormStartPosition.CenterParent;
@@ -21,7 +22,8 @@ namespace AudioDrive {
             var query=new TextBox { AccessibleName=filter!=null ? "Адрес базы" : start ? "Адрес, название места или координаты" : "Адрес или название места",Dock=DockStyle.Fill };
             var results=new MenuListBox { AccessibleName=start ? "Найденные стартовые точки" : "Найденные места и адреса",Height=135,Dock=DockStyle.Fill };
             MenuFeedback.Bind(results,sound);
-            var status=new TextBox { AccessibleName="Результат поиска",ReadOnly=true,Dock=DockStyle.Fill };
+            var status=new Label {AutoSize=true,Dock=DockStyle.Fill};
+            Action<string> report=message=>{status.Text=message; if(announce!=null) announce(message);};
             var search=MapManager.ButtonFor("Найти");
             var route=MapManager.ButtonFor(start ? "Начать здесь" : "Построить маршрут"); route.Enabled=false;
             var cancel=MapManager.ButtonFor("Отмена"); cancel.DialogResult=DialogResult.Cancel;
@@ -44,9 +46,8 @@ namespace AudioDrive {
             search.Click+=async (s,e)=>{
                 if(String.IsNullOrWhiteSpace(query.Text)) { query.Focus(); return; }
                 string text=query.Text;
-                status.Text=start ? "Ищу стартовую точку…" : "Ищу адрес или место в загруженных картах…";
-                status.Focus();
                 search.Enabled=query.Enabled=route.Enabled=false;
+                report(start ? "Ищу стартовую точку…" : "Ищу адрес или место в загруженных картах…");
                 try {
                     var matches=await Task.Run(()=>{
                         double lat,lon;
@@ -63,13 +64,14 @@ namespace AudioDrive {
                     });
                     if(IsDisposed) return;
                     results.Items.Clear(); results.Items.AddRange(matches);
-                    status.Text=matches.Length==0 ? (filter!=null ? "Адрес в стране гражданства не найден. Уточните запрос или проверьте включённые карты." :
-                        start ? "Точек не найдено. Попробуйте уточнить запрос или ввести координаты." :
-                        "Ничего не найдено. Попробуйте другое название или уточните адрес.") : "Найдено вариантов: "+matches.Length+".";
+                    search.Enabled=query.Enabled=true;
                     if(matches.Length>0) { results.SelectedIndex=0; route.Enabled=true; results.Focus(); }
-                    else status.Focus();
+                    else query.Focus();
+                    report(matches.Length==0 ? (filter!=null ? "Адрес в стране гражданства не найден. Уточните запрос или проверьте включённые карты." :
+                        start ? "Точек не найдено. Попробуйте уточнить запрос или ввести координаты." :
+                        "Ничего не найдено. Попробуйте другое название или уточните адрес.") : "Найдено вариантов: "+matches.Length+".");
                 } catch(Exception ex) {
-                    if(!IsDisposed) { status.Text="Не удалось выполнить поиск. "+ex.Message; status.Focus(); }
+                    if(!IsDisposed) report("Не удалось выполнить поиск. "+ex.Message);
                 } finally { if(!IsDisposed) search.Enabled=query.Enabled=true; }
             };
             bool choosing=false;
@@ -78,25 +80,24 @@ namespace AudioDrive {
                 if(result==null || choosing || !route.Enabled) return;
                 if(start) {
                     choosing=true;
-                    status.Text="Ищу автомобильную дорогу рядом с точкой…";
-                    status.Focus();
                     route.Enabled=search.Enabled=query.Enabled=results.Enabled=false;
+                    report("Ищу автомобильную дорогу рядом с точкой…");
                     try {
                         var road=await Task.Run(()=>RoutePlan.StartAt(world,result.Point));
                         if(IsDisposed) return;
                         if(road==null) {
-                            status.Text="Рядом с этой точкой нет доступной автомобильной дороги. Выберите другую точку.";
+                            report("Рядом с этой точкой нет доступной автомобильной дороги. Выберите другую точку.");
                             return;
                         }
                         StartRoad=road;
                     } catch(Exception ex) {
-                        if(!IsDisposed) status.Text="Не удалось найти дорогу. "+ex.Message;
+                        if(!IsDisposed) report("Не удалось найти дорогу. "+ex.Message);
                         return;
                     } finally {
                         choosing=false;
                         if(!IsDisposed) {
                             route.Enabled=search.Enabled=query.Enabled=results.Enabled=true;
-                            if(StartRoad==null) status.Focus();
+                            if(StartRoad==null) results.Focus();
                         }
                     }
                 }

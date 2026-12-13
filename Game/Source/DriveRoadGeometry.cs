@@ -97,7 +97,7 @@ namespace AudioDrive {
                 IsNarrowWay(road) && (NarrowHalf(road)<2.24 || road.Rules.Total==1 || f.PassingPriority!=0 && NarrowHalf(road)<2.75);
         }
         static Passage WayPassage(Road from,Road to,double distance) {
-            bool shorterWidth=to.Features!=null && to.Features.PhysicalWidth>0 &&
+            bool shorterWidth=LaneNarrowing.Drop(from,to,distance)==null && to.Features!=null && to.Features.PhysicalWidth>0 &&
                 NarrowHalf(to)<NarrowHalf(from)-0.53 && Math.Abs(Angle(to.Angle-from.Angle))<0.42 &&
                 !(to.Features.Exit && (from.Features==null || !from.Features.Exit));
             if(!shorterWidth && (!IsNarrowWay(to) || IsNarrowWay(from) && (from.WayId==to.WayId ||

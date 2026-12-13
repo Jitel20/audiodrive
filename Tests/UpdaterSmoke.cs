@@ -36,7 +36,7 @@ static class UpdaterSmoke {
             new object[]{args[0],new Updates.Release(),(Action<string>)(message=>announced=message)},null)) {
             typeof(UpdateProgress).GetMethod("Record",instance).Invoke(dialog,new object[]{42L,100L});
             var key=Message.Create(IntPtr.Zero,0x100,(IntPtr)Keys.Space,IntPtr.Zero);
-            Check((bool)typeof(UpdateProgress).GetMethod("ProcessKeyPreview",instance).Invoke(dialog,new object[]{key})
+            Check((bool)typeof(UpdateProgress).GetMethod("ProcessCmdKey",instance).Invoke(dialog,new object[]{key,Keys.Space})
                 && announced=="Скачано 42 процентов.","Space announces current download progress");
         }
         string test=Path.Combine(args[0],Guid.NewGuid().ToString("N").Substring(0,8));
