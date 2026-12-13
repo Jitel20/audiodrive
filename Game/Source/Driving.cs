@@ -304,9 +304,15 @@ namespace AudioDrive {
                 var circle=candidates.FirstOrDefault(IsRoundabout);
                 if(circle!=null) return circle;
             }
-            return candidates.Where(r=>Math.Abs(Angle(r.Angle-incoming.Angle))<=0.28 ||
-                (incoming.WayId!=0 && r.WayId==incoming.WayId && Math.Abs(Angle(r.Angle-incoming.Angle))<0.75))
-                .OrderBy(r=>Math.Abs(Angle(r.Angle-incoming.Angle))).FirstOrDefault();
+            var ordered=candidates.OrderBy(r=>Math.Abs(Angle(r.Angle-incoming.Angle))).ToArray();
+            var sameWay=ordered.FirstOrDefault(r=>incoming.WayId!=0 && r.WayId==incoming.WayId &&
+                Math.Abs(Angle(r.Angle-incoming.Angle))<=Math.PI/3);
+            if(sameWay!=null) return sameWay;
+            var sameStreet=ordered.Where(r=>incoming.Name==r.Name && !string.IsNullOrEmpty(r.Name) &&
+                r.Name!="Безымянная дорога" && (r.Features==null || !r.Features.Exit) &&
+                Math.Abs(Angle(r.Angle-incoming.Angle))<=Math.PI/4).Take(2).ToArray();
+            if(sameStreet.Length==1) return sameStreet[0];
+            return ordered.FirstOrDefault(r=>Math.Abs(Angle(r.Angle-incoming.Angle))<=0.28);
         }
         static bool IsRoundabout(Road road) { return road.Features!=null && road.Features.Roundabout; }
         public static int BranchSide(Road incoming,Road outgoing) {
@@ -332,6 +338,16 @@ namespace AudioDrive {
         }
         public IEnumerable<Road> JunctionExits(Road incoming,int side) {
             return Choices(incoming).Where(exit=>BranchSide(incoming,exit)==side);
+        }
+        internal string TurnPrompt() {
+            if(SharedTurn) return "Общая полоса только для поворота. Выберите разрешённый поворот или вернитесь в попутный ряд.";
+            var choices=Choices(Lane);
+            var forward=Continuation(Lane,choices);
+            var sides=choices.Select(road=>BranchSide(Lane,road,forward)).Distinct()
+                .Where(side=>side!=0 && CanUseTurn(Lane,side)).ToArray();
+            if(sides.Length==0) return "Из этой полосы продолжить движение нельзя. Перестройтесь в разрешённую полосу.";
+            if(sides.Length==2) return "Впереди нужно повернуть. Нажмите A для поворота влево или D для поворота вправо.";
+            return sides[0]<0 ? "Впереди поворот налево. Нажмите A." : "Впереди поворот направо. Нажмите D.";
         }
         public Road IntendedBranch(Road incoming) { return Choose(incoming,Choices(incoming)); }
         internal bool TimeNeedsDriver(bool lookAhead) {

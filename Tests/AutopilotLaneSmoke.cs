@@ -163,6 +163,7 @@ static class AutopilotLaneSmoke {
         CheckCruiseControls();
         CheckNavigationGuidance();
         CheckRouteModes();
+        CheckRoadContinuation();
         TrainingMapSmoke.Run(args[0]);
         CheckMapMigration();
         CheckInstalledMapManagement();
@@ -189,6 +190,24 @@ static class AutopilotLaneSmoke {
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
+    }
+    static void CheckRoadContinuation() {
+        var start=new Spot {Y=-100};
+        var fork=new Spot();
+        var map=new World {Start=start};
+        var incoming=Edge(map,start,fork,35497022,1);
+        var bend=Edge(map,fork,new Spot {X=-109,Y=100},35497022,1);
+        var side=Edge(map,fork,new Spot {X=60,Y=100},162913717,1);
+        var drive=new Drive(map);
+        Check(drive.IntendedBranch(incoming)==bend && Drive.BranchSide(incoming,side)==1,
+            "a 47-degree bend in the same OSM way continues past a nearby branch");
+        var corner=new Spot {Y=200};
+        var approach=Edge(map,fork,corner,25,1);
+        Edge(map,corner,new Spot {X=-100,Y=200},26,1);
+        Edge(map,corner,new Spot {X=-100,Y=250},27,1);
+        drive.SetStart(approach,approach.Length-3);
+        Check(drive.IntendedBranch(approach)==null && drive.TurnPrompt().Contains("Нажмите A") &&
+            !drive.TurnPrompt().Contains("D"),"a real fork only announces the available turn side");
     }
     static void CheckRouteModes() {
         var map=new World {Start=new Spot {Y=-100}};

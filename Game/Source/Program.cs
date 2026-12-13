@@ -1518,8 +1518,7 @@ namespace AudioDrive {
             if(car.ReturnedToOwnLane) sound.Play(Cue.OwnLane,car.LaneCrossed*0.4f);
             if(car.BranchSelected!=0) sound.Play(car.BranchSelected<0 ? Cue.TurnLeft : Cue.TurnRight,car.BranchSelected*0.9f);
             if(car.WaitingForTurn && !forkNotice && !car.AutopilotActive)
-                Say(car.SharedTurn ? "Общая полоса только для поворота. Выберите разрешённый поворот или вернитесь в попутный ряд." :
-                    "Впереди нет прямого проезда. Нажмите A для поворота влево или D для поворота вправо.",true,SpeechGroup.Warning);
+                Say(car.TurnPrompt(),true,SpeechGroup.Warning);
             forkNotice=car.WaitingForTurn;
             if(car.Edge && !edgeNotice) sound.Play(Cue.Edge,(car.NarrowEdge!=0 ? Math.Sign(car.NarrowEdge) : Math.Sign(car.Lateral))*0.85f);
             edgeNotice=car.Edge;
