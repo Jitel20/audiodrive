@@ -208,13 +208,17 @@ namespace AudioDrive {
             public double Penalty { get { return Math.Sqrt(DistanceSquared)*3.4; } }
         }
         static List<Target> Targets(World world,Spot address,double radius,bool nearestOnly=false,Func<double,double,bool> allowed=null,
-            IEnumerable<Spot> approachNodes=null) {
+            IEnumerable<Spot> approachNodes=null,bool airportAccess=false) {
             var targets=new List<Target>();
             double bound=radius*radius;
             foreach(var point in approachNodes??world.Junctions) {
                 foreach(var edge in point.Roads) {
                     if(!edge.Allowed || edge.Back.Allowed && !edge.MappedForward) continue;
-                    if(RoadLinks.Level(edge)!=address.Level) continue;
+                    if(airportAccess ? edge.Motorway || edge.Features!=null && edge.Features.Exit ||
+                        edge.Access!=null && edge.Rules.FirstLane>0 && edge.Rules.Toward>0 &&
+                        !Enumerable.Range(edge.Rules.FirstLane,edge.Rules.Toward)
+                            .Any(lane=>edge.Access.Use(edge,lane)==LaneUse.General) :
+                        RoadLinks.Level(edge)!=address.Level) continue;
                     double fromGate=RoadLinks.GateBlocks(edge.Back,null) ? Math.Min(2.8,edge.Length) : 0;
                     double toGate=RoadLinks.GateBlocks(edge,null) ? Math.Max(0,edge.Length-2.8) : edge.Length;
                     if(fromGate>toGate) continue;
@@ -249,6 +253,14 @@ namespace AudioDrive {
         }
         internal static bool HasApproach(World world,Spot point,IEnumerable<Spot> nodes) {
             return Targets(world,point,MaxApproachDistance,approachNodes:nodes).Count>0;
+        }
+        internal static Spot AirportAccess(World world,Spot door,IEnumerable<Spot> nodes) {
+            var target=Targets(world,door,MaxApproachDistance,true,approachNodes:nodes,airportAccess:true).FirstOrDefault();
+            if(target==null) return null;
+            var road=target.Edge;
+            var from=road.Back.To;
+            return new Spot {X=from.X+Math.Sin(road.Angle)*target.Offset,Y=from.Y+Math.Cos(road.Angle)*target.Offset,
+                Level=RoadLinks.Level(road),HasLevel=true};
         }
         static bool Local(Road road) { return road.Access!=null && road.Access.Local; }
         static void LocalGroup(Road seed,HashSet<Road> edges) {

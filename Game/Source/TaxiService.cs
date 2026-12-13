@@ -52,16 +52,18 @@ namespace AudioDrive {
         public double? EntranceLongitude {get;set;}
         public long EntranceId {get;set;}
         public string EntranceType {get;set;}
+        public int? RoadAccessLevel {get;set;}
         public string Label { get { return string.IsNullOrEmpty(Name) ? Address :
             string.IsNullOrEmpty(Address) ? Name : Name+", "+Address; } }
 
-        internal static TaxiPoint From(World world,Spot point,Spot entrance=null) {
+        internal static TaxiPoint From(World world,Spot point,Spot entrance=null,bool roadAccess=false) {
             var geo=world.Location.Geographic(point.X,point.Y);
             var door=entrance==null ? null : world.Location.Geographic(entrance.X,entrance.Y);
             return new TaxiPoint {Name=point.Name,Address=point.Address,OsmType=point.OsmType,OsmId=point.OsmId,
                 Latitude=geo.Item1,Longitude=geo.Item2,Level=point.Level,
                 EntranceLatitude=door==null ? (double?)null : door.Item1,EntranceLongitude=door==null ? (double?)null : door.Item2,
-                EntranceId=entrance==null ? 0 : entrance.OsmId,EntranceType=entrance==null ? null : entrance.OsmType};
+                EntranceId=entrance==null ? 0 : entrance.OsmId,EntranceType=entrance==null ? null : entrance.OsmType,
+                RoadAccessLevel=roadAccess && entrance!=null ? (int?)entrance.Level : null};
         }
         internal Spot Resolve(World world) {
             if(world.Location==null) return null;
@@ -74,6 +76,11 @@ namespace AudioDrive {
                 .OrderBy(point=>MapLocation.Distance(point,location.X,location.Y)).FirstOrDefault();
             if(resolved==null || !EntranceLatitude.HasValue || !EntranceLongitude.HasValue) return resolved;
             var access=world.Location.Point(EntranceLatitude.Value,EntranceLongitude.Value);
+            if(RoadAccessLevel.HasValue) {
+                access.Level=RoadAccessLevel.Value;
+                access.HasLevel=true;
+                return AtEntrance(resolved,access);
+            }
             var entrance=world.Entrances.Concat(EntranceId>0 ? world.Around(access.X,access.Y,8) : Enumerable.Empty<Spot>())
                 .Where(door=>(EntranceId>0 ? door.OsmId==EntranceId && door.OsmType==EntranceType :
                 door.Level==Level && (resolved.Address!="" && resolved.Address==door.Address || resolved.Name!="" && resolved.Name==door.Name)) &&
@@ -208,7 +215,12 @@ namespace AudioDrive {
         }
         static bool Airport(World world,Spot point) {
             if(Tag(point,"aeroway")!="terminal") return PassengerAerodrome(point);
-            if(ExcludedAviation(point)) return false;
+            string name=Tag(point,"name")+" "+Tag(point,"name:en");
+            if(ExcludedAviation(point) || Tag(point,"building:part")=="yes" ||
+                name.IndexOf("cargo",StringComparison.OrdinalIgnoreCase)>=0 ||
+                name.IndexOf("грузов",StringComparison.OrdinalIgnoreCase)>=0 ||
+                name.IndexOf("business aviation",StringComparison.OrdinalIgnoreCase)>=0 ||
+                name.IndexOf("бизнес-авиац",StringComparison.OrdinalIgnoreCase)>=0) return false;
             return Tag(point,"passenger")=="yes" || Tag(point,"scheduled_service")=="yes" ||
                 world.Around(point.X,point.Y,2500).Any(airport=>PassengerAerodrome(airport) &&
                     MapLocation.Distance(airport,point.X,point.Y)<=2500);
@@ -303,13 +315,29 @@ namespace AudioDrive {
                 if(!entranceByPoint.TryGetValue(point,out door)) entranceByPoint.Add(point,door=Entrance(point,entrances));
                 return door;
             };
+            var airportAccess=new Dictionary<Spot,Spot[]>();
+            Func<Spot,Spot[]> accessFor=point=>{
+                Spot[] access;
+                if(airportAccess.TryGetValue(point,out access)) return access;
+                access=Tag(point,"aeroway")=="terminal" ? world.Entrances
+                    .Where(door=>MapLocation.Distance(door,point.X,point.Y)<=350)
+                    .OrderBy(door=>Tag(door,"entrance")=="main" ? 0 : 1)
+                    .ThenBy(door=>MapLocation.Distance(door,point.X,point.Y))
+                    .Select(door=>RoutePlan.AirportAccess(world,door,approaches.Near(door))).Where(door=>door!=null)
+                    .GroupBy(door=>Tuple.Create((int)(door.X/20),(int)(door.Y/20),door.Level))
+                    .Select(group=>group.First()).Take(8).ToArray() : new Spot[0];
+                airportAccess.Add(point,access);
+                return access;
+            };
             Func<Spot,bool> hasApproach=point=>{
                 cancel.ThrowIfCancellationRequested();
                 if(RoutePlan.HasApproach(world,point,approaches.Near(point))) return true;
                 var door=entranceFor(point);
-                if(door==null) return false;
-                var target=TaxiPoint.AtEntrance(point,door);
-                return RoutePlan.HasApproach(world,target,approaches.Near(target));
+                if(door!=null) {
+                    var target=TaxiPoint.AtEntrance(point,door);
+                    if(RoutePlan.HasApproach(world,target,approaches.Near(target))) return true;
+                }
+                return accessFor(point).Length>0;
             };
             var mappedAirports=new HashSet<Spot>(transfers ? destinations.Where(point=>Airport(world,point)) : Enumerable.Empty<Spot>());
             var airports=mappedAirports.Where(hasApproach).ToArray();
@@ -350,16 +378,20 @@ namespace AudioDrive {
                 if(candidates.Length==0) continue;
                 Tuple<RoutePlan,Spot> cachedPickup;
                 if(!pickupRoutes.TryGetValue(pickup,out cachedPickup)) {
-                    var door=entranceFor(pickup);
-                    var target=door==null ? pickup : TaxiPoint.AtEntrance(pickup,door);
-                    var plan=RoutePlan.Build(world,car.Lane,car.Offset,target,car.Turns,car.PhysicalLane,approaches.Near(target),
-                        mode:RouteMode.Shortest,maxCost:pickupRadius,cancel:cancel);
-                    if(plan==null && door!=null) {
-                        door=null;
-                        plan=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approaches.Near(pickup),
+                    RoutePlan plan=null;
+                    Spot door=null;
+                    var choices=new[]{entranceFor(pickup)}.Where(candidate=>candidate!=null);
+                    if(airportSet.Contains(pickup)) choices=choices.Concat(accessFor(pickup));
+                    foreach(var candidate in choices.Concat(new Spot[]{null})) {
+                        var target=candidate==null ? pickup : TaxiPoint.AtEntrance(pickup,candidate);
+                        var route=RoutePlan.Build(world,car.Lane,car.Offset,target,car.Turns,car.PhysicalLane,approaches.Near(target),
                             mode:RouteMode.Shortest,maxCost:pickupRadius,cancel:cancel);
+                        if(route==null || !StaysInCountry(world,route,country,car.Lane,car.Offset)) continue;
+                        if(plan!=null && plan.Meters<=route.Meters) continue;
+                        plan=route;
+                        door=candidate;
+                        if(!airportSet.Contains(pickup)) break;
                     }
-                    if(plan!=null && !StaysInCountry(world,plan,country,car.Lane,car.Offset)) plan=null;
                     pickupRoutes.Add(pickup,cachedPickup=Tuple.Create(plan,door));
                 }
                 var toPickup=cachedPickup.Item1;
@@ -399,6 +431,7 @@ namespace AudioDrive {
                     var namedDoor=entranceFor(destination);
                     IEnumerable<Spot> doors=namedDoor==null ? Enumerable.Empty<Spot>() : new[]{namedDoor};
                     if(toMetro) doors=doors.Concat(MetroEntrances(world,destination,metros)).Distinct().Take(6);
+                    else if(airportSet.Contains(destination)) doors=doors.Concat(accessFor(destination));
                     Spot destinationDoor=null,target=null;
                     RoutePlan route=null;
                     foreach(var door in doors.Concat(new Spot[]{null})) {
@@ -423,7 +456,9 @@ namespace AudioDrive {
                     metroOffered|=toMetro;
                     int pickupMeters=(int)Math.Round(pickupLength);
                     var bonus=intercity ? BigInteger.Zero : PickupBonus(money,pickupMeters,currency);
-                    offers.Add(new TaxiOrder { Pickup=TaxiPoint.From(world,pickup,pickupDoor),Dropoff=TaxiPoint.From(world,destination,destinationDoor),
+                    offers.Add(new TaxiOrder {
+                        Pickup=TaxiPoint.From(world,pickup,pickupDoor,airportSet.Contains(pickup) && accessFor(pickup).Contains(pickupDoor)),
+                        Dropoff=TaxiPoint.From(world,destination,destinationDoor,airportSet.Contains(destination) && accessFor(destination).Contains(destinationDoor)),
                         Country=appCountry.ToUpperInvariant(),Currency=currency,PickupMeters=pickupMeters,
                         PickupBonusMinor=bonus.IsZero ? null : bonus.ToString(CultureInfo.InvariantCulture),
                         Tariff=tariff,TripMeters=trip,QuotedExperience=QuoteExperience(tariff,trip),

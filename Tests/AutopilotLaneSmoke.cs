@@ -820,6 +820,16 @@ static class AutopilotLaneSmoke {
         var transfer=search(TaxiCategory.Transfer).Single();
         Check(transfer.Tariff==TaxiTariff.Transfer && transfer.Pickup.Name==hotel.Name && transfer.Dropoff.Name==terminal.Name,
             "transfer pairs an airport terminal with a hotel");
+        terminal.X=240; terminal.Level=4;
+        var terminalDoor=new Spot {X=25,Y=5000,Name="Отправление",Entrance=true};
+        world.Entrances.Add(terminalDoor);
+        world.Index();
+        var airportTransfer=search(TaxiCategory.Transfer).Single();
+        var stop=airportTransfer.Dropoff.Resolve(world);
+        Check(airportTransfer.Dropoff.Name==terminal.Name && airportTransfer.Dropoff.RoadAccessLevel==0 &&
+            stop!=null && stop.Level==0 && Math.Abs(stop.X)<0.001 && Math.Abs(stop.Y-terminalDoor.Y)<0.001,
+            "a multilevel terminal uses a car-accessible approach to its entrance and saves that approach");
+        terminal.X=0; terminal.Level=0; world.Entrances.Remove(terminalDoor); world.Index();
         Check(TaxiRank.Current(549).Tariff==TaxiTariff.Transfer && TaxiRank.Current(550).Tariff==TaxiTariff.Intercity &&
             TaxiRank.Current(749).Tariff==TaxiTariff.Intercity && TaxiRank.Current(750).Tariff==TaxiTariff.Business &&
             TaxiRank.Progress(550).Contains("Откроется «Бизнес»"),"intercity unlocks at 550 and business unlocks at 750");
