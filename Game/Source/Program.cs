@@ -437,7 +437,7 @@ namespace AudioDrive {
             }
             if(beforeStart!=null) beforeStart();
             tripProfiles=profiles; tripCountry=country; countryTravel=next.Travel; countryClock=0;
-            taxiNavigation=null;
+            workNavigation=null;
             sessionWallet=null;
             tripTime=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
             clockSaveElapsed=0;
@@ -883,8 +883,13 @@ namespace AudioDrive {
         async Task RebuildRoute() {
             if(busy) return;
             if(car==null || car.Route==null) { ReportRoute(); return; }
-            if(car.Route==taxiNavigation && TaxiDriver!=null && TaxiDriver.TaxiOrder!=null) {
+            if(car.Route==workNavigation && TaxiDriver!=null && TaxiDriver.TaxiOrder!=null) {
                 await RouteToTaxiPoint(TaxiDriver.TaxiOrder);
+                return;
+            }
+            if(car.Route==workNavigation && TaxiDriver!=null && TaxiDriver.FoodOrder!=null) {
+                var delivery=TaxiDriver.FoodOrder;
+                await RouteToWorkPoint(delivery.Current,delivery.Country,"Еда");
                 return;
             }
             await BuildRoute(car.Route.Address);
@@ -909,7 +914,7 @@ namespace AudioDrive {
                 if(IsDisposed) return;
                 var options=allowed==null ? plans : plans.Where(plan=>allowed(plan,road,offset)).ToArray();
                 if(plans.Length==0) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
-                else if(options.Length==0) message="Рассчитанные маршруты такси пересекают границу страны заказа.";
+                else if(options.Length==0) message="Рассчитанные маршруты пересекают границу страны заказа.";
                 else {
                     int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор. Выберите маршрут",
                         options.Select(RouteSummary).Concat(new[]{"Назад"}).ToArray());
@@ -1216,11 +1221,13 @@ namespace AudioDrive {
             var driver=TaxiDriver;
             var order=driver==null ? null : driver.TaxiOrder;
             var passenger=TaxiService.Interaction(world,car,order);
+            var delivery=driver==null ? null : driver.FoodOrder;
+            var foodStop=FoodService.Interaction(world,car,delivery);
             bool homeNearby=BaseNearby();
             var points=PointInteraction.Nearby(world,car.X,car.Y);
-            if(points.Length==0 && passenger==null && !homeNearby) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
+            if(points.Length==0 && passenger==null && foodStop==null && !homeNearby) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
             var open=points.Where(point=>PointInteraction.IsOpen(point,tripTime.Now)).ToArray();
-            if(open.Length==0 && passenger==null && !homeNearby) {
+            if(open.Length==0 && passenger==null && foodStop==null && !homeNearby) {
                 var point=points[0];
                 string hours;
                 bool unknown=PointInteraction.Availability(point,tripTime.Now,out hours)==OpeningState.Unknown;
@@ -1237,21 +1244,35 @@ namespace AudioDrive {
                 var options=open.Select(point=>point.Name+", "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+" м"+
                     (point.Address=="" ? "" : ", "+point.Address)).ToList();
                 if(passenger!=null) options.Add(order.Action+". "+order.Current.Label);
+                int foodIndex=options.Count;
+                if(foodStop!=null) options.Add(delivery.Action+". "+delivery.Current.Label);
                 int homeIndex=options.Count;
                 if(homeNearby) options.Add("База. "+tripProfiles.Active.Base.Address);
-                int selected=options.Count==1 && passenger==null && !homeNearby ? 0 : ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
+                int selected=options.Count==1 && passenger==null && foodStop==null && !homeNearby ? 0 : ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
                     options.Concat(new[]{"Назад"}).ToArray());
                 if(selected>=0 && selected<open.Length) {
                     var point=open[selected];
                     feedback=PointInteraction.FuelStation(point) ? RefuelAt(point) : EatAt(point);
                 }
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
+                else if(foodStop!=null && selected==foodIndex) {
+                    bool delivering=delivery.Collected;
+                    if(!delivering && !FoodService.IsOpen(foodStop,tripTime.Now))
+                        feedback="Заведение закрыто. Заказ сохранён. Часы работы: "+OpeningHours.Schedule(foodStop)+".";
+                    else if(FoodService.Advance(world,car,driver,money,tripTime.Now,SaveTripTime,out newMail)) {
+                        ClearWorkNavigation();
+                        if(delivering) feedback="Заказ доставлен. Получено "+money.DescribeAmount(delivery.Currency,delivery.Payment)+
+                            ". Начислено опыта: "+delivery.PickupExperience+". Репутация: плюс "+delivery.Rank.Reputation+".";
+                        else if(PhoneChoose("Заказ получен.","Построить маршрут к получателю","Вернуться к поездке")==0)
+                            keepMenu=await RouteToWorkPoint(delivery.Current,delivery.Country,"Еда");
+                    } else feedback="Действие с заказом недоступно.";
+                }
                 else if(passenger!=null && selected==open.Length) {
                     bool dropping=order.OnBoard;
                     var account=PhoneData.Account(driver,order.Country);
                     var priorRank=account==null ? null : TaxiRank.Current(account.Reputation);
                     if(TaxiService.Complete(world,car,driver,money,SaveTripTime,tripTime.Now)) {
-                        ClearTaxiNavigation();
+                        ClearWorkNavigation();
                         if(dropping) {
                             var rank=TaxiRank.Current(account.Reputation);
                             feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+

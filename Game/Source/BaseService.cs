@@ -77,7 +77,7 @@ namespace AudioDrive {
                 car=transfer.Arrival;
                 tripCountry=CountryAccess.At(world,car.X,car.Y);
                 countryTravel=car.Travel; countryClock=0;
-                taxiNavigation=null; lastNotice=null; routeNotice=false; pendingExitNotice=null; lastGuidedTurn=-1;
+                workNavigation=null; lastNotice=null; routeNotice=false; pendingExitNotice=null; lastGuidedTurn=-1;
                 edgeNotice=forkNotice=barrierNotice=specialStopNotice=atEnd=false;
                 journey=new JourneyAnnouncements(world,car);
                 speedWarnings=new SpeedWarnings();

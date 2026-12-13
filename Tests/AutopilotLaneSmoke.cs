@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 using AudioDrive;
 
 static class AutopilotLaneSmoke {
@@ -190,6 +191,7 @@ static class AutopilotLaneSmoke {
         CheckTaxiCategories(Path.GetDirectoryName(args[0]));
         CheckTransferStations();
         CheckPhoneData(Path.GetDirectoryName(args[0]));
+        CheckFoodDelivery(Path.GetDirectoryName(args[0]));
         CheckSeatBelt();
         CheckDataCleanup();
         CheckBaseAndParking();
@@ -902,6 +904,87 @@ static class AutopilotLaneSmoke {
         PhoneData.Migrate(legacy);
         Check(legacy.TaxiApps.Count==1 && legacy.TaxiApps["RU"].Reputation==92 && legacy.TaxiApps["RU"].Registered &&
             legacy.TaxiOrder.Country=="RU","legacy account is moved to the active order country exactly once");
+    }
+    static void CheckFoodDelivery(string game) {
+        var money=GameCurrencies.Load(game);
+        var root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"food-delivery")).FullName;
+        var profiles=DriverProfiles.Load(root);
+        var driver=profiles.Add("Анна","Женский","RU");
+        money.GrantStartingMoney(driver);
+        driver.FoodApps.Add("RU",new TaxiAccount());
+        driver.FoodApps.Add("BY",new TaxiAccount());
+        var now=new DateTimeOffset(2026,12,13,13,0,0,TimeSpan.FromHours(3));
+        Check(PhoneData.Countries(game).Select(country=>PhoneData.AppName(country.Key,true)).Distinct().Count()==197 &&
+            PhoneData.AppName("GB",true)=="Еда.uk" && money.RoundUsdToLeadingDigit(35,"RUB")==300000 &&
+            money.RoundUsdToLeadingDigit(35,"USD")==4000,"197 distinct delivery apps and the rounded local fee");
+        Check(!PhoneData.Register(driver,"RU","BY",money,now,()=>{},true) &&
+            !PhoneData.Register(driver,"BY","BY",money,now,()=>{},true),"courier registration checks location and work rights");
+        try { PhoneData.Register(driver,"RU","RU",money,now,()=>{throw new IOException();},true); } catch(IOException) {}
+        Check(!driver.FoodApps["RU"].Registered && money.Balance(driver,"RUB")==10000000 && driver.Mailbox.Count==0,
+            "registration failure restores the balance and removes the letter");
+        Check(PhoneData.Register(driver,"RU","RU",money,now,()=>profiles.Save(root),true) &&
+            !PhoneData.Register(driver,"RU","RU",money,now,()=>{},true) &&
+            money.Balance(driver,"RUB")==9700000 && driver.Mailbox.Single().Sender=="Еда.ru" && driver.TaxiApps.Count==0,
+            "registration charges once and its account is independent of taxi");
+
+        var world=new World {Start=new Spot(),Location=new MapLocation(55,37,6000)};
+        var road=Edge(world,world.Start,new Spot {Y=6000},801,1);
+        var car=new Drive(world);
+        var venues=new[]{"supermarket","fast_food","cafe","bakery","restaurant"}.Select((tag,i)=>new Spot {
+            Y=300+i*100,Name=tag,OsmType="node",OsmId=i+10,Tags=new Dictionary<string,string> {
+                {i==0 || i==3 ? "shop" : "amenity",tag},{"opening_hours","24/7"}
+            }
+        }).ToArray();
+        var closed=new Spot {Y=350,Name="Закрыто",Tags=new Dictionary<string,string>{{"shop","convenience"},{"opening_hours","off"}}};
+        world.Places.AddRange(venues.Concat(new[]{closed}));
+        world.Addresses.Add(new Spot {Y=4200,Address="Улица, 5",OsmType="node",OsmId=20});
+        world.Addresses.Add(new Spot {Y=4300,Address="Другой рынок, 7",OsmType="node",OsmId=21,
+            Tags=new Dictionary<string,string>{{"addr:country","BY"}}});
+        world.Addresses.Add(new Spot {Y=4400,Address="Улица, 9",Name="Банкомат",OsmType="node",OsmId=22,
+            Tags=new Dictionary<string,string>{{"amenity","atm"}}});
+        world.Index();
+        for(int i=0;i<venues.Length;i++) Check(FoodService.Category(venues[i])==(FoodCategory)i,"order categories follow OSM");
+        var excluded=new Spot {Tags=new Dictionary<string,string>{{"shop","farm"}}};
+        Check(!FoodService.Category(excluded).HasValue,"farm shops are excluded");
+        excluded.Tags=new Dictionary<string,string>{{"amenity","restaurant"},{"cuisine","french;fine_dining"}};
+        Check(!FoodService.Category(excluded).HasValue,"fine dining is excluded");
+        excluded.Tags=new Dictionary<string,string>{{"amenity","fast_food"},{"takeaway","no"}};
+        Check(!FoodService.Category(excluded).HasValue,"restaurants explicitly excluding takeaway are filtered");
+        Check(!FoodService.IsOpen(closed,now),"closed venues do not receive offers");
+        Func<FoodCategory,bool,FoodOrder[]> search=(category,admin)=>FoodService.Generate(world,car,driver,money,_=>"RU",
+            new Random(12),"RU",category,now,admin,CancellationToken.None);
+        Check(search(FoodCategory.Restaurant,false).Length==0 && search(FoodCategory.Restaurant,true).Length==1,
+            "category unlocks apply and admin can bypass rank");
+        var order=search(FoodCategory.Grocery,false).Single();
+        Check(order.Pickup.OsmId==10 && order.Dropoff.OsmId==20 && order.PickupMeters==300 && order.DeliveryMeters==3900 &&
+            order.Payment==FoodService.Quote(money,FoodCategory.Grocery,300,3900,"RUB"),"the order has viable local routes and a quoted fare");
+        driver.TaxiOrder=new TaxiOrder();
+        Check(search(FoodCategory.Grocery,false).Length==0,"a taxi order blocks delivery search");
+        driver.TaxiOrder=null;
+        driver.FoodOrder=order;
+        driver.FoodApps["RU"].Reputation=20;
+        profiles.Save(root);
+        profiles=DriverProfiles.Load(root); driver=profiles.Active;
+        Check(!driver.FoodOrder.Collected,"the accepted delivery survives restart before pickup");
+        bool mail;
+        Check(!FoodService.Advance(world,car,driver,money,now,()=>{},out mail),"pickup requires proximity");
+        car.SetStart(road,300);
+        car.ToggleSeatBelt();
+        Check(!FoodService.Advance(world,car,driver,money,now,()=>{},out mail),"pickup requires an unfastened seat belt");
+        car.ToggleSeatBelt();
+        Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && !mail,"pickup saves progress");
+        profiles=DriverProfiles.Load(root); driver=profiles.Active;
+        Check(driver.FoodOrder.Collected,"pickup survives restart");
+        car.SetStart(road,4200);
+        try { FoodService.Advance(world,car,driver,money,now,()=>{throw new IOException();},out mail); } catch(IOException) {}
+        Check(driver.FoodOrder!=null && driver.Experience==0 && driver.FoodApps["RU"].Reputation==20 &&
+            money.Balance(driver,"RUB")==9700000 && driver.Mailbox.Count==1,"failed delivery save rolls back all rewards");
+        Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && mail &&
+            !FoodService.Advance(world,car,driver,money,now,()=>{},out mail),"delivery rewards and rank unlock occur once");
+        profiles=DriverProfiles.Load(root); driver=profiles.Active;
+        Check(driver.FoodOrder==null && driver.Experience==5 && driver.FoodApps["RU"].Reputation==25 &&
+            driver.FoodApps["BY"].Reputation==0 && driver.Mailbox.Count==2 && money.Balance(driver,"RUB")==9700000+order.Payment,
+            "cash, XP, independent reputation and rank mail survive restart");
     }
     static void CheckTaxiCategories(string game) {
         var bank=GameCurrencies.Load(game);

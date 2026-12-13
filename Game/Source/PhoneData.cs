@@ -44,16 +44,20 @@ namespace AudioDrive {
             }
         }
         internal static string TaxiName(string country) {
-            return "Такси."+(string.Equals(country,"GB",StringComparison.OrdinalIgnoreCase) ? "uk" : country.ToLowerInvariant());
+            return AppName(country,false);
         }
+        internal static string AppName(string country,bool food) {
+            return (food ? "Еда." : "Такси.")+(string.Equals(country,"GB",StringComparison.OrdinalIgnoreCase) ? "uk" : country.ToLowerInvariant());
+        }
+        internal static Dictionary<string,TaxiAccount> Apps(DriverProfile driver,bool food) { return food ? driver.FoodApps : driver.TaxiApps; }
         internal static KeyValuePair<string,string>[] Countries(string root) {
             return File.ReadLines(Path.Combine(root,"Countries.tsv")).Select(line=>line.Split('\t'))
                 .Where(row=>row.Length>=2).Select(row=>new KeyValuePair<string,string>(row[0],row[1]))
                 .OrderBy(country=>country.Value).ToArray();
         }
-        internal static TaxiAccount Account(DriverProfile driver,string country) {
+        internal static TaxiAccount Account(DriverProfile driver,string country,bool food=false) {
             TaxiAccount account;
-            return country!=null && driver.TaxiApps.TryGetValue(country.ToUpperInvariant(),out account) ? account : null;
+            return country!=null && Apps(driver,food).TryGetValue(country.ToUpperInvariant(),out account) ? account : null;
         }
         internal static void Migrate(DriverProfile driver) {
             if(!driver.TaxiRegistered && driver.TaxiReputation==0 && driver.TaxiOrder==null) return;
@@ -65,24 +69,26 @@ namespace AudioDrive {
             driver.TaxiRegistered=false;
             driver.TaxiReputation=0;
         }
-        internal static bool CanRegister(DriverProfile driver,string country,string currentCountry) {
-            var account=Account(driver,country);
+        internal static bool CanRegister(DriverProfile driver,string country,string currentCountry,bool food=false) {
+            var account=Account(driver,country,food);
             return account!=null && !account.Registered &&
                 string.Equals(country,currentCountry,StringComparison.OrdinalIgnoreCase) &&
                 CountryAccess.Effective(driver,country).Status>=CountryStatus.Work;
         }
         internal static bool Register(DriverProfile driver,string country,string currentCountry,
-            GameCurrencies money,DateTimeOffset now,Action save) {
-            if(!CanRegister(driver,country,currentCountry)) return false;
+            GameCurrencies money,DateTimeOffset now,Action save,bool food=false) {
+            if(!CanRegister(driver,country,currentCountry,food)) return false;
             string currency=money.CurrencyFor(country);
-            var price=money.RoundUsdToLeadingDigit(50,currency);
+            var price=money.RoundUsdToLeadingDigit(food ? 35 : 50,currency);
             if(!money.Debit(driver,currency,price)) return false;
-            var account=Account(driver,country);
+            var account=Account(driver,country,food);
             account.Registered=true;
-            var letter=Send(driver,country,"Вы зарегистрированы",
+            var letter=Send(driver,country,"Вы зарегистрированы",food ?
+                "Здравствуйте, "+driver.FullName+"! Профиль курьера активирован. Вступительный взнос: "+
+                money.DescribeAmount(currency,price)+". Начните с продуктовых магазинов. За доставки вы получите репутацию и доступ к новым заказам." :
                 "Здравствуйте, "+driver.FullName+"! Ваш профиль водителя активирован. Вступительный взнос: "+
                 money.DescribeAmount(currency,price)+
-                ". Вам доступен тариф «Эконом». За выполненные заказы начисляется репутация. До встречи на дороге!\r\nДиспетчерская служба",now);
+                ". Вам доступен тариф «Эконом». За выполненные заказы начисляется репутация. До встречи на дороге!\r\nДиспетчерская служба",now,food);
             try { save(); }
             catch {
                 account.Registered=false;
@@ -92,8 +98,8 @@ namespace AudioDrive {
             }
             return true;
         }
-        internal static PhoneLetter Send(DriverProfile driver,string country,string subject,string body,DateTimeOffset now) {
-            var letter=new PhoneLetter {Sender=TaxiName(country),Subject=subject,Body=body,Date=GameClock.Stamp(now)};
+        internal static PhoneLetter Send(DriverProfile driver,string country,string subject,string body,DateTimeOffset now,bool food=false) {
+            var letter=new PhoneLetter {Sender=AppName(country,food),Subject=subject,Body=body,Date=GameClock.Stamp(now)};
             driver.Mailbox.Add(letter);
             return letter;
         }

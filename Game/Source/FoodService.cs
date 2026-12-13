@@ -1,0 +1,202 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using System.Threading;
+
+namespace AudioDrive {
+    enum FoodCategory { Grocery, FastFood, Cafe, Specialty, Restaurant }
+
+    sealed class FoodRank {
+        internal readonly string Label;
+        internal readonly int Threshold, Reputation, Rate, BaseExperience;
+        FoodRank(string label,int threshold,int reputation,int rate,int experience) {
+            Label=label; Threshold=threshold; Reputation=reputation; Rate=rate; BaseExperience=experience;
+        }
+        static readonly FoodRank[] ranks={
+            new FoodRank("Продуктовые магазины",0,5,100,4),
+            new FoodRank("Фастфуд",25,7,110,5),
+            new FoodRank("Кафе и кофейни",70,9,120,6),
+            new FoodRank("Специализированные магазины",140,12,140,7),
+            new FoodRank("Рестораны",240,15,160,8)
+        };
+        internal static FoodRank For(FoodCategory category) { return ranks[(int)category]; }
+        internal static FoodRank Current(long reputation) { return ranks.Last(rank=>rank.Threshold<=Math.Max(0,reputation)); }
+        internal bool Available(long reputation,bool administrator) { return administrator || reputation>=Threshold; }
+        internal static string Progress(long reputation) {
+            var next=ranks.FirstOrDefault(rank=>rank.Threshold>reputation);
+            return "Уровень "+(Array.IndexOf(ranks,Current(reputation))+1)+". Репутация: "+reputation+
+                (next==null ? ". Открыты все категории." : " из "+next.Threshold+". Следующая категория: "+next.Label+".");
+        }
+    }
+
+    sealed class FoodOrder {
+        public TaxiPoint Pickup {get;set;}
+        public TaxiPoint Dropoff {get;set;}
+        public string Country {get;set;}
+        public string Currency {get;set;}
+        public FoodCategory Category {get;set;}
+        public int PickupMeters {get;set;}
+        public int DeliveryMeters {get;set;}
+        public string Fare {get;set;}
+        public int? PickupExperience {get;set;}
+        internal bool Collected { get { return PickupExperience.HasValue; } }
+        internal TaxiPoint Current { get { return Collected ? Dropoff : Pickup; } }
+        internal string Action { get { return Collected ? "Передать заказ" : "Забрать заказ"; } }
+        internal BigInteger Payment { get { return BigInteger.Parse(Fare,CultureInfo.InvariantCulture); } }
+        internal FoodRank Rank { get { return FoodRank.For(Category); } }
+        internal int BaseExperience { get { return Rank.BaseExperience+Math.Min(5,DeliveryMeters/2000); } }
+        internal string Describe(GameCurrencies money,DriverNeeds needs) {
+            return Rank.Label+". Забрать: "+Pickup.Label+". Доставить: "+Dropoff.Label+
+                ". До заведения "+(PickupMeters/1000.0).ToString("0.#")+" км. Доставка "+
+                (DeliveryMeters/1000.0).ToString("0.#")+" км. Оплата "+money.DescribeAmount(Currency,Payment)+
+                ". Опыт: "+(PickupExperience??needs.TaxiExperience(BaseExperience))+". Репутация: "+Rank.Reputation+".";
+        }
+    }
+
+    static class FoodService {
+        static readonly HashSet<string> specialty=new HashSet<string> {
+            "bakery","pastry","greengrocer","butcher","seafood","dairy","cheese","deli","chocolate",
+            "coffee","tea","pasta","frozen_food","nuts","spices"
+        };
+        static string Tag(Spot point,string key) { return MapLocation.Tag(point.Tags,key); }
+        internal static FoodCategory? Category(Spot point) {
+            string access=Tag(point,"access"),shop=Tag(point,"shop");
+            if(RoadAccess.Restricted(access) || access=="employees" || access=="members" ||
+                Tag(point,"disused")=="yes" || Tag(point,"abandoned")=="yes" || shop=="farm") return null;
+            if(shop=="supermarket" || shop=="convenience" || shop=="food") return FoodCategory.Grocery;
+            if(specialty.Contains(shop)) return FoodCategory.Specialty;
+            if(Tag(point,"food")=="no" || Tag(point,"takeaway")=="no") return null;
+            switch(Tag(point,"amenity")) {
+                case "fast_food": return FoodCategory.FastFood;
+                case "cafe": return FoodCategory.Cafe;
+                case "restaurant":
+                    if(Tag(point,"cuisine").Split(';').Any(value=>value.Trim()=="fine_dining")) return null;
+                    string award=Tag(point,"award:michelin");
+                    return award=="1" || award=="2" || award=="3" ? (FoodCategory?)null : FoodCategory.Restaurant;
+                default: return null;
+            }
+        }
+        internal static bool IsOpen(Spot point,DateTimeOffset now) {
+            if(OpeningHours.Evaluate(OpeningHours.Schedule(point),now)!=OpeningState.Open) return false;
+            string kitchen=Tag(point,"opening_hours:kitchen");
+            return kitchen=="" || OpeningHours.Evaluate(kitchen,now)==OpeningState.Open;
+        }
+        internal static BigInteger Quote(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency) {
+            var cents=(230+(delivery*65+500)/1000)*FoodRank.For(category).Rate;
+            return money.ConvertMinor((cents+50)/100,"USD",currency)+TaxiService.PickupBonus(money,pickup,currency);
+        }
+        internal static FoodOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,
+            Func<string,string> sourceCountry,Random random,string country,FoodCategory category,DateTimeOffset now,
+            bool administrator,CancellationToken cancel) {
+            cancel.ThrowIfCancellationRequested();
+            var account=PhoneData.Account(driver,country,true);
+            string current=CountryAccess.At(world,car.X,car.Y),currency;
+            if(world.Location==null || driver.TaxiOrder!=null || driver.FoodOrder!=null || account==null || !account.Registered ||
+                !FoodRank.For(category).Available(account.Reputation,administrator) ||
+                CountryAccess.Effective(driver,country).Status<CountryStatus.Work ||
+                current!=null && !string.Equals(current,country,StringComparison.OrdinalIgnoreCase) ||
+                !money.TryCurrencyFor(country,out currency)) return new FoodOrder[0];
+            const int pickupLimit=5000, deliveryLimit=12000;
+            Func<Spot,bool> local=point=>string.Equals(TaxiService.Country(world,point,sourceCountry),country,StringComparison.OrdinalIgnoreCase);
+            var venues=world.Around(car.X,car.Y,pickupLimit).Distinct()
+                .Where(point=>MapLocation.Distance(point,car.X,car.Y)<=pickupLimit &&
+                    Category(point)==category && IsOpen(point,now) && local(point))
+                .OrderBy(point=>random.Next()).Take(32).ToArray();
+            if(venues.Length==0) return new FoodOrder[0];
+            var approaches=new TaxiService.TaxiApproaches(
+                TaxiService.LocalApproaches(world,car.X,car.Y,pickupLimit+deliveryLimit+400,cancel),cancel);
+            var entrances=world.Entrances.Where(door=>MapLocation.Distance(door,car.X,car.Y)<=pickupLimit+150).ToArray();
+            var offers=new List<FoodOrder>();
+            var origins=new List<Spot>();
+            var destinations=new List<Spot>();
+            foreach(var venue in venues) {
+                cancel.ThrowIfCancellationRequested();
+                if(origins.Any(point=>TaxiService.SameStop(point,venue))) continue;
+                var door=TaxiService.Entrance(venue,entrances);
+                var pickup=door==null ? venue : TaxiPoint.AtEntrance(venue,door);
+                var toVenue=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,
+                    approaches.Near(pickup),RouteMode.Shortest,maxCost:pickupLimit,cancel:cancel);
+                if(toVenue==null && door!=null) {
+                    door=null;
+                    toVenue=RoutePlan.Build(world,car.Lane,car.Offset,venue,car.Turns,car.PhysicalLane,
+                        approaches.Near(venue),RouteMode.Shortest,maxCost:pickupLimit,cancel:cancel);
+                }
+                if(toVenue==null || !TaxiService.StaysInCountry(world,toVenue,country,car.Lane,car.Offset)) continue;
+                var from=toVenue.Roads.Last();
+                double offset=toVenue.DestinationOffset;
+                foreach(var destination in Addresses(world,venue,local,random,cancel)) {
+                    if(destinations.Any(point=>TaxiService.SameStop(point,destination))) continue;
+                    var route=RoutePlan.Build(world,from,offset,destination,toVenue.ArrivalTurns,approachNodes:approaches.Near(destination),
+                        mode:RouteMode.Shortest,maxCost:deliveryLimit,cancel:cancel);
+                    if(route==null || route.Meters<400 || !TaxiService.StaysInCountry(world,route,country,from,offset)) continue;
+                    int pickupMeters=(int)Math.Round(toVenue.Meters),deliveryMeters=(int)Math.Round(route.Meters);
+                    offers.Add(new FoodOrder {Pickup=TaxiPoint.From(world,venue,door),Dropoff=TaxiPoint.From(world,destination),
+                        Country=country,Currency=currency,Category=category,PickupMeters=pickupMeters,DeliveryMeters=deliveryMeters,
+                        Fare=Quote(money,category,pickupMeters,deliveryMeters,currency).ToString(CultureInfo.InvariantCulture)});
+                    origins.Add(venue);
+                    destinations.Add(destination);
+                    break;
+                }
+                if(offers.Count==3) break;
+            }
+            return offers.ToArray();
+        }
+        static IEnumerable<Spot> Addresses(World world,Spot venue,Func<Spot,bool> local,Random random,CancellationToken cancel) {
+            const int radius=6500, limit=14;
+            var sample=new List<Spot>(limit);
+            int seen=0;
+            foreach(var point in world.Around(venue.X,venue.Y,radius,false)) {
+                cancel.ThrowIfCancellationRequested();
+                double distance=MapLocation.Distance(point,venue.X,venue.Y);
+                if(distance<400 || distance>radius || point.Address=="" || point.Level!=0 ||
+                    Tag(point,"amenity")!="" || Tag(point,"shop")!="" || Tag(point,"tourism")!="" || !local(point)) continue;
+                int slot=random.Next(++seen);
+                if(sample.Count<limit) sample.Add(point);
+                else if(slot<limit) sample[slot]=point;
+            }
+            return sample.Distinct().OrderBy(point=>random.Next());
+        }
+        internal static Spot Interaction(World world,Drive car,FoodOrder order) {
+            var point=order==null ? null : order.Current.Resolve(world);
+            return point!=null && RoadLinks.Level(car.Lane)==point.Level &&
+                MapLocation.Distance(point,car.X,car.Y)<=PointInteraction.Radius ? point : null;
+        }
+        internal static bool Advance(World world,Drive car,DriverProfile driver,GameCurrencies money,DateTimeOffset now,Action save,out bool newMail) {
+            newMail=false;
+            var order=driver.FoodOrder;
+            if(order==null || car.Speed>0.1 || car.SeatBeltFastened || Interaction(world,car,order)==null) return false;
+            var account=PhoneData.Account(driver,order.Country,true);
+            if(account==null || !account.Registered || CountryAccess.Effective(driver,order.Country).Status<CountryStatus.Work) return false;
+            if(!order.Collected) {
+                if(!IsOpen(order.Pickup.Resolve(world),now)) return false;
+                order.PickupExperience=driver.CurrentNeeds.TaxiExperience(order.BaseExperience);
+                try { save(); } catch { order.PickupExperience=null; throw; }
+                return true;
+            }
+            long previousExperience=driver.Experience,previousReputation=account.Reputation;
+            long experience=checked(previousExperience+order.PickupExperience.Value);
+            long reputation=checked(previousReputation+order.Rank.Reputation);
+            var rank=FoodRank.Current(reputation);
+            money.Credit(driver,order.Currency,order.Payment);
+            driver.Experience=experience;
+            account.Reputation=reputation;
+            driver.FoodOrder=null;
+            var letter=FoodRank.Current(previousReputation)==rank ? null : PhoneData.Send(driver,order.Country,
+                "Новая категория доставки",driver.FullName+", теперь вы можете принимать заказы из категории «"+rank.Label+
+                "». Ваша репутация: "+reputation+".",now,true);
+            try { save(); }
+            catch {
+                driver.FoodOrder=order;
+                driver.Experience=previousExperience;
+                account.Reputation=previousReputation;
+                if(letter!=null) driver.Mailbox.Remove(letter);
+                money.Debit(driver,order.Currency,order.Payment);
+                throw;
+            }
+            newMail=letter!=null;
+            return true;
+        }
+    }
+}

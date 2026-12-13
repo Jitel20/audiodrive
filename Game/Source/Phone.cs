@@ -13,7 +13,7 @@ namespace AudioDrive {
             public void MenuMoved() { sound.Play(Cue.PhoneMove); }
         }
         readonly Random taxiRandom=new Random();
-        RoutePlan taxiNavigation;
+        RoutePlan workNavigation;
         DriverProfile TaxiDriver { get { return tripProfiles==null ? null : tripProfiles.Active; } }
 
         async void OpenTripApp(Func<Task> open) {
@@ -114,28 +114,30 @@ namespace AudioDrive {
                     if(PhoneChoose("Стандартные приложения","Почта","Назад")==0) ShowStoreCard(driver,null);
                 } else {
                     var country=countries[selected-1];
-                    if(PhoneChoose(country.Value,PhoneData.TaxiName(country.Key),"Назад")==0)
-                        ShowStoreCard(driver,country);
+                    int app=PhoneChoose(country.Value,PhoneData.TaxiName(country.Key),PhoneData.AppName(country.Key,true),"Назад");
+                    if(app==0 || app==1) ShowStoreCard(driver,country,app==1);
                 }
             }
         }
         static string TaxiDescription(KeyValuePair<string,string> country) {
             return PhoneData.TaxiDescription(country.Key);
         }
-        void ShowStoreCard(DriverProfile driver,KeyValuePair<string,string>? country) {
-            string name=country.HasValue ? PhoneData.TaxiName(country.Value.Key) : "Почта";
-            string description=country.HasValue ? TaxiDescription(country.Value) : MailDescription;
+        void ShowStoreCard(DriverProfile driver,KeyValuePair<string,string>? country,bool food=false) {
+            string name=country.HasValue ? PhoneData.AppName(country.Value.Key,food) : "Почта";
+            string description=country.HasValue ? (food ? FoodDescription(country.Value) : TaxiDescription(country.Value)) : MailDescription;
             while(true) {
-                bool installed=!country.HasValue || PhoneData.Account(driver,country.Value.Key)!=null;
+                bool installed=!country.HasValue || PhoneData.Account(driver,country.Value.Key,food)!=null;
                 int action=ChooseApp(name,description,1,0,installed ? "Уже установлено" : "Установить","О приложении","Назад");
                 if(action!=0 || installed) return;
                 string code=country.Value.Key;
-                driver.TaxiApps.Add(code,new TaxiAccount());
-                try { SaveTripTime(); } catch { driver.TaxiApps.Remove(code); throw; }
+                var apps=PhoneData.Apps(driver,food);
+                apps.Add(code,new TaxiAccount());
+                try { SaveTripTime(); } catch { apps.Remove(code); throw; }
             }
         }
         async Task<bool> ShowInstalledApps(DriverProfile driver,KeyValuePair<string,string>[] countries) {
-            var installed=countries.Where(country=>PhoneData.Account(driver,country.Key)!=null).ToArray();
+            var installed=countries.Where(country=>PhoneData.Account(driver,country.Key)!=null ||
+                PhoneData.Account(driver,country.Key,true)!=null).ToArray();
             int selected=0;
             while(true) {
                 selected=PhoneChooseAt(installed.Length==0 ?
@@ -143,30 +145,31 @@ namespace AudioDrive {
                     installed.Select(country=>country.Value).Concat(new[]{"Назад"}).ToArray());
                 if(selected<0 || selected>=installed.Length) return false;
                 var entry=installed[selected];
-                if(PhoneChoose(entry.Value,PhoneData.TaxiName(entry.Key),"Назад")==0 &&
-                    await ShowTaxi(driver,entry)) return true;
+                var apps=new[]{false,true}.Where(food=>PhoneData.Account(driver,entry.Key,food)!=null).ToArray();
+                int app=PhoneChoose(entry.Value,apps.Select(food=>PhoneData.AppName(entry.Key,food)).Concat(new[]{"Назад"}).ToArray());
+                if(app>=0 && app<apps.Length && await (apps[app] ? ShowFood(driver,entry) : ShowTaxi(driver,entry))) return true;
             }
         }
-        void RegisterTaxi(DriverProfile driver,KeyValuePair<string,string> country) {
+        void RegisterWorkApp(DriverProfile driver,KeyValuePair<string,string> country,bool food=false) {
             string code=country.Key;
-            string name=PhoneData.TaxiName(code);
+            string name=PhoneData.AppName(code,food);
             string current=CountryAccess.At(world,car.X,car.Y);
             if(!string.Equals(code,current,StringComparison.OrdinalIgnoreCase)) {
                 ShowResult(current==null ? "По карте не удалось определить страну. Регистрация доступна на территории страны приложения." :
                     "Регистрация доступна только на территории страны приложения. "+country.Value+".",name);
                 return;
             }
-            if(!PhoneData.CanRegister(driver,code,current)) {
+            if(!PhoneData.CanRegister(driver,code,current,food)) {
                 ShowResult("Для регистрации требуется разрешение на работу в этой стране.",name);
                 return;
             }
             string currency=money.CurrencyFor(code);
-            string price=money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(50,currency));
+            string price=money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(food ? 35 : 50,currency));
             string prompt="Регистрация нужна, чтобы принимать заказы и получать репутацию в этой службе. "+
                 "Разовый взнос составляет "+price+". Зарегистрироваться?";
             if(MessageBox.Show(ActiveScreen,prompt,"Регистрация. "+name,MessageBoxButtons.YesNo,
                 MessageBoxIcon.None,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
-            if(PhoneData.Register(driver,code,current,money,tripTime.Now,SaveTripTime)) {
+            if(PhoneData.Register(driver,code,current,money,tripTime.Now,SaveTripTime,food)) {
                 ShowResult("Регистрация завершена.",name);
                 NotifyNewMail();
             } else ShowResult("Недостаточно средств. Взнос: "+price+".",name);
@@ -178,7 +181,7 @@ namespace AudioDrive {
             while(trip!=null) {
                 if(!account.Registered) {
                     int registration=ChooseApp(name,TaxiDescription(country),1,0,"Зарегистрироваться","О приложении","Назад");
-                    if(registration==0) RegisterTaxi(driver,country);
+                    if(registration==0) RegisterWorkApp(driver,country);
                     else return false;
                     continue;
                 }
@@ -189,6 +192,10 @@ namespace AudioDrive {
                     if(menu!=0) return false;
                     if(order!=null) {
                         ShowResult("Сначала завершите или отмените заказ в приложении "+PhoneData.TaxiName(order.Country)+".",name);
+                        continue;
+                    }
+                    if(driver.FoodOrder!=null) {
+                        ShowResult("Сначала завершите или отмените доставку в приложении "+PhoneData.AppName(driver.FoodOrder.Country,true)+".",name);
                         continue;
                     }
                     var transfer=TaxiRank.For(TaxiTariff.Transfer);
@@ -250,7 +257,7 @@ namespace AudioDrive {
                     if(PhoneChoose("Отменить заказ такси?","Назад","Отменить заказ")==1) {
                         driver.TaxiOrder=null;
                         try { SaveTripTime(); } catch { driver.TaxiOrder=order; throw; }
-                        ClearTaxiNavigation();
+                        ClearWorkNavigation();
                         ShowResult("Заказ отменён.",name);
                     }
                 } else if(action==3) ShowTaxiRank(name,account);
@@ -265,23 +272,26 @@ namespace AudioDrive {
             SpeakStatus(TaxiRank.Progress(account.Reputation),SpeechGroup.Requested);
         }
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
-            var point=order.Current.Resolve(world);
+            return await RouteToWorkPoint(order.Current,order.Country,"Такси");
+        }
+        async Task<bool> RouteToWorkPoint(TaxiPoint target,string country,string title) {
+            var point=target.Resolve(world);
             if(point==null) {
-                ShowResult("Точка заказа недоступна. Включите нужную карту. Заказ сохранён.","Такси");
+                ShowResult("Точка заказа недоступна. Включите нужную карту. Заказ сохранён.",title);
                 return false;
             }
             var previous=car.Route;
-            await BuildRoute(point,(route,road,offset)=>TaxiService.StaysInCountry(world,route,order.Country,road,offset));
+            await BuildRoute(point,(route,road,offset)=>TaxiService.StaysInCountry(world,route,country,road,offset));
             if(trip==null || car.Route==null || car.Route==previous) return false;
-            taxiNavigation=car.Route;
+            workNavigation=car.Route;
             return true;
         }
-        void ClearTaxiNavigation() {
-            if(taxiNavigation!=null && car.Route==taxiNavigation) {
+        void ClearWorkNavigation() {
+            if(workNavigation!=null && car.Route==workNavigation) {
                 car.SetRoute(null);
                 routeNotice=false;
             }
-            taxiNavigation=null;
+            workNavigation=null;
         }
     }
 }

@@ -147,7 +147,7 @@ namespace AudioDrive {
             double from=first==current ? offset : first==current.Back ? current.Length-offset : 0;
             return Math.Max(0,route.Roads.Take(route.Roads.Length-1).Sum(road=>road.Length)+route.DestinationOffset-from);
         }
-        static string Country(World world,Spot point,Func<string,string> sourceCountry) {
+        internal static string Country(World world,Spot point,Func<string,string> sourceCountry) {
             return CountryAccess.At(world,point.X,point.Y) ?? Nonempty(MapLocation.Tag(point.Tags,"addr:country")) ?? sourceCountry(point.MapSource);
         }
         static string Nonempty(string value) { return string.IsNullOrEmpty(value) ? null : value; }
@@ -172,7 +172,7 @@ namespace AudioDrive {
                 tag.Key=="amenity" || tag.Key=="shop" || tag.Key=="tourism" ||
                 tag.Key=="public_transport" || tag.Key=="railway" || tag.Key=="leisure");
         }
-        static Spot Entrance(Spot point,Spot[] entrances) {
+        internal static Spot Entrance(Spot point,Spot[] entrances) {
             if(point.Address=="" && point.Name=="") return null;
             return entrances.Where(door=>door.Level==point.Level && MapLocation.Distance(door,point.X,point.Y)<=120 &&
                 (point.Address!="" && point.Address==door.Address || point.Name!="" && point.Name==door.Name))
@@ -252,7 +252,7 @@ namespace AudioDrive {
                 .OrderBy(hit=>hit.Distance).FirstOrDefault();
             return nearest==null ? "" : nearest.Place.Name;
         }
-        static bool SameStop(Spot first,Spot second) {
+        internal static bool SameStop(Spot first,Spot second) {
             return first.Level==second.Level &&
                 (first.OsmId>0 && first.OsmId==second.OsmId && first.OsmType==second.OsmType ||
                     MapLocation.Distance(first,second.X,second.Y)<=15 ||
@@ -270,7 +270,7 @@ namespace AudioDrive {
             CancellationToken cancel=default(CancellationToken)) {
             cancel.ThrowIfCancellationRequested();
             var account=PhoneData.Account(driver,appCountry);
-            if(world.Location==null || account==null || !account.Registered || driver.TaxiOrder!=null ||
+            if(world.Location==null || account==null || !account.Registered || driver.TaxiOrder!=null || driver.FoodOrder!=null ||
                 CountryAccess.Effective(driver,appCountry).Status<CountryStatus.Work) return new TaxiOrder[0];
             string currentCountry=CountryAccess.At(world,car.X,car.Y);
             if(currentCountry!=null && !string.Equals(currentCountry,appCountry,StringComparison.OrdinalIgnoreCase)) return new TaxiOrder[0];
@@ -497,7 +497,7 @@ namespace AudioDrive {
                     stations.OrderBy(candidate=>MapLocation.Distance(candidate,door.X,door.Y)).FirstOrDefault()==station)
                 .OrderBy(door=>MapLocation.Distance(door,station.X,station.Y));
         }
-        static IEnumerable<Spot> LocalApproaches(World world,double x,double y,double radius,CancellationToken cancel) {
+        internal static IEnumerable<Spot> LocalApproaches(World world,double x,double y,double radius,CancellationToken cancel) {
             double left=x-radius,right=x+radius,bottom=y-radius,top=y+radius;
             foreach(var point in world.Junctions) {
                 cancel.ThrowIfCancellationRequested();
@@ -506,7 +506,7 @@ namespace AudioDrive {
                         Math.Min(point.Y,road.To.Y)<=top && Math.Max(point.Y,road.To.Y)>=bottom)) yield return point;
             }
         }
-        sealed class TaxiApproaches {
+        internal sealed class TaxiApproaches {
             readonly Dictionary<long,HashSet<Spot>> cells=new Dictionary<long,HashSet<Spot>>(World.GridComparer);
             readonly List<Road> longRoads=new List<Road>();
             static int Cell(double coordinate) { return (int)Math.Floor(coordinate/250); }
