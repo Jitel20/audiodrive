@@ -98,6 +98,7 @@ namespace AudioDrive {
         public int Level {get;set;}
         public double Lateral {get;set;}
         public double Fuel {get;set;}
+        public string PaidTollKey {get;set;}
 
         internal static ParkedVehicle Capture(World world,Drive car) {
             var road=car.Lane;
@@ -105,7 +106,7 @@ namespace AudioDrive {
             double fraction=car.Offset/road.Length;
             var geo=world.Location.Geographic(start.X+(road.To.X-start.X)*fraction,start.Y+(road.To.Y-start.Y)*fraction);
             return new ParkedVehicle {Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
-                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters};
+                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,PaidTollKey=car.PaidTollKey};
         }
         internal Drive Restore(World world) {
             if(world.Location==null || !(Math.Abs(Latitude)<=90) || !(Math.Abs(Longitude)<=180) ||
@@ -130,6 +131,7 @@ namespace AudioDrive {
             if(best==null) return null;
             var car=new Drive(world,engineRunning:false);
             car.RestoreParked(best,bestOffset,Lateral,Fuel);
+            car.PaidTollKey=PaidTollKey;
             return car;
         }
     }
@@ -145,8 +147,8 @@ namespace AudioDrive {
             bool alreadyThere=MapLocation.Distance(address,origin.X,origin.Y)<=PointInteraction.Radius &&
                 RoadLinks.Level(origin.Lane)==address.Level;
             if(alreadyThere) return new BaseTransfer {Error="Автомобиль уже находится у базы."};
-            var route=RoutePlan.Build(world,car.Lane,car.Offset,address,car.Turns,car.PhysicalLane);
-            if(route==null) return new BaseTransfer {Error="До базы нет доступного маршрута."};
+            var route=RoutePlan.Build(world,car.Lane,car.Offset,address,car.Turns,car.PhysicalLane,avoidTolls:true);
+            if(route==null) return new BaseTransfer {Error="До базы нет доступного бесплатного маршрута. Постройте маршрут в навигаторе, чтобы оплатить проезд в поездке."};
             if(car.OutOfFuel) return new BaseTransfer {Error="Недостаточно топлива, чтобы вернуться на базу."};
             car.SetRoute(route);
             string error=car.EnableAutopilot();
@@ -156,6 +158,7 @@ namespace AudioDrive {
             double limit=600+route.Roads.Sum(edge=>edge.Length)*2;
             while(car.AutopilotActive && elapsed<limit) {
                 car.Tick(step,false,false,false);
+                if(car.AtToll) return new BaseTransfer {Error="Для проезда до базы требуется оплатить дорогу в обычной поездке."};
                 elapsed+=step;
             }
             if(!car.Arrived) return new BaseTransfer {Error=car.OutOfFuel ?

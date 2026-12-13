@@ -169,6 +169,7 @@ static class AutopilotLaneSmoke {
         CheckCruiseControls();
         CheckNavigationGuidance();
         CheckRouteModes();
+        CheckRoadExtras(Path.GetDirectoryName(args[0]));
         CheckRoadContinuation();
         TrainingMapSmoke.Run(args[0]);
         CheckMapMigration();
@@ -326,6 +327,95 @@ static class AutopilotLaneSmoke {
         Check(RoutePlan.Build(map,start,25,target,mode:RouteMode.Shortest,maxCost:1174)==null &&
             RoutePlan.Build(map,start,25,target,mode:RouteMode.Shortest,maxCost:1175)!=null,
             "distance-limited searches stop at the bound and accept arrivals exactly at the limit");
+    }
+    static void CheckRoadExtras(string game) {
+        string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"road-extras.osm");
+        File.WriteAllText(file,@"<osm version='0.6'>
+          <node id='1' lat='0' lon='0'/>
+          <node id='2' lat='0.002' lon='0'/>
+          <node id='3' lat='0.004' lon='0'><tag k='barrier' v='toll_booth'/><tag k='charge' v='2.35 USD'/></node>
+          <node id='4' lat='0.007' lon='0'/>
+          <node id='5' lat='0.009' lon='0'/>
+          <node id='6' lat='0.004' lon='0.004'/>
+          <node id='7' lat='0.007' lon='0.004'/>
+          <node id='8' lat='0.008' lon='0.0001'><tag k='highway' v='rest_area'/></node>
+          <node id='9' lat='0.0082' lon='0.0001'><tag k='amenity' v='parking'/><tag k='parking' v='layby'/></node>
+          <node id='10' lat='0.0083' lon='0.0001'><tag k='highway' v='emergency_bay'/></node>
+          <way id='20'><nd ref='1'/><nd ref='2'/><tag k='highway' v='primary'/><tag k='oneway' v='yes'/><tag k='lanes' v='2'/></way>
+          <way id='21'><nd ref='2'/><nd ref='3'/><tag k='highway' v='primary'/><tag k='oneway' v='yes'/><tag k='lanes' v='2'/></way>
+          <way id='22'><nd ref='3'/><nd ref='4'/><tag k='highway' v='primary'/><tag k='oneway' v='yes'/>
+             <tag k='toll' v='yes'/><tag k='lanes' v='2'/><tag k='maxspeed' v='90'/><tag k='maxspeed:advisory:forward' v='35'/></way>
+          <way id='23'><nd ref='4'/><nd ref='5'/><tag k='highway' v='primary'/><tag k='oneway' v='yes'/><tag k='lanes' v='2'/></way>
+          <way id='24'><nd ref='2'/><nd ref='6'/><nd ref='7'/><nd ref='4'/>
+             <tag k='highway' v='secondary'/><tag k='oneway' v='yes'/><tag k='lanes' v='2'/></way>
+          <relation id='30'><member type='way' ref='20' role='from'/><member type='node' ref='2' role='via'/>
+             <member type='way' ref='21' role='to'/><tag k='type' v='connectivity'/><tag k='connectivity' v='2:1'/></relation>
+          </osm>");
+        string index=file+".bin";
+        var money=GameCurrencies.Load(game);
+        for(int pass=0;pass<2;pass++) {
+            var world=MapImport.Load(new[]{file},0,0,_=>{},addressIndex:index);
+            var start=RoutePlan.StartAt(world,world.Location.Point(0.0002,0));
+            var car=new Drive(world); car.SetStart(start.Item1,start.Item2);
+            var target=world.Location.Point(0.0088,0);
+            var paid=RoutePlan.Build(world,car.Lane,car.Offset,target,car.Turns,car.PhysicalLane,mode:RouteMode.Shortest);
+            var free=RoutePlan.Build(world,car.Lane,car.Offset,target,car.Turns,car.PhysicalLane,mode:RouteMode.Shortest,avoidTolls:true);
+            Check(paid!=null && free!=null && paid.Meters<free.Meters && free.Roads.All(road=>road.Toll==null),
+                "avoiding tolls selects an available free detour");
+            Check(RoadRest.Near(world,target.X,target.Y,150).Count()==3,"all rest and bay points survive map preparation");
+            var before=paid.Roads[0]; var after=paid.Roads[1];
+            var connection=LaneConnections.Between(before,after);
+            Check(connection!=null && !connection.Carry(before,after,1).HasValue && connection.Carry(before,after,2)==1,
+                "node connectivity links the mapped physical lanes");
+            var tollRoad=paid.Roads.First(road=>road.WayId==22);
+            Check(Drive.AdvisoryKph(tollRoad)==35 && Drive.AdvisoryKph(tollRoad.Back)==0 &&
+                tollRoad.Rules.Standard.Kph==90,"directional advisory does not alter the legal limit");
+            car.SetRoute(paid);
+            Check(car.Guidance().Contains("слева: 2"),"navigator announces the connected lane");
+            Check(car.EnableAutopilot()==null,"toll route enables autopilot");
+            for(int i=0;i<6000 && car.AutopilotActive && !car.AtToll;i++) car.Tick(0.03,false,false,false);
+            Check(car.AtToll && car.AutopilotActive && car.Lane.WayId==21,"autopilot stops for payment after the mapped lane transition");
+            string currency;
+            BigInteger amount;
+            Check(car.UpcomingToll.Price(money,"USD",out currency,out amount) && currency=="USD" && amount==235,
+                "a posted plaza charge keeps its cents and currency");
+            var driver=new DriverProfile {Country="US"};
+            Check(!car.PayToll(driver,money,currency,amount,()=>{}),"insufficient balance leaves the plaza closed");
+            money.GrantStartingMoney(driver);
+            var balance=money.Balance(driver,"USD");
+            try { car.PayToll(driver,money,currency,amount,()=>{throw new IOException();}); } catch(IOException) {}
+            Check(car.AtToll && money.Balance(driver,"USD")==balance,"failed save rolls back a toll payment");
+            Check(car.PayToll(driver,money,currency,amount,()=>{}) && !car.PayToll(driver,money,currency,amount,()=>{}) &&
+                ParkedVehicle.Capture(world,car).Restore(world).PaidTollKey==car.PaidTollKey,
+                "payment is single-use and survives restoring the parked vehicle");
+            Run(car,drive=>{
+                if(drive.Lane==tollRoad) Check(drive.Speed*3.6<=36,"autopilot honors the advisory speed");
+            });
+            Check(car.Arrived && car.PaidTollKey==null && money.Balance(driver,"USD")==balance-235,
+                "autopilot continues after payment without a second charge");
+        }
+        var virtualEntry=RoadToll.ReadWay(new Dictionary<string,string>{{"toll","yes"}},"",true);
+        string local;
+        BigInteger fallback;
+        Check(virtualEntry.Price(money,"RUB",out local,out fallback) && local=="RUB" &&
+            fallback==money.ConvertMinor(10,"USD","RUB"),"an unpriced toll uses ten US cents in local currency");
+        var virtualWorld=new World {Start=new Spot(),HasTolls=true};
+        var entry=new Spot {Y=90};
+        var boundary=new Spot {Y=150};
+        var approach=Edge(virtualWorld,virtualWorld.Start,entry,801,1);
+        var section=Edge(virtualWorld,entry,boundary,802,1);
+        var extension=Edge(virtualWorld,boundary,new Spot {Y=220},803,1);
+        section.Toll=extension.Toll=virtualEntry;
+        var manual=new Drive(virtualWorld);
+        for(int i=0;i<1800 && !manual.AtToll;i++) manual.Tick(0.03,true,false,false);
+        Check(manual.AtToll && manual.Lane==approach,"manual acceleration cannot bypass an unmapped toll plaza");
+        var visitor=new DriverProfile {Country="RU"};
+        money.GrantStartingMoney(visitor);
+        Check(manual.PayToll(visitor,money,local,fallback,()=>{}),"the virtual entry accepts its posted fallback");
+        for(int i=0;i<2000 && manual.Lane!=extension;i++) manual.Tick(0.03,true,false,false);
+        Check(manual.Lane==extension && !manual.AtToll,"a continuous paid section is charged once");
+        Check(new DriverNeeds {Alertness=40}.After(TimeSpan.FromMinutes(30),"Мужской",NeedsActivity.Resting).Alertness==46,
+            "a half-hour rest restores six points of alertness");
     }
     static void CheckManualLaneTransitions() {
         foreach(int side in new[]{-1,1,2}) {

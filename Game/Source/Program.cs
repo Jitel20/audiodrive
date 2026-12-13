@@ -497,7 +497,7 @@ namespace AudioDrive {
         async Task Navigator() {
             var options=new List<string> {"Построить маршрут к адресу или месту","Подсказка маршрута",
                 "Перестроить маршрут","Очистить маршрут",
-                car.AutopilotActive ? "Выключить автопилот" : "Включить автопилот"};
+                car.AutopilotActive ? "Выключить автопилот" : "Включить автопилот","Места отдыха и карманы","Настройки навигатора"};
             if(trainingTrip) options.Add("Учебные точки");
             options.Add("Назад");
             int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор",options.ToArray());
@@ -507,7 +507,9 @@ namespace AudioDrive {
                 case 2: await RebuildRoute(); break;
                 case 3: ClearRoute(); break;
                 case 4: ToggleAutopilot(); break;
-                case 5:
+                case 5: await NearbyRestAreas(); break;
+                case 6: NavigatorSettings(); break;
+                case 7:
                     if(!trainingTrip) break;
                     var point=ChooseTrainingPoint(false);
                     if(point!=null) await BuildRoute(point);
@@ -894,10 +896,10 @@ namespace AudioDrive {
             }
             await BuildRoute(car.Route.Address);
         }
-        static string RouteSummary(RoutePlan route) {
+        string RouteSummary(RoutePlan route) {
             string name=route.Mode==RouteMode.Fastest ? "Быстрый маршрут" : "Короткий маршрут";
             return name+". "+(route.Meters/1000).ToString("0.##")+" км. Примерно "+
-                Math.Max(1,Math.Round(route.EstimatedSeconds/60))+" мин.";
+                Math.Max(1,Math.Round(route.EstimatedSeconds/60))+" мин."+RouteFees(route);
         }
         async Task BuildRoute(Spot address,Func<RoutePlan,Road,double,bool> allowed=null) {
             Pause(); SetBusy(true);
@@ -909,14 +911,21 @@ namespace AudioDrive {
                 var driver=tripProfiles==null ? null : tripProfiles.Active;
                 var map=world;
                 double maxSpeed=car.Vehicle.MaxSpeedKph;
-                var plans=await LoadWithStatus("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".",
-                    _=>Task.Run(()=>RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed)),"Навигатор");
+                bool avoid=speechSettings.AvoidTolls;
+                var result=await LoadWithStatus("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".",
+                    _=>Task.Run(()=>{
+                        var alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,avoid);
+                        bool fallback=avoid && alternatives.Length==0;
+                        if(fallback) alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed);
+                        return Tuple.Create(alternatives,fallback);
+                    }),"Навигатор");
                 if(IsDisposed) return;
+                var plans=result.Item1;
                 var options=allowed==null ? plans : plans.Where(plan=>allowed(plan,road,offset)).ToArray();
                 if(plans.Length==0) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
                 else if(options.Length==0) message="Рассчитанные маршруты пересекают границу страны заказа.";
                 else {
-                    int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор. Выберите маршрут",
+                    int chosen=ChoiceScreen.Choose(ActiveScreen,result.Item2 ? "Бесплатный маршрут не найден. Выберите маршрут" : "Навигатор. Выберите маршрут",
                         options.Select(RouteSummary).Concat(new[]{"Назад"}).ToArray());
                     if(chosen<0 || chosen>=options.Length) return;
                     var planned=options[chosen];
@@ -1001,7 +1010,8 @@ namespace AudioDrive {
             tripTime.SetRate(0);
             Say("Обычная скорость игрового времени.",false,SpeechGroup.Warning);
         }
-        string SpeedStatus() { return "Скорость: "+SpeedRule.Unit(car.Speed*3.6)+". "+car.SpeedLimit.Describe(); }
+        string SpeedStatus() { return "Скорость: "+SpeedRule.Unit(car.Speed*3.6)+". "+car.SpeedLimit.Describe()+
+            (Drive.AdvisoryKph(car.Lane)>0 ? " Рекомендованная скорость: "+SpeedRule.Unit(Drive.AdvisoryKph(car.Lane))+"." : ""); }
 
         string RoadStatus() {
             int bearing=(int)Math.Round((car.Heading*180/Math.PI+360)%360/45)%8;
@@ -1213,6 +1223,14 @@ namespace AudioDrive {
             catch(UnauthorizedAccessException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
         }
         async void InteractWithPoint() {
+            if(car.AtToll) {
+                var owner=trip;
+                owner.SetMenu(true);
+                try { PayRoadToll(); }
+                catch(Exception error) { ShowResult("Не удалось оплатить проезд. "+error.Message,"Платная дорога"); }
+                finally { if(trip==owner) owner.SetMenu(false); }
+                return;
+            }
             if(car.SeatBeltFastened) {
                 Say("Отстегните ремень клавишей B, чтобы взаимодействовать с точкой.",true,SpeechGroup.Requested);
                 return;
@@ -1252,7 +1270,8 @@ namespace AudioDrive {
                     options.Concat(new[]{"Назад"}).ToArray());
                 if(selected>=0 && selected<open.Length) {
                     var point=open[selected];
-                    feedback=PointInteraction.FuelStation(point) ? RefuelAt(point) : EatAt(point);
+                    feedback=RoadRest.Label(point.Tags)!="" ? RestAt(point) :
+                        PointInteraction.FuelStation(point) ? RefuelAt(point) : EatAt(point);
                 }
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
                 else if(foodStop!=null && selected==foodIndex) {
@@ -1535,6 +1554,7 @@ namespace AudioDrive {
             }
             if(car.LaneAdded==2) sound.Play(Cue.LaneAddedBoth);
             else if(car.LaneAdded!=0) sound.Play(Cue.LaneAdded,car.LaneAdded);
+            if(car.AdvisorySignal) sound.Play(Cue.Curve);
             if(car.SteeringRejected!=0) sound.Play(Cue.SteeringRejected,car.SteeringRejected*0.84f);
             if(car.EnteredOncoming) sound.Play(Cue.Oncoming,-car.ReturnDirection*0.85f);
             if(car.ReturnedToOwnLane) sound.Play(Cue.OwnLane,car.LaneCrossed*0.4f);

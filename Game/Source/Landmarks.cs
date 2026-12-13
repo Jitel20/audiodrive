@@ -179,6 +179,24 @@ namespace AudioDrive {
                 int.TryParse(Get(tags,"admin_level"),out level) && level>=2 && level<=12 ? level : 0;
         }
         readonly List<Tuple<string,long>[]> railStopAreas=new List<Tuple<string,long>[]>();
+        readonly List<Tuple<OsmMember[],LaneConnections>> laneRelations=new List<Tuple<OsmMember[],LaneConnections>>();
+        void ConnectLaneRelations() {
+            foreach(var relation in laneRelations) {
+                var from=relation.Item1.FirstOrDefault(member=>member.Role=="from" && member.Type==1);
+                var via=relation.Item1.FirstOrDefault(member=>member.Role=="via" && member.Type==0);
+                var to=relation.Item1.FirstOrDefault(member=>member.Role=="to" && member.Type==1);
+                GeoPoint node;
+                if(from==null || via==null || to==null || !nodes.TryGetValue(via.Id,out node)) continue;
+                var point=node as Spot;
+                if(point==null) continue;
+                foreach(var back in point.Roads.Where(road=>road.WayId==from.Id && road.Back.Allowed))
+                    foreach(var next in point.Roads.Where(road=>road.WayId==to.Id && road!=back && RoadLinks.Legal(back.Back,road))) {
+                        if(back.Back.Connections==null) back.Back.Connections=new Dictionary<Road,LaneConnections>();
+                        back.Back.Connections[next]=relation.Item2;
+                    }
+            }
+            laneRelations.Clear();
+        }
         static Tuple<string,long> StopKey(OsmMember member) {
             return Tuple.Create(member.Type==0 ? "node" : member.Type==1 ? "way" : "relation",member.Id);
         }
@@ -203,6 +221,14 @@ namespace AudioDrive {
             return true;
         }
         void MapRelation(long id,OsmMember[] members,Dictionary<string,string> tags) {
+            if(Get(tags,"type")=="connectivity") {
+                var connections=LaneConnections.Parse(Get(tags,"connectivity"));
+                if(connections!=null && members.Any(member=>member.Role=="via" && member.Type==0)) {
+                    RecordRelation(Record.Relation,id,members,tags);
+                    laneRelations.Add(Tuple.Create(members,connections));
+                }
+                return;
+            }
             if(ReadRailStops(id,members,tags)) return;
             string type=Get(tags,"type");
             if(type!="boundary" && type!="multipolygon") return;

@@ -90,7 +90,8 @@ namespace AudioDrive {
             bool same=direction!=0 && (direction>0)==forward;
             var index=new RoadAccess {Left=Shoulder(tags,left),Right=Shoulder(tags,right),
                 Service=Value(tags,"highway")=="service" || Value(tags,"service")=="driveway",
-                Local=Access(tags)=="destination",OutsideLeft=EdgeUse(tags,left),OutsideRight=EdgeUse(tags,right)};
+                Local=Access(tags)=="destination" || Value(tags,"highway")=="emergency_bay",
+                OutsideLeft=EdgeUse(tags,left),OutsideRight=EdgeUse(tags,right)};
             var lanes=new LaneUse[Math.Max(0,rules.Toward)];
             Fill(lanes,Directional(tags,"psv:lanes",heading,same),LaneUse.Bus);
             Fill(lanes,Directional(tags,"bus:lanes",heading,same),LaneUse.Bus);

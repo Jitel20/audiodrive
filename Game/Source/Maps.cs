@@ -65,6 +65,9 @@ namespace AudioDrive {
         public RoadFeatures Features;
         public RoadControl Control;
         public List<TurnPath> Turns;
+        internal Dictionary<Road,LaneConnections> Connections;
+        internal RoadToll Toll;
+        internal RoadToll TollAtEnd;
     }
     sealed class World {
         public readonly List<Spot> Junctions=new List<Spot>();
@@ -89,6 +92,7 @@ namespace AudioDrive {
         public readonly BarrierMap Barriers=new BarrierMap();
         public readonly AcousticMap Acoustics=new AcousticMap();
         public readonly AudibleTracks Tracks=new AudibleTracks();
+        internal bool HasTolls,HasAdvisories;
         readonly Dictionary<long,List<Spot>> cells=new Dictionary<long,List<Spot>>(GridComparer);
         readonly Dictionary<long,List<Spot>> addressCells=new Dictionary<long,List<Spot>>(GridComparer);
         internal AddressStore DiskAddresses;
@@ -155,6 +159,7 @@ namespace AudioDrive {
             public RoadContext Context;
             public TrackKind Track;
             public WayTraffic Traffic;
+            public RoadToll ForwardToll,BackwardToll;
             public RoadFeatures Forward, Backward;
             public double HalfWidth;
             public bool Drive,Motorway,LinearZone,ResidentialStreet,Barrier;
@@ -298,6 +303,8 @@ namespace AudioDrive {
         }
         static readonly string[] PlaceKeys={"amenity","shop","tourism","leisure","historic","natural","railway","aeroway","building"};
         static string Place(Dictionary<string,string> tags,PlaceVoice voice) {
+            string rest=RoadRest.Label(tags);
+            if(rest!="") return Name(tags)=="" ? rest : Name(tags);
             string type="";
             foreach(var key in PlaceKeys) {
                 type=Get(tags,key);
@@ -375,7 +382,7 @@ namespace AudioDrive {
                 nodes[id]=new GeoPoint {X=delta*lonScale,Y=(lat-lat0)*111195,LoweredKerb=RoadAccess.Lowered(tags)};
                 return;
             }
-            bool tagged=place!="" || searchName!="" || address!="" || locality;
+            bool tagged=place!="" || searchName!="" || address!="" || locality || RoadToll.IsPoint(tags);
             var spot=new Spot { X=delta*lonScale,Y=(lat-lat0)*111195,Name=searchName=="" ? place : searchName,Address=address,Street=tagged ? Street(tags) : "",Voice=voice,
                 Tags=tagged ? new Dictionary<string,string>(tags) : null,
                 OsmId=tagged ? id : 0,OsmType=tagged ? "node" : null,
@@ -416,7 +423,8 @@ namespace AudioDrive {
                     if(i>0 && track==TrackKind.Tram) tramSegments.Add(Segment(refs[i-1],refs[i],layer));
                 }
             }
-            bool drive=highway!="" && "|motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|".Contains("|"+highway+"|");
+            bool drive=highway!="" && ("|motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|".Contains("|"+highway+"|") ||
+                highway=="emergency_bay" && Get(tags,"area")!="yes");
             string access=RoadAccess.Access(tags);
             if(drive && RoadAccess.Restricted(access)) {
                 drive=false;
@@ -475,6 +483,8 @@ namespace AudioDrive {
             }
             ways.Add(new Way { Id=id,HasClippedNodes=hasClippedNodes,Aliases=aliases,SearchName=searchName,
                 Tags=place!="" || searchName!="" || address!="" ? tags : null,File=fileIndex,Nodes=refs,Drive=drive,Barrier=physical,BarrierKerb=barrier=="kerb",HasLayer=hasLayer,
+                ForwardToll=drive ? RoadToll.ReadWay(tags,mapNames[fileIndex],true) : null,
+                BackwardToll=drive ? RoadToll.ReadWay(tags,mapNames[fileIndex],false) : null,
                 ForwardAccess=drive ? RoadAccess.Read(tags,direction,true,traffic.Forward,side) : null,
                 BackwardAccess=drive ? RoadAccess.Read(tags,direction,false,traffic.Backward,side) : null,
                 TrafficSide=side=="right" ? 1 : side=="left" ? -1 : 0,
@@ -593,6 +603,11 @@ namespace AudioDrive {
                             edge.HasLayer=edge.Back.HasLayer=way.HasLayer;
                             edge.NameIsReference=edge.Back.NameIsReference=way.NameIsReference;
                             edge.Access=way.ForwardAccess; edge.Back.Access=way.BackwardAccess;
+                            edge.Toll=way.ForwardToll; edge.Back.Toll=way.BackwardToll;
+                            edge.TollAtEnd=RoadToll.ReadPoint(to,edge.MappedForward);
+                            edge.Back.TollAtEnd=RoadToll.ReadPoint(from,edge.Back.MappedForward);
+                            world.HasTolls|=edge.Toll!=null || edge.Back.Toll!=null || edge.TollAtEnd!=null || edge.Back.TollAtEnd!=null;
+                            world.HasAdvisories|=Drive.AdvisoryKph(edge)>0 || Drive.AdvisoryKph(edge.Back)>0;
                         }
                     }
                     prev=p; previousId=id; nodeIndex++;
@@ -622,11 +637,14 @@ namespace AudioDrive {
             foreach(var point in world.Junctions) foreach(var road in point.Roads) {
                 if(RoadLinks.NodeApplies(road)) continue;
                 road.Control=null;
+                road.TollAtEnd=null;
                 road.EndImpact&=~(RoadImpact.Railway|RoadImpact.Tram|RoadImpact.SpeedBump|RoadImpact.RaisedTable|
                     RoadImpact.RumbleStrip|RoadImpact.CattleGrid);
             }
             SpecialRoad.GroupReversibleRoads(world);
             ConnectRestrictions();
+            ConnectLaneRelations();
+            if(world.HasTolls) RoadToll.LinkCorridors(world);
             nodes=null; restrictions.Clear();
             if(world.Junctions.Count==0) throw new InvalidDataException("В сборке карт нет автомобильных дорог.");
             double cx=0,cy=0;
@@ -976,7 +994,7 @@ namespace AudioDrive {
             bool relevant=false;
             for(int i=0;i<keys.Count;i++) {
                 string key=strings[(int)keys[i]], value=strings[(int)values[i]];
-                if(key=="type" && (value=="restriction" || value=="boundary" || value=="multipolygon") ||
+                if(key=="type" && (value=="restriction" || value=="boundary" || value=="multipolygon" || value=="connectivity") ||
                     key=="route" && value=="train" || key=="public_transport" && value=="stop_area") {
                     relevant=true;
                     break;

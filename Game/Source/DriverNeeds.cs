@@ -1,7 +1,7 @@
 using System;
 
 namespace AudioDrive {
-    enum NeedsActivity { Awake, Eating, Sleeping }
+    enum NeedsActivity { Awake, Eating, Sleeping, Resting }
 
     sealed class DriverNeeds {
         public double Hunger {get;set;}
@@ -18,7 +18,7 @@ namespace AudioDrive {
             return new DriverNeeds {
                 Hunger=activity==NeedsActivity.Eating ? 0 : Clamp(Hunger+5*hours*appetite),
                 Thirst=activity==NeedsActivity.Eating ? 0 : Clamp(Thirst+8*hours*appetite),
-                Alertness=activity==NeedsActivity.Sleeping ? 100 : Clamp(Alertness-4*hours*fatigue)
+                Alertness=activity==NeedsActivity.Sleeping ? 100 : Clamp(Alertness+(activity==NeedsActivity.Resting ? 12 : -4*fatigue)*hours)
             };
         }
         static double Clamp(double value) { return Math.Max(0,Math.Min(100,value)); }

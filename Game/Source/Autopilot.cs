@@ -54,7 +54,7 @@ namespace AudioDrive {
         }
         void FinishAutopilotTick(double dt,double moved) {
             if(!AutopilotActive) return;
-            if(Math.Abs(moved)<0.002 && Speed<0.08) autopilotStall+=dt; else autopilotStall=0;
+            if(Math.Abs(moved)<0.002 && Speed<0.08 && !AtToll) autopilotStall+=dt; else autopilotStall=0;
             if(autopilotStall>120 && autopilotFault==null) autopilotFault="Проезд остаётся заблокированным.";
             if(Arrived) {
                 StopAutopilot();
@@ -127,7 +127,10 @@ namespace AudioDrive {
             return road.Features.LaneAllows(side,lane,road.Rules.FirstLane,road.Rules.Toward)!=false;
         }
         static bool AutopilotTransitionAllows(Road road,Road next,int lane) {
-            if(!MarkedAutopilotLaneAllows(road,next,lane)) return false;
+            var connections=LaneConnections.Between(road,next);
+            if(connections==null ? !MarkedAutopilotLaneAllows(road,next,lane) :
+                !connections.Carry(road,next,lane).HasValue || road.Rules.FlowAt(lane)==LaneFlow.Oncoming ||
+                UseAt(road,lane)!=LaneUse.General) return false;
             int carried=CarriedAutopilotLane(road,next,lane,Angle(next.Angle-road.Angle));
             return UseAt(next,carried)==LaneUse.General && next.Rules.FlowAt(carried)!=LaneFlow.Oncoming;
         }
@@ -135,6 +138,11 @@ namespace AudioDrive {
             return (road!=Lane || CurrentFlow!=LaneFlow.Oncoming) && AutopilotTransitionAllows(road,next,lane);
         }
         static int CarriedAutopilotLane(Road from,Road to,int lane,double angle) {
+            var mapped=LaneConnections.Between(from,to);
+            if(mapped!=null) {
+                var carry=mapped.Carry(from,to,lane);
+                if(carry.HasValue) return carry.Value;
+            }
             var drop=LaneNarrowing.Drop(from,to,0);
             if(drop!=null && from.Rules.FlowAt(lane)==LaneFlow.WithTraffic) return LaneAfterDrop(to,drop.Carry(lane));
             var widening=AddedLanes(from,to);

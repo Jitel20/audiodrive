@@ -78,6 +78,16 @@ namespace AudioDrive {
                 remainder.ToString("D"+currency.Digits,Invariant);
             return formatted+" "+currency.Code;
         }
+        internal bool TryAmount(string code,string amount,out BigInteger value) {
+            Currency currency;
+            value=BigInteger.Zero;
+            if(code==null || !currencies.TryGetValue(code,out currency)) return false;
+            var parts=amount.Replace(',','.').Split('.');
+            BigInteger units;
+            if(parts.Length>2 || !BigInteger.TryParse(string.Concat(parts),NumberStyles.None,Invariant,out units)) return false;
+            value=units*currency.MinorScale/(parts.Length==2 ? BigInteger.Pow(10,parts[1].Length) : BigInteger.One);
+            return true;
+        }
         internal bool Debit(DriverProfile driver,string code,BigInteger amount) {
             if(amount<0) throw new ArgumentOutOfRangeException("amount");
             var available=Balance(driver,code);

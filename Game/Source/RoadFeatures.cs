@@ -50,7 +50,7 @@ namespace AudioDrive {
         public bool HasMarkings;
         public bool Narrow;
         public int PassingPriority;
-        public double PhysicalWidth;
+        public double PhysicalWidth,AdvisoryKph;
         public string Placement,PlacementStart,PlacementEnd,ExitReference;
         public bool ReversibleWay,Alternating;
         public string SharedTurns;
@@ -128,6 +128,7 @@ namespace AudioDrive {
                     Get(tags,"traffic_calming")=="chicane" || Get(tags,"traffic_calming")=="island",
                 PassingPriority=Priority(tags)*(forward ? 1 : -1),
                 PhysicalWidth=Width(tags),
+                AdvisoryKph=(TrafficRules.ParseSpeed(Directional(tags,"maxspeed:advisory",side,true))??new SpeedRule()).Kph,
                 Placement=Directional(tags,"placement",side,oneWay!=0 && common),
                 PlacementStart=Directional(tags,forward ? "placement:start" : "placement:end",side,oneWay!=0 && common),
                 PlacementEnd=Directional(tags,forward ? "placement:end" : "placement:start",side,oneWay!=0 && common),
@@ -165,7 +166,7 @@ namespace AudioDrive {
                 result.Divider!=RoadDivider.Unknown || result.ChangeBoth!="" || result.HasMarkings || result.ReversibleWay || result.SharedTurns!="" ||
                 result.Narrow || result.PassingPriority!=0 || result.PhysicalWidth>0 || result.Placement!="" ||
                 result.PlacementStart!="" || result.PlacementEnd!="" ||
-                result.Sign!="" || result.Roughness>0 || result.Grade!=0 ? result : null;
+                result.Sign!="" || result.Roughness>0 || result.Grade!=0 || result.AdvisoryKph>0 ? result : null;
         }
         static RoadDivider ReadDivider(string value) {
             switch(value) {

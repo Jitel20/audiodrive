@@ -239,6 +239,8 @@ namespace AudioDrive {
             fuelLiters=Vehicle.TankLiters;
             EngineRunning=engineRunning;
             barriers=world.Barriers;
+            hasTolls=world.HasTolls;
+            hasAdvisories=world.HasAdvisories;
             SetStart(world.Start.Roads.First(r=>r.Allowed),0);
         }
         public void SetStart(Road road,double offset) {
@@ -357,6 +359,11 @@ namespace AudioDrive {
         }
         Road Choose(Road incoming,List<Road> choices) {
             if(AutopilotActive && RouteIndex>=0 && !Reverse) return AutopilotChoice(incoming,choices);
+            if(incoming==Lane && incoming.Connections!=null)
+                choices=choices.Where(next=>{
+                    var connection=LaneConnections.Between(incoming,next);
+                    return connection==null || connection.Carry(incoming,next,PhysicalLane).HasValue;
+                }).ToList();
             if(incoming==Lane && SharedTurn && choices.Count>0) {
                 var straight=Continuation(incoming,choices);
                 if(choices.Count==1 && straight!=null && (SpecialRoad.SameCorridor(incoming,straight) ||
@@ -434,7 +441,14 @@ namespace AudioDrive {
                     direction=exit>0 ? "въезжайте на круг, съезд номер "+exit : "въезжайте на круг";
                 } else if(IsRoundabout(from) && !IsRoundabout(to)) direction="съезжайте с круга";
             }
-            return "Через "+Math.Round(distance)+" м "+direction+".";
+            string lanes="";
+            var connection=LaneConnections.Between(from,to);
+            if(connection!=null && from.Rules.Total>0) {
+                var suitable=Enumerable.Range(from.Rules.DrivingFirstLane,Math.Max(0,from.Rules.LastLane-from.Rules.DrivingFirstLane+1))
+                    .Where(lane=>connection.Carry(from,to,lane).HasValue).ToArray();
+                if(suitable.Length>0) lanes=" Подходящие полосы, счёт слева: "+string.Join(", ",suitable)+".";
+            }
+            return "Через "+Math.Round(distance)+" м "+direction+"."+lanes;
         }
 
         int RoundaboutExit(int start,TurnState turns) {
@@ -456,7 +470,7 @@ namespace AudioDrive {
                 var from=Route.Roads[i-1]; var to=Route.Roads[i];
                 var options=Choices(from,turns);
                 side=BranchSide(from,to,Continuation(from,options));
-                if(IsRoundabout(from)!=IsRoundabout(to) || (to.Features!=null && to.Features.Exit && (from.Features==null || !from.Features.Exit))
+                if(LaneConnections.Between(from,to)!=null || IsRoundabout(from)!=IsRoundabout(to) || (to.Features!=null && to.Features.Exit && (from.Features==null || !from.Features.Exit))
                     || SpecialRoad.WholeReversible(to) && !SpecialRoad.SameCorridor(from,to)
                     || SpecialRoad.TwoPlusOne(to) && (!SpecialRoad.TwoPlusOne(from) || from.Rules.Toward!=to.Rules.Toward)
                     || (from.WayId!=to.WayId && Math.Abs(Angle(to.Angle-from.Angle))>0.35)
@@ -589,6 +603,8 @@ namespace AudioDrive {
             if(junction.Item2>65 || !CanUseTurn(junction.Item1,side)) return false;
             var choices=Choices(junction.Item1);
             var exits=choices.Where(r=>BranchSide(junction.Item1,r)==side)
+                .Where(r=>junction.Item1!=Lane || LaneConnections.Between(Lane,r)==null ||
+                    LaneConnections.Between(Lane,r).Carry(Lane,r,PhysicalLane).HasValue)
                 .OrderBy(r=>Math.Abs(Angle(r.Angle-junction.Item1.Angle))).ToArray();
             if(choices.Count<=1 || exits.Length==0) return false;
             int current=branchApproach==junction.Item1 ? Array.IndexOf(exits,branchExit) : -1;
@@ -764,6 +780,12 @@ namespace AudioDrive {
                 selectedLane=left ? nextRules.FirstLane : nextRules.LastLane;
                 requestedLane=0; Lateral=nextRules.Center(selectedLane,next.HalfWidth);
             }
+            var connections=LaneConnections.Between(Lane,next);
+            int? mapped=connections==null ? null : connections.Carry(Lane,next,old);
+            if(mapped.HasValue) {
+                selectedLane=mapped.Value; requestedLane=0; lateralSpeed=0; alignmentPending=0;
+                Lateral=nextRules.Center(selectedLane,next.HalfWidth);
+            }
             double width=UsableHalfWidth(next);
             if(widening==null) Lateral=Math.Max(-width,Math.Min(width,Lateral));
             if(branchApproach==Lane) { branchApproach=branchExit=null; branchSide=0; }
@@ -861,6 +883,7 @@ namespace AudioDrive {
             ExitNotice=null;
             ObserveRoadGeometry(dt);
             ObserveAccess(dt);
+            ObserveTolls();
             CruiseLowered=false;
             if(brake || handbrake || Reverse || Arrived) CancelCruise();
             BoundCruise();
@@ -877,6 +900,8 @@ namespace AudioDrive {
             if((Lane.Context&RoadContext.Ford)!=0) limit=Math.Min(limit,4.5);
             if(Roughness>0) limit=Math.Min(limit,Vehicle.MaxSpeed*(1-0.77*Roughness));
             if(!Reverse && Speed>4) limit=PreviewRoad(limit,grip);
+            double advisoryLimit=AdvisoryLimit();
+            if(AutopilotActive || CruiseActive) limit=Math.Min(limit,advisoryLimit);
             if(upcomingPassage!=null && !upcomingPassage.SignOnly)
                 limit=Math.Min(limit,Math.Sqrt((upcomingPassage.Single ? 36 : 105)+6.3*upcomingPassage.Distance));
             if(SingleLaneThroat(Lane)) limit=Math.Min(limit,7.2);
@@ -928,7 +953,8 @@ namespace AudioDrive {
             }
             var immediate=Reverse || Lane.Length-Offset>12 ? null : Choices(Lane);
             double stopLine=Math.Max(0,Lane.Length-2.5);
-            bool needsSide=!finalTarget && immediate!=null && (immediate.Count>1 || SharedTurn && immediate.Count>0) && Choose(Lane,immediate)==null;
+            bool needsSide=!finalTarget && immediate!=null &&
+                (immediate.Count>1 || (SharedTurn || Lane.Connections!=null) && immediate.Count>0) && Choose(Lane,immediate)==null;
             Steer(dt,lateralInput,pressed,brake,handbrake,
                 needsSide && gas && !brake && !handbrake ||
                 AutopilotActive && (ChangingLane || pressed!=0) && !Reverse);
@@ -960,7 +986,8 @@ namespace AudioDrive {
                     bool autoUnsafe=AutopilotActive && !finalEdge &&
                         (nextRoad==null || !AutopilotLaneAllows(Lane,nextRoad,PhysicalLane) ||
                          AutopilotHoldsLaneChange(nextRoad,requestedLane));
-                    if(autoUnsafe || !finalEdge && (AccessBlocked(Lane,nextRoad) || nextRoad!=null && WholeWayBlocked(Lane,nextRoad))) {
+                    if(autoUnsafe || !finalEdge && (AccessBlocked(Lane,nextRoad) || TollBlocks(Lane,nextRoad) ||
+                        nextRoad!=null && WholeWayBlocked(Lane,nextRoad))) {
                         double clearance=Math.Max(0,room-1.65);
                         if(autoUnsafe && nextRoad==null && remaining>=clearance) autopilotFault="Дальнейший проезд по маршруту недоступен.";
                         if(remaining>=clearance) {
@@ -1015,6 +1042,7 @@ namespace AudioDrive {
                     else OffRoute=true;
                 }
                 PassedExit(Lane,next);
+                PassToll(Lane,next);
                 CarryPassage(next);
                 CarryAlignment(next,angle);
                 From=Lane.To; Lane=next; Offset=0;

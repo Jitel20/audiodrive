@@ -98,6 +98,10 @@ namespace AudioDrive {
             }
         }
         internal static OpeningState Availability(Spot point,DateTimeOffset now,out string hours) {
+            if(RoadRest.Label(point.Tags)!="" && MapLocation.Tag(point.Tags,"opening_hours")=="") {
+                hours="круглосуточно";
+                return OpeningState.Open;
+            }
             hours=OpeningHours.Schedule(point);
             var state=OpeningHours.Evaluate(hours,now);
             if(state!=OpeningState.Open || !MealVenue(point)) return state;
@@ -119,7 +123,7 @@ namespace AudioDrive {
             return Availability(point,now,out hours)==OpeningState.Open;
         }
         internal static Spot[] Nearby(World world,double x,double y) {
-            return world.Around(x,y,Radius).Distinct().Where(point=>FuelStation(point) || MealVenue(point))
+            return world.Around(x,y,Radius).Distinct().Where(point=>FuelStation(point) || MealVenue(point) || RoadRest.Label(point.Tags)!="")
                 .Select(point=>Tuple.Create(point,MapLocation.Distance(point,x,y)))
                 .Where(hit=>hit.Item2<=Radius).OrderBy(hit=>hit.Item2).Select(hit=>hit.Item1)
                 .GroupBy(point=>point.OsmId==0 ? null : Tuple.Create(point.OsmType,point.OsmId))
