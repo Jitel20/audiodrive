@@ -198,6 +198,14 @@ namespace AudioDrive {
             if(Turn==null || firstLane<=0 || count!=Turn.Length || index<0 || index>=Turn.Length || Turn[index]=="" || Turn[index]=="none") return null;
             return Allows(Turn[index],side);
         }
+        static bool ReverseArrow(string value) {
+            return value.Split(';').Any(mark=>mark.Trim()=="reverse");
+        }
+        public bool HasReverseArrow { get { return Turn!=null && Turn.Any(ReverseArrow); } }
+        public bool LaneAllowsReversal(int physicalLane,int firstLane,int count) {
+            int index=physicalLane-firstLane;
+            return Turn!=null && firstLane>0 && count==Turn.Length && index>=0 && index<count && ReverseArrow(Turn[index]);
+        }
         public string LaneAdvice(int side,int physicalLane,int firstLane,string sign,string road) {
             int[] lanes=Destination==null ? new int[0] : Enumerable.Range(0,Destination.Length)
                 .Where(i=>Destination[i].Split(';').Any(s=>s.Trim()!="" &&

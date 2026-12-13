@@ -161,6 +161,10 @@ static class AutopilotLaneSmoke {
         ExitLaneSplitsOff();
         LockedStartDetour();
         ReservedAndUnmarkedLanes();
+        CheckAutopilotLaneSpeed();
+        CheckAutopilotReservedLaneAhead();
+        CheckAutopilotMarkedReversalAndFork();
+        CheckAutopilotManualTakeover();
         CheckCruiseControls();
         CheckNavigationGuidance();
         CheckRouteModes();
@@ -191,6 +195,90 @@ static class AutopilotLaneSmoke {
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
+    }
+    static void CheckAutopilotLaneSpeed() {
+        var map=new World {Start=new Spot()};
+        var split=new Spot {Y=350};
+        var before=Edge(map,map.Start,split,743,3,"left|through|through");
+        var after=Edge(map,split,new Spot {Y=650},744,2);
+        Edge(map,split,new Spot {X=-120,Y=420},745,1);
+        var fast=new SpeedRule(90,SpeedSource.Mapped);
+        var slow=new SpeedRule(25,SpeedSource.Mapped);
+        before.Rules=new LaneRule(3,3,0,0,fast,first:1);
+        after.Rules=new LaneRule(2,2,0,0,fast,new SpeedRule?[]{slow,fast},first:1);
+        var drive=Begin(map,0,600);
+        drive.Lateral=before.Rules.Center(2,before.HalfWidth);
+        bool entered=false;
+        Run(drive,car=>{
+            if(entered || car.Lane!=after) return;
+            entered=true;
+            Check(car.PhysicalLane==1 && car.Speed*3.6<=26,
+                "autopilot brakes for the speed limit of the actual lane carried through a drop: "+car.Speed*3.6);
+        });
+        Check(entered && drive.Arrived,"route with different limits in the surviving lanes reaches the destination");
+    }
+    static void CheckAutopilotReservedLaneAhead() {
+        var map=new World {Start=new Spot()};
+        var boundary=new Spot {Y=160};
+        var before=Edge(map,map.Start,boundary,746,2);
+        var after=Edge(map,boundary,new Spot {Y=310},747,2);
+        after.Access=new RoadAccess {Lanes=new[]{LaneUse.General,LaneUse.Bus}};
+        var drive=Begin(map,0,290);
+        drive.Lateral=before.Rules.Center(before.Rules.LastLane,before.HalfWidth);
+        Run(drive,car=>{
+            if(car.Lane==after) Check(car.PhysicalLane==after.Rules.FirstLane,
+                "autopilot does not enter a lane newly reserved for buses");
+        });
+        Check(drive.Arrived,"autopilot changes lanes on the approach and reaches the destination");
+    }
+    static void CheckAutopilotMarkedReversalAndFork() {
+        var map=new World {Start=new Spot()};
+        var fork=new Spot {Y=90};
+        var approach=Edge(map,map.Start,fork,748,3,"reverse|through|through");
+        approach.WayEnd=true;
+        Edge(map,fork,new Spot {Y=220},749,3);
+        var previous=fork;
+        Road first=null;
+        foreach(var point in new[]{new Spot {X=-2,Y=98},new Spot {X=-4,Y=103},new Spot {X=-7,Y=106},
+            new Spot {X=-11,Y=108},new Spot {X=-15,Y=108},new Spot {X=-19,Y=106},
+            new Spot {X=-22,Y=102},new Spot {X=-23,Y=97}}) {
+            var link=Edge(map,previous,point,750,1);
+            if(first==null) { first=link; first.Features=new RoadFeatures {Exit=true}; }
+            previous=point;
+        }
+        var opposite=Edge(map,previous,new Spot {X=-23,Y=-60},751,2);
+        var drive=Begin(map,-23,-35);
+        Check(Drive.LockedLaneCanFollow(approach,first,1) && !Drive.LockedLaneCanFollow(approach,first,2),
+            "a shallow, segmented median link uses only the lane marked for reversal");
+        Run(drive,_=>{});
+        Check(drive.Arrived && drive.Lane==opposite,"autopilot completes the marked reversal");
+
+        map=new World {Start=new Spot()};
+        fork=new Spot {Y=95};
+        approach=Edge(map,map.Start,fork,752,3,"reverse;slight_right|slight_right|slight_right");
+        approach.WayEnd=true;
+        Edge(map,fork,new Spot {X=-65,Y=195},753,1);
+        var shallow=Edge(map,fork,new Spot {X=13,Y=245},754,3);
+        drive=Begin(map,11,220);
+        Run(drive,_=>{});
+        Check(drive.Arrived && drive.Lane==shallow,"an exclusively marked slight-right lane can follow the right branch of a shallow fork");
+    }
+    static void CheckAutopilotManualTakeover() {
+        var map=new World {Start=new Spot()};
+        var fork=new Spot {Y=160};
+        var approach=Edge(map,map.Start,fork,755,3,"left|through|through");
+        Edge(map,fork,new Spot {Y=290},756,3);
+        Edge(map,fork,new Spot {X=-145,Y=215},757,1);
+        var drive=Begin(map,-130,209);
+        drive.Lateral=approach.Rules.Center(2,approach.HalfWidth);
+        drive.Speed=8;
+        for(int i=0;i<80 && !drive.ChangingLane;i++) drive.Tick(0.03,false,false,false);
+        Check(drive.ChangingLane && drive.PhysicalLane==2,"autopilot initiates a left lane change before the fork");
+        drive.StopAutopilot();
+        drive.Tick(0.03,false,false,false,steerPressed:1);
+        for(int i=0;i<130;i++) drive.Tick(0.03,false,false,false);
+        Check(!drive.AutopilotActive && drive.Lane==approach && drive.PhysicalLane==3 && !drive.ChangingLane,
+            "taking over mid-maneuver cancels the planned change and honors one manual key press");
     }
     static void CheckRoadContinuation() {
         var start=new Spot {Y=-100};

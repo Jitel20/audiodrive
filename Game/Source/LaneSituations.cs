@@ -71,24 +71,26 @@ namespace AudioDrive {
             return gap>=1.2 && gap<=(unnamed ? 31 : 72) && dx*dx+dy*dy<=(unnamed ? 48*48 : 115*115);
         }
         public static MedianPath FindMedian(Road approach,Road connector,TurnState turns) {
+            bool marked=approach.Features!=null && approach.Features.HasReverseArrow &&
+                connector.Features!=null && connector.Features.Exit;
             if(approach.Back.Allowed || connector.Back.Allowed && connector.Length>55 ||
                 connector.Length>105 || connector==approach.Back || connector.WayId==approach.WayId ||
                 (connector.Features!=null && connector.Features.Roundabout) ||
-                Math.Abs(Drive.Angle(connector.Angle-approach.Angle))<0.43) return null;
+                Math.Abs(Drive.Angle(connector.Angle-approach.Angle))<(marked ? 0.08 : 0.43)) return null;
             var start=turns.Advance(approach,connector);
             if(start==null) return null;
             var path=new List<Road> {connector};
-            return FindExit(approach,connector,start,path,connector.Length);
+            return FindExit(approach,connector,start,path,connector.Length,marked ? 28 : 5);
         }
-        static MedianPath FindExit(Road approach,Road link,TurnState turns,List<Road> path,double length) {
+        static MedianPath FindExit(Road approach,Road link,TurnState turns,List<Road> path,double length,int limit) {
             foreach(var next in link.To.Roads) {
                 if(next==link.Back || !RoadLinks.Legal(link,next) || path.Contains(next) || next.Features!=null && next.Features.Roundabout) continue;
                 var following=turns.Advance(link,next);
                 if(following==null) continue;
                 path.Add(next);
                 if(OppositeCarriageway(approach,next)) return new MedianPath(path.ToArray());
-                if(path.Count<=5 && length+next.Length<=115) {
-                    var found=FindExit(approach,next,following,path,length+next.Length);
+                if(path.Count<=limit && length+next.Length<=115) {
+                    var found=FindExit(approach,next,following,path,length+next.Length,limit);
                     if(found!=null) return found;
                 }
                 path.RemoveAt(path.Count-1);

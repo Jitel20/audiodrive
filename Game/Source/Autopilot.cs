@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace AudioDrive {
     sealed partial class Drive {
@@ -11,6 +12,7 @@ namespace AudioDrive {
         double autopilotLaneRetry, autopilotWait, autopilotStall, lanePlanRefresh;
         int lanePlanIndex=-1;
         int[] plannedSteering;
+        static readonly ConditionalWeakTable<Road,Dictionary<Road,bool>> medianLinks=new ConditionalWeakTable<Road,Dictionary<Road,bool>>();
 
         public string EnableAutopilot() {
             if(Route==null) return "Сначала постройте маршрут.";
@@ -87,6 +89,15 @@ namespace AudioDrive {
             if(flow==LaneFlow.Shared && road.Features!=null && road.Features.SharedTurnOnly)
                 return road.Features.SharedAllows(side);
             if(road.Features==null || road.Features.Turn==null || road.Rules.Toward!=road.Features.Turn.Length) return true;
+            if(side!=0 && road.Features.HasReverseArrow && next.Features!=null && next.Features.Exit) {
+                var links=medianLinks.GetOrCreateValue(road);
+                lock(links) {
+                    bool reversal;
+                    if(!links.TryGetValue(next,out reversal))
+                        links.Add(next,reversal=SpecialRoad.FindMedian(road,next,TurnState.Empty)!=null);
+                    if(reversal) return road.Features.LaneAllowsReversal(lane,road.Rules.FirstLane,road.Rules.Toward);
+                }
+            }
 
             Road other=null,straight=null;
             int exits=0;
@@ -105,8 +116,9 @@ namespace AudioDrive {
             bool through=AdvertisesTurn(road,0);
             if(exits==2 && !AdvertisesTurn(road,side)) {
                 // Lane arrows at a shallow fork describe the exits relative to each other.
-                if(!through && side==0 && AdvertisesTurn(road,-1) && AdvertisesTurn(road,1))
-                    side=angle<Angle(other.Angle-road.Angle) ? -1 : 1;
+                int relative=angle<Angle(other.Angle-road.Angle) ? -1 : 1;
+                if(!through && side==0 && Math.Abs(angle)<=0.48 && AdvertisesTurn(road,relative))
+                    side=relative;
                 else if(through && straight==null && Math.Abs(angle)<=0.48 && AdvertisesTurn(road,BranchSide(road,other)))
                     side=0;
                 else if(sameWayContinues && !road.WayEnd && side!=0)
@@ -114,8 +126,13 @@ namespace AudioDrive {
             }
             return road.Features.LaneAllows(side,lane,road.Rules.FirstLane,road.Rules.Toward)!=false;
         }
+        static bool AutopilotTransitionAllows(Road road,Road next,int lane) {
+            if(!MarkedAutopilotLaneAllows(road,next,lane)) return false;
+            int carried=CarriedAutopilotLane(road,next,lane,Angle(next.Angle-road.Angle));
+            return UseAt(next,carried)==LaneUse.General && next.Rules.FlowAt(carried)!=LaneFlow.Oncoming;
+        }
         bool AutopilotLaneAllows(Road road,Road next,int lane) {
-            return (road!=Lane || CurrentFlow!=LaneFlow.Oncoming) && MarkedAutopilotLaneAllows(road,next,lane);
+            return (road!=Lane || CurrentFlow!=LaneFlow.Oncoming) && AutopilotTransitionAllows(road,next,lane);
         }
         static int CarriedAutopilotLane(Road from,Road to,int lane,double angle) {
             var drop=LaneNarrowing.Drop(from,to,0);
@@ -152,7 +169,7 @@ namespace AudioDrive {
             return lane<=0 || CanPlanLaneChange(road,lane,lane-1) || CanPlanLaneChange(road,lane,lane+1);
         }
         internal static bool LockedLaneCanFollow(Road road,Road next,int lane) {
-            return MarkedAutopilotLaneAllows(road,next,lane);
+            return AutopilotTransitionAllows(road,next,lane);
         }
         void PlanAutopilotLanes(double horizon) {
             var roads=Route.Roads;
@@ -241,13 +258,21 @@ namespace AudioDrive {
                 if(AutopilotHoldsLaneChange(Route.Roads[RouteIndex+1],desiredLane))
                     target=Math.Min(target,BrakingTarget(0,distance-1.8));
             }
+            int forecastLane=PhysicalLane;
             for(int i=RouteIndex;i<routeEnd && distance<lookahead;i++) {
                 var from=Route.Roads[i];
                 var to=Route.Roads[i+1];
-                double angle=Math.Abs(Angle(to.Angle-from.Angle));
-                double nextSpeed=to.Rules.LimitAt(to.Rules.DrivingLane(to.Rules.LaneAt(Lateral,to.HalfWidth))).Kph/3.6;
+                double turnAngle=Angle(to.Angle-from.Angle);
+                double angle=Math.Abs(turnAngle);
+                int carried=CarriedAutopilotLane(from,to,forecastLane,turnAngle);
+                double nextSpeed=to.Rules.LimitAt(carried).Kph/3.6;
+                if(i==RouteIndex && requestedLane>0) {
+                    carried=CarriedAutopilotLane(from,to,requestedLane,turnAngle);
+                    nextSpeed=Math.Min(nextSpeed,to.Rules.LimitAt(carried).Kph/3.6);
+                }
+                forecastLane=carried;
                 if(angle>=0.16) nextSpeed=Math.Min(nextSpeed,CornerSpeed(from,to,angle,grip)*0.94);
-                target=Math.Min(target,BrakingTarget(nextSpeed,distance-2));
+                target=Math.Min(target,BrakingTarget(nextSpeed,distance-Math.Max(2,Speed*0.65)));
                 if(i==RouteIndex && !AutopilotLaneAllows(from,to,PhysicalLane)) {
                     target=Math.Min(target,BrakingTarget(0,distance-2.7));
                     laneBlocked=distance<5;
