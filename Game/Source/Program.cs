@@ -64,7 +64,7 @@ namespace AudioDrive {
         string[] installedVersions=new string[0];
 
         readonly ListBox home=new MenuListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
-        readonly Label startupStatus=new Label { Dock=DockStyle.Top,Text="Проверка обновлений…" };
+        readonly MenuListBox startupStatus=new MenuListBox { Dock=DockStyle.Top,Height=30,IntegralHeight=false };
         TripScreen trip;
         bool trainingTrip,starting=true;
         DriverProfiles tripProfiles;
@@ -88,18 +88,19 @@ namespace AudioDrive {
             Text="Аудиодороги";
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
             Controls.Add(home);
+            startupStatus.Items.Add("Проверка обновлений…");
+            startupStatus.SelectedIndex=0;
             Controls.Add(startupStatus);
             home.Hide();
+            ActiveControl=startupStatus;
             UpdateHome();
             MenuFeedback.Bind(home,this);
             Shown+=async (s,e)=>{
                 await Task.Yield();
-                speech.Say(SpeechGroup.Status,startupStatus.Text,false);
                 await CheckUpdates(false);
                 if(IsDisposed || Disposing) return;
                 starting=false;
                 startupStatus.Hide();
-                Text="Аудиодороги — главное меню";
                 home.Show();
                 home.Focus();
                 sound.MenuMusic=true;
@@ -156,7 +157,7 @@ namespace AudioDrive {
         bool checkingUpdates;
         async Task CheckUpdates(bool manual) {
             if(checkingUpdates) {
-                if(manual) MessageBox.Show(ActiveScreen,"Проверка обновлений уже выполняется.","Обновления");
+                if(manual) MessageBox.Show(ActiveScreen,"Проверка обновлений уже выполняется.","Аудиодороги");
                 return;
             }
             checkingUpdates=true;
@@ -164,13 +165,13 @@ namespace AudioDrive {
             try {
                 string repository=Updates.Repository(root);
                 if(repository==null) {
-                    if(manual) MessageBox.Show(ActiveScreen,"Источник обновлений GitHub ещё не настроен.","Обновления");
+                    if(manual) MessageBox.Show(ActiveScreen,"Источник обновлений GitHub ещё не настроен.","Аудиодороги");
                     return;
                 }
                 var release=await Task.Run(()=>Updates.Check(repository));
                 if(IsDisposed || Disposing || busy) return;
                 if(release==null) {
-                    if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.","Обновления");
+                    if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.","Аудиодороги");
                     return;
                 }
                 sound.SuppressMenuMusic=true;
@@ -186,7 +187,7 @@ namespace AudioDrive {
                 if(trip!=null) trip.Close();
                 Close();
             } catch(Exception error) {
-                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,"Не удалось обновить игру. "+error.Message,"Обновления");
+                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,"Не удалось обновить игру. "+error.Message,"Аудиодороги");
             } finally {
                 sound.SuppressMenuMusic=false;
                 checkingUpdates=false;
@@ -208,7 +209,7 @@ namespace AudioDrive {
         }
         void ShowGameSounds() {
             if(!WarningAudioAvailable) {
-                MessageBox.Show(this,"Включите звуковые эффекты и установите громкость выше нуля в настройках.","Изучить звуки игры");
+                MessageBox.Show(this,"Включите звуковые эффекты и установите громкость выше нуля в настройках.","Аудиодороги");
                 return;
             }
             GameSoundLesson.Show(this,sound);
@@ -354,12 +355,12 @@ namespace AudioDrive {
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(IsDisposed) return;
                     if(loaded==null) {
-                        MessageBox.Show(this,"Не удалось прочитать карты: "+string.Join(", ",skipped),"Загруженные карты");
+                        MessageBox.Show(this,"Не удалось прочитать карты: "+string.Join(", ",skipped),"Аудиодороги");
                         return;
                     }
                     installedWorld=loaded;
                     installedVersions=versions;
-                    if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),"Загруженные карты");
+                    if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),"Аудиодороги");
                 }
                 world=installedWorld;
                 if(profiles==null) OpenTrip(true);
@@ -436,6 +437,7 @@ namespace AudioDrive {
                 SpeakStatus("Для старта в этой стране нужно получить гостевой статус в меню персонажа.");
                 return false;
             }
+            bool openBase=baseStart!=null && profiles!=null && !profiles.Active.Started;
             if(beforeStart!=null) beforeStart();
             tripProfiles=profiles; tripCountry=country; countryTravel=next.Travel; countryClock=0;
             workNavigation=null;
@@ -462,7 +464,15 @@ namespace AudioDrive {
             screen.Activated+=(s,e)=>{ if(started) Resume(); };
             screen.MenuChange+=open=>{ if(open) { speech.QuietNvda(); Pause(); } else Resume(); };
             screen.MenuChoice+=TripMenuChoice;
-            screen.Shown+=(s,e)=>Resume();
+            screen.Shown+=(s,e)=>{
+                if(!openBase) { Resume(); return; }
+                Pause();
+                screen.BeginInvoke(new Action(()=>{
+                    try { UseBase(); }
+                    catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
+                    finally { if(trip==screen) Resume(); }
+                }));
+            };
             screen.FormClosing+=(s,e)=>{ if(busy) { e.Cancel=true; return; } Pause(); screen.ReleaseSurface(); };
             screen.FormClosed+=(s,e)=>{
                 trip=null; sound.MenuMusic=true; Show(); home.Focus();
@@ -563,7 +573,7 @@ namespace AudioDrive {
         bool ShowDataCleanup(IWin32Window owner) {
             const string title="Очистить данные игры";
             if(trip!=null) {
-                MessageBox.Show(owner,"Завершите поездку, чтобы очистить данные игры.",title);
+                MessageBox.Show(owner,"Завершите поездку, чтобы очистить данные игры.","Аудиодороги");
                 return false;
             }
             var categories=new[]{DataCategory.Profiles,DataCategory.Settings,DataCategory.Maps,DataCategory.MapCache};
@@ -583,7 +593,7 @@ namespace AudioDrive {
                 }
                 var scope=selected==0 ? DataCategory.All : marked;
                 if(scope==0) {
-                    MessageBox.Show(screen,"Выберите хотя бы одну категорию.",title);
+                    MessageBox.Show(screen,"Выберите хотя бы одну категорию.","Аудиодороги");
                     return true;
                 }
                 string summary=scope==DataCategory.All ? "Все данные игры" :
@@ -594,7 +604,7 @@ namespace AudioDrive {
                     explanation,"Отмена","Удалить данные")!=1) return true;
                 var errors=GameData.Clear(root,scope);
                 MessageBox.Show(screen,errors.Length==0 ? "Выбранные данные удалены. Игра будет перезапущена." :
-                    "Очистка завершилась с ошибками. Игра будет перезапущена.\r\n"+string.Join("\r\n",errors),title);
+                    "Очистка завершилась с ошибками. Игра будет перезапущена.\r\n"+string.Join("\r\n",errors),"Аудиодороги");
                 restarting=true;
                 return false;
             });
@@ -728,7 +738,7 @@ namespace AudioDrive {
             });
         }
         void ReportNoSapi() {
-            MessageBox.Show(ActiveScreen,"SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.","Озвучивание");
+            MessageBox.Show(ActiveScreen,"SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.","Аудиодороги");
         }
         void SaveSpeechSettings() {
             try { speechSettings.Save(speechSettingsPath); }
@@ -736,7 +746,7 @@ namespace AudioDrive {
             catch(UnauthorizedAccessException) { ReportSpeechSaveError(); }
         }
         void ReportSpeechSaveError() {
-            MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Озвучивание");
+            MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Аудиодороги");
         }
         const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, W — газ, S — тормоз, A и D — перестроение или выбор съезда из крайней полосы, пробел — ручной тормоз, R — передача, U — разворот, B — ремень безопасности, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, Q — голод, жажда и бодрость, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон.";
         void ShowHelp() {
@@ -763,7 +773,7 @@ namespace AudioDrive {
                     if(selected<0 || selected>=entries.Length) return;
                     DetailScreen.Show(this,labels[selected],new[]{entries[selected][1].Trim()});
                 }
-            } catch(IOException error) { MessageBox.Show(this,"Не удалось открыть журнал изменений. "+error.Message,title); }
+            } catch(IOException error) { MessageBox.Show(this,"Не удалось открыть журнал изменений. "+error.Message,"Аудиодороги"); }
         }
         internal static string[][] ReadChangeLog() {
             using(var stream=typeof(GameWindow).Assembly.GetManifestResourceStream("ChangeLog.txt")) {
@@ -784,7 +794,7 @@ namespace AudioDrive {
         void AnnounceStatus(string message) { speech.Say(SpeechGroup.Status,message,false); }
         void ShowResult(string message,string title="Аудиодороги") {
             speech.QuietNvda();
-            MessageBox.Show(ActiveScreen,message,title,MessageBoxButtons.OK,MessageBoxIcon.None);
+            ChoiceScreen.Choose(ActiveScreen,message,"Продолжить");
         }
         void NotifyNewMail() {
             sound.Play(Cue.NewMail);
@@ -799,16 +809,20 @@ namespace AudioDrive {
         async Task<T> LoadWithStatus<T>(string message,Func<Action<string>,Task<T>> load,string title="",
             CancellationTokenSource cancellation=null) {
             speech.QuietNvda();
-            using(var status=new Form {Text=title,StartPosition=FormStartPosition.CenterParent,
+            using(var status=new Form {Text="Аудиодороги",StartPosition=FormStartPosition.CenterParent,
                 ControlBox=false,Size=new Size(650,150),ShowInTaskbar=false})
-            using(var text=new Label {Text=message,Dock=DockStyle.Fill})
+            using(var text=new MenuListBox {Dock=DockStyle.Fill,IntegralHeight=false,TabIndex=0})
             using(var details=new Label {Dock=DockStyle.Bottom,Height=48,TabStop=false}) {
                 var result=new TaskCompletionSource<T>();
+                text.Items.Add(message);
+                text.SelectedIndex=0;
                 status.Controls.Add(text);
                 status.Controls.Add(details);
+                status.ActiveControl=text;
                 if(cancellation!=null) {
                     var cancel=MapManager.ButtonFor("Отменить поиск");
                     cancel.Dock=DockStyle.Bottom;
+                    cancel.TabIndex=1;
                     cancel.Click+=(sender,args)=>{
                         cancellation.Cancel();
                         cancel.Text="Останавливаю поиск";
@@ -820,10 +834,11 @@ namespace AudioDrive {
                 }
                 status.FormClosing+=(sender,args)=>args.Cancel=!result.Task.IsCompleted;
                 status.Shown+=async (sender,args)=>{
+                    text.Focus();
                     await Task.Yield();
                     try {
-                        AnnounceStatus(message);
-                        var announcement=Task.Delay(500);
+                        if(speechSettings[SpeechGroup.Status]==SpeechChannel.Sapi) AnnounceStatus(message);
+                        var announcement=Task.Delay(message.StartsWith("Загрузка карт.",StringComparison.Ordinal) ? 1800 : 500);
                         IProgress<string> progress=new Progress<string>(value=>{ if(!details.IsDisposed) details.Text=value; });
                         var loaded=await load(progress.Report);
                         await announcement;
@@ -1038,7 +1053,7 @@ namespace AudioDrive {
             string consumption=car.Travel>=1000 ?
                 " Средний расход за поездку: "+(car.FuelUsed*100000/car.Travel).ToString("0.0")+" л на 100 км." : "";
             return car.Vehicle.Name+". "+EngineStatus()+" "+SeatBeltStatus()+" Передача: "+(car.Reverse ? "задний ход." : "передний ход.")+
-                " "+FuelStatus()+" "+CruiseStatus()+" "+(car.AutopilotActive ? "Автопилот включён." : "Автопилот выключен.")+
+                " "+FuelStatus()+" "+car.AppearanceStatus+" "+CruiseStatus()+" "+(car.AutopilotActive ? "Автопилот включён." : "Автопилот выключен.")+
                 " Пробег за поездку: "+(car.Travel/1000).ToString("0.00")+" км."+consumption;
         }
         string SeatBeltStatus() { return car.SeatBeltFastened ? "Ремень пристёгнут." : "Ремень отстёгнут."; }
@@ -1061,6 +1076,7 @@ namespace AudioDrive {
                 "Максимальная скорость автомобиля: "+SpeedRule.Unit(vehicle.MaxSpeedKph)+".",
                 car.SpeedLimit.Describe(),
                 FuelStatus(),
+                car.AppearanceStatus,
                 "Объём бака: "+vehicle.TankLiters+" л.",
                 "Пробег за поездку: "+(car.Travel/1000).ToString("0.00")+" км.",
                 CruiseStatus(),
@@ -1281,6 +1297,7 @@ namespace AudioDrive {
                 if(selected>=0 && selected<open.Length) {
                     var point=open[selected];
                     feedback=RoadRest.Label(point.Tags)!="" ? RestAt(point) :
+                        PointInteraction.AppearanceService(point) ? ServiceAppearancePoint(point) :
                         PointInteraction.FuelStation(point) ? RefuelAt(point) : EatAt(point);
                 }
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
@@ -1293,7 +1310,7 @@ namespace AudioDrive {
                     else if(FoodService.Advance(world,car,driver,money,tripTime.Now,SaveTripTime,out newMail)) {
                         ClearWorkNavigation();
                         if(delivering) feedback="Заказ доставлен. Получено "+money.DescribeAmount(delivery.Currency,delivery.Payment)+
-                            ". Начислено опыта: "+delivery.PickupExperience+". Репутация: плюс "+delivery.Rank.Reputation+".";
+                            ". Начислено опыта: "+delivery.PickupExperience+". Репутация: плюс "+Drive.AppearanceReputation(delivery.Rank.Reputation,car.Appearance)+".";
                         else if(PhoneChoose("Заказ получен.","Построить маршрут к получателю","Вернуться к поездке")==0)
                             keepMenu=await RouteToWorkPoint(delivery.Current,delivery.Country,delivery.AppName);
                     } else feedback="Действие с заказом недоступно.";
@@ -1307,7 +1324,7 @@ namespace AudioDrive {
                         if(dropping) {
                             var rank=TaxiRank.Current(account.Reputation);
                             feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+
-                                ". Начислено опыта: "+order.AwardedExperience+". Репутация: плюс "+order.Terms.Reward+".";
+                                ". Начислено опыта: "+order.AwardedExperience+". Репутация: плюс "+Drive.AppearanceReputation(order.Terms.Reward,car.Appearance)+".";
                             if(rank!=priorRank) {
                                 feedback+=" Новый ранг: "+rank.Name+". Открылся тариф «"+rank.Label+"».";
                                 newMail=true;
@@ -1327,6 +1344,42 @@ namespace AudioDrive {
                     if(trip==screen && newMail) NotifyNewMail();
                 } finally { if(trip==screen && !keepMenu) screen.SetMenu(false); }
             }
+        }
+        string ServiceAppearancePoint(Spot point) {
+            if(PointInteraction.FuelStation(point)) {
+                int action=ChoiceScreen.Choose(ActiveScreen,point.Name,"Заправиться","Привести автомобиль в порядок","Назад");
+                if(action==0) return RefuelAt(point);
+                if(action!=1) return null;
+            }
+            return RestoreAppearanceAt(point);
+        }
+        string RestoreAppearanceAt(Spot point) {
+            double previous=car.Appearance;
+            double missing=100-previous;
+            if(missing<0.000001) return "Внешний вид уже 100 процентов.";
+            var elapsed=TimeSpan.FromSeconds(Math.Ceiling(missing*90));
+            string country=null,currency=null,priceText="";
+            System.Numerics.BigInteger price=0;
+            if(point!=null) {
+                if(!PointCurrency(point,out country,out currency)) return "По карте не удалось определить валюту услуги.";
+                price=money.ConvertMinor((int)Math.Ceiling(missing*25),"USD",currency);
+                priceText=" Стоимость "+money.DescribeAmount(currency,price)+".";
+            }
+            string prompt=car.AppearanceStatus+" Восстановление до 100 процентов займёт "+
+                (int)elapsed.TotalMinutes+" мин. "+elapsed.Seconds+" сек."+priceText;
+            if(ChoiceScreen.Choose(ActiveScreen,prompt,"Назад","Восстановить внешний вид")==1) {
+                var wallet=point==null ? null : PointWallet(country);
+                if(wallet!=null && !money.Debit(wallet,currency,price)) return "Недостаточно средств."+priceText;
+                car.RestoreAppearance(100);
+                try { AdvanceAtBase(elapsed); }
+                catch {
+                    car.RestoreAppearance(previous);
+                    if(wallet!=null) money.Credit(wallet,currency,price);
+                    throw;
+                }
+                return "Внешний вид восстановлен до 100 процентов."+priceText;
+            }
+            return null;
         }
         string RefuelAt(Spot station) {
             if(!car.CanRefuel) return "Бак уже полон.";
@@ -1854,7 +1907,7 @@ namespace AudioDrive {
 
     static class SpawnPosition {
         public static bool Ask(IWin32Window parent, ref double lat, ref double lon,bool tile=false) {
-            using (var window = new Form { Text=tile ? "Участок карты по координатам" : "Старт на карте", Width=515, Height=205, MinimizeBox=false,
+            using (var window = new Form { Text="Аудиодороги", Width=515, Height=205, MinimizeBox=false,
                 MaximizeBox=false, StartPosition=FormStartPosition.CenterParent }) {
                 var field = new TextBox { AccessibleName="Широта и долгота", Width=400 };
                 var ok = new Button { Text=tile ? "Скачать участок" : "Открыть карту" };
@@ -1868,7 +1921,7 @@ namespace AudioDrive {
                 ok.Click += (s,e) => {
                     var parts = field.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
                     if ((tile || parts.Length != 0) && (parts.Length != 2 || !Parse(parts[0],90,out a) || !Parse(parts[1],180,out b))) {
-                        MessageBox.Show(window,"Введите, например, 55,75 37,60.","Проверьте координаты");
+                        MessageBox.Show(window,"Введите, например, 55,75 37,60.","Аудиодороги");
                         field.Focus(); return;
                     }
                     window.DialogResult=DialogResult.OK;

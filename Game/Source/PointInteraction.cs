@@ -81,6 +81,15 @@ namespace AudioDrive {
         internal const int Radius=50;
         internal const int MealMinutes=30;
         internal static bool FuelStation(Spot point) { return MapLocation.Tag(point.Tags,"amenity")=="fuel"; }
+        internal static bool AppearanceService(Spot point) {
+            var tags=point.Tags;
+            string access=MapLocation.Tag(tags,"access");
+            if(RoadAccess.Restricted(access) || access=="employees" || access=="members" ||
+                MapLocation.Tag(tags,"disused")=="yes" || MapLocation.Tag(tags,"abandoned")=="yes") return false;
+            return MapLocation.Tag(tags,"amenity")=="car_wash" || MapLocation.Tag(tags,"car_wash")=="yes" ||
+                MapLocation.Tag(tags,"service:vehicle:car_wash")=="yes" ||
+                MapLocation.Tag(tags,"service:vehicle:detailing")=="yes";
+        }
         internal static bool MealVenue(Spot point) {
             var tags=point.Tags;
             switch(MapLocation.Tag(tags,"access")) {
@@ -123,7 +132,7 @@ namespace AudioDrive {
             return Availability(point,now,out hours)==OpeningState.Open;
         }
         internal static Spot[] Nearby(World world,double x,double y) {
-            return world.Around(x,y,Radius).Distinct().Where(point=>FuelStation(point) || MealVenue(point) || RoadRest.Label(point.Tags)!="")
+            return world.Around(x,y,Radius).Distinct().Where(point=>FuelStation(point) || MealVenue(point) || AppearanceService(point) || RoadRest.Label(point.Tags)!="")
                 .Select(point=>Tuple.Create(point,MapLocation.Distance(point,x,y)))
                 .Where(hit=>hit.Item2<=Radius).OrderBy(hit=>hit.Item2).Select(hit=>hit.Item1)
                 .GroupBy(point=>point.OsmId==0 ? null : Tuple.Create(point.OsmType,point.OsmId))

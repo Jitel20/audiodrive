@@ -811,6 +811,21 @@ static class AutopilotLaneSmoke {
         map.Addresses.Add(address); map.Index();
         var car=new Drive(map,false);
         car.RestoreParked(edge,240,0.4,21);
+        Check(car.Appearance==100,"new cars start at full appearance");
+        car.RestoreAppearance(42.5);
+        Check(Drive.AppearanceReputation(12,30)==12 && Drive.AppearanceReputation(12,29.99)==9 &&
+            Drive.AppearanceReputation(12,15)==9 && Drive.AppearanceReputation(12,14.99)==6,
+            "appearance reputation penalties apply at the correct boundaries");
+        Check(TaxiRank.For(TaxiTariff.Comfort).MinimumAppearance==30 &&
+            TaxiRank.For(TaxiTariff.ComfortPlus).MinimumAppearance==50 &&
+            TaxiRank.For(TaxiTariff.Business).MinimumAppearance==80 &&
+            TaxiRank.For(TaxiTariff.Economy).MinimumAppearance==0,"premium taxi condition thresholds");
+        var wash=new Spot {Tags=new Dictionary<string,string>{{"amenity","car_wash"}}};
+        Check(PointInteraction.AppearanceService(wash),"mapped car wash is available");
+        wash.Tags["access"]="private";
+        Check(!PointInteraction.AppearanceService(wash),"private car wash is excluded");
+        wash.Tags=new Dictionary<string,string>{{"amenity","fuel"},{"car_wash","yes"}};
+        Check(PointInteraction.AppearanceService(wash) && PointInteraction.FuelStation(wash),"fuel station may also offer a wash");
         var folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"base-service")).FullName;
         var profiles=DriverProfiles.Load(folder);
         var driver=profiles.Add("Дежурный водитель","Мужской","RU");
@@ -821,8 +836,10 @@ static class AutopilotLaneSmoke {
         profiles=DriverProfiles.Load(folder); driver=profiles.Active;
         var parked=driver.VehiclePosition.Restore(map);
         Check(parked!=null && parked.Lane==edge && Math.Abs(parked.Offset-240)<0.001 &&
-            Math.Abs(parked.X-car.X)<0.001 && parked.FuelLiters==21 && parked.Speed==0 && !parked.EngineRunning,
+            Math.Abs(parked.X-car.X)<0.001 && parked.FuelLiters==21 && parked.Appearance==42.5 && parked.Speed==0 && !parked.EngineRunning,
             "the parked position, direction and partial tank survive restart");
+        driver.VehiclePosition.Appearance=null;
+        Check(driver.VehiclePosition.Restore(map).Appearance==100,"old parked saves default to full appearance");
         var unavailable=new World {Location=map.Location};
         unavailable.Start=new Spot {Y=3000};
         Edge(unavailable,unavailable.Start,new Spot {Y=3800},922,1);
@@ -832,7 +849,9 @@ static class AutopilotLaneSmoke {
         Check(transfer.Error==null && transfer.Seconds>0 && transfer.Liters>0 && transfer.Meters>1200 &&
             Math.Abs(transfer.Arrival.Offset-1500)<0.001 && !transfer.Arrival.EngineRunning &&
             Math.Abs(transfer.Arrival.FuelLiters-(21-transfer.Liters))<0.00001,"instant return uses the simulated road, time and fuel");
-        Check(parked.Lane==edge && Math.Abs(parked.Offset-240)<0.001 && parked.FuelLiters==21,
+        Check(Math.Abs(transfer.Arrival.Appearance-(42.5-transfer.Meters/5000))<0.00001,
+            "return trip reduces appearance in proportion to paved distance");
+        Check(parked.Lane==edge && Math.Abs(parked.Offset-240)<0.001 && parked.FuelLiters==21 && parked.Appearance==42.5,
             "preview does not change the original car");
         parked.RestoreFuel(0.0001);
         var failed=BaseTransfer.Plan(map,parked,basePoint);

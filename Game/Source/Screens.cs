@@ -29,27 +29,38 @@ namespace AudioDrive {
         readonly ListBox options=new MenuListBox { Dock=DockStyle.Fill,IntegralHeight=false };
         readonly Func<ChoiceScreen,int,bool> activate;
         readonly IMenuSound sound;
+        readonly int firstOption, initialOption;
         public int Choice { get; private set; }
-        public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null,Func<ChoiceScreen,int,bool> activate=null) {
+        public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null,Func<ChoiceScreen,int,bool> activate=null,bool showHeading=true) {
             this.activate=activate;
             this.sound=sound;
-            Text=title;
+            Text="Аудиодороги";
             Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
+            firstOption=showHeading && !string.IsNullOrWhiteSpace(title) ? 1 : 0;
+            initialOption=firstOption+Math.Max(0,Math.Min(items.Length-1,selected));
+            if(firstOption!=0) options.Items.Add(title);
             options.Items.AddRange(items);
-            if(items.Length>0) options.SelectedIndex=Math.Max(0,Math.Min(items.Length-1,selected));
+            if(options.Items.Count>0) options.SelectedIndex=firstOption!=0 ? 0 : initialOption;
             MenuFeedback.Bind(options,sound);
             Controls.Add(options);
+            ActiveControl=options;
             Shown+=(s,e)=>options.Focus();
             options.DoubleClick+=(s,e)=>SelectChoice();
         }
         public void MenuMoved() { if(sound!=null) sound.MenuMoved(); }
         void SelectChoice() {
             if(options.SelectedIndex<0) return;
-            Choice=options.SelectedIndex;
+            if(options.SelectedIndex<firstOption) {
+                if(initialOption>=options.Items.Count) return;
+                options.SelectedIndex=initialOption;
+                if(options.Items.Count>firstOption+1) return;
+            }
+            Choice=options.SelectedIndex-firstOption;
             if(activate==null || !activate(this,Choice)) DialogResult=DialogResult.OK;
         }
-        internal void SelectItem(int index) { options.SelectedIndex=index; }
+        internal void SelectItem(int index) { options.SelectedIndex=index+firstOption; }
         public void UpdateItem(int index,string text) {
+            index+=firstOption;
             if(Equals(options.Items[index],text)) return;
             options.Items[index]=text;
         }
@@ -75,7 +86,8 @@ namespace AudioDrive {
         readonly IMenuSound sound;
         public VolumeScreen(IMenuSound sound=null) {
             this.sound=sound;
-            Text="Настройки громкости";
+            Text="Аудиодороги";
+            AccessibleName="Настройки громкости";
             Size=new Size(660,370);
             StartPosition=FormStartPosition.CenterParent;
             rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -125,9 +137,9 @@ namespace AudioDrive {
     sealed class DetailScreen : Form {
         readonly TextBox details;
         DetailScreen(string title,string content,Action onOpened) {
-            Text=title; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
+            Text="Аудиодороги"; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             details=new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
-                Dock=DockStyle.Fill,Text=content };
+                Dock=DockStyle.Fill,Text=title+Environment.NewLine+content };
             Controls.Add(details);
             Shown+=(s,e)=>{
                 details.Focus(); details.Select(0,0);
@@ -195,7 +207,7 @@ namespace AudioDrive {
         public bool MenuOpen { get { return menu.Visible; } }
         public bool MenuLocked { get; set; }
         public TripScreen(DriveField surface,IMenuSound sound=null,bool character=false) {
-            Text="Аудиодороги — поездка"; StartPosition=FormStartPosition.CenterScreen;
+            Text="Аудиодороги"; StartPosition=FormStartPosition.CenterScreen;
             Size=new Size(650,350); KeyPreview=true;
             driving=surface; Controls.Add(driving); Controls.Add(menu);
             menuSound=sound;

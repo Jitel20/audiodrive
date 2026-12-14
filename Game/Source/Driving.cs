@@ -963,7 +963,7 @@ namespace AudioDrive {
             WaitingForTurn=needsSide && Choose(Lane,immediate)==null && Offset+Speed*dt>=stopLine;
             if(WaitingForTurn) {
                 double creep=Math.Max(0,stopLine-Offset);
-                Offset+=creep; Travel+=creep; Speed=0; Blocked=false; CancelCruise(); return;
+                Offset+=creep; RecordMovement(creep); Speed=0; Blocked=false; CancelCruise(); return;
             }            if(Edge && Speed>8) Speed=Math.Max(8,Speed-3*dt);
             heading=Angle(heading+Angle(Lane.Angle+wheel*0.15-heading)*Math.Min(1,dt*(3+Speed/5)));
             double remaining=Speed*dt;
@@ -1001,7 +1001,7 @@ namespace AudioDrive {
                     double untilLine=Math.Max(0,(Reverse ? Offset : Lane.Length-Offset)-line);
                     if(remaining>=untilLine && room>=untilLine) {
                         Offset+=Reverse ? -untilLine : untilLine;
-                        Travel+=untilLine; Speed=0;
+                        RecordMovement(untilLine); Speed=0;
                         RoadControls.ReachedLine(controlled);
                         break;
                     }
@@ -1010,7 +1010,7 @@ namespace AudioDrive {
                 if(TollJourney!=null && Lane.Toll!=null) TollJourney.Meters+=moved;
                 Offset+=Reverse ? -moved : moved;
                 remaining-=moved;
-                Travel+=moved;
+                RecordMovement(moved);
                 if(moved>0 && moved>=room-0.000001 && (!finalEdge || finish>=Lane.Length-0.001)) {
                     RoadControls.Passed(controlled);
                     double before=Speed;

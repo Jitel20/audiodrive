@@ -13,26 +13,34 @@ namespace AudioDrive {
         string UseBase() {
             if(!BaseNearby() || car.Speed>0.1) return "Чтобы воспользоваться базой, остановитесь рядом.";
             while(true) {
-                int area=ChoiceScreen.Choose(ActiveScreen,"База","Жильё","Гараж","Назад");
+                int area=ChoiceScreen.Choose(ActiveScreen,"База","Жильё","Гараж","Покинуть базу");
                 if(area==0) {
                     if(ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Назад")!=0) continue;
                     string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
-                    return ("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd();
+                    ShowResult(("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
+                    continue;
                 }
                 if(area==1) {
-                    if(ChoiceScreen.Choose(ActiveScreen,"Гараж","Осмотреть автомобиль. 15 минут","Назад")!=0) continue;
-                    string warning=AdvanceAtBase(TimeSpan.FromMinutes(15));
-                    return ("Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. "+warning).TrimEnd();
+                    int action=ChoiceScreen.Choose(ActiveScreen,"Гараж. "+car.AppearanceStatus,
+                        "Осмотреть автомобиль. 15 минут","Привести автомобиль в порядок","Назад");
+                    if(action==0) {
+                        string warning=AdvanceAtBase(TimeSpan.FromMinutes(15));
+                        ShowResult(("Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. "+warning).TrimEnd(),"Гараж");
+                    } else if(action==1) {
+                        string result=RestoreAppearanceAt(null);
+                        if(result!=null) ShowResult(result,"Гараж");
+                    }
+                    continue;
                 }
                 return null;
             }
         }
         string AdvanceAtBase(TimeSpan elapsed,NeedsActivity activity=NeedsActivity.Awake) {
-            var driver=tripProfiles.Active;
-            var previous=driver.CurrentNeeds;
+            var driver=tripProfiles==null ? null : tripProfiles.Active;
+            var previous=driver==null ? null : driver.CurrentNeeds;
             CommitParkedTime(tripTime.Now.Add(elapsed),car,activity);
             car.AdvanceParkedTime(elapsed.TotalSeconds);
-            return driver.CurrentNeeds.WarningsSince(previous);
+            return driver==null ? "" : driver.CurrentNeeds.WarningsSince(previous);
         }
         void CommitParkedTime(DateTimeOffset time,Drive vehicle,NeedsActivity activity=NeedsActivity.Awake) {
             var driver=tripProfiles==null ? null : tripProfiles.Active;
@@ -87,7 +95,9 @@ namespace AudioDrive {
                 ShowResult(("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
                     Math.Round(transfer.Seconds)+" секунд. Израсходовано "+transfer.Liters.ToString("0.00")+" л. "+
                     driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd(),"Возврат на базу");
-                trip.SetMenu(false);
+                try { UseBase(); }
+                catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
+                finally { if(trip!=null) trip.SetMenu(false); }
             }
         }
     }
@@ -99,6 +109,7 @@ namespace AudioDrive {
         public int Level {get;set;}
         public double Lateral {get;set;}
         public double Fuel {get;set;}
+        public double? Appearance {get;set;}
         public string PaidTollKey {get;set;}
         public TollJourney TollJourney {get;set;}
 
@@ -108,7 +119,7 @@ namespace AudioDrive {
             double fraction=car.Offset/road.Length;
             var geo=world.Location.Geographic(start.X+(road.To.X-start.X)*fraction,start.Y+(road.To.Y-start.Y)*fraction);
             return new ParkedVehicle {Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
-                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,PaidTollKey=car.PaidTollKey,
+                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,Appearance=car.Appearance,PaidTollKey=car.PaidTollKey,
                 TollJourney=car.TollJourney==null ? null : car.TollJourney.Copy()};
         }
         internal Drive Restore(World world) {
@@ -134,6 +145,7 @@ namespace AudioDrive {
             if(best==null) return null;
             var car=new Drive(world,engineRunning:false);
             car.RestoreParked(best,bestOffset,Lateral,Fuel);
+            car.RestoreAppearance(Appearance??100);
             car.PaidTollKey=PaidTollKey;
             car.TollJourney=TollJourney==null ? null : TollJourney.Copy();
             return car;
@@ -149,6 +161,7 @@ namespace AudioDrive {
             var car=new Drive(world,engineRunning:true,vehicle:origin.Vehicle);
             car.RestoreParked(origin.Lane,origin.Offset,origin.Lateral,origin.FuelLiters);
             car.CopyTransferContext(origin);
+            car.RestoreAppearance(origin.Appearance);
             bool alreadyThere=MapLocation.Distance(address,origin.X,origin.Y)<=PointInteraction.Radius &&
                 RoadLinks.Level(origin.Lane)==address.Level;
             if(alreadyThere) return new BaseTransfer {Error="Автомобиль уже находится у базы."};
@@ -175,6 +188,22 @@ namespace AudioDrive {
     }
 
     sealed partial class Drive {
+        double appearance=100;
+        internal double Appearance { get { return appearance; } }
+        internal string AppearanceStatus { get { return "Внешний вид: "+Math.Floor(Appearance+1e-8)+" процентов."; } }
+        internal void RestoreAppearance(double value) {
+            appearance=double.IsNaN(value) ? 100 : Math.Max(0,Math.Min(100,value));
+        }
+        internal static int AppearanceReputation(int reward,double appearance) {
+            int percent=appearance<15 ? 50 : appearance<30 ? 75 : 100;
+            return (reward*percent+50)/100;
+        }
+        void RecordMovement(double meters) {
+            Travel+=meters;
+            var surface=AudioMix.Classify(Lane.Surface);
+            int dirt=surface==RoadSound.Dirt ? 3 : surface==RoadSound.Gravel ? 2 : 1;
+            RestoreAppearance(Appearance-meters*dirt/5000.0);
+        }
         internal void RestoreParked(Road road,double offset,double lateral,double fuel) {
             SetStart(road,offset);
             Lateral=Math.Max(-road.HalfWidth-4,Math.Min(road.HalfWidth+4,lateral));

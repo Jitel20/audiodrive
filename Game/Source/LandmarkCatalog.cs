@@ -91,7 +91,7 @@ namespace AudioDrive {
             return rows.ToArray();
         }
         internal static string AskFilter(IWin32Window owner,string previous) {
-            using(var dialog=new Form { Text="Поиск и фильтр ориентиров", Width=530, Height=155, StartPosition=FormStartPosition.CenterParent }) {
+            using(var dialog=new Form { Text="Аудиодороги", Width=530, Height=155, StartPosition=FormStartPosition.CenterParent }) {
                 var input=new TextBox { Dock=DockStyle.Top,AccessibleName="Название, перевод, адрес или тег OSM",Text=previous };
                 var ok=MapManager.ButtonFor("Применить");
                 var cancel=MapManager.ButtonFor("Отмена");

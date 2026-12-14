@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.95";
+        public const string VersionText="0.96";
         const string RepositoryFile="UpdateRepository.txt";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
             "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm","UpdateRepository.txt"};
@@ -181,7 +181,8 @@ namespace AudioDrive {
 
         UpdateProgress(string root,Updates.Release release,Action<string> announce) {
             this.announce=announce;
-            Text="Скачивание обновления. Пробел сообщает прогресс";
+            Text="Аудиодороги";
+            progress.AccessibleName="Скачивание обновления. Пробел сообщает прогресс";
             Size=new Size(560,130); StartPosition=FormStartPosition.CenterParent;
             Controls.Add(progress);
             progress.Click+=(s,e)=>ReportProgress();
@@ -237,7 +238,7 @@ namespace AudioDrive {
         readonly ListBox notes=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true,AccessibleName="Список изменений"};
 
         UpdateOffer(Updates.Release release,bool hasTrip) {
-            Text="Доступно обновление";
+            Text="Аудиодороги";
             Size=new Size(720,360); StartPosition=FormStartPosition.CenterParent;
             versionInfo.AccessibleName="Новая версия";
             versionInfo.HorizontalScrollbar=true;

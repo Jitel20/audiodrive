@@ -30,6 +30,16 @@ namespace AudioDrive {
         };
         static readonly TaxiRank[] Progression=Ranks.OrderBy(rank=>rank.Threshold).ToArray();
         internal static TaxiRank For(TaxiTariff tariff) { return Ranks[(int)tariff]; }
+        internal int MinimumAppearance {
+            get {
+                switch(Tariff) {
+                    case TaxiTariff.Comfort: return 30;
+                    case TaxiTariff.ComfortPlus: return 50;
+                    case TaxiTariff.Business: return 80;
+                    default: return 0;
+                }
+            }
+        }
         internal bool Available(long reputation,bool administratorMode) { return administratorMode || reputation>=Threshold; }
         internal static TaxiRank Current(long reputation) { return Progression.Last(rank=>reputation>=rank.Threshold || rank.Threshold==0); }
         internal static string Progress(long reputation) {
@@ -113,7 +123,7 @@ namespace AudioDrive {
         internal decimal BaseExperience { get { return QuotedExperience??TaxiService.StandardExperience(TripMeters); } }
         internal int ExperienceReward { get { return (int)Math.Round(BaseExperience,MidpointRounding.AwayFromZero); } }
         internal int AwardedExperience { get { return PickupExperience??ExperienceReward; } }
-        internal string Describe(GameCurrencies money,DriverNeeds needs=null) {
+        internal string Describe(GameCurrencies money,DriverNeeds needs=null,double appearance=100) {
             string experience="Опыт за заказ: "+ExperienceReward+".";
             if(OnBoard && PickupExperience.HasValue)
                 experience="Базовый опыт: "+ExperienceReward+". Будет начислено: "+AwardedExperience+".";
@@ -124,7 +134,7 @@ namespace AudioDrive {
                 " км. Оплата "+money.DescribeAmount(Currency,Payment)+". "+
                 (string.IsNullOrEmpty(PickupBonusMinor) ? "" : "В том числе доплата за подачу "+
                     money.DescribeAmount(Currency,BigInteger.Parse(PickupBonusMinor,CultureInfo.InvariantCulture))+". ")+
-                experience+" Репутация: "+Terms.Reward+".";
+                experience+" Репутация: "+Drive.AppearanceReputation(Terms.Reward,appearance)+".";
         }
     }
     static class TaxiService {
@@ -309,7 +319,7 @@ namespace AudioDrive {
             var nearbyDoors=world.Entrances.Where(door=>MapLocation.Distance(door,car.X,car.Y)<=searchRadius+400).ToArray();
             var entrances=nearbyDoors.Where(door=>door.Address!="" || door.Name!="" || door.OsmId>0).ToArray();
             var premium=new[]{TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
-                .Where(tariff=>TaxiRank.For(tariff).Available(reputation,administratorMode)).ToArray();
+                .Where(tariff=>TaxiRank.For(tariff).Available(reputation,administratorMode) && car.Appearance>=TaxiRank.For(tariff).MinimumAppearance).ToArray();
             var metroByPickup=pickups.ToDictionary(pickup=>pickup,pickup=>NearestMetro(pickup,metros));
             pickups=pickups.OrderByDescending(pickup=>extendedPickup && MapLocation.Distance(pickup,car.X,car.Y)>3000)
                 .ThenByDescending(pickup=>metroByPickup[pickup]!=null).ToArray();
@@ -565,7 +575,7 @@ namespace AudioDrive {
             } else {
                 long previousExperience=driver.Experience, previousReputation=account.Reputation;
                 long experience=checked(previousExperience+order.AwardedExperience);
-                long reputation=checked(previousReputation+order.Terms.Reward);
+                long reputation=checked(previousReputation+Drive.AppearanceReputation(order.Terms.Reward,car.Appearance));
                 var before=TaxiRank.Current(previousReputation);
                 var after=TaxiRank.Current(reputation);
                 money.Credit(driver,order.Currency,order.Payment);

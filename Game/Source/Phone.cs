@@ -68,7 +68,7 @@ namespace AudioDrive {
                 if(index!=about+1 || about<0) return false;
                 speech.SayNvda(description,true);
                 return true;
-            }))
+            },showHeading:false))
                 return screen.ShowDialog(ActiveScreen)==System.Windows.Forms.DialogResult.OK ? screen.Choice-1 : -1;
         }
         bool ConfirmRegistration(string title,string prompt,string action) {
@@ -267,13 +267,18 @@ namespace AudioDrive {
                         ShowResult("На включённых картах нет подходящих заказов выбранного вида.",name);
                         continue;
                     }
-                    int selected=PhoneChoose("Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds))
+                    int selected=PhoneChoose("Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance))
                         .Concat(new[]{"Назад"}).ToArray());
                     if(selected<0 || selected==offered.Length) continue;
                     var proposal=offered[selected];
-                    if(PhoneChoose(proposal.Describe(money,driver.CurrentNeeds),"Принять заказ","Назад")!=0) continue;
+                    if(PhoneChoose(proposal.Describe(money,driver.CurrentNeeds,car.Appearance),"Принять заказ","Назад")!=0) continue;
                     if(!proposal.Terms.Available(account.Reputation,administratorMode)) {
                         ShowTaxiRank(name,account);
+                        continue;
+                    }
+                    if(car.Appearance<proposal.Terms.MinimumAppearance) {
+                        ShowResult("Для тарифа «"+proposal.Terms.Label+"» нужен внешний вид от "+
+                            proposal.Terms.MinimumAppearance+" процентов.",name);
                         continue;
                     }
                     driver.TaxiOrder=proposal;
@@ -283,7 +288,7 @@ namespace AudioDrive {
                 int action=ChoosePhoneMenu(ref intro,name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),TaxiDescription(country),4,
                     "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Ранг и репутация","О приложении","Назад");
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
-                if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds),"Следующее действие. "+order.Action});
+                if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance),"Следующее действие. "+order.Action});
                 else if(action==2) {
                     if(PhoneChoose("Отменить заказ такси?","Назад","Отменить заказ")==1) {
                         driver.TaxiOrder=null;

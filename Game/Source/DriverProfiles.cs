@@ -73,7 +73,7 @@ namespace AudioDrive {
             } finally { if(File.Exists(temp)) File.Delete(temp); }
         }
         internal static string AskName(IWin32Window owner,string previous="") {
-            using(var dialog=new Form {Text="Имя персонажа",Width=460,Height=136,StartPosition=FormStartPosition.CenterParent})
+            using(var dialog=new Form {Text="Аудиодороги",Width=460,Height=136,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {AccessibleName="Имя персонажа",Dock=DockStyle.Top,MaxLength=80,Text=previous}) {
                 var ok=MapManager.ButtonFor("Подтвердить");
                 var cancel=MapManager.ButtonFor("Отмена");
@@ -119,7 +119,7 @@ namespace AudioDrive {
         readonly ComboBox country=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
 
         internal DriverCreationScreen(string[] countries) {
-            Text="Создать персонажа";
+            Text="Аудиодороги";
             ClientSize=new Size(520,260);
             StartPosition=FormStartPosition.CenterParent;
             var fields=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=2,RowCount=5};

@@ -30,7 +30,7 @@ namespace AudioDrive {
                     if(action==0) {
                         if(await RouteToWorkPoint(order.Current,order.Country,name)) return true;
                     } else if(action==1) {
-                        DetailScreen.Show(ActiveScreen,"Заказ доставки",new[]{order.Describe(money,driver.CurrentNeeds),"Следующее действие. "+order.Action});
+                        DetailScreen.Show(ActiveScreen,"Заказ доставки",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance),"Следующее действие. "+order.Action});
                     } else if(action==2) {
                         if(PhoneChoose("Отменить доставку? Оплата и награда за заказ начислены не будут.","Назад","Отменить")==1) {
                             driver.FoodOrder=null;
@@ -85,10 +85,10 @@ namespace AudioDrive {
                     ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки.",name);
                     continue;
                 }
-                int offer=PhoneChoose("Заказы на доставку",offers.Select(item=>item.Describe(money,driver.CurrentNeeds))
+                int offer=PhoneChoose("Заказы на доставку",offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance))
                     .Concat(new[]{"Назад"}).ToArray());
                 if(offer<0 || offer>=offers.Length ||
-                    PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds),"Принять заказ","Назад")!=0) continue;
+                    PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance),"Принять заказ","Назад")!=0) continue;
                 driver.FoodOrder=offers[offer];
                 try { SaveTripTime(); } catch { driver.FoodOrder=null; throw; }
             }

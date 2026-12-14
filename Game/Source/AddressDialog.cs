@@ -15,15 +15,14 @@ namespace AudioDrive {
         public Tuple<Road,double> StartRoad { get; private set; }
         public AddressDialog(World world,double x,double y,bool start=false,IMenuSound sound=null,bool allMaps=false,
             Func<Spot,bool> filter=null,Action<string> announce=null) {
-            Text=start ? (allMaps ? "Старт по загруженным картам" : "Стартовая точка") : "Маршрут к адресу или месту";
-            if(filter!=null) Text="Выбор адреса базы";
+            Text="Аудиодороги";
             StartPosition=FormStartPosition.CenterParent;
             MinimumSize=new Size(590,330); Size=new Size(680,370);
             var query=new TextBox { AccessibleName=filter!=null ? "Адрес базы" : start ? "Адрес, название места или координаты" : "Адрес или название места",Dock=DockStyle.Fill };
             var results=new MenuListBox { AccessibleName=start ? "Найденные стартовые точки" : "Найденные места и адреса",Height=135,Dock=DockStyle.Fill };
             MenuFeedback.Bind(results,sound);
             var status=new Label {AutoSize=true,Dock=DockStyle.Fill};
-            Action<string> report=message=>{status.Text=message; if(announce!=null) announce(message);};
+            Action<string> report=message=>{status.Text=message; if(announce!=null) BeginInvoke(new Action(()=>announce(message)));};
             var search=MapManager.ButtonFor("Найти");
             var route=MapManager.ButtonFor(start ? "Начать здесь" : "Построить маршрут"); route.Enabled=false;
             var cancel=MapManager.ButtonFor("Отмена"); cancel.DialogResult=DialogResult.Cancel;
@@ -47,7 +46,7 @@ namespace AudioDrive {
                 if(String.IsNullOrWhiteSpace(query.Text)) { query.Focus(); return; }
                 string text=query.Text;
                 search.Enabled=query.Enabled=route.Enabled=false;
-                report(start ? "Ищу стартовую точку…" : "Ищу адрес или место в загруженных картах…");
+                status.Text=start ? "Ищу стартовую точку…" : "Ищу адрес или место в загруженных картах…";
                 try {
                     var matches=await Task.Run(()=>{
                         double lat,lon;
@@ -67,9 +66,10 @@ namespace AudioDrive {
                     search.Enabled=query.Enabled=true;
                     if(matches.Length>0) { results.SelectedIndex=0; route.Enabled=true; results.Focus(); }
                     else query.Focus();
-                    report(matches.Length==0 ? (filter!=null ? "Адрес в стране гражданства не найден. Уточните запрос или проверьте включённые карты." :
+                    if(matches.Length>0) status.Text="Найдено вариантов: "+matches.Length+".";
+                    else report( (filter!=null ? "Адрес в стране гражданства не найден. Уточните запрос или проверьте включённые карты." :
                         start ? "Точек не найдено. Попробуйте уточнить запрос или ввести координаты." :
-                        "Ничего не найдено. Попробуйте другое название или уточните адрес.") : "Найдено вариантов: "+matches.Length+".");
+                        "Ничего не найдено. Попробуйте другое название или уточните адрес."));
                 } catch(Exception ex) {
                     if(!IsDisposed) report("Не удалось выполнить поиск. "+ex.Message);
                 } finally { if(!IsDisposed) search.Enabled=query.Enabled=true; }
