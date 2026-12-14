@@ -8,14 +8,15 @@ namespace AudioDrive {
     sealed class LandmarkSettings {
         static readonly int[] Ranges={15,25,32,50,75,100,150};
         readonly HashSet<string> hidden=new HashSet<string>(StringComparer.Ordinal);
-        public bool Automatic=true, Category=false, Distance=true, Direction=true, Signal=true;
+        public bool Automatic=true, Category=false, Distance=true, Direction=true, Signal=true, Address=false;
+        public LandmarkSettings() { hidden.Add("Address"); }
         public int Range=32;
         public bool Includes(string category) { return !hidden.Contains(category); }
         public void Toggle(string category) { if(!hidden.Add(category)) hidden.Remove(category); }
         static readonly Dictionary<string,string> Additional=new Dictionary<string,string> {
             {"Parking","Парковки"},{"Tourism","Туристические места"},{"Historic","Исторические места"},
             {"Nature","Природные объекты"},{"Locality","Населённые пункты и районы"},{"Office","Офисы"},
-            {"Building","Именованные здания"},{"PublicService","Прочие учреждения и услуги"},{"None","Другие ориентиры"}
+            {"Address","Адресные точки"},{"Building","Именованные здания"},{"PublicService","Прочие учреждения и услуги"},{"None","Другие ориентиры"}
         };
         public static string Label(string category) {
             string label;
@@ -31,6 +32,7 @@ namespace AudioDrive {
             if(MapLocation.Tag(tags,"place")!="") return "Locality";
             if(MapLocation.Tag(tags,"office")!="") return "Office";
             if(MapLocation.Tag(tags,"amenity")!="") return "PublicService";
+            if(spot.Address!="" && (spot.Name=="" || spot.Name==spot.Address)) return "Address";
             if(MapLocation.Tag(tags,"building")!="") return "Building";
             return "None";
         }
@@ -46,12 +48,15 @@ namespace AudioDrive {
                     bool on;
                     int range;
                     if(pair[0]=="Range" && int.TryParse(pair[1],out range) && Ranges.Contains(range)) settings.Range=range;
-                    if(pair[0]=="Hidden") foreach(string token in pair[1].Split(','))
-                        if(Categories.Contains(token)) settings.hidden.Add(token);
+                    if(pair[0]=="Hidden") {
+                        foreach(string token in pair[1].Split(',')) if(Categories.Contains(token)) settings.hidden.Add(token);
+                    }
                     if(!bool.TryParse(pair[1],out on)) continue;
                     switch(pair[0]) {
                         case "Automatic": settings.Automatic=on; break;
                         case "Category": settings.Category=on; break;
+                        case "Address": settings.Address=on; break;
+                        case "AddressPoints": if(on) settings.hidden.Remove("Address"); break;
                         case "Distance": settings.Distance=on; break;
                         case "Direction": settings.Direction=on; break;
                         case "Signal": settings.Signal=on; break;
@@ -63,7 +68,8 @@ namespace AudioDrive {
         public void Save(string path) {
             string temporary=path+".tmp";
             File.WriteAllLines(temporary,new[] {"Automatic="+Automatic,"Category="+Category,"Distance="+Distance,
-                "Direction="+Direction,"Signal="+Signal,"Range="+Range,"Hidden="+string.Join(",",hidden.OrderBy(v=>v))});
+                "Direction="+Direction,"Signal="+Signal,"Address="+Address,"Range="+Range,"AddressPoints="+Includes("Address"),
+                "Hidden="+string.Join(",",hidden.Where(v=>v!="Address").OrderBy(v=>v))});
             if(File.Exists(path)) File.Replace(temporary,path,null); else File.Move(temporary,path);
         }
     }
@@ -123,6 +129,21 @@ namespace AudioDrive {
                 case "suburb": case "quarter": case "neighbourhood": return Tag(tags,"name")!="" || Tag(tags,"name:ru")!="";
                 default: return false;
             }
+        }
+        internal static string PlaceAddress(World world,Spot point,Spot entrance=null) {
+            if(point.Address!="") return point.Address;
+            string tagged=MapImport.Address(point.Tags);
+            if(tagged!="") return tagged;
+            if(entrance!=null && entrance.Address!="") return entrance.Address;
+            if(point.Name=="" && point.OsmId==0) return "";
+            const int radius=30;
+            var addresses=world.Around(point.X,point.Y,radius,false)
+                .Where(address=>address.Address!="" && Distance(address,point.X,point.Y)<=radius &&
+                    (address.OsmId>0 && address.OsmId==point.OsmId && address.OsmType==point.OsmType ||
+                    address.Name!="" && string.Equals(address.Name,point.Name,StringComparison.CurrentCultureIgnoreCase) ||
+                    Distance(address,point.X,point.Y)<=5))
+                .Select(address=>address.Address).Distinct(StringComparer.CurrentCultureIgnoreCase).Take(2).ToArray();
+            return addresses.Length==1 ? addresses[0] : "";
         }
         public static double Distance(Spot spot,double x,double y) {
             double dx=spot.X-x,dy=spot.Y-y;

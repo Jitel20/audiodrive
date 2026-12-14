@@ -291,7 +291,7 @@ namespace AudioDrive {
                     return tag.Value;
             return street;
         }
-        static string Address(Dictionary<string,string> tags) {
+        internal static string Address(Dictionary<string,string> tags) {
             string number=Get(tags,"addr:housenumber");
             if(number=="") return "";
             string street=Street(tags);

@@ -15,16 +15,17 @@ namespace AudioDrive {
             string description=brand==null ? FoodDescription(country) : brand.Description;
             var account=brand==null ? PhoneData.Account(driver,code,true) : brand.Account(driver);
             if(brand!=null && !account.Registered) return await ShowBrandRegistration(driver,brand,account);
+            string intro=AppWelcome(name,account);
             Func<string> progress=()=>brand==null ? FoodRank.Progress(account.Reputation) : GroceryBrand.Progress(account.Reputation);
             while(trip!=null) {
                 if(!account.Registered) {
-                    if(ChooseApp(name,description,1,0,"Зарегистрироваться","О приложении","Назад")!=0) return false;
+                    if(ChoosePhoneMenu(ref intro,name,description,1,"Начать регистрацию","О приложении","Назад")!=0) return false;
                     RegisterWorkApp(driver,country,true);
                     continue;
                 }
                 var order=driver.FoodOrder;
                 if(order!=null && order.BrandAppKey==(brand==null ? null : brand.Key) && string.Equals(order.Country,code,StringComparison.OrdinalIgnoreCase)) {
-                    int action=ChooseApp(name+(order.Collected ? ". Заказ в машине" : ". Заказ ожидает получения"),description,4,0,
+                    int action=ChoosePhoneMenu(ref intro,name+(order.Collected ? ". Заказ в машине" : ". Заказ ожидает получения"),description,4,
                         "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Уровень и репутация","О приложении","Назад");
                     if(action==0) {
                         if(await RouteToWorkPoint(order.Current,order.Country,name)) return true;
@@ -41,7 +42,7 @@ namespace AudioDrive {
                     else return false;
                     continue;
                 }
-                int selected=ChooseApp(name,description,2,0,"Найти заказы","Уровень и репутация","О приложении","Назад");
+                int selected=ChoosePhoneMenu(ref intro,name,description,2,"Найти заказы","Уровень и репутация","О приложении","Назад");
                 if(selected==1) { SpeakStatus(progress(),SpeechGroup.Requested); continue; }
                 if(selected!=0) return false;
                 if(order!=null || driver.TaxiOrder!=null) {

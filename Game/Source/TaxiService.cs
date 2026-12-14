@@ -54,12 +54,12 @@ namespace AudioDrive {
         public string EntranceType {get;set;}
         public int? RoadAccessLevel {get;set;}
         public string Label { get { return string.IsNullOrEmpty(Name) ? Address :
-            string.IsNullOrEmpty(Address) ? Name : Name+", "+Address; } }
+            string.IsNullOrEmpty(Address) || string.Equals(Name,Address,StringComparison.CurrentCultureIgnoreCase) ? Name : Name+", "+Address; } }
 
         internal static TaxiPoint From(World world,Spot point,Spot entrance=null,bool roadAccess=false) {
             var geo=world.Location.Geographic(point.X,point.Y);
             var door=entrance==null ? null : world.Location.Geographic(entrance.X,entrance.Y);
-            return new TaxiPoint {Name=point.Name,Address=point.Address,OsmType=point.OsmType,OsmId=point.OsmId,
+            return new TaxiPoint {Name=point.Name,Address=point.OsmId>0 ? MapLocation.PlaceAddress(world,point,entrance) : point.Address,OsmType=point.OsmType,OsmId=point.OsmId,
                 Latitude=geo.Item1,Longitude=geo.Item2,Level=point.Level,
                 EntranceLatitude=door==null ? (double?)null : door.Item1,EntranceLongitude=door==null ? (double?)null : door.Item2,
                 EntranceId=entrance==null ? 0 : entrance.OsmId,EntranceType=entrance==null ? null : entrance.OsmType,

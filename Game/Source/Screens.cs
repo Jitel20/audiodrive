@@ -48,6 +48,7 @@ namespace AudioDrive {
             Choice=options.SelectedIndex;
             if(activate==null || !activate(this,Choice)) DialogResult=DialogResult.OK;
         }
+        internal void SelectItem(int index) { options.SelectedIndex=index; }
         public void UpdateItem(int index,string text) {
             if(Equals(options.Items[index],text)) return;
             options.Items[index]=text;

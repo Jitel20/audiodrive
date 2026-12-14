@@ -50,7 +50,7 @@ namespace AudioDrive {
         internal FoodRank Rank { get { return FoodRank.For(Category); } }
         internal int BaseExperience { get { return Rank.BaseExperience+Math.Min(5,DeliveryMeters/2000); } }
         internal string Describe(GameCurrencies money,DriverNeeds needs) {
-            return Rank.Label+". Забрать: "+Pickup.Label+". Доставить: "+Dropoff.Label+
+            return (BrandAppKey==null ? Rank.Label+". " : "")+"Забрать: "+Pickup.Label+". Доставить: "+Dropoff.Label+
                 ". До заведения "+(PickupMeters/1000.0).ToString("0.#")+" км. Доставка "+
                 (DeliveryMeters/1000.0).ToString("0.#")+" км. Оплата "+money.DescribeAmount(Currency,Payment)+
                 ". Опыт: "+(PickupExperience??needs.TaxiExperience(BaseExperience))+". Репутация: "+Rank.Reputation+".";

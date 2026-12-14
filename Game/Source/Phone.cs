@@ -55,6 +55,29 @@ namespace AudioDrive {
             }))
                 return screen.ShowDialog(ActiveScreen)==System.Windows.Forms.DialogResult.OK ? screen.Choice : -1;
         }
+        int ChoosePhoneMenu(ref string intro,string title,string description,int about,params object[] items) {
+            if(intro==null) return ChooseApp(title,description,about,0,items);
+            string message=intro;
+            intro=null;
+            return ChoosePhoneIntro(title,message,description,about,items);
+        }
+        int ChoosePhoneIntro(string title,string message,string description,int about,object[] items) {
+            using(var screen=new ChoiceScreen(title,new object[]{message}.Concat(items).ToArray(),0,new PhoneMenuSounds(sound),(window,index)=>{
+                if(index==0) { window.SelectItem(1); return true; }
+                sound.Play(Cue.PhoneSelect);
+                if(index!=about+1 || about<0) return false;
+                speech.SayNvda(description,true);
+                return true;
+            }))
+                return screen.ShowDialog(ActiveScreen)==System.Windows.Forms.DialogResult.OK ? screen.Choice-1 : -1;
+        }
+        bool ConfirmRegistration(string title,string prompt,string action) {
+            return ChoosePhoneIntro(title,prompt,null,-1,new object[]{"Назад",action})==1;
+        }
+        static string AppWelcome(string name,TaxiAccount account=null) {
+            return "Добро пожаловать в "+name+"."+(account==null || account.Registered ? "" :
+                account.RegistrationPoint!=null ? " Вы ещё не зарегистрированы. Регистрация начата." : " Вы ещё не зарегистрированы.");
+        }
         int PhoneChoose(string title,params object[] items) { return PhoneChooseAt(title,0,items); }
         int PhoneChooseAt(string title,int selected,params object[] items) {
             return ChooseApp(title,null,-1,selected,items);
@@ -62,9 +85,11 @@ namespace AudioDrive {
         void ShowMail(DriverProfile driver) {
             var folders=new[]{"Входящие","Непрочитанные","Корзина"};
             int folder=0;
+            string intro=AppWelcome("Почта");
             while(true) {
                 var items=folders.Concat(new[]{"О приложении","Назад"}).ToArray();
-                folder=ChooseApp("Почта",MailDescription,3,folder,items);
+                folder=intro==null ? ChooseApp("Почта",MailDescription,3,folder,items) :
+                    ChoosePhoneMenu(ref intro,"Почта",MailDescription,3,items);
                 if(folder<0 || folder>=folders.Length) return;
                 ShowMailFolder(driver,folders[folder],folder==1,folder==2);
             }
@@ -159,6 +184,11 @@ namespace AudioDrive {
         void RegisterWorkApp(DriverProfile driver,KeyValuePair<string,string> country,bool food=false) {
             string code=country.Key;
             string name=PhoneData.AppName(code,food);
+            string currency=money.CurrencyFor(code);
+            string price=money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(food ? 35 : 50,currency));
+            string prompt="Регистрация нужна, чтобы принимать заказы и получать репутацию. Она доступна в стране приложения при наличии права на работу. "+
+                "Разовый взнос составляет "+price+". После подтверждения взнос спишется, и вы сможете принимать заказы. Готовы начать регистрацию?";
+            if(!ConfirmRegistration("Регистрация. "+name,prompt,"Зарегистрироваться")) return;
             string current=CountryAccess.At(world,car.X,car.Y);
             if(!string.Equals(code,current,StringComparison.OrdinalIgnoreCase)) {
                 ShowResult(current==null ? "По карте не удалось определить страну. Регистрация доступна на территории страны приложения." :
@@ -169,12 +199,6 @@ namespace AudioDrive {
                 ShowResult("Для регистрации требуется разрешение на работу в этой стране.",name);
                 return;
             }
-            string currency=money.CurrencyFor(code);
-            string price=money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(food ? 35 : 50,currency));
-            string prompt="Регистрация нужна, чтобы принимать заказы и получать репутацию в этой службе. "+
-                "Разовый взнос составляет "+price+". Зарегистрироваться?";
-            if(MessageBox.Show(ActiveScreen,prompt,"Регистрация. "+name,MessageBoxButtons.YesNo,
-                MessageBoxIcon.None,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
             if(PhoneData.Register(driver,code,current,money,tripTime.Now,SaveTripTime,food)) {
                 ShowResult("Регистрация завершена.",name);
                 NotifyNewMail();
@@ -184,16 +208,17 @@ namespace AudioDrive {
             string code=country.Key;
             string name=PhoneData.TaxiName(code);
             var account=PhoneData.Account(driver,code);
+            string intro=AppWelcome(name,account);
             while(trip!=null) {
                 if(!account.Registered) {
-                    int registration=ChooseApp(name,TaxiDescription(country),1,0,"Зарегистрироваться","О приложении","Назад");
+                    int registration=ChoosePhoneMenu(ref intro,name,TaxiDescription(country),1,"Начать регистрацию","О приложении","Назад");
                     if(registration==0) RegisterWorkApp(driver,country);
                     else return false;
                     continue;
                 }
                 var order=driver.TaxiOrder;
                 if(order==null || !string.Equals(order.Country,code,StringComparison.OrdinalIgnoreCase)) {
-                    int menu=ChooseApp(name,TaxiDescription(country),2,0,"Найти заказы","Ранг и репутация","О приложении","Назад");
+                    int menu=ChoosePhoneMenu(ref intro,name,TaxiDescription(country),2,"Найти заказы","Ранг и репутация","О приложении","Назад");
                     if(menu==1) { ShowTaxiRank(name,account); continue; }
                     if(menu!=0) return false;
                     if(order!=null) {
@@ -255,7 +280,7 @@ namespace AudioDrive {
                     try { SaveTripTime(); } catch { driver.TaxiOrder=null; throw; }
                     continue;
                 }
-                int action=ChooseApp(name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),TaxiDescription(country),4,0,
+                int action=ChoosePhoneMenu(ref intro,name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),TaxiDescription(country),4,
                     "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Ранг и репутация","О приложении","Назад");
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
                 if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds),"Следующее действие. "+order.Action});

@@ -33,6 +33,7 @@ namespace AudioDrive {
         readonly Stopwatch clock=new Stopwatch();
         readonly HashSet<Keys> held=new HashSet<Keys>();
         readonly HashSet<Spot> discovered=new HashSet<Spot>();
+        readonly HashSet<Tuple<double,double,string>> discoveredAddresses=new HashSet<Tuple<double,double,string>>();
         readonly LandmarkSettings landmarkSettings;
         readonly string landmarkPath;
         readonly Speech speech;
@@ -447,7 +448,7 @@ namespace AudioDrive {
             speedWarnings=new SpeedWarnings();
             speedWarnings.Update(car.SpeedLimit,0,0,false);
             environment=new EnvironmentDirector(); environmentClock=0; sound.Environment=null;
-            discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=barrierNotice=specialStopNotice=false;
+            discovered.Clear(); discoveredAddresses.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=barrierNotice=specialStopNotice=false;
             sound.Verge=0;
             pendingExitNotice=null; pendingSpeedCue=null; warningCueDelay=0;
             lastGuidedTurn=-1; sceneClock=0; steeringCommands.Clear(); curveNotice=0; curveQuiet=0;
@@ -795,7 +796,7 @@ namespace AudioDrive {
             home.Enabled=!value;
             if(!value && trip==null) home.Focus();
         }
-        async Task<T> LoadWithStatus<T>(string message,Func<Action<string>,Task<T>> load,string title="Загрузка",
+        async Task<T> LoadWithStatus<T>(string message,Func<Action<string>,Task<T>> load,string title="",
             CancellationTokenSource cancellation=null) {
             speech.QuietNvda();
             using(var status=new Form {Text=title,StartPosition=FormStartPosition.CenterParent,
@@ -846,7 +847,7 @@ namespace AudioDrive {
                 if(IsDisposed) return false;
                 world=loaded;
                 car=new Drive(world);
-                discovered.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=false;  sceneClock=0;
+                discovered.Clear(); discoveredAddresses.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=false;  sceneClock=0;
                 lastGuidedTurn=-1;
                 driving.TabStop=true;
                 success=true;
@@ -1184,9 +1185,10 @@ namespace AudioDrive {
                     "Называть категорию: "+Toggle(landmarkSettings.Category),
                     "Называть расстояние: "+Toggle(landmarkSettings.Distance),
                     "Называть сторону: "+Toggle(landmarkSettings.Direction),
-                    "Сигнал при автоматическом объявлении: "+Toggle(landmarkSettings.Signal),"Назад"};
+                    "Сигнал при автоматическом объявлении: "+Toggle(landmarkSettings.Signal),
+                    "Называть адрес ориентира: "+Toggle(landmarkSettings.Address),"Назад"};
             ChoiceScreen.Interact(owner,"Настройки ориентиров",items(),(screen,selected)=>{
-                if(selected==7) return false;
+                if(selected==8) return false;
                 switch(selected) {
                     case 0: SelectLandmarkCategories(screen); return true;
                     case 1: landmarkSettings.Automatic=!landmarkSettings.Automatic; break;
@@ -1200,6 +1202,7 @@ namespace AudioDrive {
                     case 4: landmarkSettings.Distance=!landmarkSettings.Distance; break;
                     case 5: landmarkSettings.Direction=!landmarkSettings.Direction; break;
                     case 6: landmarkSettings.Signal=!landmarkSettings.Signal; break;
+                    case 7: landmarkSettings.Address=!landmarkSettings.Address; break;
                 }
                 screen.UpdateItem(selected,items()[selected]);
                 SaveLandmarkSettings();
@@ -1448,8 +1451,7 @@ namespace AudioDrive {
                 rows.AddRange(points.Select(point=>{
                     double distance=MapLocation.Distance(point,x,y);
                     var bearing=Drive.Angle(Math.Atan2(point.X-x,point.Y-y)-car.Heading);
-                    return DescribeLandmark(Tuple.Create(point,distance,bearing),true)+
-                        (point.Address=="" ? "" : ", "+point.Address);
+                    return DescribeLandmark(Tuple.Create(point,distance,bearing),true);
                 }));
                 int previous=-1,next=-1;
                 if(page>0) { previous=rows.Count; rows.Add("Предыдущая страница"); }
@@ -1485,13 +1487,22 @@ namespace AudioDrive {
         IEnumerable<Tuple<Spot,double,double>> Nearby(bool includeLevels=false,int radius=250) {
             double x=car.X, y=car.Y;
             int level=RoadLinks.Level(car.Lane);
-            return world.Around(x,y,radius).Where(p=>!string.IsNullOrEmpty(p.Name) && (includeLevels || p.Level==level)).Select(p => {
+            var candidates=world.Around(x,y,radius);
+            if(landmarkSettings.Includes("Address"))
+                candidates=candidates.Concat(world.Around(x,y,radius,false)
+                    .Where(p=>LandmarkSettings.CategoryFor(p)=="Address"));
+            return candidates.Where(p=>(p.Name!="" || p.Address!="") && (includeLevels || p.Level==level)).Select(p => {
                 double dx=p.X-x, dy=p.Y-y;
                 return Tuple.Create(p,Math.Sqrt(dx*dx+dy*dy),Drive.Angle(Math.Atan2(dx,dy)-car.Heading));
             }).Where(p => p.Item2 <= radius).OrderBy(p => p.Item2);
         }
         string DescribeLandmark(Tuple<Spot,double,double> place,bool full) {
-            var fields=new List<string> {place.Item1.Name};
+            var point=place.Item1;
+            var fields=new List<string> {point.Name=="" ? point.Address : point.Name};
+            if(full || landmarkSettings.Address) {
+                string address=MapLocation.PlaceAddress(world,point);
+                if(address!="" && !string.Equals(address,fields[0],StringComparison.CurrentCultureIgnoreCase)) fields.Add(address);
+            }
             string category=LandmarkSettings.Label(LandmarkSettings.CategoryFor(place.Item1));
             if((full || landmarkSettings.Category) && category!=place.Item1.Name) fields.Add(category);
             if(full || landmarkSettings.Distance) fields.Add(Math.Round(place.Item2)+" м");
@@ -1505,9 +1516,17 @@ namespace AudioDrive {
         }
         string Surroundings() {
             var places=Nearby(true).Where(p=>landmarkSettings.Includes(LandmarkSettings.CategoryFor(p.Item1)))
-                .GroupBy(p=>p.Item1.Name).Select(g=>DescribeLandmark(g.First(),false)).Take(5).ToArray();
+                .GroupBy(p=>p.Item1.Name=="" ? p.Item1.Address : p.Item1.Name).Select(g=>DescribeLandmark(g.First(),false)).Take(5).ToArray();
             return places.Length>0 ? string.Join(". ",places)+"." : "В пределах 250 м нет ориентиров из включённых категорий.";
         }
+        bool LandmarkDiscovered(Spot point) {
+            return LandmarkSettings.CategoryFor(point)=="Address" ? discoveredAddresses.Contains(AddressKey(point)) : discovered.Contains(point);
+        }
+        void RememberLandmark(Spot point) {
+            if(LandmarkSettings.CategoryFor(point)=="Address") discoveredAddresses.Add(AddressKey(point));
+            else discovered.Add(point);
+        }
+        static Tuple<double,double,string> AddressKey(Spot point) { return Tuple.Create(point.X,point.Y,point.Address); }
         void RecordCountryTravel(double dt,bool closing=false) {
             if(tripProfiles==null) return;
             countryClock+=dt;
@@ -1695,9 +1714,10 @@ namespace AudioDrive {
                 }
                 if(junctionAlert) return;
                 if(landmarkSettings.Automatic) {
-                    var near=Nearby(false,landmarkSettings.Range).FirstOrDefault(p=>!discovered.Contains(p.Item1) &&
+                    var near=Nearby(false,landmarkSettings.Range).FirstOrDefault(p=>!LandmarkDiscovered(p.Item1) &&
                         landmarkSettings.Includes(LandmarkSettings.CategoryFor(p.Item1)));
-                    if(near!=null && discovered.Add(near.Item1)) {
+                    if(near!=null) {
+                        RememberLandmark(near.Item1);
                         if(landmarkSettings.Signal) sound.Play(Cue.Landmark,(float)Math.Sin(near.Item3));
                         Say(DescribeLandmark(near,false)+".",false,SpeechGroup.Surroundings);
                     }

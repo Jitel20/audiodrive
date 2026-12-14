@@ -1144,7 +1144,24 @@ static class AutopilotLaneSmoke {
         Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && mail &&
             chain.Account(driver).Reputation==25 && other.Account(driver).Reputation==0 &&
             driver.FoodApps["RU"].Reputation==25 && driver.Mailbox.Last().Sender==chain.Name,"brand delivery advances only its own rank");
-        Console.WriteLine("PASS grocery catalog, fuel exclusion, registration, recovery, branch orders, payment and independent reputation.");
+        Check(branded.Describe(money,driver.CurrentNeeds).StartsWith("Забрать: ") &&
+            order.Describe(money,driver.CurrentNeeds).StartsWith("Продуктовые магазины."),"only general food orders show their category");
+        var hotel=new Spot {Name="Космос",OsmType="node",OsmId=901,Y=1250};
+        var entrance=new Spot {Address="Ленина 1",Y=1252};
+        Check(TaxiPoint.From(world,hotel,entrance).Label=="Космос, Ленина 1","venue label includes the known entrance address");
+        hotel.Tags=new Dictionary<string,string>{{"addr:street","Ленина"},{"addr:housenumber","1"}};
+        Check(TaxiPoint.From(world,hotel).Label=="Космос, Ленина 1","venue label includes address from OSM tags");
+        Check(new TaxiPoint {Name="Ленина 1",Address="Ленина 1"}.Label=="Ленина 1","an address used as a name is not repeated");
+        string settingsPath=Path.Combine(root,"LandmarkSettings.ini");
+        var settings=LandmarkSettings.Load(settingsPath);
+        Check(!settings.Address && !settings.Includes("Address") && LandmarkSettings.CategoryFor(entrance)=="Address",
+            "address announcements and stand-alone address points are opt-in");
+        settings.Address=true;
+        settings.Toggle("Address");
+        settings.Save(settingsPath);
+        settings=LandmarkSettings.Load(settingsPath);
+        Check(settings.Address && settings.Includes("Address"),"address announcement settings survive restart");
+        Console.WriteLine("PASS grocery catalog, fuel exclusion, registration, recovery, branch orders, payment, independent reputation and addresses.");
     }
     static void CheckTaxiCategories(string game) {
         var bank=GameCurrencies.Load(game);
