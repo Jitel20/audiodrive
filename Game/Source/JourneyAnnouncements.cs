@@ -8,6 +8,7 @@ namespace AudioDrive {
             "на юг","на юго-запад","на запад","на северо-запад"};
         readonly List<AdministrativeArea> areas;
         readonly List<string> pending=new List<string>();
+        readonly List<string> boundaries=new List<string>();
         Road road;
         AdministrativeArea[] current, candidate;
         double untilSample, sinceCandidate;
@@ -64,13 +65,19 @@ namespace AudioDrive {
             var left=current.Where(area=>!next.Any(now=>SameArea(area,now)) &&
                 !next.Any(now=>now.Level==area.Level)).Select(area=>"«"+area.Name+"»");
             string destinations=string.Join(", ",entered.Distinct()), origins=string.Join(", ",left.Distinct());
-            if(origins!="") pending.Add("Вы покинули территорию "+origins+".");
-            if(destinations!="") pending.Add("Вы пересекли границу. Текущая территория: "+destinations+".");
+            if(origins!="") boundaries.Add("Вы покинули территорию "+origins+".");
+            if(destinations!="") boundaries.Add("Вы пересекли границу. Текущая территория: "+destinations+".");
             current=next; candidate=null;
             return origins!="" || destinations!="";
         }
         static bool SignatureMatches(AdministrativeArea[] a,AdministrativeArea[] b) {
             return a.Length==b.Length && !a.Where((area,i)=>!SameArea(area,b[i])).Any();
+        }
+        public string TakeBoundary() {
+            if(boundaries.Count==0) return null;
+            string report=string.Join(" ",boundaries.Distinct());
+            boundaries.Clear();
+            return report;
         }
         public string Take() {
             if(pending.Count==0) return null;

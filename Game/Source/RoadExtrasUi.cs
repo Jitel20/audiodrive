@@ -16,13 +16,39 @@ namespace AudioDrive {
                     return true;
                 });
         }
-        async Task NearbyRestAreas() {
-            var points=RoadRest.Near(world,car.X,car.Y,20000).Take(30).ToArray();
-            if(points.Length==0) { SpeakStatus("На включённых картах в радиусе 20 км нет мест отдыха или карманов.",SpeechGroup.Requested); return; }
-            int choice=ChoiceScreen.Choose(ActiveScreen,"Места отдыха и карманы",points.Select(point=>point.Name+". "+
-                RoadRest.Label(point.Tags)+". "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+" м по прямой.")
-                .Concat(new[]{"Назад"}).ToArray());
-            if(choice>=0 && choice<points.Length) await BuildRoute(points[choice]);
+        async Task NearbyServices() {
+            const int radius=20000;
+            var services=PointInteraction.Services;
+            int category;
+            while((category=ChoiceScreen.Choose(ActiveScreen,"Места рядом",services.Select(item=>item.Label).Concat(new[]{"Назад"}).ToArray()))>=0 && category<services.Length) {
+                var points=PointInteraction.Nearby(world,car.X,car.Y,radius,services[category]);
+                if(points.Length==0) { ShowResult("В радиусе 20 км нет подходящих точек."); continue; }
+                int page=0;
+                const int size=50;
+                while(true) {
+                    var visible=points.Skip(page*size).Take(size).ToArray();
+                    var items=visible.Select(place=>place.Name+". "+Math.Round(MapLocation.Distance(place,car.X,car.Y))+" м по прямой. "+
+                        (PointInteraction.IsOpen(place,tripTime.Now) ? "Открыто." : "Сейчас недоступно.")).ToList();
+                    int prev=-1,next=-1;
+                    if(page>0) { prev=items.Count; items.Add("Предыдущая страница"); }
+                    if((page+1)*size<points.Length) { next=items.Count; items.Add("Следующая страница"); }
+                    items.Add("Назад");
+                    int chosen=ChoiceScreen.Choose(ActiveScreen,services[category].Label+". Найдено "+points.Length+".",items.ToArray());
+                    if(chosen<0 || chosen==items.Count-1) break;
+                    if(chosen==prev) { page--; continue; }
+                    if(chosen==next) { page++; continue; }
+                    var point=visible[chosen];
+                    string hours;
+                    var state=PointInteraction.Availability(point,tripTime.Now,out hours);
+                    string address=MapLocation.PlaceAddress(world,point);
+                    string summary=point.Name+(address=="" ? "" : ", "+address)+". "+
+                        (state==OpeningState.Open ? "Открыто." : state==OpeningState.Closed ? "Закрыто." : "Часы работы не определены.")+" "+hours+".";
+                    int action=ChoiceScreen.Choose(ActiveScreen,summary,"Построить маршрут","Подробнее","Назад");
+                    if(action==0) { var old=car.Route; await BuildRoute(point); if(car.Route!=null && car.Route!=old) return; }
+                    if(action==1) DetailScreen.Show(ActiveScreen,"Информация о месте",new[]{summary,
+                        "Расстояние по прямой: "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+" м."}.Concat(LandmarkCatalog.Tags(point)));
+                }
+            }
         }
         string RestAt(Spot point) {
             if(RoadRest.Emergency(point)) return "Аварийный карман. Здесь можно остановиться в аварийной ситуации.";

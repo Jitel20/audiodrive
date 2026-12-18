@@ -40,7 +40,7 @@ namespace AudioDrive {
             timer.Dispose();
         }
     }
-    enum SpeechGroup { Navigation, Warning, Road, Surroundings, Vehicle, Status, Requested, Maneuvers }
+    enum SpeechGroup { Navigation, Warning, Road, Surroundings, Vehicle, Status, Requested, Maneuvers, Administration }
     enum SpeechChannel { Sapi, Nvda, Silent }
     enum SpeechResult { Sapi, Nvda, Silent, Unavailable }
 
@@ -52,7 +52,7 @@ namespace AudioDrive {
         public WarningMode Warning(WarningKind kind) { return warnings[(int)kind]; }
         public void SetWarning(WarningKind kind,WarningMode mode) { warnings[(int)kind]=mode; }
         readonly SpeechChannel[] channels={SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Sapi,
-            SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda};
+            SpeechChannel.Nvda,SpeechChannel.Sapi,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda};
         public bool SpeakUnnamedJunctionRoads=true;
         public string VoiceName="";
         public int Rate;

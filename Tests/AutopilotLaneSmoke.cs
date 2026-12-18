@@ -492,6 +492,7 @@ static class AutopilotLaneSmoke {
         Check(merging.Lane==narrow && merging.Speed>0 && merging.PhysicalLane==narrow.Rules.FirstLane,
             "the disappearing lane merges without stopping");
         Check(new SpeechSettings()[SpeechGroup.Maneuvers]==SpeechChannel.Nvda,"maneuvers default to NVDA");
+        Check(new SpeechSettings()[SpeechGroup.Surroundings]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Administration]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Road]==SpeechChannel.Sapi,"surroundings and boundaries default to NVDA independently of road announcements");
     }
     static void CheckCruiseControls() {
         var cases=new[]{
@@ -1435,6 +1436,8 @@ static class AutopilotLaneSmoke {
         map.Places.AddRange(new[]{station(50.01,3),boundary,near,station(10,1),new Spot {Name="Парковка"}});
         map.Index();
         Check(PointInteraction.Nearby(map,0,0).SequenceEqual(new[]{near,boundary}),"50 metre cutoff, nearest-first and duplicate removal");
+        var fuelService=PointInteraction.Services.Single(service=>service.Matches(near));
+        Check(PointInteraction.Nearby(map,0,0,100,fuelService).Length==3,"navigator uses the F11 service registry and its own search radius");
         var schedule=OpeningHours.Schedule(near);
         Check(new[]{"08:00-20:00","09:00-21:00","10:00-22:00","11:00-23:00"}.Contains(schedule) &&
             schedule==OpeningHours.Schedule(station(10,1)),"fallback is one stable 12-hour interval");

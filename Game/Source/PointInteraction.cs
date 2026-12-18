@@ -132,10 +132,22 @@ namespace AudioDrive {
             string hours;
             return Availability(point,now,out hours)==OpeningState.Open;
         }
-        internal static Spot[] Nearby(World world,double x,double y) {
-            return world.Around(x,y,Radius).Distinct().Where(point=>ExchangePoint(point) || FuelStation(point) || MealVenue(point) || AppearanceService(point) || RoadRest.Label(point.Tags)!="")
+        internal sealed class Service {
+            internal readonly string Label;
+            internal readonly Func<Spot,bool> Matches;
+            internal Service(string label,Func<Spot,bool> matches) { Label=label; Matches=matches; }
+        }
+        internal static readonly Service[] Services={
+            new Service("Где поесть",MealVenue),
+            new Service("Заправки",FuelStation),
+            new Service("Банки, банкоматы и обмен валют",ExchangePoint),
+            new Service("Автомойки и уход за автомобилем",AppearanceService),
+            new Service("Места отдыха и карманы",point=>RoadRest.Label(point.Tags)!="")
+        };
+        internal static Spot[] Nearby(World world,double x,double y,int radius=Radius,Service service=null) {
+            return world.Around(x,y,radius).Distinct().Where(point=>service==null ? Services.Any(item=>item.Matches(point)) : service.Matches(point))
                 .Select(point=>Tuple.Create(point,MapLocation.Distance(point,x,y)))
-                .Where(hit=>hit.Item2<=Radius).OrderBy(hit=>hit.Item2).Select(hit=>hit.Item1)
+                .Where(hit=>hit.Item2<=radius).OrderBy(hit=>hit.Item2).Select(hit=>hit.Item1)
                 .GroupBy(point=>point.OsmId==0 ? null : Tuple.Create(point.OsmType,point.OsmId))
                 .SelectMany(group=>group.Key==null ? group : group.Take(1)).ToArray();
         }
