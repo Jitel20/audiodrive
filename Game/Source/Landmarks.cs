@@ -130,9 +130,31 @@ namespace AudioDrive {
         public static bool IsLocality(Dictionary<string,string> tags) {
             switch(Tag(tags,"place")) {
                 case "city": case "town": case "village": case "hamlet": case "isolated_dwelling":
-                case "suburb": case "quarter": case "neighbourhood": return Tag(tags,"name")!="" || Tag(tags,"name:ru")!="";
+                case "suburb": case "quarter": case "neighbourhood": return MapNames.First(tags)!="";
                 default: return false;
             }
+        }
+        internal static string TaggedLocality(Dictionary<string,string> tags) {
+            foreach(string key in new[]{"addr:city","addr:town","addr:village","addr:hamlet"}) {
+                string name=MapNames.Preferred(tags,key);
+                if(name!="") return name;
+            }
+            return "";
+        }
+        internal static string AddressLocality(World world,Spot point) {
+            string tagged=TaggedLocality(point.Tags);
+            if(tagged!="") return tagged;
+            var nearest=world.NearbyLocalities(point.X,point.Y)
+                .Select(p=>new {Point=p,Distance=Distance(p,point.X,point.Y)})
+                .Where(p=>p.Distance<=5000).OrderBy(p=>p.Distance).FirstOrDefault();
+            return nearest==null ? "" : nearest.Point.Name;
+        }
+        internal static string DisplayAddress(World world,Spot point) {
+            string address=point.Address;
+            string locality=AddressLocality(world,point);
+            if(locality!="" && address.IndexOf(locality,StringComparison.CurrentCultureIgnoreCase)<0)
+                address+=(address=="" ? "" : ", ")+locality;
+            return address;
         }
         internal static string PlaceAddress(World world,Spot point,Spot entrance=null) {
             if(point.Address!="") return point.Address;

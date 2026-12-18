@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -20,10 +20,21 @@ namespace AudioDrive {
                 !key.EndsWith(":signed",StringComparison.Ordinal) && !key.EndsWith(":prefix",StringComparison.Ordinal) &&
                 !key.EndsWith(":suffix",StringComparison.Ordinal);
         }
+        internal static bool LocalNames;
+        internal static string Language=CultureInfo.InstalledUICulture.TwoLetterISOLanguageName;
+        internal static string CacheKey { get { return LocalNames ? "local" : Language; } }
+        internal static string Preferred(Dictionary<string,string> tags,string key) {
+            if(!LocalNames) {
+                foreach(string suffix in new[]{Language,"en"}) {
+                    string translated=MapLocation.Tag(tags,key+":"+suffix);
+                    if(!string.IsNullOrWhiteSpace(translated)) return translated;
+                }
+            }
+            return MapLocation.Tag(tags,key);
+        }
         public static string First(Dictionary<string,string> tags) {
             if(tags==null) return "";
-            string value=MapLocation.Tag(tags,"name:ru");
-            if(string.IsNullOrWhiteSpace(value)) value=MapLocation.Tag(tags,"name");
+            string value=Preferred(tags,"name");
             if(!string.IsNullOrWhiteSpace(value)) return value;
             foreach(var tag in tags)
                 if(IsName(tag.Key) && !string.IsNullOrWhiteSpace(tag.Value)) return tag.Value;

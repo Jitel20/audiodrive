@@ -144,11 +144,25 @@ namespace AudioDrive {
         internal static readonly IEqualityComparer<long> GridComparer=new GridKeyComparer();
         internal static long GridKey(int x,int y) { return ((long)x<<32)|(uint)y; }
         static int Cell(double value) { return (int)Math.Floor(value/250); }
+        readonly Dictionary<long,List<Spot>> localityCells=new Dictionary<long,List<Spot>>(GridComparer);
+        internal IEnumerable<Spot> NearbyLocalities(double x,double y) {
+            for(int i=(int)Math.Floor((x-5000)/5000);i<=(int)Math.Floor((x+5000)/5000);i++)
+                for(int j=(int)Math.Floor((y-5000)/5000);j<=(int)Math.Floor((y+5000)/5000);j++) {
+                    List<Spot> points;
+                    if(localityCells.TryGetValue(GridKey(i,j),out points)) foreach(var point in points) yield return point;
+                }
+        }
         public void Index() {
             cells.Clear();
             addressCells.Clear();
             foreach(var spot in Places) AddTo(cells,spot);
             foreach(var spot in Addresses) AddTo(addressCells,spot);
+            localityCells.Clear();
+            foreach(var point in Localities.Where(p=>new[]{"city","town","village","hamlet","isolated_dwelling"}.Contains(MapLocation.Tag(p.Tags,"place")))) {
+                long key=GridKey((int)Math.Floor(point.X/5000),(int)Math.Floor(point.Y/5000));
+                List<Spot> points; if(!localityCells.TryGetValue(key,out points)) localityCells.Add(key,points=new List<Spot>());
+                points.Add(point);
+            }
             IndexRoads();
             IndexAreas();
         }
@@ -418,12 +432,11 @@ namespace AudioDrive {
             return tags!=null && tags.TryGetValue(key,out value) ? value : "";
         }
         static string Name(Dictionary<string,string> tags) {
-            string russian=Get(tags,"name:ru");
-            return russian=="" ? Get(tags,"name") : russian;
+            return MapNames.First(tags);
         }
         static string Street(Dictionary<string,string> tags) {
-            string street=Get(tags,"addr:street");
-            if(street=="") street=Get(tags,"addr:place");
+            string street=MapNames.Preferred(tags,"addr:street");
+            if(street=="") street=MapNames.Preferred(tags,"addr:place");
             if(street=="") street=Get(tags,"addr:street:ru");
             if(street=="") street=Get(tags,"addr:place:ru");
             if(street=="" && tags!=null) foreach(var tag in tags)
@@ -437,9 +450,7 @@ namespace AudioDrive {
             if(number=="") return "";
             string street=Street(tags);
             if(street=="") return "";
-            string city=Get(tags,"addr:city");
-            if(city=="") city=Get(tags,"addr:town");
-            if(city=="") city=Get(tags,"addr:suburb");
+            string city=MapLocation.TaggedLocality(tags);
             return street+" "+number+(city=="" ? "" : ", "+city);
         }
         static readonly string[] PlaceKeys={"amenity","shop","tourism","leisure","historic","natural","railway","aeroway","building"};

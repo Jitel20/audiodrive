@@ -20,18 +20,19 @@ namespace AudioDrive {
         internal double Longitude { get; private set; }
         internal bool IsBuilding { get { return writer!=null; } }
         static int Cell(double value) { return (int)Math.Floor(value/250); }
-        internal static string CachePath(string root,string[] files,Dictionary<string,string> labels) {
+        internal static string CachePath(string root,string[] files,Dictionary<string,string> labels,Dictionary<string,string> sides=null) {
             string folder=Path.Combine(root,"MapCache");
             Directory.CreateDirectory(folder);
             using(var sha=SHA256.Create()) {
                 var versions=files.Select(path=>{
                     var info=new FileInfo(path);
                     string label;
-                    labels.TryGetValue(path,out label);
-                    return path+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+label;
+                    label=null; if(labels!=null) labels.TryGetValue(path,out label);
+                    string side=null; if(sides!=null) sides.TryGetValue(path,out side);
+                    return path+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+label+"|"+side;
                 });
-                string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n",versions)))).Replace("-","");
-                return Path.Combine(folder,"addresses-v4-"+key+".bin");
+                string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(MapNames.CacheKey+"\n"+string.Join("\n",versions)))).Replace("-","");
+                return Path.Combine(folder,"addresses-v5-"+key+".bin");
             }
         }
 

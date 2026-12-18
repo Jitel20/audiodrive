@@ -80,6 +80,7 @@ namespace AudioDrive {
             landmarkSettings=LandmarkSettings.Load(landmarkPath);
             speechSettingsPath=Path.Combine(root,"SpeechSettings.ini");
             speechSettings=SpeechSettings.Load(speechSettingsPath);
+            MapNames.LocalNames=speechSettings.LocalMapNames;
             sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
             sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
@@ -314,14 +315,15 @@ namespace AudioDrive {
                         "Все установленные карты отключены. Включите нужные в меню «Установленные карты».");
                     return;
                 }
+                var sides=manager.DrivingSides();
+                var labels=manager.Labels();
                 var versions=files.Select(file=>{
                     var info=new FileInfo(file);
-                    return file+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks;
+                    string side,label; sides.TryGetValue(file,out side); labels.TryGetValue(file,out label);
+                    return file+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+side+"|"+label+"|"+MapNames.CacheKey;
                 }).ToArray();
                 if(installedWorld==null || !versions.SequenceEqual(installedVersions,StringComparer.OrdinalIgnoreCase)) {
                     var skipped=new List<string>();
-                    var sides=manager.DrivingSides();
-                    var labels=manager.Labels();
                     World loaded=null;
                     installedWorld=null;
                     world=null;
@@ -334,7 +336,7 @@ namespace AudioDrive {
                                 try {
                                     var source=readable.ToArray();
                                     string index=null;
-                                    try { index=AddressStore.CachePath(root,source,labels); }
+                                    try { index=AddressStore.CachePath(root,source,labels,sides); }
                                     catch(IOException) {}
                                     catch(UnauthorizedAccessException) {}
                                     if(index!=null) try {
@@ -359,7 +361,7 @@ namespace AudioDrive {
                         return;
                     }
                     installedWorld=loaded;
-                    installedVersions=versions;
+                    installedVersions=skipped.Count==0 ? versions : new string[0];
                     if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),"Аудиодороги");
                 }
                 world=installedWorld;
@@ -367,24 +369,72 @@ namespace AudioDrive {
                 else await OpenDriverTrip(profiles,setupOnly);
             } catch(Exception ex) { ShowResult("Не удалось открыть загруженные карты. "+ex.Message); }
         }
+        async Task<Spot> RandomBaseAddress(DriverProfile driver) {
+            string locality;
+            using(var dialog=new Form {Text="Аудиодороги",StartPosition=FormStartPosition.CenterParent,Width=500,Height=140})
+            using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName="Населённый пункт. Оставьте пустым для выбора по всей стране."}) {
+                var ok=MapManager.ButtonFor("Предложить адрес");
+                var cancel=MapManager.ButtonFor("Назад");
+                ok.DialogResult=DialogResult.OK; cancel.DialogResult=DialogResult.Cancel;
+                dialog.Controls.Add(input); dialog.Controls.Add(MapManager.Buttons(ok,cancel));
+                dialog.AcceptButton=ok; dialog.CancelButton=cancel; dialog.ActiveControl=input;
+                if(dialog.ShowDialog(this)!=DialogResult.OK) return null;
+                locality=input.Text.Trim();
+            }
+            var map=world;
+            var random=new Random();
+            List<Spot> candidates;
+            SetBusy(true);
+            try {
+                candidates=await LoadWithStatus("Подбираю случайные адреса базы.",_=>Task.Run(()=>{
+                    var sample=new List<Spot>();
+                    int count=0;
+                    foreach(var point in map.AllAddresses) {
+                        if(point.Address=="" || !DriverProfiles.InCountry(map,point,driver.Country)) continue;
+                        if(locality!="" && MapLocation.AddressLocality(map,point).IndexOf(locality,StringComparison.CurrentCultureIgnoreCase)<0 &&
+                            !(point.Tags!=null && point.Tags.Any(tag=>tag.Key.StartsWith("addr:city:") && tag.Value.IndexOf(locality,StringComparison.CurrentCultureIgnoreCase)>=0))) continue;
+                        count++;
+                        if(sample.Count<256) sample.Add(point);
+                        else { int index=random.Next(count); if(index<sample.Count) sample[index]=point; }
+                    }
+                    return sample;
+                }));
+            } finally { if(!IsDisposed) SetBusy(false); }
+            while(candidates.Count>0) {
+                int index=random.Next(candidates.Count);
+                var point=candidates[index]; candidates.RemoveAt(index);
+                if(DriverProfiles.BaseRoad(map,point,driver)==null) continue;
+                int choice=ChoiceScreen.Choose(this,"Предлагаемый адрес базы: "+MapLocation.DisplayAddress(map,point)+".",
+                    "Выбрать этот адрес","Предложить другой адрес","Назад");
+                if(choice==0) return point;
+                if(choice!=1) return null;
+            }
+            ShowResult("Подходящие адреса не найдены. Проверьте населённый пункт и включённые карты.");
+            return null;
+        }
         async Task OpenDriverTrip(DriverProfiles profiles,bool setupOnly) {
             var driver=profiles.Active;
             if(driver.Base==null || setupOnly) {
-                int action=ChoiceScreen.Choose(this,"База персонажа "+driver.FullName,"Найти адрес базы","Управление картами","Назад");
-                if(action==1) { ManageMaps(); await StartInstalledTrip(profiles,setupOnly); return; }
-                if(action!=0) return;
+                int action=ChoiceScreen.Choose(this,"База персонажа "+driver.FullName,"Найти адрес базы","Предложить случайный адрес","Управление картами","Назад");
+                if(action==2) { ManageMaps(); await StartInstalledTrip(profiles,setupOnly); return; }
+                if(action<0 || action>1) return;
                 var currentWorld=world;
-                using(var dialog=new AddressDialog(world,world.Start.X,world.Start.Y,true,this,true,
-                    point=>point.Address!="" && DriverProfiles.InCountry(currentWorld,point,driver.Country),AnnounceStatus)) {
-                    if(dialog.ShowDialog(this)!=DialogResult.OK) return;
-                    if(DriverProfiles.BaseRoad(world,dialog.Address,driver)==null) {
-                        ShowResult("Рядом с адресом нет доступной дороги в стране гражданства.","База персонажа");
-                        return;
+                Spot selected=null;
+                if(action==0) {
+                    using(var dialog=new AddressDialog(world,world.Start.X,world.Start.Y,true,this,true,
+                        point=>point.Address!="" && DriverProfiles.InCountry(currentWorld,point,driver.Country),AnnounceStatus)) {
+                        if(dialog.ShowDialog(this)!=DialogResult.OK) return;
+                        selected=dialog.Address;
                     }
-                    var coords=world.Location.Geographic(dialog.Address.X,dialog.Address.Y);
-                    driver.Base=new DriverBase {Address=dialog.Address.Address,Latitude=coords.Item1,Longitude=coords.Item2};
-                    profiles.Save(root);
+                } else selected=await RandomBaseAddress(driver);
+                if(selected==null) return;
+                if(DriverProfiles.BaseRoad(world,selected,driver)==null) {
+                    ShowResult("Рядом с адресом нет доступной дороги в стране гражданства.","База персонажа");
+                    return;
                 }
+                var coords=world.Location.Geographic(selected.X,selected.Y);
+                driver.Base=new DriverBase {Address=MapLocation.DisplayAddress(world,selected),Latitude=coords.Item1,Longitude=coords.Item2};
+                profiles.Save(root);
                 if(setupOnly) return;
             }
             if(driver.VehiclePosition!=null) {
@@ -540,7 +590,7 @@ namespace AudioDrive {
             if(!car.EngineRunning) { sound.Play(Cue.SteeringRejected); return; }
             string error=car.EnableAutopilot();
             if(error!=null) {
-                Say(error,true,SpeechGroup.Navigation);
+                Say(error,true,SpeechGroup.Requested);
                 return;
             }
             steeringCommands.Clear();
@@ -555,7 +605,7 @@ namespace AudioDrive {
             bool checkUpdates=false;
             ChoiceScreen.Interact(ActiveScreen,"Настройки",new object[]{
                 hints+Toggle(guides.Checked),"Настройки громкости","Озвучивание","Ориентиры",
-                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Назад"
+                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Назад"
             },(screen,selected)=>{
                 switch(selected) {
                     case 0: guides.Checked=!guides.Checked; screen.UpdateItem(0,hints+Toggle(guides.Checked)); break;
@@ -566,11 +616,21 @@ namespace AudioDrive {
                     case 5: checkUpdates=true; return false;
                     case 6: ShowTimeSettings(screen); break;
                     case 7: return !ShowDataCleanup(screen);
+                    case 8: ShowMapNameSettings(screen); break;
                     default: return false;
                 }
                 return true;
             });
             if(checkUpdates) CheckUpdatesFromSettings();
+        }
+        void ShowMapNameSettings(IWin32Window owner) {
+            if(trip!=null) { ShowResult("Завершите поездку, чтобы изменить язык названий."); return; }
+            int choice=ChoiceScreen.ChooseAt(owner,"Язык названий на карте. Сейчас: "+(MapNames.LocalNames ? "местные названия." : "язык системы, английский, местный."),
+                MapNames.LocalNames ? 1 : 0,"Язык системы, английский, местный","Местные названия","Назад");
+            if(choice<0 || choice>1) return;
+            speechSettings.LocalMapNames=MapNames.LocalNames=choice==1;
+            speechSettings.Save(speechSettingsPath);
+            installedWorld=null; installedVersions=new string[0]; world=null;
         }
         bool ShowDataCleanup(IWin32Window owner) {
             const string title="Очистить данные игры";
@@ -960,7 +1020,7 @@ namespace AudioDrive {
                 }
             } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
             finally { if(!IsDisposed) SetBusy(false); }
-            if(built) Say(message,true,SpeechGroup.Navigation);
+            if(built) Say(message,true,SpeechGroup.Requested);
             else ShowResult(message,"Навигатор");
         }
         void ReportRoute() {
@@ -970,7 +1030,7 @@ namespace AudioDrive {
         void ClearRoute() {
             if(busy || car==null) return;
             car.SetRoute(null); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
-            Say("Маршрут очищен.",true,SpeechGroup.Navigation);
+            Say("Маршрут очищен.",true,SpeechGroup.Requested);
         }
 
         void Resume() {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
@@ -54,7 +54,8 @@ namespace AudioDrive {
                             new[] {world.Location.Point(lat,lon)} : start ? RoutePlan.SearchStart(world,text,filter) : RoutePlan.Search(world,text,x,y);
                         return points.Select(p=>{
                                                         string name=MapNames.First(p.Tags);
-                            string label=p.Address=="" ? p.Name : name=="" ? p.Address : name+". "+p.Address;
+                            string address=MapLocation.DisplayAddress(world,p);
+                            string label=address=="" ? p.Name : name=="" ? address : name+". "+address;
                             if(allMaps && !string.IsNullOrEmpty(p.MapSource)) label+=". Карта: "+p.MapSource;
                             if(start && world.Location!=null) label+=". Координаты: "+world.Location.Coordinates(p.X,p.Y);
                             if(!start) label+=". "+Math.Round(MapLocation.Distance(p,x,y))+" метров по прямой";

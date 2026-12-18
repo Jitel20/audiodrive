@@ -121,7 +121,7 @@ namespace AudioDrive {
         internal static Spot FindBase(World world,DriverProfile profile) {
             var point=world.Location.Point(profile.Base.Latitude,profile.Base.Longitude);
             return world.Around(point.X,point.Y,5,false).FirstOrDefault(p=>
-                MapLocation.Distance(p,point.X,point.Y)<5 && p.Address==profile.Base.Address && InCountry(world,p,profile.Country));
+                MapLocation.Distance(p,point.X,point.Y)<5 && p.Address!="" && InCountry(world,p,profile.Country));
         }
     }
     sealed class DriverCreationScreen : Form {
