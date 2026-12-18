@@ -1297,6 +1297,7 @@ namespace AudioDrive {
                 if(selected>=0 && selected<open.Length) {
                     var point=open[selected];
                     feedback=RoadRest.Label(point.Tags)!="" ? RestAt(point) :
+                        PointInteraction.ExchangePoint(point) ? ExchangeAt(point) :
                         PointInteraction.AppearanceService(point) ? ServiceAppearancePoint(point) :
                         PointInteraction.FuelStation(point) ? RefuelAt(point) : EatAt(point);
                 }
@@ -1380,6 +1381,38 @@ namespace AudioDrive {
                 return "Внешний вид восстановлен до 100 процентов."+priceText;
             }
             return null;
+        }
+        string ExchangeAt(Spot point) {
+            var driver=TaxiDriver;
+            if(driver==null) return "Обмен валют доступен персонажу.";
+            var available=money.Codes.Where(code=>money.Balance(driver,code)>0).ToArray();
+            if(available.Length==0) return "В кошельке нет средств.";
+            int mode=ChoiceScreen.Choose(ActiveScreen,"Обмен валют","Указать сумму списания","Указать сумму получения","Назад");
+            if(mode<0 || mode>1) return null;
+            int source=ChoiceScreen.Choose(ActiveScreen,"Валюта списания",available.Select(code=>money.CurrencyLabel(code)+". "+money.DescribeAmount(code,money.Balance(driver,code))).Concat(new[]{"Назад"}).ToArray());
+            if(source<0 || source>=available.Length) return null;
+            string from=available[source];
+            var targets=money.Codes.Where(code=>code!=from).ToArray();
+            int target=ChoiceScreen.Choose(ActiveScreen,"Валюта получения",targets.Select(money.CurrencyLabel).Concat(new[]{"Назад"}).ToArray());
+            if(target<0 || target>=targets.Length) return null;
+            string to=targets[target], codeForInput=mode==0 ? from : to;
+            string value;
+            using(var dialog=new Form {Text="Аудиодороги",Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
+            using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName="Введите сумму в "+codeForInput})
+            using(var ok=new Button {Text="Продолжить",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK}) {
+                dialog.Controls.Add(input); dialog.Controls.Add(ok); dialog.AcceptButton=ok;
+                dialog.ActiveControl=input;
+                if(dialog.ShowDialog(ActiveScreen)!=DialogResult.OK) return null;
+                value=input.Text.Trim();
+            }
+            System.Numerics.BigInteger amount;
+            if(!money.TryAmount(codeForInput,value,out amount) || amount<=0) return "Некорректная сумма.";
+            var debit=mode==0 ? amount : money.RequiredMinor(amount,from,to);
+            var credit=mode==0 ? money.ConvertMinor(amount,from,to) : amount;
+            if(credit<=0 || debit<=0) return "Сумма слишком мала для обмена.";
+            string quote="Списать "+money.DescribeAmount(from,debit)+". Получить "+money.DescribeAmount(to,credit)+".";
+            if(ChoiceScreen.Choose(ActiveScreen,quote,"Назад","Подтвердить обмен")!=1) return null;
+            return money.ExchangeQuoted(driver,from,to,debit,credit,SaveTripTime) ? "Обмен выполнен. "+quote : "Недостаточно средств.";
         }
         string RefuelAt(Spot station) {
             if(!car.CanRefuel) return "Бак уже полон.";

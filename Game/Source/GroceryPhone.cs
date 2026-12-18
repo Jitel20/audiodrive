@@ -6,11 +6,12 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     sealed partial class GameWindow {
-        void ShowBrandCard(DriverProfile driver,GroceryBrand brand) {
+        async Task<bool> ShowBrandCard(DriverProfile driver,KeyValuePair<string,string> country,GroceryBrand brand) {
             while(true) {
                 bool installed=brand.Account(driver)!=null;
-                int action=ChooseApp(brand.Name,brand.Description,1,0,installed ? "Уже установлено" : "Установить","О приложении","Назад");
-                if(action!=0 || installed) return;
+                int action=ChooseApp(brand.Name,brand.Description,1,0,installed ? "Открыть" : "Установить","О приложении","Назад");
+                if(action!=0) return false;
+                if(installed) return await ShowFood(driver,country,brand);
                 driver.BrandApps.Add(brand.Key,new TaxiAccount());
                 try { SaveTripTime(); } catch { driver.BrandApps.Remove(brand.Key); throw; }
             }
@@ -49,6 +50,7 @@ namespace AudioDrive {
                 account.RegistrationPoint=target;
                 try { SaveTripTime(); } catch { account.RegistrationPoint=null; throw; }
             }
+            intro=(intro==null ? "" : intro+" ")+"Регистрация. "+target.Label;
             int next=ChoosePhoneMenu(ref intro,"Регистрация. "+target.Label,brand.Description,2,
                 "Построить маршрут к магазину","Отменить регистрацию","О приложении","Назад");
             if(next==0) {

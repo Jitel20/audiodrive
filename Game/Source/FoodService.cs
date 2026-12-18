@@ -106,7 +106,7 @@ namespace AudioDrive {
             Func<Spot,bool> local=point=>string.Equals(TaxiService.Country(world,point,sourceCountry),country,StringComparison.OrdinalIgnoreCase);
             var venues=world.Around(car.X,car.Y,pickupLimit).Distinct()
                 .Where(point=>MapLocation.Distance(point,car.X,car.Y)<=pickupLimit &&
-                    Category(point)==category && (brand==null || brand.Matches(point)) && IsOpen(point,now) && local(point))
+                    (brand==null ? Category(point)==category : brand.Matches(point)) && IsOpen(point,now) && local(point))
                 .OrderBy(point=>random.Next()).Take(32).ToArray();
             if(venues.Length==0) return new FoodOrder[0];
             var approaches=new TaxiService.TaxiApproaches(

@@ -36,7 +36,7 @@ namespace AudioDrive {
             this.sound=sound;
             Text="Аудиодороги";
             Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
-            firstOption=showHeading && !string.IsNullOrWhiteSpace(title) ? 1 : 0;
+            firstOption=showHeading && !string.IsNullOrWhiteSpace(title) && (items.Length==1 || title.Length>45 || title.EndsWith("?") || title.Contains(". ") || title.Contains(":") || title.EndsWith("!")) ? 1 : 0;
             initialOption=firstOption+Math.Max(0,Math.Min(items.Length-1,selected));
             if(firstOption!=0) options.Items.Add(title);
             options.Items.AddRange(items);

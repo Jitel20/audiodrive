@@ -1129,9 +1129,9 @@ static class AutopilotLaneSmoke {
         world.Places.Add(station);
         world.Index();
         car.SetStart(road,0);
-        Check(chain.CanWork(driver,"RU") && !chain.CanWork(driver,"BY") && chain.Matches(stationShop) && !chain.Matches(station) &&
-            chain.Nearest(world,car,_=>"RU",CancellationToken.None).Label==stationShop.Name, "adjacent branch qualifies and the fuel station itself does not");
+        Check(chain.CanWork(driver,"RU") && !chain.CanWork(driver,"BY") && chain.Matches(stationShop) && chain.Matches(station), "all tagged brand locations qualify");
         world.Places.Remove(stationShop);
+        world.Places.Remove(station);
         world.Index();
         Check(
             chain.Nearest(world,car,_=>"RU",CancellationToken.None).OsmId==10,

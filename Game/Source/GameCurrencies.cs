@@ -104,6 +104,22 @@ namespace AudioDrive {
             return amount*source.RateScale*target.Rate*target.MinorScale/
                 (source.MinorScale*source.Rate*target.RateScale);
         }
+        internal string[] Codes { get { return currencies.Keys.OrderBy(code=>code).ToArray(); } }
+        internal string CurrencyLabel(string code) { return code+" — "+currencies[code].Name; }
+        internal BigInteger RequiredMinor(BigInteger targetAmount,string from,string to) {
+            var source=currencies[from]; var target=currencies[to];
+            var numerator=targetAmount*source.MinorScale*source.Rate*target.RateScale;
+            var denominator=source.RateScale*target.Rate*target.MinorScale;
+            return (numerator+denominator-1)/denominator;
+        }
+        internal bool ExchangeQuoted(DriverProfile driver,string from,string to,BigInteger debit,BigInteger credit,Action save) {
+            if(from==to || debit<=0 || credit<=0 || ConvertMinor(debit,from,to)<credit || Balance(driver,from)<debit) return false;
+            var old=driver.Wallet;
+            driver.Wallet=old==null ? new Dictionary<string,string>() : new Dictionary<string,string>(old);
+            try { Debit(driver,from,debit); Credit(driver,to,credit); save(); }
+            catch { driver.Wallet=old; throw; }
+            return true;
+        }
         internal BigInteger RoundUsdToLeadingDigit(int dollars,string code) {
             var currency=currencies[code];
             BigInteger amount=dollars*currency.Rate;

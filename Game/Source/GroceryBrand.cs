@@ -51,14 +51,13 @@ namespace AudioDrive {
             return Country==currentCountry && CountryAccess.Effective(driver,Country).Status>=CountryStatus.Work;
         }
         internal bool Matches(Spot point) {
-            if(FoodService.Category(point)!=FoodCategory.Grocery) return false;
             string id=MapLocation.Tag(point.Tags,"brand:wikidata");
             string brand=MapLocation.Tag(point.Tags,"brand");
             if(brand=="") brand=MapLocation.Tag(point.Tags,"name");
             if(id=="Q1191685") id="Q11247682";
             if(Country=="RU" && Normalize(brand)=="магнит") id="Q940518";
             bool matches=id!="" && Id!="" ? id==Id : aliases.Contains(Normalize(brand));
-            return matches && !PointInteraction.FuelStation(point);
+            return matches;
         }
         internal TaxiPoint Nearest(World world,Drive car,Func<string,string> sourceCountry,CancellationToken cancel) {
             const int radius=50000;

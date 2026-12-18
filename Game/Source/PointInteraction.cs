@@ -80,6 +80,7 @@ namespace AudioDrive {
     static class PointInteraction {
         internal const int Radius=50;
         internal const int MealMinutes=30;
+        internal static bool ExchangePoint(Spot point) { var amenity=MapLocation.Tag(point.Tags,"amenity"); return amenity=="bank" || amenity=="atm" || amenity=="bureau_de_change"; }
         internal static bool FuelStation(Spot point) { return MapLocation.Tag(point.Tags,"amenity")=="fuel"; }
         internal static bool AppearanceService(Spot point) {
             var tags=point.Tags;
@@ -132,7 +133,7 @@ namespace AudioDrive {
             return Availability(point,now,out hours)==OpeningState.Open;
         }
         internal static Spot[] Nearby(World world,double x,double y) {
-            return world.Around(x,y,Radius).Distinct().Where(point=>FuelStation(point) || MealVenue(point) || AppearanceService(point) || RoadRest.Label(point.Tags)!="")
+            return world.Around(x,y,Radius).Distinct().Where(point=>ExchangePoint(point) || FuelStation(point) || MealVenue(point) || AppearanceService(point) || RoadRest.Label(point.Tags)!="")
                 .Select(point=>Tuple.Create(point,MapLocation.Distance(point,x,y)))
                 .Where(hit=>hit.Item2<=Radius).OrderBy(hit=>hit.Item2).Select(hit=>hit.Item1)
                 .GroupBy(point=>point.OsmId==0 ? null : Tuple.Create(point.OsmType,point.OsmId))

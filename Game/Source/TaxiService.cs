@@ -53,6 +53,7 @@ namespace AudioDrive {
     sealed class TaxiPoint {
         public string Name {get;set;}
         public string Address {get;set;}
+        public string Settlement {get;set;}
         public string OsmType {get;set;}
         public long OsmId {get;set;}
         public int Level {get;set;}
@@ -63,13 +64,14 @@ namespace AudioDrive {
         public long EntranceId {get;set;}
         public string EntranceType {get;set;}
         public int? RoadAccessLevel {get;set;}
-        public string Label { get { return string.IsNullOrEmpty(Name) ? Address :
-            string.IsNullOrEmpty(Address) || string.Equals(Name,Address,StringComparison.CurrentCultureIgnoreCase) ? Name : Name+", "+Address; } }
+        public string Label { get { string label=string.IsNullOrEmpty(Name) ? Address :
+            string.IsNullOrEmpty(Address) || string.Equals(Name,Address,StringComparison.CurrentCultureIgnoreCase) ? Name : Name+", "+Address;
+            return string.IsNullOrEmpty(Settlement) || (label??"").IndexOf(Settlement,StringComparison.OrdinalIgnoreCase)>=0 ? label : label+", "+Settlement; } }
 
         internal static TaxiPoint From(World world,Spot point,Spot entrance=null,bool roadAccess=false) {
             var geo=world.Location.Geographic(point.X,point.Y);
             var door=entrance==null ? null : world.Location.Geographic(entrance.X,entrance.Y);
-            return new TaxiPoint {Name=point.Name,Address=point.OsmId>0 ? MapLocation.PlaceAddress(world,point,entrance) : point.Address,OsmType=point.OsmType,OsmId=point.OsmId,
+            return new TaxiPoint {Name=point.Name,Address=MapLocation.PlaceAddress(world,point,entrance),OsmType=point.OsmType,OsmId=point.OsmId,
                 Latitude=geo.Item1,Longitude=geo.Item2,Level=point.Level,
                 EntranceLatitude=door==null ? (double?)null : door.Item1,EntranceLongitude=door==null ? (double?)null : door.Item2,
                 EntranceId=entrance==null ? 0 : entrance.OsmId,EntranceType=entrance==null ? null : entrance.OsmType,
@@ -82,7 +84,7 @@ namespace AudioDrive {
                 .Concat(world.Around(location.X,location.Y,8,false))
                 .Where(point=>point.Level==Level && MapLocation.Distance(point,location.X,location.Y)<=8 &&
                     (OsmId>0 ? point.OsmId==OsmId && point.OsmType==OsmType :
-                        point.Name==Name && point.Address==Address))
+                        point.Name==Name && (point.Address==Address || string.IsNullOrEmpty(point.Address))))
                 .OrderBy(point=>MapLocation.Distance(point,location.X,location.Y)).FirstOrDefault();
             if(resolved==null || !EntranceLatitude.HasValue || !EntranceLongitude.HasValue) return resolved;
             var access=world.Location.Point(EntranceLatitude.Value,EntranceLongitude.Value);
@@ -386,6 +388,7 @@ namespace AudioDrive {
                 if(!countries.TryGetValue(point,out value)) countries.Add(point,value=Country(world,point,sourceCountry));
                 return value;
             };
+            var usedSettlements=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var phases=airports.Length>0 && hotels.Length>0 ? new[]{1,2,0} : new[]{0};
             foreach(int phase in phases) foreach(var pickup in phase==0 ? pickups : airportPickups) {
                 cancel.ThrowIfCancellationRequested();
@@ -439,7 +442,9 @@ namespace AudioDrive {
                 Func<Spot,bool> sameCityStation=point=>transfers && !airportOnly && !airportSet.Contains(pickup) &&
                     !airportSet.Contains(point) && pickupSettlement!="" &&
                     string.Equals(pickupSettlement,settlementOf(point),StringComparison.OrdinalIgnoreCase);
-                if(transfers && !airportOnly) options=options.OrderByDescending(sameCityStation);
+                if(intercity) options=options.OrderBy(point=>usedSettlements.Contains(settlementOf(point))).ThenBy(point=>random.Next());
+                else if(transfers && !airportOnly) options=options.OrderByDescending(sameCityStation);
+                else if(!airportOnly && nearestMetro==null) options=options.OrderBy(point=>random.Next());
                 int attempts=0,localAttempts=0;
                 foreach(var destination in options) {
                     cancel.ThrowIfCancellationRequested();
@@ -486,6 +491,12 @@ namespace AudioDrive {
                         Fare=(Quote(money,trip,currency,tariff)+bonus).ToString(CultureInfo.InvariantCulture)});
                     airportOffered|=airportSet.Contains(pickup) || airportSet.Contains(destination);
                     extendedOffered|=pickupLength>3000;
+                    if(intercity) {
+                        string city=settlementOf(destination);
+                        usedSettlements.Add(city);
+                        var drop=offers.Last().Dropoff;
+                        drop.Settlement=city;
+                    }
                     usedVenues.Add(destination);
                     usedStops.Add(target);
                     break;

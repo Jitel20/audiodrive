@@ -40,7 +40,7 @@ namespace AudioDrive {
                     "Установленные приложения","Магазин приложений","Назад");
                 if(item==0) ShowMail(driver);
                 else if(item==1) { if(await ShowInstalledApps(driver,countries)) return; }
-                else if(item==2) ShowAppStore(driver,countries);
+                else if(item==2) { if(await ShowAppStore(driver,countries)) return; }
                 else return;
             }
         }
@@ -52,7 +52,7 @@ namespace AudioDrive {
                 if(index!=about) return false;
                 speech.SayNvda(description,true);
                 return true;
-            }))
+            },showHeading:about<0 && (title.Length>45 || title.EndsWith("?") || title.Contains(". ")) || title.Contains(". Заказ") || title.Contains(". Пассажир") || title.Contains(". Подача")))
                 return screen.ShowDialog(ActiveScreen)==System.Windows.Forms.DialogResult.OK ? screen.Choice : -1;
         }
         int ChoosePhoneMenu(ref string intro,string title,string description,int about,params object[] items) {
@@ -129,34 +129,38 @@ namespace AudioDrive {
                 selected=Math.Min(selected,Math.Max(0,letters.Length-2));
             }
         }
-        void ShowAppStore(DriverProfile driver,KeyValuePair<string,string>[] countries) {
+        async Task<bool> ShowAppStore(DriverProfile driver,KeyValuePair<string,string>[] countries) {
             int selected=0;
             while(true) {
                 selected=ChooseApp("Магазин приложений",StoreDescription,countries.Length+1,selected,new[]{"Стандартные приложения"}
                     .Concat(countries.Select(country=>country.Value)).Concat(new[]{"О приложении","Назад"}).ToArray());
-                if(selected<0 || selected==countries.Length+2) return;
+                if(selected<0 || selected==countries.Length+2) return false;
                 if(selected==0) {
-                    if(PhoneChoose("Стандартные приложения","Почта","Назад")==0) ShowStoreCard(driver,null);
+                    if(PhoneChoose("Стандартные приложения","Почта","Назад")==0 && await ShowStoreCard(driver,null)) return true;
                 } else {
                     var country=countries[selected-1];
                     var brands=GroceryBrand.For(country.Key);
                     int app=PhoneChoose(country.Value,new[]{PhoneData.TaxiName(country.Key),PhoneData.AppName(country.Key,true)}
                         .Concat(brands.Select(brand=>brand.Name)).Concat(new[]{"Назад"}).ToArray());
-                    if(app==0 || app==1) ShowStoreCard(driver,country,app==1);
-                    else if(app>=2 && app<brands.Length+2) ShowBrandCard(driver,brands[app-2]);
+                    if(app==0 || app==1) { if(await ShowStoreCard(driver,country,app==1)) return true; }
+                    else if(app>=2 && app<brands.Length+2 && await ShowBrandCard(driver,country,brands[app-2])) return true;
                 }
             }
         }
         static string TaxiDescription(KeyValuePair<string,string> country) {
             return PhoneData.TaxiDescription(country.Key);
         }
-        void ShowStoreCard(DriverProfile driver,KeyValuePair<string,string>? country,bool food=false) {
+        async Task<bool> ShowStoreCard(DriverProfile driver,KeyValuePair<string,string>? country,bool food=false) {
             string name=country.HasValue ? PhoneData.AppName(country.Value.Key,food) : "Почта";
             string description=country.HasValue ? (food ? FoodDescription(country.Value) : TaxiDescription(country.Value)) : MailDescription;
             while(true) {
                 bool installed=!country.HasValue || PhoneData.Account(driver,country.Value.Key,food)!=null;
-                int action=ChooseApp(name,description,1,0,installed ? "Уже установлено" : "Установить","О приложении","Назад");
-                if(action!=0 || installed) return;
+                int action=ChooseApp(name,description,1,0,installed ? "Открыть" : "Установить","О приложении","Назад");
+                if(action!=0) return false;
+                if(installed) {
+                    if(!country.HasValue) { ShowMail(driver); return false; }
+                    return await (food ? ShowFood(driver,country.Value) : ShowTaxi(driver,country.Value));
+                }
                 string code=country.Value.Key;
                 var apps=PhoneData.Apps(driver,food);
                 apps.Add(code,new TaxiAccount());

@@ -136,14 +136,17 @@ namespace AudioDrive {
             if(tagged!="") return tagged;
             if(entrance!=null && entrance.Address!="") return entrance.Address;
             if(point.Name=="" && point.OsmId==0) return "";
-            const int radius=30;
+            const int radius=100;
             var addresses=world.Around(point.X,point.Y,radius,false)
                 .Where(address=>address.Address!="" && Distance(address,point.X,point.Y)<=radius &&
                     (address.OsmId>0 && address.OsmId==point.OsmId && address.OsmType==point.OsmType ||
                     address.Name!="" && string.Equals(address.Name,point.Name,StringComparison.CurrentCultureIgnoreCase) ||
                     Distance(address,point.X,point.Y)<=5))
                 .Select(address=>address.Address).Distinct(StringComparer.CurrentCultureIgnoreCase).Take(2).ToArray();
-            return addresses.Length==1 ? addresses[0] : "";
+            if(addresses.Length==1) return addresses[0];
+            var nearby=world.Around(point.X,point.Y,radius,false).Where(a=>a.Address!="" && Distance(a,point.X,point.Y)<=radius && a.Level==point.Level)
+                .OrderBy(a=>Distance(a,point.X,point.Y)).FirstOrDefault();
+            return nearby==null ? "" : "рядом с адресом "+nearby.Address;
         }
         public static double Distance(Spot spot,double x,double y) {
             double dx=spot.X-x,dy=spot.Y-y;

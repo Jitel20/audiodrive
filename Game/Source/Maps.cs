@@ -305,6 +305,10 @@ namespace AudioDrive {
         static string Place(Dictionary<string,string> tags,PlaceVoice voice) {
             string rest=RoadRest.Label(tags);
             if(rest!="") return Name(tags)=="" ? rest : Name(tags);
+            if(Get(tags,"brand:wikidata")!="" || Get(tags,"brand")!="") {
+                string branded=Name(tags);
+                return branded!="" ? branded : Get(tags,"brand")!="" ? Get(tags,"brand") : Get(tags,"brand:wikidata");
+            }
             string type="";
             foreach(var key in PlaceKeys) {
                 type=Get(tags,key);
