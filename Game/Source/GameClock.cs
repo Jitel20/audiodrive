@@ -12,6 +12,10 @@ namespace AudioDrive {
         internal static bool TryRead(string value,out DateTimeOffset time) {
             return DateTimeOffset.TryParseExact(value,"o",CultureInfo.InvariantCulture,DateTimeStyles.None,out time);
         }
+        internal static DateTimeOffset NextAlarm(DateTimeOffset now,int hour,int minute) {
+            var target=new DateTimeOffset(now.Year,now.Month,now.Day,hour,minute,0,now.Offset);
+            return target<=now ? target.AddDays(1) : target;
+        }
         internal void SetRate(int index) { Rate=Speeds[Math.Max(0,Math.Min(Speeds.Length-1,index))]; }
         internal int RateIndex { get { return Array.IndexOf(Speeds,Rate); } }
         internal void JumpTo(DateTimeOffset time) {

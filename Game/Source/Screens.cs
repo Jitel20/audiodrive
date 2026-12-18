@@ -18,10 +18,10 @@ namespace AudioDrive {
         }
     }
     static class MenuFeedback {
-        public static void Bind(ListBox list,IMenuSound sound) {
+        public static void Bind(ListBox list,IMenuSound sound,Func<int,bool> actionable=null) {
             if(sound==null) return;
             list.SelectedIndexChanged+=(s,e)=>{
-                if(list.Focused && list.SelectedIndex>=0) sound.MenuMoved();
+                if(list.Focused && list.SelectedIndex>=0 && (actionable==null || actionable(list.SelectedIndex))) sound.MenuMoved();
             };
         }
     }
@@ -31,7 +31,7 @@ namespace AudioDrive {
         readonly IMenuSound sound;
         readonly int firstOption, initialOption;
         public int Choice { get; private set; }
-        public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null,Func<ChoiceScreen,int,bool> activate=null,bool showHeading=true) {
+        public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null,Func<ChoiceScreen,int,bool> activate=null,bool showHeading=true,bool firstItemInformational=false) {
             this.activate=activate;
             this.sound=sound;
             Text="Аудиодороги";
@@ -41,7 +41,7 @@ namespace AudioDrive {
             if(firstOption!=0) options.Items.Add(title);
             options.Items.AddRange(items);
             if(options.Items.Count>0) options.SelectedIndex=firstOption!=0 ? 0 : initialOption;
-            MenuFeedback.Bind(options,sound);
+            MenuFeedback.Bind(options,sound,index=>index>=firstOption+(firstItemInformational ? 1 : 0));
             Controls.Add(options);
             ActiveControl=options;
             Shown+=(s,e)=>options.Focus();

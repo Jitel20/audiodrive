@@ -56,6 +56,7 @@ namespace AudioDrive {
             }
             tripTime.JumpTo(time);
             clockSaveElapsed=0;
+            if(vehicle==car) CheckAlarm();
         }
         async Task ReturnToBase() {
             if(tripProfiles==null || trip==null) return;
@@ -83,6 +84,7 @@ namespace AudioDrive {
                 catch(Exception error) { SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
                 if(car.SeatBeltFastened) transfer.Arrival.ToggleSeatBelt();
                 car=transfer.Arrival;
+                CheckAlarm();
                 car.SettleToll=SettleRoadToll;
                 tripCountry=CountryAccess.At(world,car.X,car.Y);
                 countryTravel=car.Travel; countryClock=0;
@@ -202,7 +204,7 @@ namespace AudioDrive {
             Travel+=meters;
             var surface=AudioMix.Classify(Lane.Surface);
             int dirt=surface==RoadSound.Dirt ? 3 : surface==RoadSound.Gravel ? 2 : 1;
-            RestoreAppearance(Appearance-meters*dirt/5000.0);
+            RestoreAppearance(Appearance-meters*dirt/25000.0);
         }
         internal void RestoreParked(Road road,double offset,double lateral,double fuel) {
             SetStart(road,offset);

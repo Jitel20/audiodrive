@@ -37,12 +37,49 @@ namespace AudioDrive {
             while(trip!=null) {
                 int unread=driver.Mailbox.Count(letter=>!letter.Read && !letter.Deleted);
                 int item=PhoneChoose("Телефон",unread==0 ? "Почта" : "Почта. Непрочитанных: "+unread,
-                    "Установленные приложения","Магазин приложений","Назад");
+                    "Будильник","Установленные приложения","Магазин приложений","Назад");
                 if(item==0) ShowMail(driver);
-                else if(item==1) { if(await ShowInstalledApps(driver,countries)) return; }
-                else if(item==2) { if(await ShowAppStore(driver,countries)) return; }
+                else if(item==1) ShowAlarm(driver);
+                else if(item==2) { if(await ShowInstalledApps(driver,countries)) return; }
+                else if(item==3) { if(await ShowAppStore(driver,countries)) return; }
                 else return;
             }
+        }
+        const string AlarmDescription="Будильник срабатывает один раз в ближайшее указанное игровое время. Сигнал и настройка сохраняются у персонажа.";
+        void ShowAlarm(DriverProfile driver) {
+            string intro=AppWelcome("Будильник");
+            while(true) {
+                DateTimeOffset target;
+                bool active=GameClock.TryRead(driver.AlarmTime,out target);
+                string status=active ? "Будильник установлен. "+FormatTime(target) : "Будильник не установлен.";
+                if(intro!=null) status=intro+" "+status;
+                intro=null;
+                int choice=ChoosePhoneIntro("Будильник",status,AlarmDescription,active ? 2 : 1,
+                    active ? new object[]{"Установить время","Отключить будильник","О приложении","Назад"} :
+                        new object[]{"Установить время","О приложении","Назад"});
+                if(choice==0) {
+                    int hour=PhoneChooseAt("Часы",tripTime.Now.Hour,Enumerable.Range(0,24).Select(h=>(object)h.ToString("00")).Concat(new object[]{"Назад"}).ToArray());
+                    if(hour<0 || hour>=24) continue;
+                    int minute=PhoneChooseAt("Минуты",tripTime.Now.Minute,Enumerable.Range(0,60).Select(m=>(object)m.ToString("00")).Concat(new object[]{"Назад"}).ToArray());
+                    if(minute<0 || minute>=60) continue;
+                    SetAlarm(driver,GameClock.Stamp(GameClock.NextAlarm(tripTime.Now,hour,minute)));
+                } else if(active && choice==1) SetAlarm(driver,null);
+                else return;
+            }
+        }
+        void SetAlarm(DriverProfile driver,string value) {
+            string old=driver.AlarmTime;
+            driver.AlarmTime=value;
+            try { SaveTripTime(); } catch { driver.AlarmTime=old; throw; }
+        }
+        void CheckAlarm() {
+            var driver=TaxiDriver;
+            DateTimeOffset target;
+            if(driver==null || !GameClock.TryRead(driver.AlarmTime,out target) || target>tripTime.Now) return;
+            try { SetAlarm(driver,null); }
+            catch(Exception error) { SpeakStatus("Не удалось сохранить будильник. "+error.Message); return; }
+            sound.Play(Cue.AlarmClock);
+            if(!speech.SayNvda("Будильник. "+FormatTime(target),false)) speech.Say(SpeechGroup.Requested,"Будильник. "+FormatTime(target),false);
         }
         const string MailDescription="Внутриигровая почта персонажа. Здесь хранятся подтверждения регистрации и письма о новых рангах.";
         const string StoreDescription="Внутриигровой магазин приложений. Основные приложения находятся в стандартном разделе. Местные службы отсортированы по странам. Установка бесплатна.";
@@ -68,7 +105,7 @@ namespace AudioDrive {
                 if(index!=about+1 || about<0) return false;
                 speech.SayNvda(description,true);
                 return true;
-            },showHeading:false))
+            },showHeading:false,firstItemInformational:true))
                 return screen.ShowDialog(ActiveScreen)==System.Windows.Forms.DialogResult.OK ? screen.Choice-1 : -1;
         }
         bool ConfirmRegistration(string title,string prompt,string action) {
@@ -136,7 +173,9 @@ namespace AudioDrive {
                     .Concat(countries.Select(country=>country.Value)).Concat(new[]{"О приложении","Назад"}).ToArray());
                 if(selected<0 || selected==countries.Length+2) return false;
                 if(selected==0) {
-                    if(PhoneChoose("Стандартные приложения","Почта","Назад")==0 && await ShowStoreCard(driver,null)) return true;
+                    int standard=PhoneChoose("Стандартные приложения","Почта","Будильник","Назад");
+                    if(standard==0 && await ShowStoreCard(driver,null)) return true;
+                    if(standard==1 && ChooseApp("Будильник",AlarmDescription,1,0,"Открыть","О приложении","Назад")==0) ShowAlarm(driver);
                 } else {
                     var country=countries[selected-1];
                     var brands=GroceryBrand.For(country.Key);

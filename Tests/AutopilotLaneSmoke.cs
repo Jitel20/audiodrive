@@ -467,9 +467,9 @@ static class AutopilotLaneSmoke {
         drive.Speed=5;
         int crosses=0;
         for(int i=0;i<100;i++) {
-            drive.Tick(0.03,false,false,false,lateralInput:1);
+            drive.Tick(0.03,false,false,false,steerPressed:i==0 ? 1 : 0);
             if(drive.LaneCrossed!=0) crosses++;
-            Check(drive.BranchSelected==0,"holding the key cannot repeatedly change lanes or select a turn");
+            Check(drive.BranchSelected==0,"a single command cannot repeatedly change lanes or select a turn");
         }
         Check(crosses==1 && drive.PhysicalLane==main.Rules.LastLane,"one key press shifts by exactly one lane");
         drive.Tick(0.03,false,false,false,steerPressed:1);
@@ -850,7 +850,7 @@ static class AutopilotLaneSmoke {
         Check(transfer.Error==null && transfer.Seconds>0 && transfer.Liters>0 && transfer.Meters>1200 &&
             Math.Abs(transfer.Arrival.Offset-1500)<0.001 && !transfer.Arrival.EngineRunning &&
             Math.Abs(transfer.Arrival.FuelLiters-(21-transfer.Liters))<0.00001,"instant return uses the simulated road, time and fuel");
-        Check(Math.Abs(transfer.Arrival.Appearance-(42.5-transfer.Meters/5000))<0.00001,
+        Check(Math.Abs(transfer.Arrival.Appearance-(42.5-transfer.Meters/25000))<0.00001,
             "return trip reduces appearance in proportion to paved distance");
         Check(parked.Lane==edge && Math.Abs(parked.Offset-240)<0.001 && parked.FuelLiters==21 && parked.Appearance==42.5,
             "preview does not change the original car");
@@ -859,7 +859,10 @@ static class AutopilotLaneSmoke {
         Check(failed.Error!=null && Math.Abs(parked.Offset-240)<0.001 && parked.FuelLiters==0.0001,
             "failed return preserves the original position and fuel");
         var time=new GameClock(new DateTimeOffset(2026,12,9,20,0,0,TimeSpan.FromHours(3)));
+        var alarm=GameClock.NextAlarm(time.Now,4,0);
+        Check(alarm.Day==10 && alarm.Hour==4 && GameClock.NextAlarm(time.Now,21,0).Day==9,"alarm selects the next occurrence across midnight");
         time.JumpTo(time.Now.AddHours(8));
+        Check(time.Now==alarm,"parked time crosses the scheduled alarm");
         time.JumpTo(time.Now.AddMinutes(15));
         Check(time.Now.Day==10 && time.Now.Hour==4 && time.Now.Minute==15 && parked.FuelLiters==0.0001,
             "sleep and garage time cross midnight without consuming fuel");

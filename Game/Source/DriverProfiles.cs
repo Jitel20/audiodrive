@@ -20,6 +20,7 @@ namespace AudioDrive {
         public bool StartingMoneyGranted {get;set;}
         public Dictionary<string,string> Wallet {get;set;}
         public string GameTime {get;set;}
+        public string AlarmTime {get;set;}
         public bool TaxiRegistered {get;set;}
         public TaxiOrder TaxiOrder {get;set;}
         public long TaxiReputation {get;set;}

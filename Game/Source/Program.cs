@@ -1643,6 +1643,7 @@ namespace AudioDrive {
                 string warning=driver.Needs.WarningsSince(previous);
                 if(warning!="") Say(warning.TrimEnd(),false,SpeechGroup.Warning);
             }
+            CheckAlarm();
             clockSaveElapsed+=real;
             if(tripProfiles!=null && clockSaveElapsed>=30) CheckpointTime();
         }
