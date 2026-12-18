@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -257,7 +257,7 @@ namespace AudioDrive {
                 }
                 return;
             }
-            if(ReadRailStops(id,members,tags)) return;
+            if(ReadCameraRelation(id,members,tags) || ReadRailStops(id,members,tags)) return;
             string type=Get(tags,"type");
             if(type!="boundary" && type!="multipolygon") return;
             int level=AdminLevel(tags);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -63,6 +63,7 @@ namespace AudioDrive {
         public RoadImpact EndImpact;
         public LaneRule Rules;
         public Road Back;
+        public List<SpeedCamera> Cameras;
         public RoadFeatures Features;
         public RoadControl Control;
         public List<TurnPath> Turns;
@@ -484,6 +485,7 @@ namespace AudioDrive {
         void Node(long id,double lat,double lon,Dictionary<string,string> tags) {
             if(!(Math.Abs(lat)<=90 && Math.Abs(lon)<=180))
                 throw new InvalidDataException("Некорректные координаты узла "+id+".");
+            ReadCameraNode(id,tags);
             GeoPoint previous;
             bool known=nodes.TryGetValue(id,out previous);
             bool roadNode=previous==RoadPending;
@@ -788,7 +790,7 @@ namespace AudioDrive {
             SpecialRoad.GroupReversibleRoads(world);
             ConnectRestrictions();
             ConnectLaneRelations();
-            nodes=null; restrictions.Clear();
+            restrictions.Clear();
             if(world.Junctions.Count==0) throw new InvalidDataException("В сборке карт нет автомобильных дорог.");
             double cx=0,cy=0;
             if(auto) {
@@ -798,6 +800,7 @@ namespace AudioDrive {
             world.Start=world.Junctions.Where(p=>p.Roads.Any(r=>r.Allowed))
                 .Aggregate((Spot)null,(best,p)=>best==null || Square(p,cx,cy)<Square(best,cx,cy) ? p : best);
             world.Index();
+            AttachCameras(); nodes=null;
             return world;
         }
         static bool HasPlacement(RoadFeatures f) {

@@ -193,7 +193,7 @@ static class AutopilotLaneSmoke {
         CheckTransferStations();
         CheckPhoneData(Path.GetDirectoryName(args[0]));
         CheckFoodDelivery(Path.GetDirectoryName(args[0]));
-        CheckSeatBelt();
+        CheckSeatBelt(); CheckInventory(Path.GetDirectoryName(args[0]));
         CheckDataCleanup();
         CheckBaseAndParking();
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
@@ -1415,6 +1415,46 @@ static class AutopilotLaneSmoke {
             var eligible=world.AllPlaces.Where(point=>TaxiService.Terminal(world,point)).Select(point=>point.OsmId).OrderBy(id=>id);
             Check(eligible.SequenceEqual(new long[]{3,7,8}),"transfer accepts linked long-distance stations and buildings, excluding metro, pass-through and unverified stations");
         }
+    }
+    static void CheckInventory(string game) {
+        var money=GameCurrencies.Load(game);
+        var driver=new DriverProfile();
+        var map=new World {Start=new Spot()};
+        Edge(map,map.Start,new Spot {Y=1500},1,1);
+        var car=new Drive(map);
+        Action save=()=>{};
+        money.Credit(driver,"USD",100000);
+        Check(driver.InventoryCapacity==10 && driver.StorageCapacity==10,"initial inventory capacity");
+        Check(InventoryRules.Buy(driver,money,"USD",ItemKind.HotDog,2,save),"buy multiple items");
+        driver.CurrentNeeds.Hunger=25;
+        Check(InventoryRules.Eat(driver,driver.Inventory,driver.Inventory[0],save) && driver.CurrentNeeds.Hunger==20,"food floor");
+        Check(!InventoryRules.Eat(driver,driver.Inventory,driver.Inventory[0],save),"food at floor preserved");
+        Check(InventoryRules.Transfer(driver.Inventory,driver.Storage,10,driver.Inventory[0],save),"storage transfer");
+        Check(InventoryRules.Buy(driver,money,"USD",ItemKind.BeltPlug,1,save),"buy plug");
+        Check(InventoryRules.Install(driver,car,driver.Inventory[0],save),"install plug");
+        car.ToggleSeatBelt(); car.Speed=5;
+        Check(!car.SeatBeltFastened && !car.SeatBeltReminder(60),"plug suppresses belt");
+        car.Speed=0;
+        Check(InventoryRules.Remove(driver,car,ItemKind.BeltPlug,save),"remove plug");
+        Check(InventoryRules.Buy(driver,money,"USD",ItemKind.FuelCan,1,save),"buy can");
+        var can=driver.Inventory.Last();
+        Check(InventoryRules.Fill(driver,money,"USD",can,85,save) && !InventoryRules.Fill(driver,money,"USD",can,16,save),"can capacity");
+        car.RestoreFuel(10);
+        Check(InventoryRules.Pour(driver,car,can,25,save) && can.FuelTenths==60 && car.FuelLiters==12.5,"partial fuel transfer");
+        Check(!InventoryRules.HasChildSeat(driver,car),"child seat absent");
+        Check(InventoryRules.Buy(driver,money,"USD",ItemKind.ChildSeat,1,save) && InventoryRules.HasChildSeat(driver,car),"child seat carried");
+        Check(InventoryRules.Install(driver,car,driver.Inventory.Last(),save),"child seat installation");
+        driver.TaxiOrder=new TaxiOrder {Tariff=TaxiTariff.Child,OnBoard=true};
+        Check(!InventoryRules.Remove(driver,car,ItemKind.ChildSeat,save),"occupied seat cannot be removed");
+        car.Accessories.Add(ItemKind.RadarDetector);
+        car.Lane.Cameras=new List<SpeedCamera> {new SpeedCamera {Id=10,Offset=900,Limit=new SpeedRule(60,SpeedSource.Mapped)}};
+        car.Speed=5;
+        Check(car.ObserveRadar(1)!=null && car.ObserveRadar(1)==null,"radar warns once");
+                string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"radar.osm");
+        File.WriteAllText(path,@"<osm version='0.6'><node id='1' lat='55' lon='37'/><node id='2' lat='55.005' lon='37'><tag k='highway' v='speed_camera'/><tag k='maxspeed' v='60'/></node><node id='3' lat='55.01' lon='37'/><way id='4'><nd ref='1'/><nd ref='2'/><nd ref='3'/><tag k='highway' v='primary'/></way></osm>");
+        var imported=MapImport.Load(path,55,37,_=>{});
+        Check(imported.Junctions.SelectMany(p=>p.Roads).Any(r=>r.Cameras!=null && r.Cameras.Any(c=>c.Id==2 && c.Limit.Value.Kph==60)),"mapped camera with limit");
+        Console.WriteLine("PASS inventory purchases, consumption, storage, accessories, fuel and radar");
     }
     static void CheckSeatBelt() {
         var map=new World {Start=new Spot()};

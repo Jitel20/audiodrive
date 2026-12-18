@@ -34,12 +34,14 @@ namespace AudioDrive {
         double cranking;
         double unbeltedDrivingTime;
         internal bool SeatBeltFastened { get; private set; }
+        internal readonly List<ItemKind> Accessories=new List<ItemKind>();
         internal void ToggleSeatBelt() {
+            if(!SeatBeltFastened && Accessories.Contains(ItemKind.BeltPlug)) return;
             SeatBeltFastened=!SeatBeltFastened;
             unbeltedDrivingTime=0;
         }
         internal bool SeatBeltReminder(double seconds) {
-            if(SeatBeltFastened || Speed<=0.1) return false;
+            if(SeatBeltFastened || Accessories.Contains(ItemKind.BeltPlug) || Speed<=0.1) return false;
             unbeltedDrivingTime+=seconds;
             if(unbeltedDrivingTime+1e-9<60) return false;
             unbeltedDrivingTime=Math.Max(0,unbeltedDrivingTime-60);
@@ -418,7 +420,7 @@ namespace AudioDrive {
             if(Arrived) return Route.ApproachNote=="" ? "Вы прибыли." : "Вы прибыли к месту остановки. "+Route.ApproachNote;
             if(OffRoute) return "Вы отклонились от маршрута. F10 перестроит маршрут.";
             if(Reverse) return "Включите переднюю передачу для движения по маршруту.";
-            if(RouteIndex<0) return "Маршрут начинается в обратном направлении. Остановитесь и развернитесь клавишей U.";
+            if(RouteIndex<0) return "Маршрут начинается в обратном направлении. Остановитесь и развернитесь сочетанием Shift+U.";
             double distance;
             int side;
             TurnState maneuverTurns;

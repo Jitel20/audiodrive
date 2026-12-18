@@ -319,7 +319,8 @@ namespace AudioDrive {
                 : Sample(world,car.X,car.Y,900,searchRadius,48,random);
             Func<Spot,IEnumerable<Spot>> approaches=point=>world.RoadsNear(point.X,point.Y,RoutePlan.MaxApproachDistance);
             var premium=new[]{TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
-                .Where(tariff=>TaxiRank.For(tariff).Available(reputation,administratorMode) && car.Appearance>=TaxiRank.For(tariff).MinimumAppearance).ToArray();
+                .Where(tariff=>TaxiRank.For(tariff).Available(reputation,administratorMode) && car.Appearance>=TaxiRank.For(tariff).MinimumAppearance &&
+                    (tariff!=TaxiTariff.Child || InventoryRules.HasChildSeat(driver,car))).ToArray();
             var metroByPickup=pickups.ToDictionary(pickup=>pickup,pickup=>NearestMetro(pickup,metros));
             pickups=pickups.OrderByDescending(pickup=>extendedPickup && MapLocation.Distance(pickup,car.X,car.Y)>3000)
                 .ThenByDescending(pickup=>metroByPickup[pickup]!=null).ToArray();
@@ -528,6 +529,7 @@ namespace AudioDrive {
             var account=PhoneData.Account(driver,order.Country);
             if(account==null || !account.Registered) return false;
             if(!order.OnBoard) {
+                if(order.Tariff==TaxiTariff.Child && !car.Accessories.Contains(ItemKind.ChildSeat)) return false;
                 var before=order.PickupExperience;
                 order.PickupExperience=driver.CurrentNeeds.TaxiExperience(order.BaseExperience);
                 order.OnBoard=true;

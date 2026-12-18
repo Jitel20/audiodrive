@@ -81,6 +81,12 @@ namespace AudioDrive {
         internal const int Radius=50;
         internal const int MealMinutes=30;
         internal static bool ExchangePoint(Spot point) { var amenity=MapLocation.Tag(point.Tags,"amenity"); return amenity=="bank" || amenity=="atm" || amenity=="bureau_de_change"; }
+        internal static bool Shop(Spot point) {
+            string shop=MapLocation.Tag(point.Tags,"shop"),access=MapLocation.Tag(point.Tags,"access");
+            return shop!="" && shop!="no" && shop!="vacant" && shop!="disused" && shop!="closed" &&
+                !RoadAccess.Restricted(access) && access!="employees" && access!="members" &&
+                MapLocation.Tag(point.Tags,"disused")!="yes" && MapLocation.Tag(point.Tags,"abandoned")!="yes";
+        }
         internal static bool FuelStation(Spot point) { return MapLocation.Tag(point.Tags,"amenity")=="fuel"; }
         internal static bool AppearanceService(Spot point) {
             var tags=point.Tags;
@@ -140,6 +146,7 @@ namespace AudioDrive {
         internal static readonly Service[] Services={
             new Service("Где поесть",MealVenue),
             new Service("Заправки",FuelStation),
+            new Service("Магазины",Shop),
             new Service("Банки, банкоматы и обмен валют",ExchangePoint),
             new Service("Автомойки и уход за автомобилем",AppearanceService),
             new Service("Места отдыха и карманы",point=>RoadRest.Label(point.Tags)!="")

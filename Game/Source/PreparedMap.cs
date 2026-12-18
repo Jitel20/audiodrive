@@ -8,7 +8,7 @@ namespace AudioDrive {
         public PreparedMapException(Exception cause) : base(cause.Message,cause) {}
     }
     sealed partial class MapImport {
-        internal const string PreparedMapSuffix=".map-v7.gz";
+        internal const string PreparedMapSuffix=".map-v8.gz";
         BinaryWriter prepared,regionWriter;
         string regionFolder;
         enum Record : byte { End, File, Node, Way, Relation, Restriction }

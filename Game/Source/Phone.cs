@@ -324,6 +324,9 @@ namespace AudioDrive {
                             proposal.Terms.MinimumAppearance+" процентов.",name);
                         continue;
                     }
+                    if(proposal.Tariff==TaxiTariff.Child && !InventoryRules.HasChildSeat(driver,car)) {
+                        ShowResult("Для заказа с детьми необходимо детское кресло.","Такси"); continue;
+                    }
                     driver.TaxiOrder=proposal;
                     try { SaveTripTime(); } catch { driver.TaxiOrder=null; throw; }
                     continue;

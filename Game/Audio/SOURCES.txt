@@ -205,3 +205,4 @@ https://freesound.org/people/wubitog/sounds/188386/
 
 road-narrowing.wav — dland, hint.wav, CC0. https://freesound.org/people/dland/sounds/320181/
 alarm-clock.wav — Geckoerer, Alarmclock-bleeps.ogg (2020), CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Alarmclock-bleeps.ogg ; excerpt 2–9 s, mono 22050 Hz PCM, gain and fades adjusted; derivative under the same license https://creativecommons.org/licenses/by-sa/4.0/
+radar-beep.wav - Short Beep.ogg, YJJcoolcool, CC0, https://commons.wikimedia.org/wiki/File:Short_Beep.ogg (converted to mono PCM).

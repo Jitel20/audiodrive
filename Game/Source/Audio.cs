@@ -11,7 +11,7 @@ namespace AudioDrive {
         ControlWait, ControlClear, RailBell, Curve, Oncoming, OwnLane, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
-        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock }
+        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -95,7 +95,7 @@ namespace AudioDrive {
                 {Cue.LaneAddedBoth,RightThenLeft(ReadWave(folder,"lane-added"))},
                 {Cue.NewMail,ReadWave(folder,"new-mail")}, {Cue.PhoneMove,ReadWave(folder,"phone-move")},
                 {Cue.PhoneSelect,ReadWave(folder,"phone-select")}, {Cue.PhoneSearch,ReadWave(folder,"phone-search")},
-                {Cue.Narrowing,ReadWave(folder,"road-narrowing")}, {Cue.AlarmClock,ReadWave(folder,"alarm-clock")}
+                {Cue.Narrowing,ReadWave(folder,"road-narrowing")}, {Cue.AlarmClock,ReadWave(folder,"alarm-clock")}, {Cue.RadarDetector,ReadWave(folder,"radar-beep")}
             };
         }
         internal static RoadSound Classify(string surface) {

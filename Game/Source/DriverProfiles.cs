@@ -21,6 +21,10 @@ namespace AudioDrive {
         public Dictionary<string,string> Wallet {get;set;}
         public string GameTime {get;set;}
         public string AlarmTime {get;set;}
+        public int InventoryCapacity {get;set;}
+        public int StorageCapacity {get;set;}
+        public List<InventoryItem> Inventory {get;set;}
+        public List<InventoryItem> Storage {get;set;}
         public bool TaxiRegistered {get;set;}
         public TaxiOrder TaxiOrder {get;set;}
         public long TaxiReputation {get;set;}
@@ -34,6 +38,8 @@ namespace AudioDrive {
         internal DriverNeeds CurrentNeeds { get { return Needs??(Needs=new DriverNeeds()); } }
         public ParkedVehicle VehiclePosition {get;set;}
         public DriverProfile() {
+            InventoryCapacity=StorageCapacity=10;
+            Inventory=new List<InventoryItem>(); Storage=new List<InventoryItem>();
             TaxiApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
             BrandApps=new Dictionary<string,TaxiAccount>(StringComparer.Ordinal);
             FoodApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
@@ -62,7 +68,13 @@ namespace AudioDrive {
             if(!File.Exists(path)) return new DriverProfiles();
             var data=new JavaScriptSerializer().Deserialize<DriverProfiles>(File.ReadAllText(path));
             if(data==null || data.Version!=1 || data.Drivers==null) throw new InvalidDataException("Не удалось прочитать сохранение персонажей.");
-            foreach(var driver in data.Drivers) PhoneData.Migrate(driver);
+            foreach(var driver in data.Drivers) {
+                if(driver.InventoryCapacity<=0) driver.InventoryCapacity=10;
+                if(driver.StorageCapacity<=0) driver.StorageCapacity=10;
+                if(driver.Inventory==null) driver.Inventory=new List<InventoryItem>();
+                if(driver.Storage==null) driver.Storage=new List<InventoryItem>();
+                PhoneData.Migrate(driver);
+            }
             return data;
         }
         internal void Save(string root) {

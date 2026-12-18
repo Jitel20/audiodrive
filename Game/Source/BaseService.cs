@@ -15,7 +15,10 @@ namespace AudioDrive {
             while(true) {
                 int area=ChoiceScreen.Choose(ActiveScreen,"База","Жильё","Гараж","Покинуть базу");
                 if(area==0) {
-                    if(ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Назад")!=0) continue;
+                    int home=ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Хранилище","Инвентарь","Назад");
+                    if(home==1) { ShowInventory(true); continue; }
+                    if(home==2) { ShowInventory(false); continue; }
+                    if(home!=0) continue;
                     string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
                     ShowResult(("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
                     continue;
@@ -112,6 +115,7 @@ namespace AudioDrive {
         public double Lateral {get;set;}
         public double Fuel {get;set;}
         public double? Appearance {get;set;}
+        public System.Collections.Generic.List<ItemKind> Accessories {get;set;}
         public string PaidTollKey {get;set;}
         public TollJourney TollJourney {get;set;}
 
@@ -121,7 +125,7 @@ namespace AudioDrive {
             double fraction=car.Offset/road.Length;
             var geo=world.Location.Geographic(start.X+(road.To.X-start.X)*fraction,start.Y+(road.To.Y-start.Y)*fraction);
             return new ParkedVehicle {Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
-                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,Appearance=car.Appearance,PaidTollKey=car.PaidTollKey,
+                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,Appearance=car.Appearance,Accessories=car.Accessories.ToList(),PaidTollKey=car.PaidTollKey,
                 TollJourney=car.TollJourney==null ? null : car.TollJourney.Copy()};
         }
         internal Drive Restore(World world) {
@@ -148,6 +152,7 @@ namespace AudioDrive {
             var car=new Drive(world,engineRunning:false);
             car.RestoreParked(best,bestOffset,Lateral,Fuel);
             car.RestoreAppearance(Appearance??100);
+            if(Accessories!=null) car.Accessories.AddRange(Accessories.Where(InventoryRules.Accessory).Distinct());
             car.PaidTollKey=PaidTollKey;
             car.TollJourney=TollJourney==null ? null : TollJourney.Copy();
             return car;
@@ -164,6 +169,7 @@ namespace AudioDrive {
             car.RestoreParked(origin.Lane,origin.Offset,origin.Lateral,origin.FuelLiters);
             car.CopyTransferContext(origin);
             car.RestoreAppearance(origin.Appearance);
+            car.Accessories.AddRange(origin.Accessories);
             bool alreadyThere=MapLocation.Distance(address,origin.X,origin.Y)<=PointInteraction.Radius &&
                 RoadLinks.Level(origin.Lane)==address.Level;
             if(alreadyThere) return new BaseTransfer {Error="Автомобиль уже находится у базы."};

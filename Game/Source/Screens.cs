@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -30,9 +30,11 @@ namespace AudioDrive {
         readonly Func<ChoiceScreen,int,bool> activate;
         readonly IMenuSound sound;
         readonly int firstOption, initialOption;
+        readonly Func<int,Keys,bool> shortcut;
         public int Choice { get; private set; }
-        public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null,Func<ChoiceScreen,int,bool> activate=null,bool showHeading=true,bool firstItemInformational=false) {
+        public ChoiceScreen(string title,object[] items,int selected=0,IMenuSound sound=null,Func<ChoiceScreen,int,bool> activate=null,bool showHeading=true,bool firstItemInformational=false,Func<int,Keys,bool> shortcut=null) {
             this.activate=activate;
+            this.shortcut=shortcut;
             this.sound=sound;
             Text="Аудиодороги";
             Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
@@ -46,6 +48,10 @@ namespace AudioDrive {
             ActiveControl=options;
             Shown+=(s,e)=>options.Focus();
             options.DoubleClick+=(s,e)=>SelectChoice();
+            if(shortcut!=null) options.KeyDown+=(s,e)=>{
+                if(options.SelectedIndex>=firstOption && shortcut(options.SelectedIndex-firstOption,e.KeyData))
+                    e.SuppressKeyPress=true;
+            };
         }
         public void MenuMoved() { if(sound!=null) sound.MenuMoved(); }
         void SelectChoice() {
@@ -65,6 +71,7 @@ namespace AudioDrive {
             options.Items[index]=text;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(shortcut!=null && options.SelectedIndex>=firstOption && shortcut(options.SelectedIndex-firstOption,key)) return true;
             if(key==Keys.Enter) { SelectChoice(); return true; }
             if(key==Keys.Escape) { DialogResult=DialogResult.Cancel; return true; }
             return base.ProcessCmdKey(ref message,key);
@@ -212,7 +219,7 @@ namespace AudioDrive {
             driving=surface; Controls.Add(driving); Controls.Add(menu);
             menuSound=sound;
             menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры","Местоположение","Статус автомобиля","Завершить поездку","Скорость игрового времени","Телефон"});
-            if(character) menu.Items.AddRange(new object[]{"Вернуться на базу","Состояние персонажа"});
+            if(character) menu.Items.AddRange(new object[]{"Вернуться на базу","Состояние персонажа","Инвентарь","Аксессуары автомобиля"});
             menu.SelectedIndex=0;
             MenuFeedback.Bind(menu,this);
             menu.DoubleClick+=(s,e)=>SelectMenu();
@@ -265,13 +272,13 @@ namespace AudioDrive {
             }
             if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
             if(!MenuOpen && driving.Focused && (key==(Keys.Control|Keys.M) || key==(Keys.Control|Keys.T) ||
-                key==(Keys.Control|Keys.N) || key==Keys.F11)) {
+                key==(Keys.Control|Keys.N) || key==(Keys.Control|Keys.U) || key==Keys.F11)) {
                 if((message.LParam.ToInt64() & (1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
                 return true;
             }
             if(!MenuOpen && driving.Focused && (key==Keys.K || key==Keys.T || key==Keys.Oemplus || key==Keys.OemMinus ||
                 key==Keys.Add || key==Keys.Subtract || key==Keys.D0 || key>=Keys.F2 && key<=Keys.F10 ||
-                key==Keys.B || key==Keys.F || key==Keys.L || key==Keys.Q || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
+                key==Keys.B || key==Keys.F || key==Keys.L || key==Keys.Q || key==Keys.I || key==Keys.U || key==(Keys.Shift|Keys.U) || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
                 var keyEvent=new KeyEventArgs(key);
                 OnKeyDown(keyEvent);
                 return keyEvent.Handled;

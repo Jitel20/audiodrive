@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace AudioDrive {
+    sealed partial class GameWindow {
+        void OpenInventoryShortcut(bool accessories) {
+            OpenTripApp(()=>{
+                if(accessories) ShowAccessories(); else ShowInventory(false);
+                return Task.FromResult(0);
+            });
+        }
+        void ItemSpeech(string message) {
+            if(!speech.SayNvda(message,true)) SpeakStatus(message,SpeechGroup.Requested);
+        }
+        string AccessoriesStatus() {
+            return car.Accessories.Count==0 ? "Аксессуары не установлены." :
+                "Установлены: "+string.Join(", ",car.Accessories.Select(InventoryRules.Name))+".";
+        }
+        void ShowAccessories() {
+            var driver=TaxiDriver;
+            if(driver==null) { ShowResult("Аксессуары доступны в поездке за персонажа."); return; }
+            while(true) {
+                var installed=car.Accessories.ToArray();
+                var items=installed.Select(InventoryRules.Name).Concat(new[]{"Открыть инвентарь","Назад"}).ToArray();
+                int selected=ChoiceScreen.Choose(ActiveScreen,AccessoriesStatus(),items);
+                if(selected<0 || selected==items.Length-1) return;
+                if(selected==installed.Length) { ShowInventory(false); continue; }
+                var kind=installed[selected];
+                int action=ChoiceScreen.Choose(ActiveScreen,InventoryRules.Name(kind)+". "+InventoryRules.Description(kind),
+                    "Снять в инвентарь","Назад");
+                if(action!=0) continue;
+                if(car.Speed>0.1) { ShowResult("Сначала остановитесь."); continue; }
+                if(driver.Inventory.Count>=driver.InventoryCapacity) { ShowResult("Нет свободной ячейки в инвентаре."); continue; }
+                if(!InventoryRules.Remove(driver,car,kind,SaveTripTime)) { ShowResult("Нельзя снять кресло во время перевозки пассажира с ребёнком."); continue; }
+                ShowResult("Аксессуар снят в инвентарь.");
+            }
+        }
+        void ShowInventory(bool storage) {
+            var driver=TaxiDriver;
+            if(driver==null) { ShowResult("Инвентарь доступен в поездке за персонажа."); return; }
+            if(storage && (!BaseNearby() || car.Speed>0.1)) { ShowResult("Хранилище доступно на базе."); return; }
+            var items=storage ? driver.Storage : driver.Inventory;
+            int capacity=storage ? driver.StorageCapacity : driver.InventoryCapacity;
+            int selected=0;
+            while(true) {
+                string title=(storage ? "Хранилище" : "Инвентарь")+". Занято "+items.Count+" из "+capacity+" ячеек.";
+                var rows=Enumerable.Range(0,capacity).Select(i=>"Ячейка "+(i+1)+". "+(i<items.Count ? items[i].Label : "Пусто")).Concat(new[]{"Назад"}).ToArray();
+                bool quick=false;
+                int quickIndex=-1;
+                ChoiceScreen screen=null;
+                using(screen=new ChoiceScreen(title,rows,selected,ActiveScreen as IMenuSound,shortcut:(index,key)=>{
+                    if(key==Keys.D) {
+                        if(index<items.Count) ItemSpeech(items[index].Label+". "+InventoryRules.Description(items[index].Kind));
+                        else if(index<capacity) ItemSpeech("Ячейка пуста.");
+                        return true;
+                    }
+                    if(key==(Keys.Control|Keys.Enter)) {
+                        if(index<items.Count) { quick=true; quickIndex=index; screen.DialogResult=DialogResult.OK; }
+                        return true;
+                    }
+                    return false;
+                })) {
+                    if(screen.ShowDialog(ActiveScreen)!=DialogResult.OK) return;
+                    selected=quick ? quickIndex : screen.Choice;
+                }
+                if(selected<0 || selected>=capacity) return;
+                if(selected>=items.Count) continue;
+                var item=items[selected];
+                if(quick) { UseInventoryItem(driver,items,item,storage); continue; }
+                var actions=new List<string>();
+                bool canUse=item.Kind==ItemKind.HotDog || item.Kind==ItemKind.Coffee ||
+                    !storage && (InventoryRules.Accessory(item.Kind) || item.Kind==ItemKind.FuelCan);
+                if(canUse) actions.Add(InventoryRules.Accessory(item.Kind) ? "Установить в автомобиль" :
+                    item.Kind==ItemKind.FuelCan ? "Долить топливо в бак" : "Употребить");
+                bool canMove=storage || BaseNearby() && car.Speed<=0.1;
+                if(canMove) actions.Add(storage ? "Забрать в инвентарь" : "Переложить в хранилище");
+                actions.Add("Назад");
+                int choice=ChoiceScreen.Choose(ActiveScreen,item.Label+". "+InventoryRules.Description(item.Kind),actions.ToArray());
+                if(choice<0 || choice==actions.Count-1) continue;
+                if(canUse && choice==0) { UseInventoryItem(driver,items,item,storage); continue; }
+                var destination=storage ? driver.Inventory : driver.Storage;
+                if(!InventoryRules.Transfer(items,destination,storage ? driver.InventoryCapacity : driver.StorageCapacity,item,SaveTripTime))
+                    ShowResult("Нет свободной ячейки.");
+                else ShowResult("Предмет перемещён.");
+            }
+        }
+        void UseInventoryItem(DriverProfile driver,List<InventoryItem> items,InventoryItem item,bool storage) {
+            if(item.Kind==ItemKind.HotDog || item.Kind==ItemKind.Coffee) {
+                ShowResult(InventoryRules.Eat(driver,items,item,SaveTripTime) ?
+                    "Предмет употреблён. "+driver.CurrentNeeds.Describe() : "Потребность уже не превышает 20 процентов.");
+                return;
+            }
+            if(storage) { ShowResult("Сначала заберите предмет в инвентарь."); return; }
+            if(car.Speed>0.1) { ShowResult("Сначала остановитесь."); return; }
+            if(InventoryRules.Accessory(item.Kind)) {
+                if(car.Accessories.Contains(item.Kind)) { ShowResult("Такой аксессуар уже установлен."); return; }
+                if(item.Kind==ItemKind.BeltPlug && car.SeatBeltFastened) { ShowResult("Сначала отстегните ремень."); return; }
+                if(InventoryRules.Install(driver,car,item,SaveTripTime)) ShowResult("Аксессуар установлен.");
+                return;
+            }
+            if(item.Kind!=ItemKind.FuelCan) return;
+            int max=Math.Min(item.FuelTenths,InventoryRules.FuelRoom(car));
+            if(max<=0) { ShowResult(item.FuelTenths==0 ? "Канистра пуста." : "В баке нет места для топлива."); return; }
+            int amount=AskFuelAmount("Долить в бак",max);
+            if(amount>0 && InventoryRules.Pour(driver,car,item,amount,SaveTripTime))
+                ShowResult("Долито "+(amount/10.0).ToString("0.#")+" л. "+FuelStatus());
+        }
+        int AskFuelAmount(string action,int max) {
+            using(var dialog=new Form {Text="Аудиодороги",Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
+            using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=action+". Введите литры от 0,1 до "+(max/10.0).ToString("0.#")})
+            using(var ok=new Button {Text="Продолжить",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK})
+            using(var cancel=new Button {Text="Назад",Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel}) {
+                dialog.Controls.Add(input); dialog.Controls.Add(ok); dialog.Controls.Add(cancel);
+                dialog.AcceptButton=ok; dialog.CancelButton=cancel;
+                dialog.ActiveControl=input; input.Text=(max/10.0).ToString("0.#"); input.SelectAll();
+                if(dialog.ShowDialog(ActiveScreen)!=DialogResult.OK) return 0;
+                decimal liters;
+                if(decimal.TryParse(input.Text.Trim().Replace(',','.'),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out liters) &&
+                    liters>=0.1m && liters<=max/10m && liters*10==decimal.Truncate(liters*10)) return (int)(liters*10);
+                ShowResult("Введите допустимое количество с точностью до 0,1 литра.");
+                return 0;
+            }
+        }
+        string BuyItemsAt(Spot point,ItemKind[] catalog) {
+            var driver=TaxiDriver;
+            if(driver==null) return "Покупки доступны в поездке за персонажа.";
+            string country,currency;
+            if(!PointCurrency(point,out country,out currency)) return "По карте не удалось определить валюту магазина.";
+            while(true) {
+                int free=driver.InventoryCapacity-driver.Inventory.Count;
+                if(free<=0) return "Инвентарь заполнен.";
+                var choices=catalog.Select(kind=>InventoryRules.Name(kind)+". "+money.DescribeAmount(currency,
+                    money.ConvertMinor(InventoryRules.PriceCents(kind),"USD",currency))).Concat(new[]{"Назад"}).ToArray();
+                int picked=ChoiceScreen.Choose(ActiveScreen,"Покупки. Свободно "+free+" ячеек.",choices);
+                if(picked<0 || picked>=catalog.Length) return null;
+                var item=catalog[picked];
+                int quantity=ChoiceScreen.Choose(ActiveScreen,"Количество. "+InventoryRules.Name(item),
+                    Enumerable.Range(1,free).Select(n=>n+" шт.").Concat(new[]{"Назад"}).ToArray());
+                if(quantity<0 || quantity>=free) continue;
+                int count=quantity+1;
+                var price=money.ConvertMinor(InventoryRules.PriceCents(item)*count,"USD",currency);
+                if(ChoiceScreen.Choose(ActiveScreen,"Купить "+count+" шт. "+InventoryRules.Name(item)+". Стоимость "+money.DescribeAmount(currency,price)+".",
+                    "Назад","Купить")!=1) continue;
+                if(!InventoryRules.Buy(driver,money,currency,item,count,SaveTripTime)) { ShowResult("Недостаточно средств или свободных ячеек."); continue; }
+                ShowResult("Покупка выполнена. Предметы в инвентаре.");
+            }
+        }
+        string FillCanisterAt(Spot point) {
+            var driver=TaxiDriver;
+            if(driver==null) return "Канистры доступны в поездке за персонажа.";
+            var cans=driver.Inventory.Where(item=>item.Kind==ItemKind.FuelCan && item.FuelTenths<InventoryItem.CanCapacity).ToArray();
+            if(cans.Length==0) return "В инвентаре нет канистры со свободным объёмом.";
+            string country,currency;
+            if(!PointCurrency(point,out country,out currency)) return "По карте не удалось определить валюту заправки.";
+            int choice=ChoiceScreen.Choose(ActiveScreen,"Выберите канистру",cans.Select(item=>item.Label).Concat(new[]{"Назад"}).ToArray());
+            if(choice<0 || choice>=cans.Length) return null;
+            var can=cans[choice];
+            int amount=AskFuelAmount("Заполнить канистру",InventoryItem.CanCapacity-can.FuelTenths);
+            if(amount<=0) return null;
+            var price=InventoryRules.FuelPrice(money,currency,amount);
+            if(ChoiceScreen.Choose(ActiveScreen,"Залить "+(amount/10.0).ToString("0.#")+" л. Стоимость "+money.DescribeAmount(currency,price)+".",
+                "Назад","Оплатить")!=1) return null;
+            return InventoryRules.Fill(driver,money,currency,can,amount,SaveTripTime) ? "Канистра заполнена. "+can.Label+"." : "Недостаточно средств.";
+        }
+        string InteractAt(Spot point) {
+            var labels=new List<string>();
+            var actions=new List<Func<string>>();
+            Action<string,Func<string>> add=(label,action)=>{ labels.Add(label); actions.Add(action); };
+            if(RoadRest.Label(point.Tags)!="") add("Отдохнуть",()=>RestAt(point));
+            if(PointInteraction.ExchangePoint(point)) add("Обмен валют",()=>ExchangeAt(point));
+            if(PointInteraction.FuelStation(point)) {
+                add("Заправить бак",()=>RefuelAt(point));
+                add("Купить хот-доги и кофе",()=>BuyItemsAt(point,InventoryRules.FuelItems));
+                add("Заполнить канистру",()=>FillCanisterAt(point));
+            }
+            if(PointInteraction.AppearanceService(point)) add("Привести автомобиль в порядок",()=>RestoreAppearanceAt(point));
+            if(PointInteraction.MealVenue(point)) add("Поесть",()=>EatAt(point));
+            if(PointInteraction.Shop(point)) add("Купить предметы",()=>BuyItemsAt(point,InventoryRules.ShopItems));
+            if(actions.Count==0) return null;
+            int choice=actions.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,point.Name,labels.Concat(new[]{"Назад"}).ToArray());
+            return choice>=0 && choice<actions.Count ? actions[choice]() : null;
+        }
+    }
+}

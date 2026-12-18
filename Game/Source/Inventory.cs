@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace AudioDrive {
+    enum ItemKind { HotDog, Coffee, ChildSeat, BeltPlug, FuelCan, RadarDetector }
+    sealed class InventoryItem {
+        public ItemKind Kind {get;set;}
+        public int FuelTenths {get;set;}
+        internal const int CanCapacity=100;
+        internal string Label {
+            get {
+                return Kind==ItemKind.FuelCan ? InventoryRules.Name(Kind)+". "+(FuelTenths/10.0).ToString("0.#")+" из 10 л" : InventoryRules.Name(Kind);
+            }
+        }
+    }
+    static class InventoryRules {
+        internal static readonly ItemKind[] ShopItems={ItemKind.ChildSeat,ItemKind.BeltPlug,ItemKind.FuelCan,ItemKind.RadarDetector};
+        internal static readonly ItemKind[] FuelItems={ItemKind.HotDog,ItemKind.Coffee};
+        internal static string Name(ItemKind kind) {
+            switch(kind) {
+                case ItemKind.HotDog: return "Хот-дог";
+                case ItemKind.Coffee: return "Кофе";
+                case ItemKind.ChildSeat: return "Детское кресло";
+                case ItemKind.BeltPlug: return "Заглушка ремня безопасности";
+                case ItemKind.FuelCan: return "Топливная канистра";
+                case ItemKind.RadarDetector: return "Радар-детектор";
+                default: return "Неизвестный предмет";
+            }
+        }
+        internal static string Description(ItemKind kind) {
+            switch(kind) {
+                case ItemKind.HotDog: return "Снижает голод на 15 процентных пунктов, до минимальных 20 процентов.";
+                case ItemKind.Coffee: return "Снижает жажду на 15 процентных пунктов, до минимальных 20 процентов.";
+                case ItemKind.ChildSeat: return "Необходимо для заказов такси с детьми. Устанавливается в автомобиль перед посадкой пассажира.";
+                case ItemKind.BeltPlug: return "Отключает сигнал отстёгнутого ремня. Чтобы пристегнуться, заглушку нужно снять.";
+                case ItemKind.FuelCan: return "Вмещает до 10 литров бензина. Заполняется на заправке. Можно доливать топливо в бак.";
+                case ItemKind.RadarDetector: return "Предупреждает о камерах контроля скорости на дороге впереди за километр.";
+                default: return "";
+            }
+        }
+        internal static int PriceCents(ItemKind kind) {
+            switch(kind) {
+                case ItemKind.HotDog: return 400;
+                case ItemKind.Coffee: return 200;
+                case ItemKind.ChildSeat: return 8000;
+                case ItemKind.BeltPlug: return 3000;
+                case ItemKind.FuelCan: return 5000;
+                case ItemKind.RadarDetector: return 15000;
+                default: throw new ArgumentOutOfRangeException("kind");
+            }
+        }
+        internal static bool Accessory(ItemKind kind) {
+            return kind==ItemKind.ChildSeat || kind==ItemKind.BeltPlug || kind==ItemKind.RadarDetector;
+        }
+        internal static bool HasChildSeat(DriverProfile driver,Drive car) {
+            return car.Accessories.Contains(ItemKind.ChildSeat) || driver.Inventory.Any(item=>item.Kind==ItemKind.ChildSeat);
+        }
+        internal static bool Buy(DriverProfile driver,GameCurrencies money,string currency,ItemKind kind,int count,Action save) {
+            if(count<=0 || count>driver.InventoryCapacity-driver.Inventory.Count) return false;
+            BigInteger price=money.ConvertMinor(PriceCents(kind)*count,"USD",currency);
+            if(!money.Debit(driver,currency,price)) return false;
+            var items=Enumerable.Range(0,count).Select(_=>new InventoryItem {Kind=kind}).ToArray();
+            driver.Inventory.AddRange(items);
+            try { save(); }
+            catch { foreach(var item in items) driver.Inventory.Remove(item); money.Credit(driver,currency,price); throw; }
+            return true;
+        }
+        internal static bool Transfer(List<InventoryItem> from,List<InventoryItem> to,int capacity,InventoryItem item,Action save) {
+            int index=from.IndexOf(item);
+            if(index<0 || to.Count>=capacity) return false;
+            from.RemoveAt(index); to.Add(item);
+            try { save(); }
+            catch { to.Remove(item); from.Insert(index,item); throw; }
+            return true;
+        }
+        internal static bool Eat(DriverProfile driver,List<InventoryItem> from,InventoryItem item,Action save) {
+            int index=from.IndexOf(item);
+            if(index<0 || item.Kind!=ItemKind.HotDog && item.Kind!=ItemKind.Coffee) return false;
+            var old=driver.CurrentNeeds;
+            double current=item.Kind==ItemKind.HotDog ? old.Hunger : old.Thirst;
+            if(current<=20) return false;
+            var needs=new DriverNeeds {Hunger=old.Hunger,Thirst=old.Thirst,Alertness=old.Alertness};
+            if(item.Kind==ItemKind.HotDog) needs.Hunger=Math.Max(20,current-15);
+            else needs.Thirst=Math.Max(20,current-15);
+            from.RemoveAt(index); driver.Needs=needs;
+            try { save(); }
+            catch { driver.Needs=old; from.Insert(index,item); throw; }
+            return true;
+        }
+        internal static bool Install(DriverProfile driver,Drive car,InventoryItem item,Action save) {
+            int index=driver.Inventory.IndexOf(item);
+            if(index<0 || car.Speed>0.1 || !Accessory(item.Kind) || car.Accessories.Contains(item.Kind) ||
+                item.Kind==ItemKind.BeltPlug && car.SeatBeltFastened) return false;
+            driver.Inventory.RemoveAt(index); car.Accessories.Add(item.Kind);
+            try { save(); }
+            catch { car.Accessories.Remove(item.Kind); driver.Inventory.Insert(index,item); throw; }
+            return true;
+        }
+        internal static bool Remove(DriverProfile driver,Drive car,ItemKind kind,Action save) {
+            if(car.Speed>0.1 || driver.Inventory.Count>=driver.InventoryCapacity || !car.Accessories.Contains(kind) ||
+                kind==ItemKind.ChildSeat && driver.TaxiOrder!=null && driver.TaxiOrder.Tariff==TaxiTariff.Child && driver.TaxiOrder.OnBoard) return false;
+            var item=new InventoryItem {Kind=kind};
+            car.Accessories.Remove(kind); driver.Inventory.Add(item);
+            try { save(); }
+            catch { driver.Inventory.Remove(item); car.Accessories.Add(kind); throw; }
+            return true;
+        }
+        internal static int FuelRoom(Drive car) { return Math.Max(0,(int)Math.Floor((car.Vehicle.TankLiters-car.FuelLiters)*10+1e-8)); }
+        internal static bool Pour(DriverProfile driver,Drive car,InventoryItem item,int tenths,Action save) {
+            if(!driver.Inventory.Contains(item) || item.Kind!=ItemKind.FuelCan || car.Speed>0.1 || tenths<=0 ||
+                tenths>item.FuelTenths || tenths>FuelRoom(car)) return false;
+            double fuel=car.FuelLiters;
+            item.FuelTenths-=tenths; car.RestoreFuel(fuel+tenths/10.0);
+            try { save(); }
+            catch { item.FuelTenths+=tenths; car.RestoreFuel(fuel); throw; }
+            return true;
+        }
+        internal static BigInteger FuelPrice(GameCurrencies money,string currency,int tenths) {
+            // The existing 50-litre tank refill costs 10 USD: 2 US cents per tenth of a litre.
+            return money.ConvertMinor(2*tenths,"USD",currency);
+        }
+        internal static bool Fill(DriverProfile driver,GameCurrencies money,string currency,InventoryItem item,int tenths,Action save) {
+            if(!driver.Inventory.Contains(item) || item.Kind!=ItemKind.FuelCan || tenths<=0 ||
+                tenths>InventoryItem.CanCapacity-item.FuelTenths) return false;
+            var price=FuelPrice(money,currency,tenths);
+            if(!money.Debit(driver,currency,price)) return false;
+            item.FuelTenths+=tenths;
+            try { save(); }
+            catch { item.FuelTenths-=tenths; money.Credit(driver,currency,price); throw; }
+            return true;
+        }
+    }
+}
