@@ -6,7 +6,7 @@ namespace AudioDrive {
     sealed class JourneyAnnouncements {
         static readonly string[] Directions={"на север","на северо-восток","на восток","на юго-восток",
             "на юг","на юго-запад","на запад","на северо-запад"};
-        readonly List<AdministrativeArea> areas;
+        readonly World world;
         readonly List<string> pending=new List<string>();
         readonly List<string> boundaries=new List<string>();
         Road road;
@@ -15,7 +15,7 @@ namespace AudioDrive {
         double lastX,lastY;
 
         public JourneyAnnouncements(World world,Drive car) {
-            areas=world.Administration;
+            this.world=world;
             road=car.Lane;
             Center(car,out lastX,out lastY);
             current=At(lastX,lastY);
@@ -29,7 +29,7 @@ namespace AudioDrive {
             return a.Level==b.Level && string.Equals(a.Name,b.Name,StringComparison.CurrentCultureIgnoreCase);
         }
         AdministrativeArea[] At(double x,double y) {
-            return areas.Where(a=>a.Contains(x,y)).OrderBy(a=>a.Level).ThenBy(a=>a.Name)
+            return world.AreasAt(x,y).OrderBy(a=>a.Level).ThenBy(a=>a.Name)
                 .GroupBy(a=>Tuple.Create(a.Level,a.Name)).Select(g=>g.First()).ToArray();
         }
         public static string RoadPosition(Drive car) {
@@ -48,7 +48,7 @@ namespace AudioDrive {
                 if(namedChange || unnamedTurn) pending.Add(RoadPosition(car));
                 road=car.Lane;
             }
-            if(areas.Count==0) return false;
+            if(world.Administration.Count==0) return false;
             untilSample-=elapsed;
             sinceCandidate+=elapsed;
             if(untilSample>0) return false;

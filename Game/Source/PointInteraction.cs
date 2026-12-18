@@ -145,7 +145,8 @@ namespace AudioDrive {
             new Service("Места отдыха и карманы",point=>RoadRest.Label(point.Tags)!="")
         };
         internal static Spot[] Nearby(World world,double x,double y,int radius=Radius,Service service=null) {
-            return world.Around(x,y,radius).Distinct().Where(point=>service==null ? Services.Any(item=>item.Matches(point)) : service.Matches(point))
+            var candidates=service==null ? world.Around(x,y,radius) : world.PlacesFor(new[]{"service:"+service.Label},x,y,radius);
+            return candidates.Distinct().Where(point=>service==null ? Services.Any(item=>item.Matches(point)) : service.Matches(point))
                 .Select(point=>Tuple.Create(point,MapLocation.Distance(point,x,y)))
                 .Where(hit=>hit.Item2<=radius).OrderBy(hit=>hit.Item2).Select(hit=>hit.Item1)
                 .GroupBy(point=>point.OsmId==0 ? null : Tuple.Create(point.OsmType,point.OsmId))

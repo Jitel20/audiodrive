@@ -80,6 +80,10 @@ namespace AudioDrive {
         public readonly string CountryCode;
         readonly GeoPoint[][] outer,inner;
         readonly double left,right,bottom,top;
+        internal double Left { get { return left; } }
+        internal double Right { get { return right; } }
+        internal double Bottom { get { return bottom; } }
+        internal double Top { get { return top; } }
         public AdministrativeArea(string name,int level,GeoPoint[][] outer,GeoPoint[][] inner,string countryCode="") {
             Name=name; Level=level; CountryCode=countryCode; this.outer=outer; this.inner=inner;
             var points=outer.SelectMany(r=>r).ToArray();
@@ -162,7 +166,7 @@ namespace AudioDrive {
             }
             rows.Add("Текущая дорога: "+car.Lane.Name);
             if(level!=0) rows.Add("Уровень дороги по карте: "+level);
-            var areas=world.Administration.Where(a=>a.Contains(x,y)).OrderBy(a=>a.Level).ToArray();
+            var areas=world.AreasAt(x,y).OrderBy(a=>a.Level).ToArray();
             foreach(var area in areas.GroupBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).Select(g=>g.First()))
                 rows.Add((area.Level==2 ? "Страна: " : "Административная территория: ")+area.Name);
             var address=world.Around(x,y,200,false).Where(s=>!string.IsNullOrEmpty(s.Address) && (!s.HasLevel || s.Level==level))

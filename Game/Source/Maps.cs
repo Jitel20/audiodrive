@@ -27,6 +27,7 @@ namespace AudioDrive {
         public Dictionary<string,string> Tags { get { return place==null ? null : place.Tags; } set { if(value!=null) Details.Tags=value; else if(place!=null) place.Tags=null; } }
         public long OsmId { get { return place==null ? 0 : place.OsmId; } set { if(value!=0) Details.OsmId=value; else if(place!=null) place.OsmId=0; } }
         public string OsmType { get { return place==null ? null : place.OsmType; } set { if(value!=null) Details.OsmType=value; else if(place!=null) place.OsmType=null; } }
+        internal byte IndexKinds;
         public RoadImpact Impact;
         public RoadControl Control;
         public string ExitSign,ExitRef;
@@ -94,8 +95,36 @@ namespace AudioDrive {
         public readonly AudibleTracks Tracks=new AudibleTracks();
         internal bool HasTolls,HasAdvisories;
         readonly Dictionary<long,List<Spot>> cells=new Dictionary<long,List<Spot>>(GridComparer);
+        readonly Dictionary<long,List<int>> roadCells=new Dictionary<long,List<int>>(GridComparer);
+        SpatialCellStore<int> diskRoadCells;
+        readonly List<Spot> longRoadNodes=new List<Spot>();
+        readonly Dictionary<long,List<AdministrativeArea>> areaCells=new Dictionary<long,List<AdministrativeArea>>(GridComparer);
+        readonly List<AdministrativeArea> largeAreas=new List<AdministrativeArea>();
+        int indexedAreas=-1;
+        bool roadsIndexed;
         readonly Dictionary<long,List<Spot>> addressCells=new Dictionary<long,List<Spot>>(GridComparer);
-        internal AddressStore DiskAddresses;
+        internal AddressStore DiskAddresses,DiskPlaces;
+        internal PlaceSearchIndex PlaceSearch;
+        internal TextSearchIndex AddressSearch,NameSearch;
+        internal void OpenTextIndexes(string path) {
+            if(DiskAddresses==null || DiskPlaces==null) return;
+            try { AddressSearch=TextSearchIndex.Open(path+TextSearchIndex.Suffix,DiskAddresses,this); }
+            catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
+            try { NameSearch=TextSearchIndex.Open(path+".places-v1.bin"+TextSearchIndex.Suffix,DiskPlaces,this); }
+            catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
+        }
+        internal IEnumerable<Spot> PlacesFor(IEnumerable<string> keys,double x,double y,double radius) {
+            return PlaceSearch==null ? Around(x,y,radius) : PlaceSearch.Near(keys,x,y,radius);
+        }
+        internal IEnumerable<Spot> AllPlaces { get { return DiskPlaces==null ? Places : DiskPlaces.All().Where(p=>(p.IndexKinds&1)!=0); } }
+        internal IEnumerable<Spot> AllLandmarks { get { return DiskPlaces==null ? Places.Concat(NamedPlaces).Distinct() : DiskPlaces.All().Where(p=>(p.IndexKinds&3)!=0); } }
+        internal IEnumerable<Spot> AllNamedPlaces { get { return DiskPlaces==null ? NamedPlaces : DiskPlaces.All().Where(p=>(p.IndexKinds&2)!=0); } }
+        internal IEnumerable<Spot> AllEntrances { get { return DiskPlaces==null ? Entrances : DiskPlaces.All().Where(p=>(p.IndexKinds&4)!=0); } }
+        internal IEnumerable<Spot> EntrancesNear(double x,double y,double radius) {
+            if(DiskPlaces==null) return Entrances.Where(p=>MapLocation.Distance(p,x,y)<=radius);
+            if(PlaceSearch!=null) return PlaceSearch.Near(new[]{"entrance"},x,y,radius);
+            return DiskPlaces.Around(x,y,radius).Where(p=>(p.IndexKinds&4)!=0 && MapLocation.Distance(p,x,y)<=radius);
+        }
         public IEnumerable<Spot> AllAddresses { get { return DiskAddresses==null ? Addresses : DiskAddresses.All(); } }
         internal void AddAddress(Spot point) {
             if(DiskAddresses==null) Addresses.Add(point); else DiskAddresses.Add(point);
@@ -119,6 +148,92 @@ namespace AudioDrive {
             addressCells.Clear();
             foreach(var spot in Places) AddTo(cells,spot);
             foreach(var spot in Addresses) AddTo(addressCells,spot);
+            IndexRoads();
+            IndexAreas();
+        }
+        static int AreaCell(double coordinate) { return (int)Math.Floor(coordinate/20000); }
+        void IndexAreas() {
+            areaCells.Clear(); largeAreas.Clear();
+            foreach(var area in Administration) {
+                int left=AreaCell(area.Left),right=AreaCell(area.Right),bottom=AreaCell(area.Bottom),top=AreaCell(area.Top);
+                if((long)(right-left+1)*(top-bottom+1)>64) { largeAreas.Add(area); continue; }
+                for(int i=left;i<=right;i++) for(int j=bottom;j<=top;j++) {
+                    long key=GridKey(i,j);
+                    List<AdministrativeArea> group;
+                    if(!areaCells.TryGetValue(key,out group)) areaCells.Add(key,group=new List<AdministrativeArea>());
+                    group.Add(area);
+                }
+            }
+            indexedAreas=Administration.Count;
+        }
+        internal IEnumerable<AdministrativeArea> AreasAt(double x,double y) {
+            if(indexedAreas!=Administration.Count) return Administration.Where(area=>area.Contains(x,y));
+            List<AdministrativeArea> nearby;
+            areaCells.TryGetValue(GridKey(AreaCell(x),AreaCell(y)),out nearby);
+            return largeAreas.Concat(nearby??Enumerable.Empty<AdministrativeArea>()).Where(area=>area.Contains(x,y)).OrderBy(area=>Administration.IndexOf(area));
+        }
+        void IndexRoads() {
+            roadCells.Clear(); longRoadNodes.Clear();
+            var visited=new HashSet<long>();
+            for(int ordinal=0;ordinal<Junctions.Count;ordinal++) {
+                var node=Junctions[ordinal];
+                visited.Clear();
+                bool longRoad=false;
+                foreach(var road in node.Roads) {
+                    int left=Cell(Math.Min(node.X,road.To.X)),right=Cell(Math.Max(node.X,road.To.X));
+                    int bottom=Cell(Math.Min(node.Y,road.To.Y)),top=Cell(Math.Max(node.Y,road.To.Y));
+                    if((long)(right-left+1)*(top-bottom+1)>16) { longRoad=true; continue; }
+                    for(int i=left;i<=right;i++) for(int j=bottom;j<=top;j++) {
+                        long key=GridKey(i,j);
+                        if(!visited.Add(key)) continue;
+                        List<int> list;
+                        if(!roadCells.TryGetValue(key,out list)) roadCells.Add(key,list=new List<int>());
+                        list.Add(ordinal);
+                    }
+                }
+                if(longRoad) longRoadNodes.Add(node);
+            }
+            roadsIndexed=true;
+        }
+        internal IEnumerable<Spot> RoadsNear(double x,double y,double radius) {
+            if(!roadsIndexed || radius>50000 || double.IsInfinity(radius)) return Junctions;
+            var found=new HashSet<Spot>();
+            for(int i=Cell(x-radius);i<=Cell(x+radius);i++) for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
+                List<int> list;
+                long key=GridKey(i,j);
+                bool present;
+                try { present=diskRoadCells==null ? roadCells.TryGetValue(key,out list) : diskRoadCells.TryGet(key,out list); }
+                catch(IOException) { return Junctions; } catch(InvalidDataException) { return Junctions; }
+                if(present) foreach(int ordinal in list) {
+                    if(ordinal<0 || ordinal>=Junctions.Count) return Junctions;
+                    found.Add(Junctions[ordinal]);
+                }
+            }
+            foreach(var node in longRoadNodes)
+                if(node.Roads.Any(road=>Math.Min(node.X,road.To.X)<=x+radius && Math.Max(node.X,road.To.X)>=x-radius &&
+                    Math.Min(node.Y,road.To.Y)<=y+radius && Math.Max(node.Y,road.To.Y)>=y-radius)) found.Add(node);
+            return found;
+        }
+        internal void UseSpatialDisk(string path,bool build) {
+            string roadsPath=path+".roads-v1.bin";
+            if(build) SpatialCellStore<int>.Save(roadsPath,roadCells,(writer,ordinal)=>writer.Write(ordinal));
+            diskRoadCells=new SpatialCellStore<int>(roadsPath,reader=>reader.ReadInt32());
+            roadCells.Clear();
+            Barriers.UseDisk(path+".barriers-v1.bin",build);
+            Tracks.UseDisk(path+".tracks-v1.bin",build);
+            Acoustics.UseDisk(path+".acoustic-v1.bin",build);
+        }
+        internal void MovePlacesToDisk(AddressStore store) {
+            if(store==null) return;
+            if(store.IsBuilding) {
+                foreach(var point in Places) point.IndexKinds|=1;
+                foreach(var point in NamedPlaces) point.IndexKinds|=2;
+                foreach(var point in Entrances) point.IndexKinds|=4;
+                foreach(var point in Places.Concat(NamedPlaces).Concat(Entrances).Distinct()) store.Add(point);
+                store.Complete(DiskAddresses.Latitude,DiskAddresses.Longitude);
+            }
+            DiskPlaces=store;
+            Places.Clear(); NamedPlaces.Clear(); Entrances.Clear(); cells.Clear();
         }
         static void AddTo(Dictionary<long,List<Spot>> cells,Spot spot) {
             var key=GridKey(Cell(spot.X),Cell(spot.Y));
@@ -127,6 +242,10 @@ namespace AudioDrive {
             group.Add(spot);
         }
         public IEnumerable<Spot> Around(double x,double y,double radius=250,bool placesOnly=true) {
+            if(placesOnly && DiskPlaces!=null) {
+                foreach(var point in DiskPlaces.AroundCached(x,y,radius)) if((point.IndexKinds&1)!=0) yield return point;
+                yield break;
+            }
             if(!placesOnly && DiskAddresses!=null) {
                 foreach(var point in DiskAddresses.Around(x,y,radius)) yield return point;
                 yield break;
@@ -200,7 +319,25 @@ namespace AudioDrive {
             Dictionary<string,string> labels,string addressIndex,string preparedPath) {
             files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var map=new MapImport();
-            using(var store=addressIndex==null ? null : new AddressStore(addressIndex)) {
+            using(var store=addressIndex==null ? null : new AddressStore(addressIndex))
+            using(var places=addressIndex==null ? null : new AddressStore(addressIndex+".places-v1.bin")) {
+                string snapshot=preparedPath==null ? null : preparedPath+WorldCache.Suffix;
+                if(snapshot!=null && store!=null && !store.IsBuilding && places!=null && !places.IsBuilding && File.Exists(snapshot)) {
+                    try {
+                        progress("Открываю готовую дорожную сеть…");
+                        var ready=WorldCache.Load(snapshot);
+                        ready.DiskAddresses=store;
+                        ready.DiskPlaces=places;
+                        ready.UseSpatialDisk(addressIndex,false);
+                        try { ready.PlaceSearch=PlaceSearchIndex.Open(addressIndex+".places-v1.bin"+PlaceSearchIndex.Suffix,places); }
+                        catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
+                        ready.OpenTextIndexes(addressIndex);
+                        return ready;
+                    } catch(Exception error) {
+                        if(error is OutOfMemoryException) throw;
+                        TryDeleteIndex(snapshot);
+                    }
+                }
                 map.world.DiskAddresses=store;
                 map.mapNames=files.Select(file=>{
                     string label;
@@ -212,7 +349,25 @@ namespace AudioDrive {
                 map.Import(files,drivingSides,progress,preparedPath);
                 progress("Соединяю дорожную сеть и адреса…");
                 var result=map.Build(auto);
+                bool rebuildAddresses=store!=null && store.IsBuilding;
                 if(store!=null) store.Complete(map.lat0,map.lon0);
+                if(rebuildAddresses) TryDeleteIndex(addressIndex+TextSearchIndex.Suffix);
+                if(places!=null) {
+                    bool rebuildPlaces=places.IsBuilding;
+                    result.MovePlacesToDisk(places);
+                    if(rebuildPlaces) {
+                        TryDeleteIndex(addressIndex+".places-v1.bin"+PlaceSearchIndex.Suffix);
+                        TryDeleteIndex(addressIndex+".places-v1.bin"+TextSearchIndex.Suffix);
+                    }
+                    try { result.PlaceSearch=PlaceSearchIndex.Open(addressIndex+".places-v1.bin"+PlaceSearchIndex.Suffix,places); }
+                    catch(InvalidDataException) {} catch(IOException) {} catch(UnauthorizedAccessException) {}
+                }
+                if(places!=null) { progress("Создаю индекс поиска адресов и названий…"); result.OpenTextIndexes(addressIndex); }
+                if(snapshot!=null) {
+                    progress("Сохраняю готовую дорожную сеть…");
+                    try { result.UseSpatialDisk(addressIndex,true); WorldCache.Save(snapshot,result); }
+                    catch(InvalidDataException) {} catch(IOException) {} catch(UnauthorizedAccessException) {}
+                }
                 return result;
             }
         }
@@ -230,8 +385,8 @@ namespace AudioDrive {
                             clipped[i]=Pbf.IsClipped(file);
                             indexes[i]=new Dictionary<long,int>();
                         }
-                        ReadPbfFile(file,i,pass,clipped[i],indexes[i]);
-                    } else Xml(file,pass);
+                        ImportRegion(file,pass,clipped[i],()=>ReadPbfFile(file,i,pass,clipped[i],indexes[i]),progress);
+                    } else ImportRegion(file,pass,false,()=>Xml(file,pass),progress);
                 } catch(IOException ex) { throw new MapFileException(file,ex); }
                   catch(InvalidDataException ex) { throw new MapFileException(file,ex); }
                   catch(XmlException ex) { throw new MapFileException(file,ex); }
@@ -243,25 +398,10 @@ namespace AudioDrive {
             }
         }
         void ReadPbfFile(string file,int i,int pass,bool clipped,Dictionary<long,int> index) {
-            if(pass<0) {
-                Pbf.Read(file,null,null,(id,members,tags)=>{
-                    if(clipped) for(int j=0;j<members.Length;j++) {
-                        var m=members[j];
-                        m.Id=Scope(m.Id,i,m.Type==0 ? 30000000000L : 3000000000L);
-                        members[j]=m;
-                    }
-                    if(Get(tags,"type")=="restriction") AddRestriction(id,members,tags);
-                    else MapRelation(id,members,tags);
-                },index);
-            } else if(pass==0) {
-                Pbf.Read(file,null,(id,refs,tags)=>{
-                    if(clipped) {
-                        id=Scope(id,i,3000000000L);
-                        for(int j=0;j<refs.Length;j++) refs[j]=Scope(refs[j],i,30000000000L);
-                    }
-                    AddWay(id,refs,tags);
-                },index:index);
-            } else Pbf.Read(file,(id,a,b,tags)=>Node(clipped ? Scope(id,i,30000000000L) : id,a,b,tags),null,index:index,reuseNodeTags:true);
+            if(pass<0) Pbf.Read(file,null,null,(id,members,tags)=>
+                RegionRelation(id,members,tags,clipped,Get(tags,"type")=="restriction"),index);
+            else if(pass==0) Pbf.Read(file,null,(id,refs,tags)=>RegionWay(id,refs,tags,clipped),index:index);
+            else Pbf.Read(file,(id,a,b,tags)=>RegionNode(id,a,b,tags,clipped),null,index:index,reuseNodeTags:true);
         }
 
         // osm-cutter reserves separate numeric ranges for locally generated boundary IDs.
@@ -791,9 +931,8 @@ namespace AudioDrive {
                             }
                         }
                     }
-                    if(relation && pass<0) MapRelation(id,members.ToArray(),tags);
-                    else if(relation) AddRestriction(id,members.ToArray(),tags);
-                    else if(readWays) AddWay(id,refs.ToArray(),tags); else Node(id,lat,lon,tags);
+                    if(relation) RegionRelation(id,members.ToArray(),tags,false,pass==0);
+                    else if(readWays) RegionWay(id,refs.ToArray(),tags,false); else RegionNode(id,lat,lon,tags,false);
                 }
             }
         }

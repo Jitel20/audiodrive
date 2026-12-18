@@ -31,7 +31,7 @@ namespace AudioDrive {
                     return path+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+label;
                 });
                 string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n",versions)))).Replace("-","");
-                return Path.Combine(folder,"addresses-v3-"+key+".bin");
+                return Path.Combine(folder,"addresses-v4-"+key+".bin");
             }
         }
 
@@ -77,6 +77,7 @@ namespace AudioDrive {
             writer.Write(spot.X); writer.Write(spot.Y);
             writer.Write(spot.Name); writer.Write(spot.Address); writer.Write(spot.Street);
             writer.Write(spot.Level); writer.Write(spot.HasLevel);
+            writer.Write(spot.IndexKinds); writer.Write((int)spot.Voice); writer.Write(spot.VoiceRadius); writer.Write(spot.Entrance);
             writer.Write(spot.OsmId); writer.Write(spot.OsmType??""); writer.Write(spot.MapSource??"");
             writer.Write(spot.Tags==null ? 0 : spot.Tags.Count);
             if(spot.Tags!=null) foreach(var tag in spot.Tags) { writer.Write(tag.Key); writer.Write(tag.Value); }
@@ -84,8 +85,10 @@ namespace AudioDrive {
         static Spot Read(BinaryReader input) {
             var spot=new Spot {X=input.ReadDouble(),Y=input.ReadDouble(),Name=input.ReadString(),
                 Address=input.ReadString(),Street=input.ReadString(),Level=input.ReadInt32(),HasLevel=input.ReadBoolean(),
+                IndexKinds=input.ReadByte(),Voice=(PlaceVoice)input.ReadInt32(),VoiceRadius=input.ReadDouble(),Entrance=input.ReadBoolean(),
                 OsmId=input.ReadInt64(),OsmType=input.ReadString(),MapSource=input.ReadString()};
             int count=input.ReadInt32();
+            if(count<0 || count>65536) throw new InvalidDataException("Map cache tag count");
             if(count>0) {
                 spot.Tags=new Dictionary<string,string>(count);
                 for(int i=0;i<count;i++) spot.Tags.Add(input.ReadString(),input.ReadString());
@@ -102,6 +105,25 @@ namespace AudioDrive {
             writer.Dispose(); writer=null;
             try { File.Move(temporary,path); }
             catch(IOException) { if(!File.Exists(path)) throw; File.Replace(temporary,path,null); }
+        }
+        internal IEnumerable<Tuple<long,Spot>> Records() {
+            using(var input=Open(path)) {
+                input.BaseStream.Position=HeaderSize;
+                while(input.BaseStream.Position<end) {
+                    long offset=input.BaseStream.Position;
+                    input.ReadInt64();
+                    yield return Tuple.Create(offset,Read(input));
+                }
+            }
+        }
+        internal IEnumerable<Spot> ReadAt(IEnumerable<long> offsets) {
+            using(var input=Open(path)) {
+                foreach(long offset in offsets) {
+                    if(offset<HeaderSize || offset>=end) throw new InvalidDataException("Place index address");
+                    input.BaseStream.Position=offset; input.ReadInt64();
+                    yield return Read(input);
+                }
+            }
         }
         public IEnumerable<Spot> All() {
             using(var input=Open(path)) {
@@ -123,6 +145,27 @@ namespace AudioDrive {
                             yield return Read(input);
                         }
                     }
+            }
+        }
+        readonly Dictionary<long,Spot[]> recent=new Dictionary<long,Spot[]>(World.GridComparer);
+        readonly Queue<long> recentOrder=new Queue<long>();
+        internal IEnumerable<Spot> AroundCached(double x,double y,double radius) {
+            // Small, repeatedly queried neighbourhoods keep stable Spot references for audio.
+            // Large order searches stream directly from disk and do not evict the driving neighbourhood.
+            if(radius>1000) return Around(x,y,radius);
+            lock(recent) {
+                var result=new List<Spot>();
+                for(int i=Cell(x-radius);i<=Cell(x+radius);i++) for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
+                    long key=World.GridKey(i,j);
+                    Spot[] group;
+                    if(!recent.TryGetValue(key,out group)) {
+                        group=Around(i*250+125,j*250+125,124.99).ToArray();
+                        if(recent.Count>=256) recent.Remove(recentOrder.Dequeue());
+                        recent.Add(key,group); recentOrder.Enqueue(key);
+                    }
+                    result.AddRange(group);
+                }
+                return result;
             }
         }
         public void Dispose() {

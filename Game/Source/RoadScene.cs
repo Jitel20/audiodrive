@@ -22,6 +22,13 @@ namespace AudioDrive {
             public TrackKind Kind;
         }
         readonly Dictionary<long,List<Segment>> cells=new Dictionary<long,List<Segment>>(World.GridComparer);
+        SpatialCellStore<Segment> disk;
+        internal void UseDisk(string path,bool build) {
+            if(build) SpatialCellStore<Segment>.Save(path,cells,(w,s)=>{ w.Write(s.X); w.Write(s.Y); w.Write(s.DX); w.Write(s.DY); w.Write((int)s.Kind); });
+            disk=new SpatialCellStore<Segment>(path,r=>new Segment {X=r.ReadSingle(),Y=r.ReadSingle(),DX=r.ReadSingle(),DY=r.ReadSingle(),Kind=(TrackKind)r.ReadInt32()});
+            cells.Clear();
+        }
+        bool TryCell(long key,out List<Segment> list) { return disk==null ? cells.TryGetValue(key,out list) : disk.TryGet(key,out list); }
         static int Cell(double value) { return (int)Math.Floor(value/CellSize); }
 
         public void Add(TrackKind kind,double x,double y,double toX,double toY) {
@@ -44,12 +51,12 @@ namespace AudioDrive {
 
         public bool Nearest(TrackKind kind,double x,double y,double radius,out double dx,out double dy) {
             dx=dy=0;
-            if(cells.Count==0) return false;
+            if(disk==null ? cells.Count==0 : disk.Empty) return false;
             double best=radius*radius;
             for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
                 for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
                     List<Segment> group;
-                    if(!cells.TryGetValue(World.GridKey(i,j),out group)) continue;
+                    if(!TryCell(World.GridKey(i,j),out group)) continue;
                     foreach(var segment in group) {
                         if(segment.Kind!=kind) continue;
                         double fromX=segment.X-x,fromY=segment.Y-y;

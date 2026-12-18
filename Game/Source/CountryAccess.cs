@@ -101,8 +101,8 @@ namespace AudioDrive {
         }
         static AdministrativeArea AreaAt(World world,double x,double y) {
             AdministrativeArea best=null;
-            foreach(var area in world.Administration)
-                if(area.CountryCode!="" && (best==null || area.Level<best.Level) && area.Contains(x,y))
+            foreach(var area in world.AreasAt(x,y))
+                if(area.CountryCode!="" && (best==null || area.Level<best.Level))
                     best=area;
             return best;
         }

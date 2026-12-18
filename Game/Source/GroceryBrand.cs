@@ -35,7 +35,9 @@ namespace AudioDrive {
                 entry.Id!="" && countries[entry.Id]>1;
             return entries.ToArray();
         });
-        static string Normalize(string value) {
+        static readonly Lazy<HashSet<string>> KnownAliases=new Lazy<HashSet<string>>(()=>new HashSet<string>(catalog.Value.SelectMany(entry=>entry.aliases),StringComparer.Ordinal));
+        internal static bool IsKnownAlias(string alias) { return KnownAliases.Value.Contains(alias); }
+        internal static string Normalize(string value) {
             return string.Join(" ",(value??"").Normalize(NormalizationForm.FormKC).ToLowerInvariant().Replace('ё','е')
                 .Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
         }
@@ -59,11 +61,16 @@ namespace AudioDrive {
             bool matches=id!="" && Id!="" ? id==Id : aliases.Contains(Normalize(brand));
             return matches;
         }
+        internal IEnumerable<Spot> Candidates(World world,double x,double y,double radius) {
+            var keys=aliases.Select(alias=>"brand-name:"+alias).Concat(new[]{"brand-id:"+Id});
+            if(Id=="Q11247682") keys=keys.Concat(new[]{"brand-id:Q1191685"});
+            return world.PlacesFor(keys,x,y,radius);
+        }
         internal TaxiPoint Nearest(World world,Drive car,Func<string,string> sourceCountry,CancellationToken cancel) {
             const int radius=50000;
             Spot nearest=null;
             double distance=radius;
-            foreach(var point in world.Around(car.X,car.Y,radius)) {
+            foreach(var point in Candidates(world,car.X,car.Y,radius)) {
                 cancel.ThrowIfCancellationRequested();
                 double candidate=MapLocation.Distance(point,car.X,car.Y);
                 if(candidate>distance || !Matches(point) || TaxiService.Country(world,point,sourceCountry)!=Country) continue;
@@ -71,7 +78,7 @@ namespace AudioDrive {
                 distance=candidate;
             }
             if(nearest==null) return null;
-            var door=TaxiService.Entrance(nearest,world.Entrances.Where(point=>MapLocation.Distance(point,nearest.X,nearest.Y)<=50).ToArray());
+            var door=TaxiService.Entrance(nearest,world.EntrancesNear(nearest.X,nearest.Y,50).ToArray());
             return TaxiPoint.From(world,nearest,door);
         }
         internal Spot RegistrationStop(World world,Drive car,TaxiAccount account) {

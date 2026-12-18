@@ -131,7 +131,7 @@ namespace AudioDrive {
             var point=world.Location.Point(Latitude,Longitude);
             Road best=null;
             double bestScore=double.PositiveInfinity,bestOffset=0;
-            foreach(var start in world.Junctions) foreach(var edge in start.Roads) {
+            foreach(var start in world.RoadsNear(point.X,point.Y,35)) foreach(var edge in start.Roads) {
                 if(!edge.Allowed || RoadLinks.Level(edge)!=Level) continue;
                 double dx=edge.To.X-start.X,dy=edge.To.Y-start.Y,x=point.X-start.X,y=point.Y-start.Y;
                 if(Math.Abs(x-Math.Max(Math.Min(0,dx),Math.Min(Math.Max(0,dx),x)))>35 ||

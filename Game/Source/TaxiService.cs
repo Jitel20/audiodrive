@@ -93,7 +93,7 @@ namespace AudioDrive {
                 access.HasLevel=true;
                 return AtEntrance(resolved,access);
             }
-            var entrance=world.Entrances.Concat(EntranceId>0 ? world.Around(access.X,access.Y,8) : Enumerable.Empty<Spot>())
+            var entrance=world.EntrancesNear(access.X,access.Y,8).Concat(EntranceId>0 ? world.Around(access.X,access.Y,8) : Enumerable.Empty<Spot>())
                 .Where(door=>(EntranceId>0 ? door.OsmId==EntranceId && door.OsmType==EntranceType :
                 door.Level==Level && (resolved.Address!="" && resolved.Address==door.Address || resolved.Name!="" && resolved.Name==door.Name)) &&
                 MapLocation.Distance(door,access.X,access.Y)<=8)
@@ -295,11 +295,11 @@ namespace AudioDrive {
             bool transfers=category==TaxiCategory.Transfer, intercity=category==TaxiCategory.Intercity;
             bool extendedPickup=!intercity && random.Next(100)<15;
             bool metroAvailable=category==TaxiCategory.Standard && TaxiRank.For(TaxiTariff.Metro).Available(reputation,administratorMode);
-            var transferPoints=transfers ? world.Places.Where(point=>Hotel(point) || Terminal(world,point)).ToArray() : new Spot[0];
+            var transferPoints=transfers ? world.PlacesFor(new[]{"transfer"},car.X,car.Y,70000).Where(point=>Hotel(point) || Terminal(world,point)).ToArray() : new Spot[0];
             var localities=intercity || transfers ? world.Localities.Where(place=>intercity ? Settlement(place) :
                 Tag(place,"place")=="city" || Tag(place,"place")=="town")
                 .Where(place=>MapLocation.Distance(place,car.X,car.Y)<=(intercity ? 220000 : 85000)).ToArray() : new Spot[0];
-            var metros=metroAvailable ? world.Places.Where(Metro)
+            var metros=metroAvailable ? world.PlacesFor(new[]{"metro"},car.X,car.Y,25000).Where(Metro)
                 .Where(point=>MapLocation.Distance(point,car.X,car.Y)<=25000).ToArray() : new Spot[0];
             int pickupRadius=intercity || transfers || extendedPickup ? 10000 : 3000;
             var pickups=transfers ? transferPoints.Where(point=>{
@@ -317,9 +317,7 @@ namespace AudioDrive {
                     .ThenBy(place=>random.Next()).Take(24).SelectMany(place=>
                     Sample(world,place.X,place.Y,0,2000,3,random)).Distinct().ToArray()
                 : Sample(world,car.X,car.Y,900,searchRadius,48,random);
-            var approaches=new TaxiApproaches(LocalApproaches(world,car.X,car.Y,searchRadius+450,cancel),cancel);
-            var nearbyDoors=world.Entrances.Where(door=>MapLocation.Distance(door,car.X,car.Y)<=searchRadius+400).ToArray();
-            var entrances=nearbyDoors.Where(door=>door.Address!="" || door.Name!="" || door.OsmId>0).ToArray();
+            Func<Spot,IEnumerable<Spot>> approaches=point=>world.RoadsNear(point.X,point.Y,RoutePlan.MaxApproachDistance);
             var premium=new[]{TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
                 .Where(tariff=>TaxiRank.For(tariff).Available(reputation,administratorMode) && car.Appearance>=TaxiRank.For(tariff).MinimumAppearance).ToArray();
             var metroByPickup=pickups.ToDictionary(pickup=>pickup,pickup=>NearestMetro(pickup,metros));
@@ -331,7 +329,7 @@ namespace AudioDrive {
             var entranceByPoint=new Dictionary<Spot,Spot>();
             Func<Spot,Spot> entranceFor=point=>{
                 Spot door;
-                if(!entranceByPoint.TryGetValue(point,out door)) entranceByPoint.Add(point,door=Entrance(point,entrances));
+                if(!entranceByPoint.TryGetValue(point,out door)) entranceByPoint.Add(point,door=Entrance(point,world.EntrancesNear(point.X,point.Y,120).ToArray()));
                 return door;
             };
             var terminalAccess=new Dictionary<Spot,Spot[]>();
@@ -340,10 +338,10 @@ namespace AudioDrive {
                 if(terminalAccess.TryGetValue(point,out access)) return access;
                 bool airport=Tag(point,"aeroway")=="terminal";
                 double radius=airport || Tag(point,"building")!="train_station" ? 350 : 150;
-                access=nearbyDoors.Where(door=>MapLocation.Distance(door,point.X,point.Y)<=radius)
+                access=world.EntrancesNear(point.X,point.Y,radius)
                     .OrderBy(door=>Tag(door,"entrance")=="main" ? 0 : 1)
                     .ThenBy(door=>MapLocation.Distance(door,point.X,point.Y))
-                    .Select(door=>RoutePlan.TerminalAccess(world,door,approaches.Near(door))).Where(door=>door!=null)
+                    .Select(door=>RoutePlan.TerminalAccess(world,door,approaches(door))).Where(door=>door!=null)
                     .GroupBy(door=>Tuple.Create((int)(door.X/20),(int)(door.Y/20),door.Level))
                     .Select(group=>group.First()).Take(8).ToArray();
                 terminalAccess.Add(point,access);
@@ -351,11 +349,11 @@ namespace AudioDrive {
             };
             Func<Spot,bool> hasApproach=point=>{
                 cancel.ThrowIfCancellationRequested();
-                if(RoutePlan.HasApproach(world,point,approaches.Near(point))) return true;
+                if(RoutePlan.HasApproach(world,point,approaches(point))) return true;
                 var door=entranceFor(point);
                 if(door!=null) {
                     var target=TaxiPoint.AtEntrance(point,door);
-                    if(RoutePlan.HasApproach(world,target,approaches.Near(target))) return true;
+                    if(RoutePlan.HasApproach(world,target,approaches(target))) return true;
                 }
                 return Tag(point,"aeroway")!="aerodrome" && accessFor(point).Length>0;
             };
@@ -408,7 +406,7 @@ namespace AudioDrive {
                     if(transportBuildings.Contains(pickup)) choices=choices.Concat(accessFor(pickup));
                     foreach(var candidate in choices.Concat(new Spot[]{null})) {
                         var target=candidate==null ? pickup : TaxiPoint.AtEntrance(pickup,candidate);
-                        var route=RoutePlan.Build(world,car.Lane,car.Offset,target,car.Turns,car.PhysicalLane,approaches.Near(target),
+                        var route=RoutePlan.Build(world,car.Lane,car.Offset,target,car.Turns,car.PhysicalLane,approaches(target),
                             mode:RouteMode.Shortest,maxCost:pickupRadius,cancel:cancel);
                         if(route==null || !StaysInCountry(world,route,country,car.Lane,car.Offset)) continue;
                         if(plan!=null && plan.Meters<=route.Meters) continue;
@@ -463,7 +461,7 @@ namespace AudioDrive {
                     foreach(var door in doors.Concat(new Spot[]{null})) {
                         var stop=door==null ? destination : TaxiPoint.AtEntrance(destination,door);
                         if(usedStops.Any(used=>SameStop(used,stop))) continue;
-                        route=RoutePlan.Build(world,from,offset,stop,turnState:toPickup.ArrivalTurns,approachNodes:approaches.Near(stop),
+                        route=RoutePlan.Build(world,from,offset,stop,turnState:toPickup.ArrivalTurns,approachNodes:approaches(stop),
                             mode:RouteMode.Shortest,maxCost:intercity ? 200000 : transfers ? 60000 : 15000,cancel:cancel);
                         if(route==null) continue;
                         destinationDoor=door;
@@ -517,55 +515,6 @@ namespace AudioDrive {
                     Tag(door,"entrance")!="exit" && MapLocation.Distance(door,station.X,station.Y)<=320 &&
                     stations.OrderBy(candidate=>MapLocation.Distance(candidate,door.X,door.Y)).FirstOrDefault()==station)
                 .OrderBy(door=>MapLocation.Distance(door,station.X,station.Y));
-        }
-        internal static IEnumerable<Spot> LocalApproaches(World world,double x,double y,double radius,CancellationToken cancel) {
-            double left=x-radius,right=x+radius,bottom=y-radius,top=y+radius;
-            foreach(var point in world.Junctions) {
-                cancel.ThrowIfCancellationRequested();
-                if(point.X>=left && point.X<=right && point.Y>=bottom && point.Y<=top ||
-                    point.Roads.Any(road=>Math.Min(point.X,road.To.X)<=right && Math.Max(point.X,road.To.X)>=left &&
-                        Math.Min(point.Y,road.To.Y)<=top && Math.Max(point.Y,road.To.Y)>=bottom)) yield return point;
-            }
-        }
-        internal sealed class TaxiApproaches {
-            readonly Dictionary<long,HashSet<Spot>> cells=new Dictionary<long,HashSet<Spot>>(World.GridComparer);
-            readonly List<Road> longRoads=new List<Road>();
-            static int Cell(double coordinate) { return (int)Math.Floor(coordinate/250); }
-            internal TaxiApproaches(IEnumerable<Spot> nodes,CancellationToken cancel) {
-                foreach(var node in nodes) {
-                    cancel.ThrowIfCancellationRequested();
-                    foreach(var road in node.Roads) {
-                        if(!road.Allowed || road.Back.Allowed && !road.MappedForward) continue;
-                        int left=Cell(Math.Min(node.X,road.To.X)),right=Cell(Math.Max(node.X,road.To.X));
-                        int bottom=Cell(Math.Min(node.Y,road.To.Y)),top=Cell(Math.Max(node.Y,road.To.Y));
-                        if((long)(right-left+1)*(top-bottom+1)>16) {
-                            longRoads.Add(road);
-                            continue;
-                        }
-                        for(int x=left;x<=right;x++) for(int y=bottom;y<=top;y++) {
-                            long key=World.GridKey(x,y);
-                            HashSet<Spot> group;
-                            if(!cells.TryGetValue(key,out group)) cells.Add(key,group=new HashSet<Spot>());
-                            group.Add(node);
-                        }
-                    }
-                }
-            }
-            internal IEnumerable<Spot> Near(Spot point) {
-                double radius=RoutePlan.MaxApproachDistance;
-                double left=point.X-radius,right=point.X+radius,bottom=point.Y-radius,top=point.Y+radius;
-                var hits=new HashSet<Spot>();
-                for(int x=Cell(left);x<=Cell(right);x++) for(int y=Cell(bottom);y<=Cell(top);y++) {
-                    HashSet<Spot> group;
-                    if(cells.TryGetValue(World.GridKey(x,y),out group)) hits.UnionWith(group);
-                }
-                foreach(var road in longRoads) {
-                    var from=road.Back.To;
-                    if(Math.Min(from.X,road.To.X)<=right && Math.Max(from.X,road.To.X)>=left &&
-                        Math.Min(from.Y,road.To.Y)<=top && Math.Max(from.Y,road.To.Y)>=bottom) hits.Add(from);
-                }
-                return hits;
-            }
         }
         internal static Spot Interaction(World world,Drive car,TaxiOrder order) {
             if(order==null) return null;

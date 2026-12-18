@@ -8,6 +8,14 @@ namespace AudioDrive {
             public int Layer;
         }
         readonly Dictionary<long,List<Segment>> sections=new Dictionary<long,List<Segment>>(World.GridComparer);
+        SpatialCellStore<Segment> disk;
+        internal void UseDisk(string path,bool build) {
+            if(build) SpatialCellStore<Segment>.Save(path,sections,(w,s)=>{ w.Write(s.X); w.Write(s.Y); w.Write(s.DX); w.Write(s.DY); w.Write(s.Layer); });
+            disk=new SpatialCellStore<Segment>(path,r=>new Segment {X=r.ReadDouble(),Y=r.ReadDouble(),DX=r.ReadDouble(),DY=r.ReadDouble(),Layer=r.ReadInt32()});
+            sections.Clear();
+        }
+        bool TryCell(long key,out List<Segment> list) { return disk==null ? sections.TryGetValue(key,out list) : disk.TryGet(key,out list); }
+        bool Empty { get { return disk==null ? sections.Count==0 : disk.Empty; } }
         static int Cell(double coord) { return (int)Math.Floor(coord/24); }
         public void Add(GeoPoint from,GeoPoint to,int layer) {
             double dx=to.X-from.X,dy=to.Y-from.Y;
@@ -26,12 +34,12 @@ namespace AudioDrive {
             }
         }
         public double Limit(double x,double y,double dx,double dy,int layer,double padding=0.06) {
-            if(sections.Count==0) return 1;
+            if(Empty) return 1;
             double nearest=1;
             for(int cx=Cell(Math.Min(x,x+dx));cx<=Cell(Math.Max(x,x+dx));cx++)
                 for(int cy=Cell(Math.Min(y,y+dy));cy<=Cell(Math.Max(y,y+dy));cy++) {
                     List<Segment> list;
-                    if(!sections.TryGetValue(World.GridKey(cx,cy),out list)) continue;
+                    if(!TryCell(World.GridKey(cx,cy),out list)) continue;
                     foreach(var s in list) {
                         if(s.Layer!=layer) continue;
                         double det=dx*s.DY-dy*s.DX;
@@ -46,7 +54,7 @@ namespace AudioDrive {
         }
         public bool Margins(Road road,double offset,out double left,out double right) {
             left=right=road.HalfWidth;
-            if(sections.Count==0) return false;
+            if(Empty) return false;
             double nx=Math.Cos(road.Angle),ny=-Math.Sin(road.Angle),axis=road.Axis(offset);
             double x=road.Back.To.X+Math.Sin(road.Angle)*offset+nx*axis;
             double y=road.Back.To.Y+Math.Cos(road.Angle)*offset+ny*axis;

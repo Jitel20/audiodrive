@@ -89,21 +89,23 @@ namespace AudioDrive {
             var words=Words(query).Distinct().ToArray();
             if(words.Length==0) return Enumerable.Empty<Spot>();
             var search=new PointSearch(world,words);
-            var matches=Matches(world,search,includeUnnamed);
+            var matches=Matches(world,search,includeUnnamed,words);
             if(filter!=null) matches=matches.Where(result=>filter(result.Item1));
             return matches.OrderByDescending(result=>result.Item2)
                 .ThenBy(result=>Square(result.Item1,x,y)).Take(limit).Select(result=>result.Item1);
         }
-        static IEnumerable<Tuple<Spot,int>> Matches(World world,PointSearch search,bool includeUnnamed) {
-            foreach(var point in world.AllAddresses.Concat(world.NamedPlaces.Where(p=>p.Address==""))) {
+        static IEnumerable<Tuple<Spot,int>> Matches(World world,PointSearch search,bool includeUnnamed,string[] words) {
+            var addresses=world.AddressSearch==null ? world.AllAddresses : world.AddressSearch.Candidates(words);
+            var names=world.NameSearch==null ? world.AllNamedPlaces : world.NameSearch.Candidates(words).Where(p=>(p.IndexKinds&2)!=0);
+            foreach(var point in addresses.Concat(names.Where(p=>p.Address==""))) {
                 int rank=search.Rank(point);
                 if(rank>0) yield return Tuple.Create(point,rank);
             }
-            if(includeUnnamed) foreach(var point in world.Places)
+            if(includeUnnamed) foreach(var point in world.NameSearch==null ? world.AllPlaces : world.NameSearch.Candidates(words).Where(p=>(p.IndexKinds&1)!=0))
                 if(point.Address=="" && search.LabelMatches(point.Name) && MapNames.First(point.Tags)=="")
                     yield return Tuple.Create(point,1);
         }
-        static string[] Words(string text) {
+        internal static string[] Words(string text) {
             return Regex.Split((text??"").Normalize().ToLowerInvariant().Replace('ё','е'),@"[^\p{L}\p{M}\p{N}/-]+")
                 .Where(w=>w.Any(char.IsLetterOrDigit) && w!="дом" && w!="город" && w!="г" && w!="д" && w!="ул" && w!="улица").ToArray();
         }
@@ -211,7 +213,7 @@ namespace AudioDrive {
             IEnumerable<Spot> approachNodes=null,bool terminalAccess=false) {
             var targets=new List<Target>();
             double bound=radius*radius;
-            foreach(var point in approachNodes??world.Junctions) {
+            foreach(var point in approachNodes??world.RoadsNear(address.X,address.Y,radius)) {
                 foreach(var edge in point.Roads) {
                     if(!edge.Allowed || edge.Back.Allowed && !edge.MappedForward) continue;
                     if(terminalAccess ? edge.Motorway || edge.Features!=null && edge.Features.Exit ||
@@ -245,7 +247,9 @@ namespace AudioDrive {
             return targets;
         }
         public static Tuple<Road,double> StartAt(World world,Spot address,Func<double,double,bool> allowed=null) {
-            var target=Targets(world,address,double.PositiveInfinity,true,allowed).FirstOrDefault();
+            var target=Targets(world,address,50,true,allowed).FirstOrDefault()??
+                Targets(world,address,500,true,allowed).FirstOrDefault()??
+                Targets(world,address,double.PositiveInfinity,true,allowed).FirstOrDefault();
             if(target==null) return null;
             if(target.Offset>=target.Edge.Length-0.05 && target.Edge.Back.Allowed)
                 return Tuple.Create(target.Edge.Back,target.Edge.Length-target.Offset);

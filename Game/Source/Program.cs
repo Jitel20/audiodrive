@@ -1493,10 +1493,7 @@ namespace AudioDrive {
             KeyValuePair<string,string>[] types;
             SetBusy(true);
             try {
-                types=await Task.Run(()=>LandmarkCatalog.All(world)
-                    .SelectMany(point=>LandmarkCatalog.Categories(point)
-                        .DefaultIfEmpty(new KeyValuePair<string,string>("","")))
-                    .Distinct().ToArray());
+                types=await Task.Run(()=>LandmarkCatalog.TypesIn(world).ToArray());
             } finally { if(!IsDisposed) SetBusy(false); }
             var groups=types.Select(type=>type.Key).Distinct().OrderBy(LandmarkCatalog.GroupLabel).ToArray();
             var labels=groups.Select(LandmarkCatalog.GroupLabel).Concat(new[]{"Назад"}).ToArray();
@@ -1528,7 +1525,7 @@ namespace AudioDrive {
                 if(results==null) {
                     SetBusy(true);
                     try {
-                        results=await Task.Run(()=>LandmarkCatalog.Search(LandmarkCatalog.All(world),x,y,query,group,type,range));
+                        results=await Task.Run(()=>LandmarkCatalog.Search(LandmarkCatalog.Candidates(world,x,y,group,type,range),x,y,query,group,type,range));
                     } finally { if(!IsDisposed) SetBusy(false); }
                     if(IsDisposed || trip==null) return false;
                 }
@@ -1609,13 +1606,13 @@ namespace AudioDrive {
             return places.Length>0 ? string.Join(". ",places)+"." : "В пределах 250 м нет ориентиров из включённых категорий.";
         }
         bool LandmarkDiscovered(Spot point) {
-            return LandmarkSettings.CategoryFor(point)=="Address" ? discoveredAddresses.Contains(AddressKey(point)) : discovered.Contains(point);
+            return world.DiskPlaces!=null || LandmarkSettings.CategoryFor(point)=="Address" ? discoveredAddresses.Contains(AddressKey(point)) : discovered.Contains(point);
         }
         void RememberLandmark(Spot point) {
-            if(LandmarkSettings.CategoryFor(point)=="Address") discoveredAddresses.Add(AddressKey(point));
+            if(world.DiskPlaces!=null || LandmarkSettings.CategoryFor(point)=="Address") discoveredAddresses.Add(AddressKey(point));
             else discovered.Add(point);
         }
-        static Tuple<double,double,string> AddressKey(Spot point) { return Tuple.Create(point.X,point.Y,point.Address); }
+        static Tuple<double,double,string> AddressKey(Spot point) { return Tuple.Create(point.X,point.Y,point.Address+"|"+point.Name+"|"+point.OsmType+"|"+point.OsmId); }
         void RecordCountryTravel(double dt,bool closing=false) {
             if(tripProfiles==null) return;
             countryClock+=dt;
@@ -2054,7 +2051,7 @@ namespace AudioDrive {
         }
 
         public static IEnumerable<Spot> CoursePoints(World world,bool startsOnly) {
-            return world.NamedPlaces.Where(point=>{
+            return world.AllNamedPlaces.Where(point=>{
                 string kind=MapLocation.Tag(point.Tags,"training");
                 return kind=="start" || !startsOnly && kind=="finish";
             });

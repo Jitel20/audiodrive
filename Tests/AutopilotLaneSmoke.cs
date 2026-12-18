@@ -672,6 +672,10 @@ static class AutopilotLaneSmoke {
         string archive=index+MapImport.PreparedMapSuffix;
         Check(File.Exists(archive),"initial import creates prepared data");
         File.Move(source,source+".bak");
+        var readySteps=new List<string>();
+        var ready=MapImport.Load(new[]{source},double.NaN,0,readySteps.Add,addressIndex:index);
+        Check(readySteps.Count==1 && readySteps[0].Contains("готовую"),"warm map bypasses OSM replay");
+        Check(ready.Junctions.Count==before.Junctions.Count && File.Exists(archive+WorldCache.Suffix),"ready graph works without source");
         File.Delete(index);
         var after=MapImport.Load(new[]{source},double.NaN,0,_=>{},addressIndex:index);
         Check(after.Junctions.Count==before.Junctions.Count &&
@@ -687,6 +691,7 @@ static class AutopilotLaneSmoke {
         Check(RoutePlan.Build(after,drive.Lane,drive.Offset,finish)!=null,"route works from prepared data");
         File.Move(source+".bak",source);
         File.WriteAllText(archive,"broken archive");
+        File.WriteAllText(archive+WorldCache.Suffix,"broken snapshot");
         var fallback=MapImport.Load(new[]{source},double.NaN,0,_=>{},addressIndex:index);
         Check(fallback.Junctions.Count==before.Junctions.Count && !File.Exists(archive),"broken cache falls back to OSM");
         string west=Path.Combine(folder,"prepared-west.osm"),east=Path.Combine(folder,"prepared-east.osm");
@@ -696,7 +701,11 @@ static class AutopilotLaneSmoke {
             <way id='502'><nd ref='102'/><nd ref='103'/><tag k='highway' v='residential'/></way></osm>");
         var adjacent=new[]{west,east};
         string borderIndex=Path.Combine(folder,"prepared-border.bin");
-        MapImport.Load(adjacent,0,0,_=>{},addressIndex:borderIndex);
+        MapImport.Load(new[]{west},0,0,_=>{},addressIndex:Path.Combine(folder,"west-only.bin"));
+        var regionalSteps=new List<string>();
+        MapImport.Load(adjacent,0,0,regionalSteps.Add,addressIndex:borderIndex);
+        Check(regionalSteps.Count(step=>step.Contains("кеш региона") && step.Contains("prepared-west"))==3,
+            "changing the selection reuses all three independent region passes");
         File.Move(west,west+".bak"); File.Move(east,east+".bak");
         var border=MapImport.Load(adjacent,0,0,_=>{},addressIndex:borderIndex);
         var start=border.Junctions.OrderBy(point=>point.X).First().Roads.Single();
@@ -704,7 +713,37 @@ static class AutopilotLaneSmoke {
         var route=RoutePlan.Build(border,start,0,end);
         Check(route!=null && route.Roads.Select(road=>road.WayId).Distinct().SequenceEqual(new long[]{501,502}),
             "prepared data connects adjacent map files");
-        Console.WriteLine("PASS prepared OSM cache, source-free replay, address rebuild, routing and recovery.");
+        var spatial=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+        var spatialRoad=Edge(spatial,spatial.Start,new Spot {Y=100},221,1);
+        spatial.Barriers.Add(new GeoPoint {X=5,Y=-10},new GeoPoint {X=5,Y=10},0);
+        spatial.Tracks.Add(TrackKind.Tram,-10,20,10,20);
+        spatial.Acoustics.AddArea(new GeoPoint[]{new GeoPoint {X=-20,Y=-20},new GeoPoint {X=20,Y=-20},
+            new GeoPoint {X=20,Y=20},new GeoPoint {X=-20,Y=20},new GeoPoint {X=-20,Y=-20}},Surrounding.Woodland,false);
+        spatial.Index();
+        string spatialPath=Path.Combine(folder,"spatial");
+        double barrier=spatial.Barriers.Limit(0,0,10,0,0);
+        spatial.UseSpatialDisk(spatialPath,true);
+        WorldCache.Save(spatialPath+WorldCache.Suffix,spatial);
+        var reopened=WorldCache.Load(spatialPath+WorldCache.Suffix);
+        reopened.UseSpatialDisk(spatialPath,false);
+        double tx,ty;
+        Check(Math.Abs(reopened.Barriers.Limit(0,0,10,0,0)-barrier)<0.00001 &&
+            reopened.Tracks.Nearest(TrackKind.Tram,0,0,30,out tx,out ty) && Math.Abs(ty-20)<0.001 &&
+            reopened.Acoustics.Here(0,0,false)==Surrounding.Woodland &&
+            reopened.RoadsNear(0,30,50).Any(node=>node.Roads.Any(edge=>edge.WayId==spatialRoad.WayId)),
+            "disk spatial caches preserve barriers, rail audio, ambience and navigation approach indexes");
+        string placePath=Path.Combine(folder,"places-test.bin");
+        using(var places=new AddressStore(placePath)) {
+            var shop=new Spot {X=10,Y=20,IndexKinds=1,Name="Пятёрочка",Tags=new Dictionary<string,string>{{"brand:wikidata","Q1768969"},{"shop","supermarket"}}};
+            places.Add(shop);
+            places.Add(new Spot {X=10,Y=30,IndexKinds=4,Entrance=true});
+            places.Complete(0,0);
+            var lookup=PlaceSearchIndex.Open(placePath+PlaceSearchIndex.Suffix,places);
+            Check(lookup.Near(new[]{"brand-id:Q1768969"},0,0,50).Single().Name==shop.Name &&
+                lookup.Near(new[]{"entrance"},0,0,50).Single().Entrance &&
+                !lookup.Near(new[]{"brand-id:Q1768969"},0,0,5).Any(),"disk app index retains tags and entrance points and filters the search radius");
+        }
+        Console.WriteLine("PASS prepared OSM cache, source-free replay, independent regions, disk spatial data, app indexes and recovery.");
     }
 
     static void CheckDriverProfiles(string catalog) {
@@ -1373,7 +1412,7 @@ static class AutopilotLaneSmoke {
         string index=file+".bin";
         for(int pass=0;pass<2;pass++) {
             var world=MapImport.Load(new[]{file},0,0,_=>{},addressIndex:index);
-            var eligible=world.Places.Where(point=>TaxiService.Terminal(world,point)).Select(point=>point.OsmId).OrderBy(id=>id);
+            var eligible=world.AllPlaces.Where(point=>TaxiService.Terminal(world,point)).Select(point=>point.OsmId).OrderBy(id=>id);
             Check(eligible.SequenceEqual(new long[]{3,7,8}),"transfer accepts linked long-distance stations and buildings, excluding metro, pass-through and unverified stations");
         }
     }
@@ -1417,6 +1456,12 @@ static class AutopilotLaneSmoke {
         foreach(var file in files.Take(9)) File.WriteAllText(Path.Combine(root,file),"test");
         Check(GameData.Clear(root,DataCategory.All).Length==0 && files.Take(9).All(file=>!File.Exists(Path.Combine(root,file))) &&
             files.Skip(9).All(file=>File.Exists(Path.Combine(root,file))),"full cleanup preserves game files and unrelated files");
+        var newCaches=new[]{"addresses-v4-aaa.bin.places-v1.bin.types-v3.bin","addresses-v4-aaa.bin.text-v1.bin",
+            "addresses-v4-aaa.bin.places-v1.bin.text-v1.bin","addresses-v4-aaa.bin.map-v7.gz.world-v6.gz",
+            "addresses-v4-aaa.bin.roads-v1.bin","addresses-v4-aaa.bin.acoustic-v1.bin","region-v2-aaa-1.bin.gz"};
+        foreach(var file in newCaches) File.WriteAllText(Path.Combine(root,"MapCache",file),"test");
+        Check(GameData.Clear(root,DataCategory.MapCache).Length==0 &&
+            newCaches.All(file=>!File.Exists(Path.Combine(root,"MapCache",file))),"all new cache formats are removable");
         Console.WriteLine("PASS selective and full data cleanup.");
     }
 
@@ -1508,7 +1553,8 @@ static class AutopilotLaneSmoke {
         for(int pass=0;pass<2;pass++) {
             var world=MapImport.Load(maps,0,0,_=>{},addressIndex:index);
             var points=LandmarkCatalog.All(world);
-            var libraries=LandmarkCatalog.Search(points,0,0,"","amenity","library");
+            var libraries=LandmarkCatalog.Search(LandmarkCatalog.Candidates(world,0,0,"amenity","library",0),0,0,"","amenity","library");
+            Check(LandmarkCatalog.TypesIn(world).Any(pair=>pair.Key=="amenity" && pair.Value=="library"),"category catalog opens directly from the disk index");
             Check(libraries.Select(p=>p.OsmId).SequenceEqual(new long[]{11,12}) &&
                 libraries[1].MapSource=="landmarks-adjacent.osm","category is sorted by distance across both maps");
             Check(LandmarkCatalog.Search(points,0,0,"СЕВЕРНАЯ библиотека").Single().OsmId==12 &&
@@ -1517,6 +1563,9 @@ static class AutopilotLaneSmoke {
                 LandmarkCatalog.Search(points,0,0,"north","amenity","library").Single().OsmId==12,"category supports combined radius and text filtering");
             Check(LandmarkCatalog.Search(points,0,0,"craft=shoemaker").Single().OsmId==13 &&
                 LandmarkCatalog.Search(points,0,0,"Named place").Single().OsmId==15,"unnamed businesses and named addresses survive import");
+            Check(RoutePlan.Search(world,"Северная биб",0,0).Single().OsmId==12 &&
+                RoutePlan.Search(world,"Bibl",0,0).Single().OsmId==11 && world.NameSearch!=null,
+                "text postings preserve multilingual prefix matching");
             Check(LandmarkCatalog.Tags(libraries[1]).Contains("name:ru = Северная библиотека") &&
                 RoutePlan.Build(world,world.Start.Roads[0],0,libraries[1])!=null,"landmark tags and routing use the selected object");
         }

@@ -53,10 +53,24 @@ namespace AudioDrive {
                     yield return new KeyValuePair<string,string>(tag.Key,type);
             }
         }
-        internal static Spot[] All(World world) {
+        internal static IEnumerable<Spot> All(World world) { return Unique(world.AllLandmarks); }
+        static IEnumerable<Spot> Unique(IEnumerable<Spot> points) {
             var seen=new HashSet<Tuple<string,long>>();
-            return world.Places.Concat(world.NamedPlaces).Distinct().Where(p=>p.Name!="" &&
-                (p.OsmId<=0 || seen.Add(Tuple.Create(p.OsmType,p.OsmId)))).ToArray();
+            foreach(var point in points)
+                if(point.Name!="" && (point.OsmId<=0 || seen.Add(Tuple.Create(point.OsmType,point.OsmId)))) yield return point;
+        }
+        internal static IEnumerable<Spot> Candidates(World world,double x,double y,string group,string type,int range) {
+            if(group!=null && world.PlaceSearch!=null) {
+                string key=type==null ? "osm-group:"+group : "osm:"+group+"\t"+type;
+                return Unique(world.PlaceSearch.Near(new[]{key},x,y,range==0 ? double.PositiveInfinity : range));
+            }
+            if(range>0 && world.DiskPlaces!=null)
+                return Unique(world.DiskPlaces.Around(x,y,range).Where(point=>(point.IndexKinds&3)!=0));
+            return All(world);
+        }
+        internal static IEnumerable<KeyValuePair<string,string>> TypesIn(World world) {
+            return world.PlaceSearch!=null ? world.PlaceSearch.LandmarkCategories() :
+                All(world).SelectMany(point=>Categories(point).DefaultIfEmpty(new KeyValuePair<string,string>("",""))).Distinct();
         }
         static string Normalize(string value) { return value.Normalize().ToLowerInvariant().Replace('ё','е'); }
         internal static Spot[] Search(IEnumerable<Spot> points,double x,double y,string query,string group=null,string type=null,int range=0) {

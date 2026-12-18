@@ -96,8 +96,8 @@ namespace AudioDrive {
         static bool? AreaMatches(World world,double x,double y,string code) {
             int level=int.MaxValue;
             bool matches=false;
-            foreach(var area in world.Administration) {
-                if(area.Level>level || area.CountryCode=="" || !area.Contains(x,y)) continue;
+            foreach(var area in world.AreasAt(x,y)) {
+                if(area.Level>level || area.CountryCode=="") continue;
                 if(area.Level<level) { level=area.Level; matches=false; }
                 matches|=string.Equals(area.CountryCode,code,StringComparison.OrdinalIgnoreCase);
             }

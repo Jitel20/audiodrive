@@ -104,28 +104,27 @@ namespace AudioDrive {
             int pickupLimit=brand!=null && random.Next(100)<15 ? 10000 : standardPickup;
             int deliveryLimit=brand==null ? 12000 : 20000;
             Func<Spot,bool> local=point=>string.Equals(TaxiService.Country(world,point,sourceCountry),country,StringComparison.OrdinalIgnoreCase);
-            var venues=world.Around(car.X,car.Y,pickupLimit).Distinct()
+            var candidates=brand==null ? world.PlacesFor(new[]{"food:"+category},car.X,car.Y,pickupLimit) : brand.Candidates(world,car.X,car.Y,pickupLimit);
+            var venues=candidates.Distinct()
                 .Where(point=>MapLocation.Distance(point,car.X,car.Y)<=pickupLimit &&
                     (brand==null ? Category(point)==category : brand.Matches(point)) && IsOpen(point,now) && local(point))
                 .OrderBy(point=>random.Next()).Take(32).ToArray();
             if(venues.Length==0) return new FoodOrder[0];
-            var approaches=new TaxiService.TaxiApproaches(
-                TaxiService.LocalApproaches(world,car.X,car.Y,pickupLimit+deliveryLimit+400,cancel),cancel);
-            var entrances=world.Entrances.Where(door=>MapLocation.Distance(door,car.X,car.Y)<=pickupLimit+150).ToArray();
+            Func<Spot,IEnumerable<Spot>> approaches=point=>world.RoadsNear(point.X,point.Y,RoutePlan.MaxApproachDistance);
             var offers=new List<FoodOrder>();
             var origins=new List<Spot>();
             var destinations=new List<Spot>();
             foreach(var venue in venues) {
                 cancel.ThrowIfCancellationRequested();
                 if(origins.Any(point=>TaxiService.SameStop(point,venue))) continue;
-                var door=TaxiService.Entrance(venue,entrances);
+                var door=TaxiService.Entrance(venue,world.EntrancesNear(venue.X,venue.Y,120).ToArray());
                 var pickup=door==null ? venue : TaxiPoint.AtEntrance(venue,door);
                 var toVenue=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,
-                    approaches.Near(pickup),RouteMode.Shortest,maxCost:pickupLimit,cancel:cancel);
+                    approaches(pickup),RouteMode.Shortest,maxCost:pickupLimit,cancel:cancel);
                 if(toVenue==null && door!=null) {
                     door=null;
                     toVenue=RoutePlan.Build(world,car.Lane,car.Offset,venue,car.Turns,car.PhysicalLane,
-                        approaches.Near(venue),RouteMode.Shortest,maxCost:pickupLimit,cancel:cancel);
+                        approaches(venue),RouteMode.Shortest,maxCost:pickupLimit,cancel:cancel);
                 }
                 if(toVenue==null || brand!=null && toVenue.Meters>pickupLimit || !TaxiService.StaysInCountry(world,toVenue,country,car.Lane,car.Offset)) continue;
                 if(toVenue.Meters>standardPickup && offers.Any(order=>order.PickupMeters>standardPickup)) continue;
@@ -133,7 +132,7 @@ namespace AudioDrive {
                 double offset=toVenue.DestinationOffset;
                 foreach(var destination in Addresses(world,venue,local,random,cancel,brand==null ? 6500 : deliveryLimit)) {
                     if(destinations.Any(point=>TaxiService.SameStop(point,destination))) continue;
-                    var route=RoutePlan.Build(world,from,offset,destination,toVenue.ArrivalTurns,approachNodes:approaches.Near(destination),
+                    var route=RoutePlan.Build(world,from,offset,destination,toVenue.ArrivalTurns,approachNodes:approaches(destination),
                         mode:RouteMode.Shortest,maxCost:deliveryLimit,cancel:cancel);
                     if(route==null || route.Meters<400 || brand!=null && route.Meters>deliveryLimit ||
                         !TaxiService.StaysInCountry(world,route,country,from,offset)) continue;

@@ -148,6 +148,24 @@ namespace AudioDrive {
         }
         readonly Dictionary<long,List<Area>> cells=new Dictionary<long,List<Area>>(World.GridComparer);
         readonly List<Area> large=new List<Area>();
+        SpatialCellStore<Area> disk;
+        internal void UseDisk(string path,bool build) {
+            if(build) SpatialCellStore<Area>.Save(path,cells,(w,a)=>{
+                w.Write(a.Left); w.Write(a.Right); w.Write(a.Bottom); w.Write(a.Top); w.Write(a.Radius);
+                w.Write((int)a.Kind); w.Write(a.Linear); w.Write(a.Points.Length);
+                foreach(var point in a.Points) { w.Write(point.X); w.Write(point.Y); }
+            });
+            disk=new SpatialCellStore<Area>(path,r=>{
+                var area=new Area {Left=r.ReadDouble(),Right=r.ReadDouble(),Bottom=r.ReadDouble(),Top=r.ReadDouble(),
+                    Radius=r.ReadDouble(),Kind=(Surrounding)r.ReadInt32(),Linear=r.ReadBoolean()};
+                int count=r.ReadInt32();
+                if(count<0 || count>10000000) throw new System.IO.InvalidDataException("Acoustic cache polygon");
+                area.Points=new GeoPoint[count];
+                for(int i=0;i<count;i++) area.Points[i]=new GeoPoint {X=r.ReadDouble(),Y=r.ReadDouble()};
+                return area;
+            });
+            cells.Clear();
+        }
         static int Cell(double value) { return (int)Math.Floor(value/480); }
 
         public void AddSettlement(Spot point,Surrounding kind,double radius) {
@@ -174,7 +192,8 @@ namespace AudioDrive {
         public Surrounding Here(double x,double y,bool motorway,bool residentialStreet=false) {
             if(motorway) return Surrounding.Motorway;
             List<Area> nearby;
-            cells.TryGetValue(World.GridKey(Cell(x),Cell(y)),out nearby);
+            if(disk==null) cells.TryGetValue(World.GridKey(Cell(x),Cell(y)),out nearby);
+            else disk.TryGet(World.GridKey(Cell(x),Cell(y)),out nearby);
             Area best=null;
             foreach(var area in large) if((best==null || area.Rank>best.Rank) && area.Covers(x,y)) best=area;
             if(nearby!=null) foreach(var area in nearby)
