@@ -58,9 +58,13 @@ namespace AudioDrive {
         internal static bool HasChildSeat(DriverProfile driver,Drive car) {
             return car.Accessories.Contains(ItemKind.ChildSeat) || driver.Inventory.Any(item=>item.Kind==ItemKind.ChildSeat);
         }
-        internal static bool Buy(DriverProfile driver,GameCurrencies money,string currency,ItemKind kind,int count,Action save) {
+        internal static BigInteger Price(GameCurrencies money,string country,string currency,ItemKind kind,int count) {
+            var category=kind==ItemKind.HotDog || kind==ItemKind.Coffee ? EconomyCategory.Food : EconomyCategory.Accessories;
+            return money.Price(country,currency,category,(BigInteger)PriceCents(kind)*count);
+        }
+        internal static bool Buy(DriverProfile driver,GameCurrencies money,string currency,ItemKind kind,int count,Action save,string country="US") {
             if(count<=0 || count>driver.InventoryCapacity-driver.Inventory.Count) return false;
-            BigInteger price=money.ConvertMinor(PriceCents(kind)*count,"USD",currency);
+            BigInteger price=Price(money,country,currency,kind,count);
             if(!money.Debit(driver,currency,price)) return false;
             var items=Enumerable.Range(0,count).Select(_=>new InventoryItem {Kind=kind}).ToArray();
             driver.Inventory.AddRange(items);

@@ -41,7 +41,7 @@ namespace AudioDrive {
             }
             if(target==null || !countries.Any(c=>c.Key==target)) return "Страна учреждения не входит в игровой список.";
             if(CountryAccess.Effective(driver,target).Status>=status) return "У персонажа уже есть этот или более высокий статус.";
-            var price=status==CountryStatus.Work ? money.RoundUsdToLeadingDigit(200,currency) : money.ConvertMinor(diplomatic ? 2500 : 5000,"USD",currency);
+            var price=status==CountryStatus.Work ? money.AdministrationFee(country,200) : money.Price(country,currency,EconomyCategory.Administration,diplomatic ? 2500 : 5000);
             string label=CountryAccess.Label(status)+". "+countries.First(c=>c.Key==target).Value+". Стоимость "+money.DescribeAmount(currency,price)+".";
             if(ChoiceScreen.Choose(ActiveScreen,label,"Оформить","Назад")!=0) return null;
             CountryRecord previous=null;

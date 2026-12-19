@@ -67,8 +67,9 @@ namespace AudioDrive {
         bool TryTollPrice(RoadToll toll,Spot point,out string currency,out BigInteger amount) {
             string local;
             money=money??GameCurrencies.Load(root);
-            money.TryCurrencyFor(TollCountry(toll,point),out local);
-            return toll.Price(money,local,out currency,out amount);
+            string country=TollCountry(toll,point);
+            money.TryCurrencyFor(country,out local);
+            return toll.Price(money,local,out currency,out amount,country);
         }
         string RouteFees(RoutePlan route) {
             var amounts=new Dictionary<string,BigInteger>();

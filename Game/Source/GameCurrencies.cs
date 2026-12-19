@@ -6,6 +6,7 @@ using System.Linq;
 using System.Numerics;
 
 namespace AudioDrive {
+    enum EconomyCategory { Taxi, Delivery, Restaurant, Food, Accessories, AutoService, Toll, Administration }
     sealed class GameCurrencies {
         sealed class Currency {
             public string Code,Name;
@@ -13,6 +14,7 @@ namespace AudioDrive {
             public BigInteger Rate,RateScale,MinorScale;
             public BigInteger StartingMinor;
         }
+        readonly Dictionary<string,int[]> economy=new Dictionary<string,int[]>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string,Currency> byCountry=new Dictionary<string,Currency>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string,Currency> currencies=new Dictionary<string,Currency>(StringComparer.OrdinalIgnoreCase);
         static readonly CultureInfo Invariant=CultureInfo.InvariantCulture;
@@ -29,9 +31,47 @@ namespace AudioDrive {
                 .Where(line=>line.Contains("\t")).Select(line=>line.Split('\t')[0]),StringComparer.OrdinalIgnoreCase);
             if(expected.Count!=196 || !expected.SetEquals(result.byCountry.Keys))
                 throw new InvalidDataException("Таблица валют не соответствует списку 196 стран.");
+            result.ReadEconomy(root,expected);
             return result;
         }
 
+        void ReadEconomy(string root,HashSet<string> expected) {
+            string path=Path.Combine(root,"Economy.tsv");
+            using(var stream=File.Exists(path) ? File.OpenRead(path) : typeof(GameCurrencies).Assembly.GetManifestResourceStream("Economy.tsv"))
+            using(var reader=new StreamReader(stream)) {
+                string line;
+                while((line=reader.ReadLine())!=null) {
+                    if(string.IsNullOrWhiteSpace(line) || line.StartsWith("#")) continue;
+                    var row=line.Split('\t');
+                    if(row.Length!=15) throw new InvalidDataException("Некорректная запись экономических коэффициентов.");
+                    var factors=row.Skip(1).Take(8).Select(v=>int.Parse(v,Invariant)).ToArray();
+                    if(factors.Any(f=>f<200 || f>2000)) throw new InvalidDataException("Некорректный экономический коэффициент.");
+                    economy.Add(row[0],factors);
+                }
+            }
+            if(!expected.SetEquals(economy.Keys) || economy["US"].Any(f=>f!=1000))
+                throw new InvalidDataException("Экономические коэффициенты не соответствуют списку стран.");
+        }
+        internal int Factor(string country,EconomyCategory category) {
+            return economy[CountryAccess.Normalize(country)][(int)category];
+        }
+        internal BigInteger Price(string country,string code,EconomyCategory category,BigInteger usdCents) {
+            if(usdCents<0) throw new ArgumentOutOfRangeException("usdCents");
+            if(usdCents.IsZero) return BigInteger.Zero;
+            var target=currencies[code];
+            BigInteger numerator=usdCents*Factor(country,category)*target.Rate*target.MinorScale;
+            BigInteger denominator=100000*target.RateScale;
+            return BigInteger.Max(1,(numerator*2+denominator)/(denominator*2));
+        }
+        internal BigInteger AdministrationFee(string country,int dollars) {
+            string code=CurrencyFor(country);
+            var currency=currencies[code];
+            BigInteger numerator=(BigInteger)dollars*Factor(country,EconomyCategory.Administration)*currency.Rate;
+            BigInteger denominator=1000*currency.RateScale;
+            BigInteger step=1;
+            while(numerator>=denominator*step*10) step*=10;
+            return BigInteger.Max(1,(numerator*2+denominator*step)/(2*denominator*step))*step*currency.MinorScale;
+        }
         void Read(TextReader reader) {
             for(string line=reader.ReadLine();line!=null;line=reader.ReadLine()) {
                 if(string.IsNullOrWhiteSpace(line) || line.StartsWith("#",StringComparison.Ordinal)) continue;
@@ -126,14 +166,6 @@ namespace AudioDrive {
             catch { driver.Wallet=old; throw; }
             return true;
         }
-        internal BigInteger RoundUsdToLeadingDigit(int dollars,string code) {
-            var currency=currencies[code];
-            BigInteger amount=dollars*currency.Rate;
-            BigInteger step=currency.RateScale;
-            while(amount>=step*10) step*=10;
-            return BigInteger.Max(1,(amount*2+step)/(2*step))*(step/currency.RateScale)*currency.MinorScale;
-        }
-
         internal bool GrantStartingMoney(DriverProfile driver) {
             if(driver.StartingMoneyGranted) return false;
             Currency entry;

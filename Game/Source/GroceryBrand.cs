@@ -97,7 +97,7 @@ namespace AudioDrive {
             var point=RegistrationStop(world,car,account);
             if(point==null || !FoodService.IsOpen(point,now)) return false;
             string currency=money.CurrencyFor(Country);
-            var fee=money.RoundUsdToLeadingDigit(20,currency);
+            var fee=money.AdministrationFee(Country,20);
             if(!money.Debit(driver,currency,fee)) return false;
             var target=account.RegistrationPoint;
             account.Registered=true;

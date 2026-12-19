@@ -85,9 +85,9 @@ namespace AudioDrive {
             string kitchen=Tag(point,"opening_hours:kitchen");
             return kitchen=="" || OpeningHours.Evaluate(kitchen,now)==OpeningState.Open;
         }
-        internal static BigInteger Quote(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency) {
+        internal static BigInteger Quote(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency,string country="US") {
             var cents=Math.Max(400,300+(delivery*80+500)/1000)*FoodRank.For(category).Rate;
-            return money.ConvertMinor((cents+50)/100,"USD",currency)+TaxiService.PickupBonus(money,pickup,currency);
+            return money.Price(country,currency,EconomyCategory.Delivery,(cents+50)/100)+TaxiService.PickupBonus(money,pickup,currency,country,EconomyCategory.Delivery);
         }
         internal static FoodOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,
             Func<string,string> sourceCountry,Random random,string country,FoodCategory category,DateTimeOffset now,
@@ -139,7 +139,7 @@ namespace AudioDrive {
                     int pickupMeters=(int)Math.Round(toVenue.Meters),deliveryMeters=(int)Math.Round(route.Meters);
                     offers.Add(new FoodOrder {Pickup=TaxiPoint.From(world,venue,door),Dropoff=TaxiPoint.From(world,destination),
                         Country=country,BrandAppKey=brand==null ? null : brand.Key,Currency=currency,Category=category,PickupMeters=pickupMeters,DeliveryMeters=deliveryMeters,
-                        Fare=DeliveryPayment(money,category,pickupMeters,deliveryMeters,currency,brand!=null).ToString(CultureInfo.InvariantCulture)});
+                        Fare=DeliveryPayment(money,category,pickupMeters,deliveryMeters,currency,brand!=null,country).ToString(CultureInfo.InvariantCulture)});
                     origins.Add(venue);
                     destinations.Add(destination);
                     break;
@@ -148,8 +148,8 @@ namespace AudioDrive {
             }
             return offers.ToArray();
         }
-        internal static BigInteger DeliveryPayment(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency,bool branded) {
-            var payment=Quote(money,category,pickup,delivery,currency);
+        internal static BigInteger DeliveryPayment(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency,bool branded,string country="US") {
+            var payment=Quote(money,category,pickup,delivery,currency,country);
             return branded ? (payment*73+50)/100 : payment;
         }
         static IEnumerable<Spot> Addresses(World world,Spot venue,Func<Spot,bool> local,Random random,CancellationToken cancel,int radius) {

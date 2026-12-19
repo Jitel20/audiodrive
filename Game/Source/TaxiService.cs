@@ -140,8 +140,8 @@ namespace AudioDrive {
         }
     }
     static class TaxiService {
-        internal static BigInteger PickupBonus(GameCurrencies money,int meters,string currency) {
-            return money.ConvertMinor((Math.Max(0,meters-3000)*50+500)/1000,"USD",currency);
+        internal static BigInteger PickupBonus(GameCurrencies money,int meters,string currency,string country="US",EconomyCategory category=EconomyCategory.Taxi) {
+            return money.Price(country,currency,category,(Math.Max(0,meters-3000)*50+500)/1000);
         }
         internal static int StandardExperience(int meters) { return 5+Math.Max(0,Math.Min(7,meters/2000)); }
         internal static decimal QuoteExperience(TaxiTariff tariff,int meters) {
@@ -149,10 +149,10 @@ namespace AudioDrive {
             if(tariff==TaxiTariff.Transfer) return 9+meters/3000;
             return StandardExperience(meters)*TaxiRank.For(tariff).ExperienceFactor;
         }
-        internal static BigInteger Quote(GameCurrencies money,int meters,string currency,TaxiTariff tariff=TaxiTariff.Economy) {
+        internal static BigInteger Quote(GameCurrencies money,int meters,string currency,TaxiTariff tariff=TaxiTariff.Economy,string country="US") {
             // 3 USD base fare plus 1 USD per kilometre, with a minimum of 5 USD.
             int usdCents=Math.Max(500,300+(meters*100+500)/1000);
-            return money.ConvertMinor((usdCents*TaxiRank.For(tariff).Rate+50)/100,"USD",currency);
+            return money.Price(country,currency,EconomyCategory.Taxi,(usdCents*TaxiRank.For(tariff).Rate+50)/100);
         }
         static double Length(RoutePlan route,Road current,double offset) {
             var first=route.Roads[0];
@@ -480,14 +480,14 @@ namespace AudioDrive {
                     economyOffered|=tariff==TaxiTariff.Economy;
                     metroOffered|=toMetro;
                     int pickupMeters=(int)Math.Round(pickupLength);
-                    var bonus=intercity ? BigInteger.Zero : PickupBonus(money,pickupMeters,currency);
+                    var bonus=intercity ? BigInteger.Zero : PickupBonus(money,pickupMeters,currency,country);
                     offers.Add(new TaxiOrder {
                         Pickup=TaxiPoint.From(world,pickup,pickupDoor,transportBuildings.Contains(pickup) && accessFor(pickup).Contains(pickupDoor)),
                         Dropoff=TaxiPoint.From(world,destination,destinationDoor,transportBuildings.Contains(destination) && accessFor(destination).Contains(destinationDoor)),
                         Country=appCountry.ToUpperInvariant(),Currency=currency,PickupMeters=pickupMeters,
                         PickupBonusMinor=bonus.IsZero ? null : bonus.ToString(CultureInfo.InvariantCulture),
                         Tariff=tariff,TripMeters=trip,QuotedExperience=QuoteExperience(tariff,trip),
-                        Fare=(Quote(money,trip,currency,tariff)+bonus).ToString(CultureInfo.InvariantCulture)});
+                        Fare=(Quote(money,trip,currency,tariff,country)+bonus).ToString(CultureInfo.InvariantCulture)});
                     airportOffered|=airportSet.Contains(pickup) || airportSet.Contains(destination);
                     extendedOffered|=pickupLength>3000;
                     if(intercity) {

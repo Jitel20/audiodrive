@@ -54,7 +54,7 @@ static class UpdaterSmoke {
         var zip=Path.Combine(stage,"test.zip");
         using(var archive=ZipFile.Open(zip,ZipArchiveMode.Create)) {
             foreach(var file in new[]{"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt","README.txt","Countries.tsv",
-                "Regions.tsv","FuelPrices.tsv","demo.osm","junction-course.osm","UpdateRepository.txt","Audio/engine-idle.wav",
+                "Regions.tsv","Economy.tsv","FuelPrices.tsv","demo.osm","junction-course.osm","UpdateRepository.txt","Audio/engine-idle.wav",
                 "SpeechSettings.ini","LandmarkSettings.ini","Drivers.json","Карты/world.pbf","../outside.txt","Audio/../outside.txt"})
                 using(var writer=new StreamWriter(archive.CreateEntry("AudioDrive/"+file).Open())) writer.Write("new");
         }
@@ -62,7 +62,7 @@ static class UpdaterSmoke {
         Check(!File.Exists(Path.Combine(payload,"SpeechSettings.ini")) && !Directory.Exists(Path.Combine(payload,"Карты")) &&
             !File.Exists(Path.Combine(stage,"outside.txt")),"whitelisted extraction");
         Updates.Install(app,stage);
-        Check(File.ReadAllText(Path.Combine(app,"AudioDrive.exe"))=="new" && File.ReadAllText(Path.Combine(app,"FuelPrices.tsv"))=="new","executable and fuel prices applied");
+        Check(File.ReadAllText(Path.Combine(app,"AudioDrive.exe"))=="new" && File.ReadAllText(Path.Combine(app,"FuelPrices.tsv"))=="new" && File.ReadAllText(Path.Combine(app,"Economy.tsv"))=="new","executable and fuel prices applied");
         Check(File.ReadAllText(Path.Combine(app,"SpeechSettings.ini"))=="old speech" &&
             File.ReadAllText(Path.Combine(app,"LandmarkSettings.ini"))=="old landmark" &&
             File.ReadAllText(Path.Combine(app,"Drivers.json"))=="old drivers" &&

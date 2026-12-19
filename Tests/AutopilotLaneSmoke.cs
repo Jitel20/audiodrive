@@ -397,8 +397,8 @@ static class AutopilotLaneSmoke {
         var virtualEntry=RoadToll.ReadWay(new Dictionary<string,string>{{"toll","yes"}},"",true);
         string local;
         BigInteger fallback;
-        Check(virtualEntry.Price(money,"RUB",out local,out fallback) && local=="RUB" &&
-            fallback==money.ConvertMinor(10,"USD","RUB"),"an unpriced toll uses ten US cents in local currency");
+        Check(virtualEntry.Price(money,"RUB",out local,out fallback,"RU") && local=="RUB" &&
+            fallback==money.Price("RU","RUB",EconomyCategory.Toll,10),"an unpriced toll uses national factor in local currency");
         var virtualWorld=new World {Start=new Spot(),HasTolls=true};
         var entry=new Spot {Y=90};
         var boundary=new Spot {Y=150};
@@ -957,7 +957,7 @@ static class AutopilotLaneSmoke {
         var offer=TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42),"RU").Single();
         Check(offer.Pickup.Address==address.Address && offer.Dropoff.Name==venue.Name && offer.Dropoff.EntranceLatitude.HasValue &&
             offer.TripMeters==4400 && offer.Currency=="RUB","order connects a routable address and a venue entrance in one country");
-        Check(offer.Payment==bank.ConvertMinor(740,"USD","RUB") && TaxiService.Quote(bank,2000,"USD")==500,
+        Check(offer.Payment==bank.Price("RU","RUB",EconomyCategory.Taxi,740) && TaxiService.Quote(bank,2000,"USD")==500,
             "fare is fixed from passenger distance and minimum fare");
         Check(offer.ExperienceReward==7 && new TaxiOrder {TripMeters=3999}.ExperienceReward==6 &&
             new TaxiOrder {TripMeters=8000}.ExperienceReward==9 && new TaxiOrder {TripMeters=15000}.ExperienceReward==12 &&
@@ -1049,9 +1049,9 @@ static class AutopilotLaneSmoke {
         bank.GrantStartingMoney(driver);
         driver.TaxiApps.Add("RU",new TaxiAccount());
         driver.TaxiApps.Add("BY",new TaxiAccount());
-        var price=bank.RoundUsdToLeadingDigit(50,"RUB");
+        var price=bank.AdministrationFee("RU",50);
         var now=new DateTimeOffset(2026,12,11,10,30,0,TimeSpan.FromHours(3));
-        Check(price==400000 && bank.RoundUsdToLeadingDigit(50,"USD")==5000,"registration price is rounded to one leading digit");
+        Check(price==300000 && bank.AdministrationFee("US",50)==5000,"registration price is rounded to one leading digit");
         Check(!PhoneData.Register(driver,"RU","BY",bank,now,()=>{}) &&
             !PhoneData.Register(driver,"RU",null,bank,now,()=>{}) &&
             !PhoneData.Register(driver,"BY","BY",bank,now,()=>{}),"no registration abroad, in unknown territory or without work rights");
@@ -1099,8 +1099,8 @@ static class AutopilotLaneSmoke {
         driver.FoodApps.Add("BY",new TaxiAccount());
         var now=new DateTimeOffset(2026,12,13,13,0,0,TimeSpan.FromHours(3));
         Check(PhoneData.Countries(game).Select(country=>PhoneData.AppName(country.Key,true)).Distinct().Count()==196 &&
-            PhoneData.AppName("GB",true)=="Еда.uk" && money.RoundUsdToLeadingDigit(35,"RUB")==300000 &&
-            money.RoundUsdToLeadingDigit(35,"USD")==4000,"196 distinct delivery apps and the rounded local fee");
+            PhoneData.AppName("GB",true)=="Еда.uk" && money.AdministrationFee("RU",35)==200000 &&
+            money.AdministrationFee("US",35)==4000,"196 distinct delivery apps and the rounded local fee");
         Check(!PhoneData.Register(driver,"RU","BY",money,now,()=>{},true) &&
             !PhoneData.Register(driver,"BY","BY",money,now,()=>{},true),"courier registration checks location and work rights");
         try { PhoneData.Register(driver,"RU","RU",money,now,()=>{throw new IOException();},true); } catch(IOException) {}
@@ -1108,7 +1108,7 @@ static class AutopilotLaneSmoke {
             "registration failure restores the balance and removes the letter");
         Check(PhoneData.Register(driver,"RU","RU",money,now,()=>profiles.Save(root),true) &&
             !PhoneData.Register(driver,"RU","RU",money,now,()=>{},true) &&
-            money.Balance(driver,"RUB")==9700000 && driver.Mailbox.Single().Sender=="Еда.ru" && driver.TaxiApps.Count==0,
+            money.Balance(driver,"RUB")==10000000-money.AdministrationFee("RU",35) && driver.Mailbox.Single().Sender=="Еда.ru" && driver.TaxiApps.Count==0,
             "registration charges once and its account is independent of taxi");
 
         var world=new World {Start=new Spot(),Location=new MapLocation(55,37,6000)};
@@ -1141,7 +1141,7 @@ static class AutopilotLaneSmoke {
             "category unlocks apply and admin can bypass rank");
         var order=search(FoodCategory.Grocery,false).Single();
         Check(order.Pickup.OsmId==10 && order.Dropoff.OsmId==20 && order.PickupMeters==300 && order.DeliveryMeters==3900 &&
-            order.Payment==FoodService.Quote(money,FoodCategory.Grocery,300,3900,"RUB"),"the order has viable local routes and a quoted fare");
+            order.Payment==FoodService.Quote(money,FoodCategory.Grocery,300,3900,"RUB","RU"),"the order has viable local routes and a quoted fare");
         driver.TaxiOrder=new TaxiOrder();
         Check(search(FoodCategory.Grocery,false).Length==0,"a taxi order blocks delivery search");
         driver.TaxiOrder=null;
@@ -1162,12 +1162,12 @@ static class AutopilotLaneSmoke {
         car.SetStart(road,4200);
         try { FoodService.Advance(world,car,driver,money,now,()=>{throw new IOException();},out mail); } catch(IOException) {}
         Check(driver.FoodOrder!=null && driver.Experience==0 && driver.FoodApps["RU"].Reputation==20 &&
-            money.Balance(driver,"RUB")==9700000 && driver.Mailbox.Count==1,"failed delivery save rolls back all rewards");
+            money.Balance(driver,"RUB")==10000000-money.AdministrationFee("RU",35) && driver.Mailbox.Count==1,"failed delivery save rolls back all rewards");
         Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && mail &&
             !FoodService.Advance(world,car,driver,money,now,()=>{},out mail),"delivery rewards and rank unlock occur once");
         profiles=DriverProfiles.Load(root); driver=profiles.Active;
         Check(driver.FoodOrder==null && driver.Experience==5 && driver.FoodApps["RU"].Reputation==25 &&
-            driver.FoodApps["BY"].Reputation==0 && driver.Mailbox.Count==2 && money.Balance(driver,"RUB")==9700000+order.Payment,
+            driver.FoodApps["BY"].Reputation==0 && driver.Mailbox.Count==2 && money.Balance(driver,"RUB")==10000000-money.AdministrationFee("RU",35)+order.Payment,
             "cash, XP, independent reputation and rank mail survive restart");
 
         var brands=PhoneData.Countries(game).SelectMany(country=>GroceryBrand.For(country.Key)).ToArray();
@@ -1211,7 +1211,7 @@ static class AutopilotLaneSmoke {
             money.Balance(driver,"RUB")==balance && driver.Mailbox.Count==2,"failed registration rolls back fee and mail");
         Check(chain.Register(world,car,driver,money,now,()=>profiles.Save(root)) &&
             !chain.Register(world,car,driver,money,now,()=>{}) && !other.Account(driver).Registered &&
-            money.Balance(driver,"RUB")==balance-money.RoundUsdToLeadingDigit(20,"RUB"),
+            money.Balance(driver,"RUB")==balance-money.AdministrationFee("RU",20),
             "brand registration charges once and is independent of other apps");
         car.SetStart(road,0);
         var branded=FoodService.Generate(world,car,driver,money,_=>"RU",new Random(12),"RU",FoodCategory.Grocery,now,
@@ -1279,7 +1279,7 @@ static class AutopilotLaneSmoke {
         var subway=search(TaxiCategory.Standard).Single(item=>item.Tariff==TaxiTariff.Metro);
         Check(subway.Dropoff.Name==metro.Name && subway.Dropoff.Resolve(world).Level==0 &&
             Math.Abs(subway.Dropoff.Resolve(world).Y-entrance.Y)<0.001 &&
-            subway.Payment==TaxiService.Quote(bank,subway.TripMeters,"RUB",TaxiTariff.Metro),
+            subway.Payment==TaxiService.Quote(bank,subway.TripMeters,"RUB",TaxiTariff.Metro,"RU"),
             "metro goes to the nearest station via its street-level entrance and uses its own fare");
         metro.Y=1100; world.Index();
         Check(search(TaxiCategory.Standard).All(item=>item.Tariff!=TaxiTariff.Metro),
@@ -1392,7 +1392,7 @@ static class AutopilotLaneSmoke {
             bool extended=new Random(seed).Next(100)<15;
             var orders=TaxiService.Generate(world,car,driver,bank,country,new Random(seed),"RU",TaxiCategory.Standard);
             Check(extended ? orders.Any(item=>item.PickupMeters==4000 &&
-                item.Payment==TaxiService.Quote(bank,item.TripMeters,"RUB",item.Tariff)+TaxiService.PickupBonus(bank,4000,"RUB")) :
+                item.Payment==TaxiService.Quote(bank,item.TripMeters,"RUB",item.Tariff,"RU")+TaxiService.PickupBonus(bank,4000,"RUB","RU")) :
                 orders.Length==0,"a standard order with a distant pickup is rare and includes the bonus in its final fare");
         }
         Check(new[]{TaxiTariff.Economy,TaxiTariff.Metro,TaxiTariff.Comfort,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business}
@@ -1467,6 +1467,18 @@ static class AutopilotLaneSmoke {
         Check(!FuelPrices.Compatible(FuelKind.AI92,FuelKind.Diesel) && FuelPrices.Compatible(FuelKind.AI92,FuelKind.AI95),"fuel compatibility");
         Check(InventoryItem.CanCapacity==200 && InventoryRules.PriceCents(ItemKind.FuelCan)==5000 &&
             InventoryRules.PriceCents(ItemKind.BeltPlug)==3000,"20 litre can and unchanged plug price");
+        Check(money.Factor("US",EconomyCategory.Taxi)==1000 && money.Factor("RU",EconomyCategory.Taxi)==478 &&
+            money.Factor("VA",EconomyCategory.Restaurant)==money.Factor("IT",EconomyCategory.Restaurant),"all national factors use country identity and US benchmark");
+        Check(money.Price("DE","EUR",EconomyCategory.Restaurant,1200)!=money.Price("IT","EUR",EconomyCategory.Restaurant,1200),
+            "countries using the same currency have different prices");
+        Check(TaxiService.Quote(money,5000,"USD",TaxiTariff.Economy,"RU")<TaxiService.Quote(money,5000,"USD",TaxiTariff.Economy,"US") &&
+            FoodService.Quote(money,FoodCategory.Grocery,4000,5000,"USD","BY")<FoodService.Quote(money,FoodCategory.Grocery,4000,5000,"USD","US"),
+            "orders use the country-specific economic factors");
+        var balanceBefore=money.Balance(driver,"USD");
+        var priceForItem=InventoryRules.Price(money,"BY","USD",ItemKind.Coffee,1);
+        Check(InventoryRules.Buy(driver,money,"USD",ItemKind.Coffee,1,save,"BY") &&
+            balanceBefore-money.Balance(driver,"USD")==priceForItem,"purchase charges national quote");
+        driver.Inventory.RemoveAt(driver.Inventory.Count-1);
         Check(InventoryRules.PriceCents(ItemKind.HotDog)==300 && InventoryRules.PriceCents(ItemKind.Coffee)==250,"revised food item prices");
         Check(FoodService.Quote(money,FoodCategory.Grocery,0,500,"USD")==400 &&
             FoodService.Quote(money,FoodCategory.Grocery,4000,5000,"USD")==750 &&

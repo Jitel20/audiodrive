@@ -19,7 +19,7 @@ namespace AudioDrive {
 
         string BrandRegistrationPrice(GroceryBrand brand) {
             string currency=money.CurrencyFor(brand.Country);
-            return money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(20,currency));
+            return money.DescribeAmount(currency,money.AdministrationFee(brand.Country,20));
         }
 
         async Task<bool> ShowBrandRegistration(DriverProfile driver,GroceryBrand brand,TaxiAccount account) {
@@ -86,7 +86,7 @@ namespace AudioDrive {
             if(!FoodService.IsOpen(point,tripTime.Now))
                 return "Магазин закрыт. Часы работы: "+OpeningHours.Schedule(point)+".";
             string currency=money.CurrencyFor(brand.Country);
-            var fee=money.RoundUsdToLeadingDigit(20,currency);
+            var fee=money.AdministrationFee(brand.Country,20);
             string price=money.DescribeAmount(currency,fee);
             if(!ConfirmRegistration("Регистрация. "+brand.Name,"Завершить регистрацию? Взнос: "+price+".","Оплатить"))
                 return null;

@@ -228,7 +228,7 @@ namespace AudioDrive {
             string code=country.Key;
             string name=PhoneData.AppName(code,food);
             string currency=money.CurrencyFor(code);
-            string price=money.DescribeAmount(currency,money.RoundUsdToLeadingDigit(food ? 35 : 50,currency));
+            string price=money.DescribeAmount(currency,money.AdministrationFee(code,food ? 35 : 50));
             string prompt="Регистрация нужна, чтобы принимать заказы и получать репутацию. Она доступна в стране приложения при наличии права на работу. "+
                 "Разовый взнос составляет "+price+". После подтверждения взнос спишется, и вы сможете принимать заказы. Готовы начать регистрацию?";
             if(!ConfirmRegistration("Регистрация. "+name,prompt,"Зарегистрироваться")) return;

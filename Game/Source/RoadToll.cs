@@ -57,14 +57,14 @@ namespace AudioDrive {
             return Node!=0 ? "node/"+Node : "way/"+to.WayId+"/"+from.WayId+"/"+(to.MappedForward ? "f" : "b");
         }
         static readonly Regex amount=new Regex(@"^([0-9]+(?:[.,][0-9]+)?)\s*([A-Z]{3})?(?:\s*/\s*(?:motorcar|km))?$",RegexOptions.CultureInvariant);
-        internal bool Price(GameCurrencies money,string local,out string currency,out BigInteger value) {
+        internal bool Price(GameCurrencies money,string local,out string currency,out BigInteger value,string country="US") {
             var match=amount.Match((Charge??"").Trim());
             if(match.Success && money.TryAmount(match.Groups[2].Success ? match.Groups[2].Value : local,match.Groups[1].Value,out value)) {
                 currency=match.Groups[2].Success ? match.Groups[2].Value : local;
                 return true;
             }
             currency=local;
-            value=local==null ? BigInteger.Zero : money.ConvertMinor(10,"USD",local);
+            value=local==null ? BigInteger.Zero : money.Price(country,local,EconomyCategory.Toll,10);
             return local!=null;
         }
     }

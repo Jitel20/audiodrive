@@ -135,7 +135,7 @@ namespace AudioDrive {
                 int free=driver.InventoryCapacity-driver.Inventory.Count;
                 if(free<=0) return "Инвентарь заполнен.";
                 var choices=catalog.Select(kind=>InventoryRules.Name(kind)+". "+money.DescribeAmount(currency,
-                    money.ConvertMinor(InventoryRules.PriceCents(kind),"USD",currency))).Concat(new[]{"Назад"}).ToArray();
+                    InventoryRules.Price(money,country,currency,kind,1))).Concat(new[]{"Назад"}).ToArray();
                 int picked=ChoiceScreen.Choose(ActiveScreen,"Покупки. Свободно "+free+" ячеек.",choices);
                 if(picked<0 || picked>=catalog.Length) return null;
                 var item=catalog[picked];
@@ -143,10 +143,10 @@ namespace AudioDrive {
                     Enumerable.Range(1,free).Select(n=>n+" шт.").Concat(new[]{"Назад"}).ToArray());
                 if(quantity<0 || quantity>=free) continue;
                 int count=quantity+1;
-                var price=money.ConvertMinor(InventoryRules.PriceCents(item)*count,"USD",currency);
+                var price=InventoryRules.Price(money,country,currency,item,count);
                 if(ChoiceScreen.Choose(ActiveScreen,"Купить "+count+" шт. "+InventoryRules.Name(item)+". Стоимость "+money.DescribeAmount(currency,price)+".",
                     "Назад","Купить")!=1) continue;
-                if(!InventoryRules.Buy(driver,money,currency,item,count,SaveTripTime)) { ShowResult("Недостаточно средств или свободных ячеек."); continue; }
+                if(!InventoryRules.Buy(driver,money,currency,item,count,SaveTripTime,country)) { ShowResult("Недостаточно средств или свободных ячеек."); continue; }
                 ShowResult("Покупка выполнена. Предметы в инвентаре.");
             }
         }

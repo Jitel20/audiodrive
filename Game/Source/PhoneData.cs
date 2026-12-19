@@ -96,7 +96,7 @@ namespace AudioDrive {
             GameCurrencies money,DateTimeOffset now,Action save,bool food=false) {
             if(!CanRegister(driver,country,currentCountry,food)) return false;
             string currency=money.CurrencyFor(country);
-            var price=money.RoundUsdToLeadingDigit(food ? 35 : 50,currency);
+            var price=money.AdministrationFee(country,food ? 35 : 50);
             if(!money.Debit(driver,currency,price)) return false;
             var account=Account(driver,country,food);
             account.Registered=true;
