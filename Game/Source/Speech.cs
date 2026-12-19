@@ -55,7 +55,9 @@ namespace AudioDrive {
             SpeechChannel.Nvda,SpeechChannel.Sapi,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda};
         public bool SpeakUnnamedJunctionRoads=true;
         public string VoiceName="";
-        public int Rate;
+        public int RatePercent=100;
+        internal int NativeRate { get { return Math.Max(-10,Math.Min(10,(int)Math.Round(Math.Log(RatePercent/100.0)/Math.Log(1.12)))); } }
+        internal double ExtraRate { get { return Math.Max(1,RatePercent/(100*Math.Pow(1.12,10))); } }
         public int Volume=100;
         public int MenuMusicVolume=15;
         public int EffectsVolume=70;
@@ -91,7 +93,8 @@ namespace AudioDrive {
                     else if(key=="AvoidFerries" && bool.TryParse(value,out speakUnnamed)) settings.AvoidFerries=speakUnnamed;
                     else if(key=="AvoidTolls" && bool.TryParse(value,out speakUnnamed)) settings.AvoidTolls=speakUnnamed;
                     else if(key=="Voice") settings.VoiceName=value;
-                    else if(key=="Rate" && int.TryParse(value,out number) && number>=-10 && number<=10) settings.Rate=number;
+                    else if(key=="Rate" && int.TryParse(value,out number) && number>=-10 && number<=10) settings.RatePercent=(int)Math.Round(100*Math.Pow(1.12,number));
+                    else if(key=="RatePercent" && int.TryParse(value,out number) && number>=25 && number<=600) settings.RatePercent=number;
                     else if(key=="EffectsVolume" && int.TryParse(value,out number) && number>=0 && number<=100)
                         settings.EffectsVolume=number;
                     else if(key=="MenuMusicVolume" && int.TryParse(value,out number) && number>=0 && number<=100)
@@ -104,7 +107,7 @@ namespace AudioDrive {
             return settings;
         }
         public void Save(string path) {
-            var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"Rate="+Rate.ToString(CultureInfo.InvariantCulture),
+            var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"RatePercent="+RatePercent.ToString(CultureInfo.InvariantCulture),
                 "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume,"EffectsVolume="+EffectsVolume,
                 "TwelveHourClock="+TwelveHourClock,"ClockSeconds="+ClockSeconds,"NumericDate="+NumericDate,"SlowTimeForControls="+SlowTimeForControls,
                 "AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"LocalMapNames="+LocalMapNames};
@@ -125,6 +128,7 @@ namespace AudioDrive {
         [DllImport("nvdaControllerClient.dll", CharSet=CharSet.Unicode, CallingConvention=CallingConvention.StdCall)] static extern int nvdaController_speakText(string text);
         readonly SpeechSettings settings;
         SpeechSynthesizer voice;
+        FastSapiSpeech fastSpeech;
         string selectedVoice;
         bool missingLibrary;
 
@@ -185,7 +189,14 @@ namespace AudioDrive {
                     } else if(selected!=null) synth.SelectVoice(selected.Name);
                     selectedVoice=settings.VoiceName;
                 }
-                synth.Rate=settings.Rate;
+                if(settings.ExtraRate>1.001) {
+                    synth.SpeakAsyncCancelAll();
+                    if(fastSpeech==null) fastSpeech=new FastSapiSpeech();
+                    fastSpeech.Say(text,synth.Voice.Name,settings.Volume,settings.ExtraRate,interrupt);
+                    return true;
+                }
+                if(fastSpeech!=null) fastSpeech.Quiet();
+                synth.Rate=settings.NativeRate;
                 synth.Volume=settings.Volume;
                 synth.SpeakAsync(text);
                 return true;
@@ -194,11 +205,13 @@ namespace AudioDrive {
               catch(COMException) { return false; }
         }
         public void Quiet() {
+            if(fastSpeech!=null) fastSpeech.Quiet();
             if(voice==null) return;
             try { voice.SpeakAsyncCancelAll(); }
             catch(InvalidOperationException) {} catch(COMException) {}
         }
         public void Dispose() {
+            if(fastSpeech!=null) { fastSpeech.Dispose(); fastSpeech=null; }
             if(voice==null) return;
             voice.Dispose(); voice=null; selectedVoice=null;
         }

@@ -1,4 +1,4 @@
-﻿ЗАПИСИ ДЛЯ ИГРЫ «АУДИОДОРОГИ»
+ЗАПИСИ ДЛЯ ИГРЫ «АУДИОДОРОГИ»
 
 Записи эффектов опубликованы с CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
@@ -8,9 +8,6 @@ https://freesound.org/people/vestibule-door/sounds/668987/
 
 engine-pull.wav, engine-roll.wav — Car on a Road, Joseph Sardin (BigSoundBank).
 https://bigsoundbank.com/car-on-a-road-s1286.html
-
-start.wav — Cars (Interior, off), Joseph Sardin (BigSoundBank).
-https://bigsoundbank.com/voitures-interieur-a-l-arret-s0557.html
 
 asphalt.wav — Car driving on asphalt with the windows closed, Felix Blume (Freesound).
 https://freesound.org/people/felix.blume/sounds/685074/

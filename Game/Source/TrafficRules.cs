@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -84,22 +84,16 @@ namespace AudioDrive {
             return byLane!=null && i>=0 && i<byLane.Length && byLane[i].HasValue ? byLane[i].Value : Standard;
         }
         public string Describe(double lateral,double halfWidth) {
-            var result=new List<string>();
             int lane=LaneAt(lateral,halfWidth);
-            if(lane>0) {
-                double width=2*halfWidth/Total;
-                double position=(lateral+halfWidth)/width;
-                double boundary=Math.Round(position);
-                if(boundary>0 && boundary<Total && Math.Abs(position-boundary)*width<0.20)
-                    result.Add("На границе полос "+(int)boundary+" и "+((int)boundary+1)+". Всего полос "+Total+".");
-                else result.Add("Полоса "+lane+" из "+Total+", счёт слева.");
-            } else if(Toward<=0 && Away<=0 && Shared<=0) return "Число полос не указано.";
-            if(Toward>0) result.Add("По ходу: "+Toward+".");
-            if(Away>0) result.Add("Навстречу: "+Away+".");
-            if(Shared>0) result.Add("Общих полос: "+Shared+".");
-            if(Reversible>0) result.Add("Реверсивных полос: "+Reversible+".");
-            return string.Join(" ",result);
+            if(Toward>0) {
+                if(FlowAt(lane)==LaneFlow.WithTraffic)
+                    return "Полоса "+(lane-FirstLane+1)+" из "+Toward+" по ходу движения, счёт слева.";
+                return "Попутных полос: "+Toward+".";
+            }
+            if(Shared>0 && Toward==0) return "Общая полоса.";
+            return "Число попутных полос не указано.";
         }
+
     }
 
     sealed class WayTraffic {
@@ -204,7 +198,7 @@ namespace AudioDrive {
             if(oneWay>0 && total>0) firstForward=1;
             if(oneWay<0 && total>0) firstBackward=1;
             string side=Get(tags,"driving_side");
-            if(side=="") side=drivingSide;
+            if(side=="") side=string.IsNullOrEmpty(drivingSide) ? "right" : drivingSide;
             if(oneWay==0 && total>0 && with>0 && against>0 && with+against+shared+reversible==total &&
                 (side=="left" || side=="right")) {
                 firstForward=side=="left" ? 1 : against+shared+reversible+1;

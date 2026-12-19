@@ -28,7 +28,7 @@ namespace AudioDrive {
             branchApproach=branchExit=null;
             branchSide=0;
             manualExitSeries=null;
-            oncomingConfirmRoad=null;
+
             if(requestedLane>0 && Lane.Rules.FlowAt(requestedLane)==LaneFlow.Oncoming) {
                 requestedLane=0;
                 selectedLane=PhysicalLane;

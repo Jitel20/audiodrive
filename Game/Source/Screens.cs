@@ -103,10 +103,15 @@ namespace AudioDrive {
             Shown+=(s,e)=>SelectNextControl(null,true,true,true,false);
         }
         public void AddVolume(string label,int initial,int step,Action<int> changed) {
-            var slider=new TrackBar {Minimum=0,Maximum=100,Value=initial,SmallChange=step,LargeChange=10,
-                TickFrequency=10,Dock=DockStyle.Fill,AccessibleName=label};
+            AddSlider(label,initial,0,100,step,changed,false);
+        }
+        public void AddSlider(string label,int initial,int minimum,int maximum,int step,Action<int> changed,bool announceValue=true) {
+            var slider=new TrackBar {Minimum=minimum,Maximum=maximum,Value=Math.Max(minimum,Math.Min(maximum,initial)),
+                SmallChange=step,LargeChange=step*5,TickFrequency=step*5,Dock=DockStyle.Fill,AccessibleName=label};
             var caption=new Label {Anchor=AnchorStyles.Left,AutoSize=true,TabStop=false,Text=label};
-            slider.ValueChanged+=(s,e)=>changed(slider.Value);
+            Action describe=()=>{ if(announceValue) { caption.Text=label+": "+slider.Value+"%"; slider.AccessibleName=caption.Text; } };
+            describe();
+            slider.ValueChanged+=(s,e)=>{ describe(); changed(slider.Value); };
             int row=AddRow(slider,1);
             rows.Controls.Add(caption,0,row);
         }
@@ -272,7 +277,7 @@ namespace AudioDrive {
             }
             if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
             if(!MenuOpen && driving.Focused && (key==(Keys.Control|Keys.M) || key==(Keys.Control|Keys.T) ||
-                key==(Keys.Control|Keys.N) || key==(Keys.Control|Keys.U) || key==Keys.F11)) {
+                key==(Keys.Control|Keys.N) || key==(Keys.Control|Keys.Shift|Keys.T) || key==(Keys.Control|Keys.U) || key==Keys.F11)) {
                 if((message.LParam.ToInt64() & (1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
                 return true;
             }

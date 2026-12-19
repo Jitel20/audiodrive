@@ -137,6 +137,7 @@ namespace AudioDrive {
                     if(a.Roads.Count==count) continue;
                     var road=a.Roads[count];
                     road.Ferry=road.Back.Ferry=info;
+                    world.AddRoadTags(first.Group,tags);
                     road.Control=road.Back.Control=null;
                 }
             }

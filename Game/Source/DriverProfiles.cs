@@ -101,6 +101,39 @@ namespace AudioDrive {
                 return dialog.ShowDialog(owner)==DialogResult.OK ? input.Text.Trim() : null;
             }
         }
+        internal static List<Spot> RandomBases(World world,string country,string locality,Random random,int limit=128) {
+            string query=locality.Trim();
+            Func<string,bool> matches=value=>value.IndexOf(query,StringComparison.CurrentCultureIgnoreCase)>=0;
+            var centers=query=="" ? new Spot[0] : world.Localities.Where(p=>matches(p.Name) ||
+                p.Tags!=null && p.Tags.Any(t=>MapNames.IsName(t.Key) && matches(t.Value))).ToArray();
+            IEnumerable<Spot> candidates;
+            if(world.DiskAddresses==null) candidates=world.Addresses.OrderBy(p=>random.Next());
+            else if(query=="") candidates=world.DiskAddresses.RandomAddresses(random);
+            else {
+                var indexed=world.AddressSearch==null ? Enumerable.Empty<Spot>() :
+                    world.AddressSearch.RandomCandidates(RoutePlan.Words(query),random,8192);
+                var nearby=centers.OrderBy(p=>random.Next()).SelectMany(p=>world.DiskAddresses.RandomAddresses(random,p.X,p.Y,5000));
+                candidates=indexed.Concat(nearby);
+                // A missing search index is unusual; preserve the ability to search a map without it.
+                if(world.AddressSearch==null && centers.Length==0) candidates=world.DiskAddresses.RandomAddresses(random);
+            }
+            var result=new List<Spot>();
+            var seen=new HashSet<Tuple<double,double,string>>();
+            foreach(var point in candidates) {
+                if(point.Address=="") continue;
+                if(query!="" && !(point.Tags!=null && point.Tags.Any(tag=>
+                    (tag.Key=="addr:city" || tag.Key=="addr:town" || tag.Key=="addr:village" || tag.Key=="addr:hamlet" ||
+                    tag.Key.StartsWith("addr:city:") || tag.Key.StartsWith("addr:town:") || tag.Key.StartsWith("addr:village:") ||
+                    tag.Key.StartsWith("addr:hamlet:")) && matches(tag.Value)))) {
+                    string name=MapLocation.AddressLocality(world,point);
+                    if(!matches(name) && !centers.Any(center=>MapLocation.Distance(center,point.X,point.Y)<=5000 && name==center.Name)) continue;
+                }
+                if(!InCountry(world,point,country) || !seen.Add(Tuple.Create(point.X,point.Y,point.Address))) continue;
+                result.Add(point);
+                if(result.Count>=limit) break;
+            }
+            return result;
+        }
         internal static bool InCountry(World world,Spot point,string code) {
             return AreaMatches(world,point.X,point.Y,code) ??
                 string.Equals(CountryAccess.Normalize(MapLocation.Tag(point.Tags,"addr:country")),CountryAccess.Normalize(code),StringComparison.OrdinalIgnoreCase);

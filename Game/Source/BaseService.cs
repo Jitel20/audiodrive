@@ -231,6 +231,7 @@ namespace AudioDrive {
             SetStart(road,offset);
             Lateral=Math.Max(-road.HalfWidth-4,Math.Min(road.HalfWidth+4,lateral));
             selectedLane=road.Rules.LaneAt(Lateral,road.HalfWidth);
+            KeepOwnSide(road);
             fuelLiters=Math.Max(0,Math.Min(Vehicle.TankLiters,fuel));
         }
         internal void CopyTransferContext(Drive source) {

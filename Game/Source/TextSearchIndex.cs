@@ -123,6 +123,32 @@ namespace AudioDrive {
             }
             return store.ReadAt(Offsets(best));
         }
+        internal IEnumerable<Spot> RandomCandidates(string[] words,Random random,int limit) {
+            var prefixes=words.Where(word=>word.Length>=3 && word.Take(3).All(WordCharacter))
+                .Select(word=>word.Substring(0,3)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            if(prefixes.Length==0) return Enumerable.Empty<Spot>();
+            Tuple<long,int> best=null;
+            foreach(string prefix in prefixes) {
+                Tuple<long,int> group;
+                if(!groups.TryGetValue(prefix,out group)) return Enumerable.Empty<Spot>();
+                if(best==null || group.Item2<best.Item2) best=group;
+            }
+            return store.ReadAt(RandomOffsets(best,random,limit));
+        }
+        IEnumerable<long> RandomOffsets(Tuple<long,int> group,Random random,int limit) {
+            using(var reader=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536))) {
+                int count=group.Item2;
+                var swaps=new Dictionary<int,int>();
+                for(int i=0;i<Math.Min(count,limit);i++) {
+                    int picked=random.Next(i,count),value,current;
+                    if(!swaps.TryGetValue(picked,out value)) value=picked;
+                    if(!swaps.TryGetValue(i,out current)) current=i;
+                    swaps[picked]=current;
+                    reader.BaseStream.Position=group.Item1+(long)value*8;
+                    yield return reader.ReadInt64();
+                }
+            }
+        }
         IEnumerable<long> Offsets(Tuple<long,int> group) {
             using(var reader=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536))) {
                 reader.BaseStream.Position=group.Item1;

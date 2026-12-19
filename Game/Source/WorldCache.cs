@@ -14,8 +14,8 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v9.gz";
-        const int Magic=0x41445739;
+        internal const string Suffix=".world-v10.gz";
+        const int Magic=0x41445740;
         sealed class Identity : IEqualityComparer<object> {
             public new bool Equals(object a,object b) { return ReferenceEquals(a,b); }
             public int GetHashCode(object value) { return RuntimeHelpers.GetHashCode(value); }
@@ -56,7 +56,7 @@ namespace AudioDrive {
                 var fields=new List<FieldInfo>();
                 for(var current=type;current!=null && current!=typeof(object);current=current.BaseType)
                     fields.AddRange(current.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly)
-                        .Where(field=>field.FieldType!=typeof(AddressStore) && field.FieldType!=typeof(PlaceSearchIndex) && field.FieldType!=typeof(TextSearchIndex) && !(field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition()==typeof(SpatialCellStore<>))).OrderBy(field=>field.Name,StringComparer.Ordinal));
+                        .Where(field=>field.FieldType!=typeof(RoadTagStore) && field.FieldType!=typeof(AddressStore) && field.FieldType!=typeof(PlaceSearchIndex) && field.FieldType!=typeof(TextSearchIndex) && !(field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition()==typeof(SpatialCellStore<>))).OrderBy(field=>field.Name,StringComparer.Ordinal));
                 shape.Fields=fields.ToArray();
                 if(!type.IsValueType) { CompileFields(shape); shape.Create=Constructor(type); }
                 foreach(var field in shape.Fields) add(field.FieldType);

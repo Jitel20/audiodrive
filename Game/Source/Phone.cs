@@ -37,11 +37,12 @@ namespace AudioDrive {
             while(trip!=null) {
                 int unread=driver.Mailbox.Count(letter=>!letter.Read && !letter.Deleted);
                 int item=PhoneChoose("Телефон",unread==0 ? "Почта" : "Почта. Непрочитанных: "+unread,
-                    "Будильник","Установленные приложения","Магазин приложений","Назад");
+                    "Будильник","Контакты","Установленные приложения","Магазин приложений","Назад");
                 if(item==0) ShowMail(driver);
                 else if(item==1) ShowAlarm(driver);
-                else if(item==2) { if(await ShowInstalledApps(driver,countries)) return; }
-                else if(item==3) { if(await ShowAppStore(driver,countries)) return; }
+                else if(item==2) { if(await ShowContacts()) return; }
+                else if(item==3) { if(await ShowInstalledApps(driver,countries)) return; }
+                else if(item==4) { if(await ShowAppStore(driver,countries)) return; }
                 else return;
             }
         }
@@ -173,9 +174,10 @@ namespace AudioDrive {
                     .Concat(countries.Select(country=>country.Value)).Concat(new[]{"О приложении","Назад"}).ToArray());
                 if(selected<0 || selected==countries.Length+2) return false;
                 if(selected==0) {
-                    int standard=PhoneChoose("Стандартные приложения","Почта","Будильник","Назад");
+                    int standard=PhoneChoose("Стандартные приложения","Почта","Будильник","Контакты","Назад");
                     if(standard==0 && await ShowStoreCard(driver,null)) return true;
                     if(standard==1 && ChooseApp("Будильник",AlarmDescription,1,0,"Открыть","О приложении","Назад")==0) ShowAlarm(driver);
+                    if(standard==2 && ChooseApp("Контакты",ContactsDescription,1,0,"Открыть","О приложении","Назад")==0 && await ShowContacts()) return true;
                 } else {
                     var country=countries[selected-1];
                     var brands=GroceryBrand.For(country.Key);

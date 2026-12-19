@@ -148,6 +148,34 @@ namespace AudioDrive {
                     }
             }
         }
+        internal IEnumerable<Spot> RandomAddresses(Random random,double? x=null,double? y=null,double radius=0) {
+            var offsets=new List<long>();
+            if(x.HasValue && y.HasValue) {
+                for(int i=Cell(x.Value-radius);i<=Cell(x.Value+radius);i++)
+                    for(int j=Cell(y.Value-radius);j<=Cell(y.Value+radius);j++) {
+                        long offset;
+                        if(cells.TryGetValue(World.GridKey(i,j),out offset)) offsets.Add(offset);
+                    }
+            } else offsets.AddRange(cells.Values);
+            using(var input=Open(path)) {
+                for(int i=0;i<offsets.Count;i++) {
+                    int index=random.Next(i,offsets.Count);
+                    long offset=offsets[index]; offsets[index]=offsets[i];
+                    var cell=new List<Spot>();
+                    while(offset!=0) {
+                        input.BaseStream.Position=offset;
+                        long previous=input.ReadInt64();
+                        if(previous!=0 && (previous<HeaderSize || previous>=offset)) throw new InvalidDataException("Address cell chain");
+                        offset=previous; cell.Add(Read(input));
+                    }
+                    for(int j=0;j<cell.Count;j++) {
+                        int pick=random.Next(j,cell.Count);
+                        var point=cell[pick]; cell[pick]=cell[j];
+                        yield return point;
+                    }
+                }
+            }
+        }
         readonly Dictionary<long,Spot[]> recent=new Dictionary<long,Spot[]>(World.GridComparer);
         readonly Queue<long> recentOrder=new Queue<long>();
         internal IEnumerable<Spot> AroundCached(double x,double y,double radius) {

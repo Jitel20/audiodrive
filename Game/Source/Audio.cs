@@ -7,8 +7,8 @@ using System.Threading;
 
 namespace AudioDrive {
     enum RoadSound { Asphalt, Gravel, Dirt, Paving }
-    enum Cue { Menu, Start, Horn, TurnLeft, TurnRight, Gear, Junction, Landmark, RoadEnd, Edge, SpeedWarning, LaneChange,
-        ControlWait, ControlClear, RailBell, Curve, Oncoming, OwnLane, MenuMove,
+    enum Cue { Menu, Horn, TurnLeft, TurnRight, Gear, Junction, Landmark, RoadEnd, Edge, SpeedWarning, LaneChange,
+        ControlWait, ControlClear, RailBell, Curve, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
         BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector }
@@ -75,7 +75,7 @@ namespace AudioDrive {
             var turnTone = MakeCue(480,560);
             var junction=ReadWave(folder,"junction");
             clips = new Dictionary<Cue,short[]> {
-                {Cue.Menu,ReadWave(folder,"menu")}, {Cue.MenuMove,ReadWave(folder,"menu-move")}, {Cue.Start,ReadWave(folder,"start")},
+                {Cue.Menu,ReadWave(folder,"menu")}, {Cue.MenuMove,ReadWave(folder,"menu-move")},
                 {Cue.Horn,ReadWave(folder,"horn")}, {Cue.TurnLeft,turnTone}, {Cue.TurnRight,turnTone},
                 {Cue.Gear,MakeCue(460,325)},
                 {Cue.Junction,junction}, {Cue.JunctionSide,junction}, {Cue.JunctionBoth,RightThenLeft(junction)},
@@ -87,7 +87,7 @@ namespace AudioDrive {
                 {Cue.CrossingAhead,MakeCue(1150,1150)}, {Cue.CrossingWait,ReadWave(folder,"crossing-wait")},
                 {Cue.CrossingClear,MakeCue(925)},
                 {Cue.Curve,MakeCue(560,420)},
-                {Cue.Oncoming,MakeCue(380,640,380)}, {Cue.OwnLane,MakeCue(460,650)},
+
                 {Cue.DividerContact,ReadWave(folder,"divider-contact")}, {Cue.GateOpen,ReadWave(folder,"gate-open")},
                 {Cue.SteeringRejected,ReadWave(folder,"steering-rejected")},
                 {Cue.EngineStart,ReadWave(folder,"engine-start")}, {Cue.EngineStop,ReadWave(folder,"engine-stop")},
@@ -163,7 +163,7 @@ namespace AudioDrive {
             if(effects.Count>=8 && cue!=Cue.AlarmClock) return;
             bool update=cue==Cue.UpdateFound;
             bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
-            float gain=cue==Cue.AlarmClock ? 0.38f : cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f : cue==Cue.Start ? 0.32f :
+            float gain=cue==Cue.AlarmClock ? 0.38f : cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f :
                 cue==Cue.LaneChange ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : 0.42f;
@@ -415,6 +415,7 @@ namespace AudioDrive {
         public volatile EnvironmentFrame Environment;
         public DrivingSound() {
             folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Audio");
+            try { File.Delete(Path.Combine(folder,"start.wav")); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             worker=new Thread(Run) { IsBackground=true };
             worker.Start();
         }

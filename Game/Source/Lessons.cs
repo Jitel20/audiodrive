@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
@@ -36,8 +36,6 @@ namespace AudioDrive {
             new Sample("Начинается новая полоса справа",Cue.LaneAdded,1),
             new Sample("Манёвр вправо отклонён: край дороги или встречная полоса",Cue.SteeringRejected,.84f),
             new Sample("Край проезда справа",Cue.Edge,.85f),
-            new Sample("Выезд на встречную полосу слева",Cue.Oncoming,-.85f),
-            new Sample("Возврат на свою полосу",Cue.OwnLane,.4f),
             new Sample("Выбрана левая ветка",Cue.TurnLeft,-.9f),
             new Sample("Выбрана правая ветка",Cue.TurnRight,.9f),
             new Sample("Перекрёсток, разрешён поворот налево",Cue.JunctionSide,-1),

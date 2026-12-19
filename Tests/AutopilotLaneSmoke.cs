@@ -194,6 +194,7 @@ static class AutopilotLaneSmoke {
         CheckPhoneData(Path.GetDirectoryName(args[0]));
         CheckFoodDelivery(Path.GetDirectoryName(args[0]));
         CheckFerry(Path.GetDirectoryName(args[0]));
+        CheckNewMechanics(Path.GetDirectoryName(args[0]));
         CheckSeatBelt(); CheckInventory(Path.GetDirectoryName(args[0]));
         CheckDataCleanup();
         CheckBaseAndParking();
@@ -1436,6 +1437,56 @@ static class AutopilotLaneSmoke {
             var eligible=world.AllPlaces.Where(point=>TaxiService.Terminal(world,point)).Select(point=>point.OsmId).OrderBy(id=>id);
             Check(eligible.SequenceEqual(new long[]{3,7,8}),"transfer accepts linked long-distance stations and buildings, excluding metro, pass-through and unverified stations");
         }
+    }
+    static void CheckNewMechanics(string game) {
+        string directory=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"new-mechanics")).FullName;
+        string path=Path.Combine(directory,"roads.osm");
+        File.WriteAllText(path,@"<osm version='0.6'>
+          <node id='1' lat='0' lon='0'/><node id='2' lat='0' lon='0.01'/>
+          <node id='3' lat='0' lon='0.005'><tag k='addr:street' v='Main'/><tag k='addr:housenumber' v='5'/><tag k='addr:city' v='Minneapolis'/><tag k='addr:city:ru' v='Миннеаполис'/><tag k='addr:country' v='US'/></node>
+          <node id='4' lat='0.00001' lon='0.008'><tag k='amenity' v='fuel'/><tag k='name' v='Station'/><tag k='addr:country' v='US'/><tag k='fuel:octane_92' v='yes'/></node>
+          <way id='10'><nd ref='1'/><nd ref='2'/><tag k='highway' v='primary'/><tag k='lanes' v='4'/><tag k='lanes:forward' v='2'/><tag k='lanes:backward' v='2'/><tag k='name' v='Main'/><tag k='custom:test' v='keep'/></way>
+        </osm>");
+        string index=Path.Combine(directory,"address.bin");
+        var map=MapImport.Load(new[]{path},0,0,_=>{},addressIndex:index);
+        Check(map.RoadTags(10)["custom:test"]=="keep" && File.Exists(index+RoadTagStore.Suffix),"all source road tags stored on disk");
+        var reopened=MapImport.Load(new[]{path},0,0,_=>{},addressIndex:index);
+        Check(reopened.RoadTags(10)["lanes:forward"]=="2","road tags survive cache reload");
+        Check(DriverProfiles.RandomBases(reopened,"US","Миннеаполис",new Random(3)).Count==1 &&
+            DriverProfiles.RandomBases(reopened,"US","MissingCity",new Random(3)).Count==0,"random base by translated locality");
+        var road=map.Junctions.SelectMany(p=>p.Roads).First(r=>r.MappedForward);
+        var car=new Drive(map); car.SetStart(road,0);
+        car.RestoreFuel(10);
+        Check(!car.AddFuel(FuelKind.Diesel,10) && car.FuelLiters==10 &&
+            car.AddFuel(FuelKind.AI92,10) && car.FuelLiters==20 &&
+            !FuelPrices.Compatible(FuelKind.Diesel,FuelKind.AI92),"incompatible tank fuel is rejected");
+        int opposite=road.Rules.FirstLane>1 ? road.Rules.FirstLane-1 : road.Rules.LastLane+1;
+        car.RestoreParked(road,0,road.Rules.Center(opposite,road.HalfWidth),20);
+        Check(car.CurrentFlow==LaneFlow.WithTraffic && car.DirectionLaneNumber>=1,"old opposing lane parking restored to own direction");
+        int edgeLane=road.Rules.FirstLane>1 ? road.Rules.FirstLane : road.Rules.LastLane;
+        car.RestoreParked(road,0,road.Rules.Center(edgeLane,road.HalfWidth),20);
+        int side=road.Rules.FirstLane>1 ? -1 : 1;
+        for(int i=0;i<100;i++) car.Tick(0.03,true,false,false,steerPressed:i%10==0 ? side : 0);
+        Check(car.CurrentFlow!=LaneFlow.Oncoming && !road.Rules.Describe(car.Lateral,road.HalfWidth).Contains("Навстречу"),"opposing lane entry disabled");
+        car.Speed=0; car.SetStart(road,0); car.RestoreFuel(0);
+        var money=GameCurrencies.Load(game);
+        var market=new FuelPrices(game);
+        var fuelPlan=RoadsidePlan.Find(map,car,"US",true,_=>null);
+        var towPlan=RoadsidePlan.Find(map,car,"US",false,_=>null);
+        Check(fuelPlan!=null && towPlan!=null && towPlan.Station.Name=="Station","roadside services locate routable fuel station");
+        var sample=new RoadsidePlan {Country="US",Meters=10000};
+        Check(sample.Price(money,market,"USD",FuelKind.AI92,true)==7000+market.Cost(money,"US","USD",FuelKind.AI92,20) &&
+            sample.Price(money,market,"USD",FuelKind.AI92,false)==3000,"roadside service prices use fixed distance fees");
+        string settings=Path.Combine(directory,"SpeechSettings.ini");
+        File.WriteAllText(settings,"Rate=10");
+        var speech=SpeechSettings.Load(settings);
+        Check(speech.RatePercent>300 && speech.NativeRate==10,"legacy SAPI rate migration");
+        speech.RatePercent=600; speech.Save(settings);
+        Check(SpeechSettings.Load(settings).RatePercent==600 && speech.ExtraRate>1.8,"accelerated SAPI settings persist");
+        var input=Enumerable.Range(0,22050).Select(n=>(short)(Math.Sin(n*2*Math.PI*180/22050)*10000)).ToArray();
+        var compressed=FastSapiSpeech.Compress(input,2);
+        Check(compressed.Length==11025 && compressed.Any(x=>x!=0),"fast SAPI audio time compression");
+        Console.WriteLine("PASS random base indexes, source road tags, opposing lane rejection, fuel compatibility, roadside quotes and SAPI speed");
     }
     static void CheckFerry(string game) {
         string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ferry.osm");

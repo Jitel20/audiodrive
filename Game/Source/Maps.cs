@@ -105,6 +105,17 @@ namespace AudioDrive {
         int indexedAreas=-1;
         bool roadsIndexed;
         readonly Dictionary<long,List<Spot>> addressCells=new Dictionary<long,List<Spot>>(GridComparer);
+        internal RoadTagStore DiskRoadTags;
+        readonly Dictionary<long,Dictionary<string,string>> roadTags=new Dictionary<long,Dictionary<string,string>>();
+        internal void AddRoadTags(long id,Dictionary<string,string> tags) {
+            if(DiskRoadTags!=null) DiskRoadTags.Add(id,tags);
+            else if(!roadTags.ContainsKey(id)) roadTags.Add(id,new Dictionary<string,string>(tags));
+        }
+        internal Dictionary<string,string> RoadTags(long id) {
+            if(DiskRoadTags!=null) return DiskRoadTags.Read(id);
+            Dictionary<string,string> tags;
+            return roadTags.TryGetValue(id,out tags) ? tags : null;
+        }
         internal AddressStore DiskAddresses,DiskPlaces;
         internal PlaceSearchIndex PlaceSearch;
         internal TextSearchIndex AddressSearch,NameSearch;
@@ -337,14 +348,16 @@ namespace AudioDrive {
             files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             var map=new MapImport();
             using(var store=addressIndex==null ? null : new AddressStore(addressIndex))
-            using(var places=addressIndex==null ? null : new AddressStore(addressIndex+".places-v1.bin")) {
+            using(var places=addressIndex==null ? null : new AddressStore(addressIndex+".places-v1.bin"))
+            using(var roadTags=addressIndex==null ? null : new RoadTagStore(addressIndex+RoadTagStore.Suffix)) {
                 string snapshot=preparedPath==null ? null : preparedPath+WorldCache.Suffix;
-                if(snapshot!=null && store!=null && !store.IsBuilding && places!=null && !places.IsBuilding && File.Exists(snapshot)) {
+                if(snapshot!=null && store!=null && !store.IsBuilding && places!=null && !places.IsBuilding && roadTags!=null && !roadTags.IsBuilding && File.Exists(snapshot)) {
                     try {
                         progress("Открываю готовую дорожную сеть…");
                         var ready=WorldCache.Load(snapshot);
                         ready.DiskAddresses=store;
                         ready.DiskPlaces=places;
+                        ready.DiskRoadTags=roadTags;
                         ready.UseSpatialDisk(addressIndex,false);
                         try { ready.PlaceSearch=PlaceSearchIndex.Open(addressIndex+".places-v1.bin"+PlaceSearchIndex.Suffix,places); }
                         catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
@@ -356,6 +369,7 @@ namespace AudioDrive {
                     }
                 }
                 map.world.DiskAddresses=store;
+                map.world.DiskRoadTags=roadTags;
                 map.mapNames=files.Select(file=>{
                     string label;
                     return labels!=null && labels.TryGetValue(file,out label) ? label : Path.GetFileName(file);
@@ -368,6 +382,7 @@ namespace AudioDrive {
                 var result=map.Build(auto);
                 bool rebuildAddresses=store!=null && store.IsBuilding;
                 if(store!=null) store.Complete(map.lat0,map.lon0);
+                if(roadTags!=null) roadTags.Complete();
                 if(rebuildAddresses) TryDeleteIndex(addressIndex+TextSearchIndex.Suffix);
                 if(places!=null) {
                     bool rebuildPlaces=places.IsBuilding;
@@ -612,6 +627,7 @@ namespace AudioDrive {
                 return;
             }
             RecordWay(id,refs,tags);
+            if(drive) world.AddRoadTags(id,tags);
             string one=Get(tags,"oneway");
             int direction=one=="-1" ? -1 : one=="yes" || one=="1" || one=="true" ||
                 (one=="" && (highway=="motorway" || Get(tags,"junction")=="roundabout")) ? 1 : 0;

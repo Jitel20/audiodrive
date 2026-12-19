@@ -117,7 +117,8 @@ namespace AudioDrive {
             if(!driver.Inventory.Contains(item) || item.Kind!=ItemKind.FuelCan || car.Speed>0.1 || tenths<=0 ||
                 tenths>item.FuelTenths || tenths>FuelRoom(car) || !FuelPrices.Compatible(car.Vehicle.RequiredFuel,item.FuelType)) return false;
             double fuel=car.FuelLiters;
-            item.FuelTenths-=tenths; car.RestoreFuel(fuel+tenths/10.0);
+            if(!car.AddFuel(item.FuelType,tenths/10.0)) return false;
+            item.FuelTenths-=tenths;
             try { save(); }
             catch { item.FuelTenths+=tenths; car.RestoreFuel(fuel); throw; }
             return true;
