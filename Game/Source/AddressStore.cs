@@ -32,7 +32,7 @@ namespace AudioDrive {
                     return path+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+label+"|"+side;
                 });
                 string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(MapNames.CacheKey+"\n"+string.Join("\n",versions)))).Replace("-","");
-                return Path.Combine(folder,"addresses-v6-"+key+".bin");
+                return Path.Combine(folder,"addresses-v7-"+key+".bin");
             }
         }
 

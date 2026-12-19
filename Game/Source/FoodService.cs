@@ -86,7 +86,7 @@ namespace AudioDrive {
             return kitchen=="" || OpeningHours.Evaluate(kitchen,now)==OpeningState.Open;
         }
         internal static BigInteger Quote(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency) {
-            var cents=(230+(delivery*65+500)/1000)*FoodRank.For(category).Rate;
+            var cents=Math.Max(400,300+(delivery*80+500)/1000)*FoodRank.For(category).Rate;
             return money.ConvertMinor((cents+50)/100,"USD",currency)+TaxiService.PickupBonus(money,pickup,currency);
         }
         internal static FoodOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,

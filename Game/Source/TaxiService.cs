@@ -21,11 +21,11 @@ namespace AudioDrive {
         static readonly TaxiRank[] Ranks={
             new TaxiRank(TaxiTariff.Economy,"Стажёр","Эконом",0,100,10),
             new TaxiRank(TaxiTariff.Metro,"Водитель","До метро",40,110,11,1.10m),
-            new TaxiRank(TaxiTariff.Comfort,"Опытный водитель","Комфорт",100,125,12,1.20m),
-            new TaxiRank(TaxiTariff.Child,"Профессионал","Детский",180,135,13,1.30m),
-            new TaxiRank(TaxiTariff.ComfortPlus,"Старший водитель","Комфорт плюс",280,145,14,1.40m),
+            new TaxiRank(TaxiTariff.Comfort,"Опытный водитель","Комфорт",100,130,12,1.20m),
+            new TaxiRank(TaxiTariff.Child,"Профессионал","Детский",180,140,13,1.30m),
+            new TaxiRank(TaxiTariff.ComfortPlus,"Старший водитель","Комфорт плюс",280,160,14,1.40m),
             new TaxiRank(TaxiTariff.Transfer,"Водитель трансферов","Трансфер",400,150,16),
-            new TaxiRank(TaxiTariff.Business,"Водитель бизнес-класса","Бизнес",750,175,17,1.60m),
+            new TaxiRank(TaxiTariff.Business,"Водитель бизнес-класса","Бизнес",750,200,17,1.60m),
             new TaxiRank(TaxiTariff.Intercity,"Водитель дальних поездок","Межгород",550,125,20)
         };
         static readonly TaxiRank[] Progression=Ranks.OrderBy(rank=>rank.Threshold).ToArray();
@@ -141,7 +141,7 @@ namespace AudioDrive {
     }
     static class TaxiService {
         internal static BigInteger PickupBonus(GameCurrencies money,int meters,string currency) {
-            return money.ConvertMinor((Math.Max(0,meters-3000)*35+500)/1000,"USD",currency);
+            return money.ConvertMinor((Math.Max(0,meters-3000)*50+500)/1000,"USD",currency);
         }
         internal static int StandardExperience(int meters) { return 5+Math.Max(0,Math.Min(7,meters/2000)); }
         internal static decimal QuoteExperience(TaxiTariff tariff,int meters) {
@@ -150,8 +150,8 @@ namespace AudioDrive {
             return StandardExperience(meters)*TaxiRank.For(tariff).ExperienceFactor;
         }
         internal static BigInteger Quote(GameCurrencies money,int meters,string currency,TaxiTariff tariff=TaxiTariff.Economy) {
-            // 2 USD base fare plus 70 cents per kilometre, with a minimum of 4 USD.
-            int usdCents=Math.Max(400,200+(meters*70+500)/1000);
+            // 3 USD base fare plus 1 USD per kilometre, with a minimum of 5 USD.
+            int usdCents=Math.Max(500,300+(meters*100+500)/1000);
             return money.ConvertMinor((usdCents*TaxiRank.For(tariff).Rate+50)/100,"USD",currency);
         }
         static double Length(RoutePlan route,Road current,double offset) {

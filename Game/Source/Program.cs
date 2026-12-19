@@ -1428,7 +1428,7 @@ namespace AudioDrive {
             System.Numerics.BigInteger price=0;
             if(point!=null) {
                 if(!PointCurrency(point,out country,out currency)) return "По карте не удалось определить валюту услуги.";
-                price=money.ConvertMinor((int)Math.Ceiling(missing*25),"USD",currency);
+                price=money.ConvertMinor((int)Math.Ceiling(missing*PointInteraction.WashPriceCents(point)),"USD",currency);
                 priceText=" Стоимость "+money.DescribeAmount(currency,price)+".";
             }
             string prompt=car.AppearanceStatus+" Восстановление до 100 процентов займёт "+
@@ -1502,7 +1502,7 @@ namespace AudioDrive {
         string EatAt(Spot venue) {
             string country,code;
             if(!PointCurrency(venue,out country,out code)) return "По карте не удалось определить страну и валюту заведения.";
-            var price=money.ConvertMinor(1000,"USD",code);
+            var price=money.ConvertMinor(PointInteraction.MealPriceCents(venue.Tags),"USD",code);
             string amount=money.DescribeAmount(code,price);
             if(ChoiceScreen.Choose(ActiveScreen,venue.Name,"Поесть за "+amount+". "+
                 PointInteraction.MealMinutes+" минут игрового времени","Назад")!=0)

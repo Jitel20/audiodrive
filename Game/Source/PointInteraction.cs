@@ -93,25 +93,42 @@ namespace AudioDrive {
             string access=MapLocation.Tag(tags,"access");
             if(RoadAccess.Restricted(access) || access=="employees" || access=="members" ||
                 MapLocation.Tag(tags,"disused")=="yes" || MapLocation.Tag(tags,"abandoned")=="yes") return false;
-            return MapLocation.Tag(tags,"amenity")=="car_wash" || MapLocation.Tag(tags,"car_wash")=="yes" ||
+            return MapLocation.Tag(tags,"amenity")=="car_wash" || new[]{"yes","self_service","automatic","automated","manual","hand"}.Contains(MapLocation.Tag(tags,"car_wash")) ||
                 MapLocation.Tag(tags,"service:vehicle:car_wash")=="yes" ||
                 MapLocation.Tag(tags,"service:vehicle:detailing")=="yes";
         }
-        internal static bool MealVenue(Spot point) {
+        internal static int WashPriceCents(Spot point) {
             var tags=point.Tags;
+            string type=MapLocation.Tag(tags,"car_wash");
+            if(MapLocation.Tag(tags,"car_wash:self_service")=="yes" || type=="self_service" ||
+                MapLocation.Tag(tags,"amenity")=="car_wash" && MapLocation.Tag(tags,"self_service")=="yes") return 10;
+            if(MapLocation.Tag(tags,"car_wash:automated")=="yes" || type=="automatic" || type=="automated" ||
+                MapLocation.Tag(tags,"amenity")=="car_wash" && MapLocation.Tag(tags,"automated")=="yes") return 15;
+            if(MapLocation.Tag(tags,"car_wash:automated")=="no" || type=="manual" || type=="hand" ||
+                MapLocation.Tag(tags,"amenity")=="car_wash" && MapLocation.Tag(tags,"automated")=="no" ||
+                MapLocation.Tag(tags,"service:vehicle:detailing")=="yes") return 25;
+            return 15;
+        }
+        internal static bool MealVenue(Spot point) { return MealPriceCents(point.Tags)>0; }
+        internal static int MealPriceCents(Dictionary<string,string> tags) {
             switch(MapLocation.Tag(tags,"access")) {
-                case "private": case "no": case "employees": case "members": case "delivery": return false;
+                case "private": case "no": case "employees": case "members": case "delivery": return 0;
             }
             if(MapLocation.Tag(tags,"food")=="no" || MapLocation.Tag(tags,"delivery")=="only" ||
-                MapLocation.Tag(tags,"takeaway")=="only") return false;
+                MapLocation.Tag(tags,"takeaway")=="only" || MapLocation.Tag(tags,"disused")=="yes" ||
+                MapLocation.Tag(tags,"abandoned")=="yes") return 0;
             switch(MapLocation.Tag(tags,"amenity")) {
-                case "restaurant": case "cafe": case "fast_food": case "food_court": case "canteen": case "ice_cream":
-                    return true;
-                case "pub": case "bar": case "biergarten":
-                    return MapLocation.Tag(tags,"food")=="yes";
-                default:
-                    return false;
+                case "restaurant": return 2500;
+                case "cafe": case "ice_cream": return 1600;
+                case "fast_food": return 1200;
+                case "canteen": case "food_court": return 900;
             }
+            if(MapLocation.Tag(tags,"cafe")=="yes") return 1600;
+            if(MapLocation.Tag(tags,"restaurant")=="yes") return 2500;
+            if(MapLocation.Tag(tags,"fast_food")=="yes") return 1200;
+            if(MapLocation.Tag(tags,"food")=="yes" || MapLocation.Tag(tags,"cuisine")!="" ||
+                MapLocation.Tag(tags,"canteen")=="yes") return 900;
+            return 0;
         }
         internal static OpeningState Availability(Spot point,DateTimeOffset now,out string hours) {
             if(RoadRest.Label(point.Tags)!="" && MapLocation.Tag(point.Tags,"opening_hours")=="") {

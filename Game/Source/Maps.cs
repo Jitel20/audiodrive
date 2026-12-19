@@ -460,6 +460,7 @@ namespace AudioDrive {
                 string institutionName=Name(tags);
                 return institutionName!="" ? institutionName : PermitPlaces.Government(institution) ? "Государственное учреждение" : "Дипломатическое учреждение";
             }
+            if(PointInteraction.MealPriceCents(tags)>0 && Get(tags,"amenity")=="") return Name(tags)=="" ? "Столовая" : Name(tags);
             string rest=RoadRest.Label(tags);
             if(rest!="") return Name(tags)=="" ? rest : Name(tags);
             if(Get(tags,"brand:wikidata")!="" || Get(tags,"brand")!="") {

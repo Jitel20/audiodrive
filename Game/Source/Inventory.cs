@@ -9,10 +9,10 @@ namespace AudioDrive {
         public ItemKind Kind {get;set;}
         public int FuelTenths {get;set;}
         public FuelKind FuelType {get;set;}
-        internal const int CanCapacity=100;
+        internal const int CanCapacity=200;
         internal string Label {
             get {
-                return Kind==ItemKind.FuelCan ? InventoryRules.Name(Kind)+". "+(FuelTenths/10.0).ToString("0.#")+" из 10 л"+(FuelTenths>0 ? ", "+FuelPrices.Name(FuelType) : "") : InventoryRules.Name(Kind);
+                return Kind==ItemKind.FuelCan ? InventoryRules.Name(Kind)+". "+(FuelTenths/10.0).ToString("0.#")+" из "+(CanCapacity/10)+" л"+(FuelTenths>0 ? ", "+FuelPrices.Name(FuelType) : "") : InventoryRules.Name(Kind);
             }
         }
     }
@@ -36,15 +36,15 @@ namespace AudioDrive {
                 case ItemKind.Coffee: return "Снижает жажду на 15 процентных пунктов, до минимальных 20 процентов.";
                 case ItemKind.ChildSeat: return "Необходимо для заказов такси с детьми. Устанавливается в автомобиль перед посадкой пассажира.";
                 case ItemKind.BeltPlug: return "Отключает сигнал отстёгнутого ремня. Чтобы пристегнуться, заглушку нужно снять.";
-                case ItemKind.FuelCan: return "Вмещает до 10 литров топлива. Заполняется на заправке. Можно доливать топливо в бак.";
+                case ItemKind.FuelCan: return "Вмещает до 20 литров топлива. Заполняется на заправке. Можно доливать топливо в бак.";
                 case ItemKind.RadarDetector: return "Предупреждает о камерах контроля скорости на дороге впереди за километр.";
                 default: return "";
             }
         }
         internal static int PriceCents(ItemKind kind) {
             switch(kind) {
-                case ItemKind.HotDog: return 400;
-                case ItemKind.Coffee: return 200;
+                case ItemKind.HotDog: return 300;
+                case ItemKind.Coffee: return 250;
                 case ItemKind.ChildSeat: return 8000;
                 case ItemKind.BeltPlug: return 3000;
                 case ItemKind.FuelCan: return 5000;

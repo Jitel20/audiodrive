@@ -957,7 +957,7 @@ static class AutopilotLaneSmoke {
         var offer=TaxiService.Generate(map,car,driver,bank,_=>null,new Random(42),"RU").Single();
         Check(offer.Pickup.Address==address.Address && offer.Dropoff.Name==venue.Name && offer.Dropoff.EntranceLatitude.HasValue &&
             offer.TripMeters==4400 && offer.Currency=="RUB","order connects a routable address and a venue entrance in one country");
-        Check(offer.Payment==bank.ConvertMinor(508,"USD","RUB") && TaxiService.Quote(bank,2000,"USD")==400,
+        Check(offer.Payment==bank.ConvertMinor(740,"USD","RUB") && TaxiService.Quote(bank,2000,"USD")==500,
             "fare is fixed from passenger distance and minimum fare");
         Check(offer.ExperienceReward==7 && new TaxiOrder {TripMeters=3999}.ExperienceReward==6 &&
             new TaxiOrder {TripMeters=8000}.ExperienceReward==9 && new TaxiOrder {TripMeters=15000}.ExperienceReward==12 &&
@@ -1324,12 +1324,12 @@ static class AutopilotLaneSmoke {
         administratorAccount.Reputation=550;
         address.Tags["addr:city"]="Первый город";
         Check(search(TaxiCategory.Intercity).Length==0,"intercity cannot stay in the same settlement");
-        Check(TaxiService.Quote(bank,2000,"USD",TaxiTariff.Economy)==400 &&
-            TaxiService.Quote(bank,2000,"USD",TaxiTariff.Metro)==440 &&
-            TaxiService.Quote(bank,2000,"USD",TaxiTariff.Comfort)==500,"metro fare lies between economy and comfort");
+        Check(TaxiService.Quote(bank,2000,"USD",TaxiTariff.Economy)==500 &&
+            TaxiService.Quote(bank,2000,"USD",TaxiTariff.Metro)==550 &&
+            TaxiService.Quote(bank,2000,"USD",TaxiTariff.Comfort)==650,"metro fare lies between economy and comfort");
         Check(TaxiService.PickupBonus(bank,3000,"USD")==0 &&
-            TaxiService.PickupBonus(bank,4000,"USD")==35 &&
-            TaxiService.PickupBonus(bank,10000,"USD")==245,"distant pickup bonus is proportional to the excess");
+            TaxiService.PickupBonus(bank,4000,"USD")==50 &&
+            TaxiService.PickupBonus(bank,10000,"USD")==350,"distant pickup bonus is proportional to the excess");
         var station=new Spot {Y=2700,Name="Вокзал",Tags=new Dictionary<string,string>{
             {"railway","station"},{"wikidata","Q801196"}}};
         world.Places.Add(station);
@@ -1465,7 +1465,13 @@ static class AutopilotLaneSmoke {
         var station=new Spot {Tags=new Dictionary<string,string>{{"fuel:octane_95","yes"},{"fuel:diesel","yes"},{"fuel:octane_92","no"}}};
         Check(FuelPrices.Available(station,"RU").SequenceEqual(new[]{FuelKind.AI95,FuelKind.Diesel}),"station respects mapped types");
         Check(!FuelPrices.Compatible(FuelKind.AI92,FuelKind.Diesel) && FuelPrices.Compatible(FuelKind.AI92,FuelKind.AI95),"fuel compatibility");
-        Check(InventoryRules.Fill(driver,money,"USD",can,FuelKind.AI92,85,100,save) && !InventoryRules.Fill(driver,money,"USD",can,FuelKind.AI92,16,100,save),"can capacity");
+        Check(InventoryItem.CanCapacity==200 && InventoryRules.PriceCents(ItemKind.FuelCan)==5000 &&
+            InventoryRules.PriceCents(ItemKind.BeltPlug)==3000,"20 litre can and unchanged plug price");
+        Check(InventoryRules.PriceCents(ItemKind.HotDog)==300 && InventoryRules.PriceCents(ItemKind.Coffee)==250,"revised food item prices");
+        Check(FoodService.Quote(money,FoodCategory.Grocery,0,500,"USD")==400 &&
+            FoodService.Quote(money,FoodCategory.Grocery,4000,5000,"USD")==750 &&
+            FoodService.DeliveryPayment(money,FoodCategory.Grocery,4000,5000,"USD",true)==548,"revised delivery prices and brand discount");
+        Check(InventoryRules.Fill(driver,money,"USD",can,FuelKind.AI92,85,100,save) && !InventoryRules.Fill(driver,money,"USD",can,FuelKind.AI92,116,100,save),"can capacity");
         car.RestoreFuel(10);
         Check(InventoryRules.Pour(driver,car,can,25,save) && can.FuelTenths==60 && car.FuelLiters==12.5,"partial fuel transfer");
         Check(!InventoryRules.HasChildSeat(driver,car),"child seat absent");
@@ -1574,6 +1580,17 @@ static class AutopilotLaneSmoke {
         var restaurant=new Spot {X=24,Tags=new Dictionary<string,string>{
             {"amenity","restaurant"},{"opening_hours","24/7"},{"opening_hours:kitchen","Mo-Fr 12:00-19:00"}}};
         var pub=new Spot {Tags=new Dictionary<string,string>{{"amenity","pub"}}};
+        Check(PointInteraction.MealPriceCents(restaurant.Tags)==2500 &&
+            PointInteraction.MealPriceCents(new Dictionary<string,string>{{"amenity","fast_food"}})==1200 &&
+            PointInteraction.MealPriceCents(new Dictionary<string,string>{{"amenity","cafe"}})==1600 &&
+            PointInteraction.MealPriceCents(new Dictionary<string,string>{{"food","yes"}})==900 &&
+            PointInteraction.MealPriceCents(new Dictionary<string,string>{{"food","no"},{"amenity","restaurant"}})==0,"meal price by type and canteen fallback");
+        var washTypes=new Spot {Tags=new Dictionary<string,string>{{"amenity","car_wash"},{"self_service","yes"}}};
+        Check(PointInteraction.WashPriceCents(washTypes)==10,"self service wash price");
+        washTypes.Tags.Remove("self_service"); washTypes.Tags["automated"]="yes";
+        Check(PointInteraction.WashPriceCents(washTypes)==15,"automatic wash price");
+        washTypes.Tags["automated"]="no";
+        Check(PointInteraction.WashPriceCents(washTypes)==25,"manual wash price");
         Check(PointInteraction.MealVenue(restaurant) && !PointInteraction.MealVenue(pub),"restaurants and pubs with no food tag");
         pub.Tags["food"]="yes";
         Check(PointInteraction.MealVenue(pub),"explicit food makes a pub eligible");
