@@ -193,6 +193,7 @@ static class AutopilotLaneSmoke {
         CheckTransferStations();
         CheckPhoneData(Path.GetDirectoryName(args[0]));
         CheckFoodDelivery(Path.GetDirectoryName(args[0]));
+        CheckFerry(Path.GetDirectoryName(args[0]));
         CheckSeatBelt(); CheckInventory(Path.GetDirectoryName(args[0]));
         CheckDataCleanup();
         CheckBaseAndParking();
@@ -1435,6 +1436,59 @@ static class AutopilotLaneSmoke {
             var eligible=world.AllPlaces.Where(point=>TaxiService.Terminal(world,point)).Select(point=>point.OsmId).OrderBy(id=>id);
             Check(eligible.SequenceEqual(new long[]{3,7,8}),"transfer accepts linked long-distance stations and buildings, excluding metro, pass-through and unverified stations");
         }
+    }
+    static void CheckFerry(string game) {
+        string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ferry.osm");
+        File.WriteAllText(path,@"<osm version='0.6'>
+          <node id='1' lat='0' lon='0'/><node id='2' lat='0' lon='0.001'><tag k='amenity' v='ferry_terminal'/></node>
+          <node id='3' lat='0.001' lon='0.005'/><node id='4' lat='0' lon='0.010'><tag k='amenity' v='ferry_terminal'/></node>
+          <node id='5' lat='0' lon='0.011'/>
+          <way id='10'><nd ref='1'/><nd ref='2'/><tag k='highway' v='residential'/></way>
+          <way id='11'><nd ref='2'/><nd ref='3'/><tag k='route' v='ferry'/></way>
+          <way id='12'><nd ref='3'/><nd ref='4'/></way>
+          <way id='13'><nd ref='4'/><nd ref='5'/><tag k='highway' v='residential'/></way>
+          <relation id='20'><member type='way' ref='11' role=''/><member type='way' ref='12' role=''/><tag k='type' v='route'/><tag k='route' v='ferry'/><tag k='motorcar' v='yes'/><tag k='duration' v='00:02'/><tag k='charge' v='4 USD'/></relation>
+        </osm>");
+        var map=MapImport.Load(path,0,0,_=>{});
+        string cache=path+".world.gz";
+        WorldCache.Save(cache,map);
+        var cached=WorldCache.Load(cache);
+        Check(cached.Junctions.SelectMany(p=>p.Roads).Any(r=>r.Ferry!=null && r.Ferry.Seconds==120),"ferry is retained in ready world cache");
+        var roads=map.Junctions.SelectMany(p=>p.Roads).ToArray();
+        var ferry=roads.Single(r=>r.Ferry!=null && r.MappedForward);
+        var approach=roads.Single(r=>r.WayId==10 && r.MappedForward);
+        var destination=roads.Single(r=>r.WayId==13 && r.MappedForward).To;
+        Check(ferry.Ferry.Seconds==120 && ferry.Ferry.Meters>ferry.Length && roads.Count(r=>r.Ferry!=null)==2,"ferry relation combines segments with duration and geometry");
+        var money=GameCurrencies.Load(game);
+        string currency; System.Numerics.BigInteger price;
+        Check(ferry.Ferry.Price(money,"US","USD",out currency,out price) && price==400,"mapped ferry charge");
+        Check(new FerryInfo {Meters=10000,Charge="",Seconds=100}.Price(money,"US","USD",out currency,out price) && price==450,"fallback ferry fare");
+        var route=RoutePlan.Build(map,approach,0,destination,mode:RouteMode.Fastest);
+        Check(route!=null && route.Roads.Contains(ferry) && route.EstimatedSeconds>=120,"route includes ferry duration");
+        Check(RoutePlan.Build(map,approach,0,destination,avoidFerries:true)==null,"avoid ferry route preference");
+        var auto=new Drive(map); auto.SetStart(approach,0); auto.SetRoute(route);
+        Check(auto.EnableAutopilot()==null,"autopilot route to ferry");
+        for(int i=0;i<2000 && auto.FerryOptions().Length==0;i++) auto.Tick(0.03,false,false,false);
+        Check(auto.FerryOptions().Contains(ferry) && auto.Lane==approach && auto.AutopilotActive,"autopilot stops for ferry boarding");
+        var car=new Drive(map); car.SetStart(approach,0); car.SetRoute(route);
+        for(int i=0;i<2000 && car.FerryOptions().Length==0;i++) car.Tick(0.03,true,false,false);
+        Check(car.FerryOptions().Contains(ferry) && car.Lane==approach && car.Speed<=0.1,"manual car cannot enter water");
+        double fuel=car.FuelLiters;
+        Check(car.BeginFerry(ferry) && !car.EngineRunning,"boarding stops engine");
+        car.Tick(60,true,false,false);
+        Check(car.RidingFerry==ferry && car.FerryRemaining==60 && car.FuelLiters==fuel && car.Y>10,"ferry moves in simulated time without engine or fuel");
+        var parked=ParkedVehicle.Capture(map,car).Restore(map);
+        Check(parked!=null && parked.RidingFerry==ferry && parked.FerryRemaining==60,"paid crossing resumes after reload");
+        parked.Tick(60,true,false,false);
+        Check(parked.RidingFerry==null && parked.FerryArrived && parked.Lane.WayId==13,"ferry disembarks on connected road");
+        car.Tick(60,true,false,false);
+        Check(car.FerryArrived && car.Lane.WayId==13 && !car.OffRoute,"route resumes after disembarkation");
+        Check(PointInteraction.TypeLabel(new Spot {Tags=new Dictionary<string,string>{{"amenity","fuel"},{"car_wash","yes"}}}).Contains("АЗС, Автомойка"),"interaction labels include all services");
+        var mix=new AudioMix(Path.Combine(game,"Audio"));
+        var samples=new short[4096];
+        mix.Render(samples,true,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false,ferry:true);
+        Check(samples.Any(sample=>sample!=0),"ferry produces continuous transport ambience");
+        Console.WriteLine("PASS ferry relation, route, price, avoiding, boarding, persistence and arrival");
     }
     static void CheckInventory(string game) {
         var money=GameCurrencies.Load(game);

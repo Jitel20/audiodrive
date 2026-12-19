@@ -233,8 +233,8 @@ namespace AudioDrive {
         public int RouteIndex { get; private set; }
         public bool Arrived { get; private set; }
         public bool OffRoute { get; private set; }
-        public double X { get { return From.X+(Lane.To.X-From.X)*Offset/Lane.Length+Math.Cos(Lane.Angle)*(Lateral+Lane.Axis(Offset)); } }
-        public double Y { get { return From.Y+(Lane.To.Y-From.Y)*Offset/Lane.Length-Math.Sin(Lane.Angle)*(Lateral+Lane.Axis(Offset)); } }
+        public double X { get { return RidingFerry!=null ? FerryPosition.X : From.X+(Lane.To.X-From.X)*Offset/Lane.Length+Math.Cos(Lane.Angle)*(Lateral+Lane.Axis(Offset)); } }
+        public double Y { get { return RidingFerry!=null ? FerryPosition.Y : From.Y+(Lane.To.Y-From.Y)*Offset/Lane.Length-Math.Sin(Lane.Angle)*(Lateral+Lane.Axis(Offset)); } }
         public double Heading { get { return heading; } }
 
         public Drive(World world,bool engineRunning=true,VehicleProfile vehicle=null) {
@@ -814,6 +814,7 @@ namespace AudioDrive {
             return Math.Sqrt(5.2*grip*Math.Max(0,RoadControls.Distance-line-0.14));
         }
         public void Tick(double dt,bool gas,bool brake,bool handbrake,int steerPressed=0) {
+            if(TickFerry(dt)) return;
             double runningTime=EngineRunning ? dt : EngineStarting ? Math.Max(0,dt-cranking) : 0;
             if(EngineStarting) {
                 cranking=Math.Max(0,cranking-dt);
@@ -885,6 +886,7 @@ namespace AudioDrive {
             ObserveRoadGeometry(dt);
             ObserveAccess(dt);
             ObserveTolls();
+            ObserveFerry();
             ObserveBorder();
             CruiseLowered=false;
             if(brake || handbrake || Reverse || Arrived) CancelCruise();
@@ -988,7 +990,7 @@ namespace AudioDrive {
                     bool autoUnsafe=AutopilotActive && !finalEdge &&
                         (nextRoad==null || !AutopilotLaneAllows(Lane,nextRoad,PhysicalLane) ||
                          AutopilotHoldsLaneChange(nextRoad,requestedLane));
-                    if(autoUnsafe || !finalEdge && (AccessBlocked(Lane,nextRoad) || TollBlocks(Lane,nextRoad) ||
+                    if(autoUnsafe || !finalEdge && (AccessBlocked(Lane,nextRoad) || TollBlocks(Lane,nextRoad) || nextRoad!=null && nextRoad.Ferry!=null ||
                         nextRoad!=null && WholeWayBlocked(Lane,nextRoad))) {
                         double clearance=Math.Max(0,room-1.65);
                         if(autoUnsafe && nextRoad==null && remaining>=clearance) autopilotFault="Дальнейший проезд по маршруту недоступен.";

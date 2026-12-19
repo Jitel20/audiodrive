@@ -117,6 +117,10 @@ namespace AudioDrive {
         public double? Appearance {get;set;}
         public System.Collections.Generic.List<ItemKind> Accessories {get;set;}
         public string PaidTollKey {get;set;}
+        public long? FerryWay {get;set;}
+        public double FerrySeconds {get;set;}
+        public double FerryTargetLatitude {get;set;}
+        public double FerryTargetLongitude {get;set;}
         public TollJourney TollJourney {get;set;}
 
         internal static ParkedVehicle Capture(World world,Drive car) {
@@ -124,7 +128,9 @@ namespace AudioDrive {
             var start=road.Back.To;
             double fraction=car.Offset/road.Length;
             var geo=world.Location.Geographic(start.X+(road.To.X-start.X)*fraction,start.Y+(road.To.Y-start.Y)*fraction);
-            return new ParkedVehicle {Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
+            var ferry=car.RidingFerry;
+            var target=ferry==null ? Tuple.Create(0d,0d) : world.Location.Geographic(ferry.To.X,ferry.To.Y);
+            return new ParkedVehicle {FerryWay=ferry==null ? (long?)null : ferry.WayId,FerrySeconds=car.FerryRemaining,FerryTargetLatitude=target.Item1,FerryTargetLongitude=target.Item2,Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
                 Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,Appearance=car.Appearance,Accessories=car.Accessories.ToList(),PaidTollKey=car.PaidTollKey,
                 TollJourney=car.TollJourney==null ? null : car.TollJourney.Copy()};
         }
@@ -136,7 +142,7 @@ namespace AudioDrive {
             Road best=null;
             double bestScore=double.PositiveInfinity,bestOffset=0;
             foreach(var start in world.RoadsNear(point.X,point.Y,35)) foreach(var edge in start.Roads) {
-                if(!edge.Allowed || RoadLinks.Level(edge)!=Level) continue;
+                if(edge.Ferry!=null || !edge.Allowed || RoadLinks.Level(edge)!=Level) continue;
                 double dx=edge.To.X-start.X,dy=edge.To.Y-start.Y,x=point.X-start.X,y=point.Y-start.Y;
                 if(Math.Abs(x-Math.Max(Math.Min(0,dx),Math.Min(Math.Max(0,dx),x)))>35 ||
                     Math.Abs(y-Math.Max(Math.Min(0,dy),Math.Min(Math.Max(0,dy),y)))>35) continue;
@@ -155,6 +161,11 @@ namespace AudioDrive {
             if(Accessories!=null) car.Accessories.AddRange(Accessories.Where(InventoryRules.Accessory).Distinct());
             car.PaidTollKey=PaidTollKey;
             car.TollJourney=TollJourney==null ? null : TollJourney.Copy();
+            if(FerryWay.HasValue && FerrySeconds>0) {
+                var target=world.Location.Point(FerryTargetLatitude,FerryTargetLongitude);
+                var ferry=car.FerryOptions().FirstOrDefault(r=>r.WayId==FerryWay.Value && MapLocation.Distance(r.To,target.X,target.Y)<50);
+                if(ferry==null || !car.BeginFerry(ferry,FerrySeconds)) return null;
+            }
             return car;
         }
     }
@@ -164,6 +175,7 @@ namespace AudioDrive {
         internal double Seconds,Liters,Meters;
         internal string Error;
         internal static BaseTransfer Plan(World world,Drive origin,Spot address) {
+            if(origin.RidingFerry!=null) return new BaseTransfer {Error="Дождитесь окончания паромной переправы."};
             if(origin.TollJourney!=null) return new BaseTransfer {Error="Для мгновенного возврата сначала завершите проезд по платной дороге."};
             var car=new Drive(world,engineRunning:true,vehicle:origin.Vehicle);
             car.RestoreParked(origin.Lane,origin.Offset,origin.Lateral,origin.FuelLiters);
@@ -174,7 +186,7 @@ namespace AudioDrive {
             bool alreadyThere=MapLocation.Distance(address,origin.X,origin.Y)<=PointInteraction.Radius &&
                 RoadLinks.Level(origin.Lane)==address.Level;
             if(alreadyThere) return new BaseTransfer {Error="Автомобиль уже находится у базы."};
-            var route=RoutePlan.Build(world,car.Lane,car.Offset,address,car.Turns,car.PhysicalLane,avoidTolls:true);
+            var route=RoutePlan.Build(world,car.Lane,car.Offset,address,car.Turns,car.PhysicalLane,avoidTolls:true,avoidFerries:true);
             if(route==null) return new BaseTransfer {Error="До базы нет доступного бесплатного маршрута. Постройте маршрут в навигаторе, чтобы оплатить проезд в поездке."};
             if(car.OutOfFuel) return new BaseTransfer {Error="Недостаточно топлива, чтобы вернуться на базу."};
             car.SetRoute(route);
@@ -185,6 +197,7 @@ namespace AudioDrive {
             double limit=600+route.Roads.Sum(edge=>edge.Length)*2;
             while(car.AutopilotActive && elapsed<limit) {
                 car.Tick(step,false,false,false);
+                if(car.FerryOptions().Length>0 && car.Route!=null && car.Route.Roads.Any(r=>r.Ferry!=null)) return new BaseTransfer {Error="Для возвращения на базу необходимо пройти паромную переправу в обычной поездке."};
                 if(car.AtBorder) return new BaseTransfer {Error="Для возвращения на базу необходимо пройти пограничный контроль в обычной поездке."};
                 if(car.AtToll) return new BaseTransfer {Error="Для проезда до базы требуется оплатить дорогу в обычной поездке."};
                 elapsed+=step;

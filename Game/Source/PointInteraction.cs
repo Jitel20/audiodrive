@@ -80,6 +80,25 @@ namespace AudioDrive {
     static class PointInteraction {
         internal const int Radius=50;
         internal const int MealMinutes=30;
+        internal static string TypeLabel(Spot point) {
+            var types=new List<string>();
+            string amenity=MapLocation.Tag(point.Tags,"amenity");
+            if(FuelStation(point)) types.Add("АЗС");
+            if(amenity=="ferry_terminal") types.Add("Паромный терминал");
+            if(ExchangePoint(point)) types.Add(amenity=="atm" ? "Банкомат" : amenity=="bank" ? "Банк" : "Обмен валют");
+            if(MealVenue(point)) {
+                int price=MealPriceCents(point.Tags);
+                types.Add(price==2500 ? "Ресторан" : price==1600 ? "Кафе" : price==1200 ? "Фастфуд" : "Столовая");
+            }
+            if(Shop(point)) types.Add(MapLocation.Tag(point.Tags,"shop")=="supermarket" ? "Супермаркет" : "Магазин");
+            if(AppearanceService(point)) types.Add("Автомойка");
+            if(PermitPlaces.ForeignMinistry(point)) types.Add("МИД");
+            else if(PermitPlaces.Government(point)) types.Add("Государственное учреждение");
+            if(PermitPlaces.DiplomaticCountry(point)!=null) types.Add("Дипломатическое учреждение");
+            string rest=RoadRest.Label(point.Tags);
+            if(rest!="") types.Add(rest);
+            return types.Count==0 ? "Объект" : string.Join(", ",types);
+        }
         internal static bool ExchangePoint(Spot point) { var amenity=MapLocation.Tag(point.Tags,"amenity"); return amenity=="bank" || amenity=="atm" || amenity=="bureau_de_change"; }
         internal static bool Shop(Spot point) {
             string shop=MapLocation.Tag(point.Tags,"shop"),access=MapLocation.Tag(point.Tags,"access");
@@ -163,6 +182,7 @@ namespace AudioDrive {
         internal static readonly Service[] Services={
             new Service("Где поесть",MealVenue),
             new Service("Заправки",FuelStation),
+            new Service("Паромные терминалы",point=>MapLocation.Tag(point.Tags,"amenity")=="ferry_terminal"),
             new Service("Магазины",Shop),
             new Service("Государственные учреждения",PermitPlaces.Government),
             new Service("Министерства иностранных дел",PermitPlaces.ForeignMinistry),

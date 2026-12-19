@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -54,7 +54,7 @@ namespace AudioDrive {
         }
         void FinishAutopilotTick(double dt,double moved) {
             if(!AutopilotActive) return;
-            if(Math.Abs(moved)<0.002 && Speed<0.08 && !AtToll && !TollExitPending) autopilotStall+=dt; else autopilotStall=0;
+            if(Math.Abs(moved)<0.002 && Speed<0.08 && !AtToll && !TollExitPending && FerryOptions().Length==0) autopilotStall+=dt; else autopilotStall=0;
             if(autopilotStall>120 && autopilotFault==null) autopilotFault="Проезд остаётся заблокированным.";
             if(Arrived) {
                 StopAutopilot();

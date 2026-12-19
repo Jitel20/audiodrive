@@ -226,7 +226,7 @@ namespace AudioDrive {
             double bound=radius*radius;
             foreach(var point in approachNodes??world.RoadsNear(address.X,address.Y,radius)) {
                 foreach(var edge in point.Roads) {
-                    if(!edge.Allowed || edge.Back.Allowed && !edge.MappedForward) continue;
+                    if(edge.Ferry!=null || !edge.Allowed || edge.Back.Allowed && !edge.MappedForward) continue;
                     if(terminalAccess ? edge.Motorway || edge.Features!=null && edge.Features.Exit ||
                         edge.Access!=null && edge.Rules.FirstLane>0 && edge.Rules.Toward>0 &&
                         !Enumerable.Range(edge.Rules.FirstLane,edge.Rules.Toward)
@@ -303,14 +303,14 @@ namespace AudioDrive {
         internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed) {
             return Alternatives(world,current,offset,address,turns,lane,maxSpeed,false);
         }
-        internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed,bool avoidTolls) {
+        internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed,bool avoidTolls,bool avoidFerries=false) {
             return new[]{RouteMode.Fastest,RouteMode.Shortest}
-                .Select(mode=>Build(world,current,offset,address,turns,lane,mode:mode,maxSpeed:maxSpeed,avoidTolls:avoidTolls))
+                .Select(mode=>Build(world,current,offset,address,turns,lane,mode:mode,maxSpeed:maxSpeed,avoidTolls:avoidTolls,avoidFerries:avoidFerries))
                 .Where(plan=>plan!=null).ToArray();
         }
         public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null,int startLane=0,
             IEnumerable<Spot> approachNodes=null,RouteMode mode=RouteMode.Existing,double maxSpeed=180,
-            double maxCost=double.PositiveInfinity,CancellationToken cancel=default(CancellationToken),bool avoidTolls=false) {
+            double maxCost=double.PositiveInfinity,CancellationToken cancel=default(CancellationToken),bool avoidTolls=false,bool avoidFerries=false) {
             cancel.ThrowIfCancellationRequested();
             var targets=Targets(world,address,MaxApproachDistance,approachNodes:approachNodes);
             if(targets.Count==0) return null;
@@ -320,8 +320,8 @@ namespace AudioDrive {
             var lockedLanes=new HashSet<Road>();
             for(var road=current;road!=null && !Drive.CanLeaveStartingLane(road,startLane) &&
                 lockedLanes.Count<100 && lockedLanes.Add(road);road=Drive.NextLockedLaneRoad(road,startLane)) {}
-            var plan=FindRoute(current,offset,address,turnState,preferred,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls)??
-                (preferred.Count<targets.Count ? FindRoute(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls) : null);
+            var plan=FindRoute(current,offset,address,turnState,preferred,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries)??
+                (preferred.Count<targets.Count ? FindRoute(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries) : null);
             if(plan!=null) {
                 plan.Mode=mode;
                 bool reverse=plan.Roads[0]==current.Back;
@@ -331,7 +331,7 @@ namespace AudioDrive {
                     double start=i==0 ? (reverse ? current.Length-offset : offset) : 0;
                     double end=i==plan.Roads.Length-1 ? plan.DestinationOffset : road.Length;
                     double meters=Math.Max(0,end-start);
-                    plan.Meters+=meters;
+                    plan.Meters+=road.Ferry==null ? meters : road.Ferry.Meters*meters/road.Length;
                     plan.EstimatedSeconds+=meters/TravelSpeed(road,maxSpeed);
                     if(i>0) plan.EstimatedSeconds+=TransitionSeconds(plan.Roads[i-1],road);
                 }
@@ -339,6 +339,7 @@ namespace AudioDrive {
             return plan;
         }
         static double TravelSpeed(Road road,double maxSpeed) {
+            if(road.Ferry!=null) return road.Length/road.Ferry.Seconds;
             double speed=Math.Min(maxSpeed,road.Rules.Standard.Kph);
             if(Drive.AdvisoryKph(road)>0) speed=Math.Min(speed,Drive.AdvisoryKph(road));
             var surface=AudioMix.Classify(road.Surface);
@@ -382,7 +383,7 @@ namespace AudioDrive {
             return seen.Count>=probeLimit;
         }
         static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
-            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls) {
+            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             if(!MayReach(current,reverse,targets)) return null;
             var starts=new HashSet<Road>(); LocalGroup(current,starts);
@@ -395,7 +396,7 @@ namespace AudioDrive {
             }
             double heuristicScale=mode==RouteMode.Fastest ? 3.6/Math.Max(1,maxSpeed) : 1;
             Func<Target,double> endpoint=t=>mode==RouteMode.Existing ? t.Penalty : 0;
-            Func<Road,double,double> weight=(edge,meters)=>mode==RouteMode.Fastest ? meters/TravelSpeed(edge,maxSpeed) : meters;
+            Func<Road,double,double> weight=(edge,meters)=>mode==RouteMode.Fastest ? meters/TravelSpeed(edge,maxSpeed) : edge.Ferry==null ? meters : edge.Ferry.Meters*meters/edge.Length;
             double minimumPenalty=targets.Min(t=>endpoint(t)-Math.Sqrt(t.DistanceSquared)*heuristicScale);
             var queue=new SortedSet<Entry>(Comparer<Entry>.Create((a,b)=>{
                 int compare=a.Score.CompareTo(b.Score);
@@ -440,6 +441,7 @@ namespace AudioDrive {
                 }
                 foreach(var edge in next.Point.Roads) {
                     if(edge==next.Edge.Back || !RoadLinks.Legal(next.Edge,edge)) continue;
+                    if(avoidFerries && edge.Ferry!=null) continue;
                     if(avoidTolls && (RoadToll.At(next.Edge,edge)!=null || edge.Toll!=null && next.Edge.Toll==null)) continue;
                     if(LaneConnections.Between(next.Edge,edge)!=null && !Enumerable.Range(0,Math.Max(0,next.Edge.Rules.Total)+1)
                         .Any(lane=>Drive.LockedLaneCanFollow(next.Edge,edge,lane))) continue;

@@ -155,9 +155,7 @@ namespace AudioDrive {
             return money.Price(country,currency,EconomyCategory.Taxi,(usdCents*TaxiRank.For(tariff).Rate+50)/100);
         }
         static double Length(RoutePlan route,Road current,double offset) {
-            var first=route.Roads[0];
-            double from=first==current ? offset : first==current.Back ? current.Length-offset : 0;
-            return Math.Max(0,route.Roads.Take(route.Roads.Length-1).Sum(road=>road.Length)+route.DestinationOffset-from);
+            return route.Meters;
         }
         internal static string Country(World world,Spot point,Func<string,string> sourceCountry) {
             return CountryAccess.Normalize(CountryAccess.At(world,point.X,point.Y) ?? Nonempty(MapLocation.Tag(point.Tags,"addr:country")) ?? sourceCountry(point.MapSource));
@@ -169,7 +167,7 @@ namespace AudioDrive {
                 var from=road.Back.To;
                 double start=i==0 ? (road==current ? offset : road==current.Back ? road.Length-offset : 0) : 0;
                 double end=i==route.Roads.Length-1 ? route.DestinationOffset : road.Length;
-                int steps=Math.Max(1,(int)Math.Ceiling(Math.Abs(end-start)/250));
+                int steps=road.Ferry!=null ? 1 : Math.Max(1,(int)Math.Ceiling(Math.Abs(end-start)/250));
                 for(int step=0;step<=steps;step++) {
                     double t=(start+(end-start)*step/steps)/road.Length;
                     string at=CountryAccess.At(world,from.X+(road.To.X-from.X)*t,from.Y+(road.To.Y-from.Y)*t);

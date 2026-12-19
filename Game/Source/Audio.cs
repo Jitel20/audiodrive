@@ -22,7 +22,8 @@ namespace AudioDrive {
             public float Pan, Gain;
             public bool InMenu,Infrastructure,Releasing,Preview,Repeating;
         }
-        readonly short[] grassRoll;
+        readonly short[] grassRoll,ferryEngine,ferryWater;
+        double ferryEnginePosition,ferryWaterPosition,ferryLevel;
         readonly double[] vergePosition=new double[4],vergeLevels=new double[4];
         double vergePan,vergeGrass,vergeGrassPosition;
         readonly short[] engineIdle, enginePull, engineRoll, cabinWind, passingTrain;
@@ -56,6 +57,7 @@ namespace AudioDrive {
             cabinWind = ReadWave(folder,"cabin-wind");
             passingTrain=ReadWave(folder,"passing-train");
             grassRoll=ReadWave(folder,"shoulder-grass");
+            ferryEngine=ReadWave(folder,"ferry-engine"); ferryWater=ReadWave(folder,"ferry-water");
             roads = new[] { ReadWave(folder,"asphalt"), ReadWave(folder,"gravel"), ReadWave(folder,"dirt"), ReadWave(folder,"paving") };
             var bridgeJoint=ReadWave(folder,"bridge-joint");
             impactClips=new Dictionary<RoadImpact,short[]> {
@@ -190,6 +192,19 @@ namespace AudioDrive {
             position=(position+step)%samples.Length;
             return value;
         }
+        static double FerryLoop(short[] samples,ref double position) {
+            if(samples.Length<4410) return Loop(samples,ref position,1);
+            const int overlap=2205;
+            int index=(int)position;
+            double value=samples[index];
+            if(index>=samples.Length-overlap) {
+                int start=index-(samples.Length-overlap);
+                double portion=start/(double)overlap;
+                value=value*(1-portion)+samples[start]*portion;
+            }
+            position=index+1>=samples.Length ? overlap : index+1;
+            return value;
+        }
         void UpdateRoadWarning(Cue? cue) {
             if(roadWarningCue==cue) return;
             if(roadWarning!=null) roadWarning.Releasing=true;
@@ -218,16 +233,16 @@ namespace AudioDrive {
             RoadContext context=RoadContext.Open,EnvironmentFrame scene=null,float roughness=0,float grade=0,float train=0,
             float laneLine=0,float tireSlip=0,float shoulder=0,
             float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false,
-            Cue? warningLoop=null) {
+            Cue? warningLoop=null,bool ferry=false) {
             UpdateRoadWarning(running && !muted ? warningLoop : null);
-            ambience.Select(running && !muted ? scene : null);
+            ambience.Select(running && !muted && !ferry ? scene : null);
             if(muted) effects.Clear();
             else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
             if(suppressMenuMusic) { musicLevel=0; menuMusicVolume=0; }
-            double targetCabin=running && !muted ? 1 : 0;
-            double targetLanePan=running && !muted ? Math.Max(-1,Math.Min(1,lanePosition)) : 0;
+            double targetCabin=running && !muted && !ferry ? 1 : 0;
+            double targetLanePan=running && !muted && !ferry ? Math.Max(-1,Math.Min(1,lanePosition)) : 0;
             double targetLaneGain=390*SmoothRamp((Math.Abs(targetLanePan)-0.13)/0.87);
-            double targetSpeed=running ? Math.Max(0,velocity) : 0;
+            double targetSpeed=running && !ferry ? Math.Max(0,velocity) : 0;
             double targetThrottle=gas && running ? Math.Max(0.58,Math.Min(1.32,1+grade*4)) : 0;
             double targetSpeech=speaking ? 0.33 : 1;
             double speechRate=speaking ? 0.003 : 0.00028;
@@ -239,7 +254,7 @@ namespace AudioDrive {
                 cabinLevel+=(targetCabin-cabinLevel)*0.0018;
                 throttleLevel+=(targetThrottle-throttleLevel)*(gas ? 0.00020 : 0.00013);
                 speechLevel+=(targetSpeech-speechLevel)*speechRate;
-                engineLevel+=((engineRunning && running && !muted ? 1 : 0)-engineLevel)*0.002;
+                engineLevel+=((engineRunning && running && !muted && !ferry ? 1 : 0)-engineLevel)*0.002;
                 double motor=engineLevel>0.0001 ? Engine()*engineLevel : 0;
                 double road=0;
                 double rollingRate=0.9+0.15*SmoothRamp(speed/23);
@@ -309,6 +324,10 @@ namespace AudioDrive {
                 right+=slide+(lineLevel>0 ? noise*lineLevel*0.37 : 0);
                 left+=shoulderLevel<0 ? -noise*shoulderLevel*0.68 : 0;
                 right+=shoulderLevel>0 ? noise*shoulderLevel*0.68 : 0;
+                ferryLevel+=((running && !muted && ferry ? 1 : 0)-ferryLevel)*0.0007;
+                double ship=ferryLevel>0.00001 ? FerryLoop(ferryEngine,ref ferryEnginePosition)*0.42*ferryLevel*speechLevel : 0;
+                double wake=ferryLevel>0.00001 ? FerryLoop(ferryWater,ref ferryWaterPosition)*0.24*ferryLevel*speechLevel : 0;
+                left+=ship+wake; right+=ship+wake*0.86;
                 ambience.Add(ref left,ref right,speechLevel,1-0.77*surroundLevel[1]-0.18*coveredLevel);
                 for(int j=effects.Count-1;j>=0;j--) {
                     var effect=effects[j];
@@ -385,7 +404,7 @@ namespace AudioDrive {
         volatile bool stop;
         long speakingUntil;
         volatile int warningLoop=-1;
-        public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic;
+        public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic, Ferry;
         public volatile float MusicVolume,MusicScale=1;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
         public volatile RoadSound Surface;
@@ -441,7 +460,7 @@ namespace AudioDrive {
                     int warning=warningLoop;
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
-                        warning<0 ? (Cue?)null : (Cue)warning);
+                        warning<0 ? (Cue?)null : (Cue)warning,Ferry);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;

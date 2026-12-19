@@ -7,14 +7,17 @@ using System.Threading.Tasks;
 namespace AudioDrive {
     sealed partial class GameWindow {
         void NavigatorSettings() {
-            ChoiceScreen.Interact(ActiveScreen,"Настройки навигатора",new object[]{"Избегать платных дорог. "+Toggle(speechSettings.AvoidTolls),"Назад"},
-                (screen,selected)=>{
-                    if(selected!=0) return false;
+            ChoiceScreen.Interact(ActiveScreen,"Настройки навигатора",new object[]{"Избегать платных дорог. "+Toggle(speechSettings.AvoidTolls),
+                "Избегать паромных переправ. "+Toggle(speechSettings.AvoidFerries),"Назад"},(screen,selected)=>{
+                if(selected==0) {
                     speechSettings.AvoidTolls=!speechSettings.AvoidTolls;
-                    SaveSpeechSettings();
                     screen.UpdateItem(0,"Избегать платных дорог. "+Toggle(speechSettings.AvoidTolls));
-                    return true;
-                });
+                } else if(selected==1) {
+                    speechSettings.AvoidFerries=!speechSettings.AvoidFerries;
+                    screen.UpdateItem(1,"Избегать паромных переправ. "+Toggle(speechSettings.AvoidFerries));
+                } else return false;
+                SaveSpeechSettings(); return true;
+            });
         }
         async Task NearbyServices() {
             const int radius=20000;

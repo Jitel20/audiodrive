@@ -129,7 +129,7 @@ namespace AudioDrive {
                 var road=route.Roads[i];
                 double from=i==0 ? (road==current ? offset : road==current.Back ? road.Length-offset : 0) : 0;
                 double to=i==route.Roads.Length-1 ? route.DestinationOffset : road.Length;
-                int steps=Math.Max(1,(int)Math.Ceiling(Math.Abs(to-from)/500));
+                int steps=road.Ferry!=null ? 1 : Math.Max(1,(int)Math.Ceiling(Math.Abs(to-from)/500));
                 for(int j=0;j<=steps;j++) {
                     double weight=(from+(to-from)*j/steps)/road.Length;
                     var start=road.Back.To;

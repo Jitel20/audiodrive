@@ -156,6 +156,7 @@ namespace AudioDrive {
             return road.HasLayer || road.Layer!=0 ? road.Layer : (road.Context&RoadContext.Tunnel)!=0 ? -1 : RoadTags.Elevated(road.Context) ? 1 : 0;
         }
         public static bool Connects(Road from,Road to) {
+            if(from.Ferry!=null || to.Ferry!=null) return from.To==to.Back.To;
             if(Level(from)==Level(to)) return true;
             if(from.To!=to.Back.To) return false;
             double angle=Math.Abs(Drive.Angle(from.Angle-to.Angle));

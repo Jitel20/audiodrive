@@ -61,7 +61,7 @@ namespace AudioDrive {
         public int EffectsVolume=70;
         public bool TwelveHourClock,ClockSeconds,NumericDate;
         public bool SlowTimeForControls=true;
-        public bool AvoidTolls,LocalMapNames;
+        public bool AvoidTolls,AvoidFerries,LocalMapNames;
         public SpeechChannel this[SpeechGroup group] {
             get { return channels[(int)group]; }
             set { channels[(int)group]=value; }
@@ -88,6 +88,7 @@ namespace AudioDrive {
                     else if(key=="NumericDate" && bool.TryParse(value,out speakUnnamed)) settings.NumericDate=speakUnnamed;
                     else if(key=="SlowTimeForControls" && bool.TryParse(value,out speakUnnamed)) settings.SlowTimeForControls=speakUnnamed;
                     else if(key=="LocalMapNames" && bool.TryParse(value,out speakUnnamed)) settings.LocalMapNames=speakUnnamed;
+                    else if(key=="AvoidFerries" && bool.TryParse(value,out speakUnnamed)) settings.AvoidFerries=speakUnnamed;
                     else if(key=="AvoidTolls" && bool.TryParse(value,out speakUnnamed)) settings.AvoidTolls=speakUnnamed;
                     else if(key=="Voice") settings.VoiceName=value;
                     else if(key=="Rate" && int.TryParse(value,out number) && number>=-10 && number<=10) settings.Rate=number;
@@ -106,7 +107,7 @@ namespace AudioDrive {
             var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"Rate="+Rate.ToString(CultureInfo.InvariantCulture),
                 "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume,"EffectsVolume="+EffectsVolume,
                 "TwelveHourClock="+TwelveHourClock,"ClockSeconds="+ClockSeconds,"NumericDate="+NumericDate,"SlowTimeForControls="+SlowTimeForControls,
-                "AvoidTolls="+AvoidTolls,"LocalMapNames="+LocalMapNames};
+                "AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"LocalMapNames="+LocalMapNames};
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 File.WriteAllLines(temporary,lines.Concat(Enum.GetValues(typeof(SpeechGroup)).Cast<SpeechGroup>()

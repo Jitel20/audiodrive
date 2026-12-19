@@ -63,6 +63,7 @@ namespace AudioDrive {
         public RoadImpact EndImpact;
         public LaneRule Rules;
         public Road Back;
+        public FerryInfo Ferry;
         public List<SpeedCamera> Cameras;
         public RoadFeatures Features;
         public RoadControl Control;
@@ -195,6 +196,7 @@ namespace AudioDrive {
                 visited.Clear();
                 bool longRoad=false;
                 foreach(var road in node.Roads) {
+                    if(road.Ferry!=null) continue;
                     int left=Cell(Math.Min(node.X,road.To.X)),right=Cell(Math.Max(node.X,road.To.X));
                     int bottom=Cell(Math.Min(node.Y,road.To.Y)),top=Cell(Math.Max(node.Y,road.To.Y));
                     if((long)(right-left+1)*(top-bottom+1)>16) { longRoad=true; continue; }
@@ -569,6 +571,7 @@ namespace AudioDrive {
             if(doorway) world.Entrances.Add(spot);
         }
         void AddWay(long id,long[] refs,Dictionary<string,string> tags) {
+            if(ReadFerryWay(id,refs,tags)) return;
             CaptureGeometry(id,refs,tags);
             string highway=Get(tags,"highway");
             string barrier=Get(tags,"barrier"),kerb=Get(tags,"kerb");
@@ -789,6 +792,7 @@ namespace AudioDrive {
                     if(way.Address!="") world.AddAddress(p);
                 }
             }
+            BuildFerries();
             world.Junctions.AddRange(nodes.Values.OfType<Spot>().Where(p=>p.HasRoads).Distinct());
             ways.Clear();
             BuildGeography();
@@ -814,7 +818,7 @@ namespace AudioDrive {
                 cx=(world.Junctions.Min(p=>p.X)+world.Junctions.Max(p=>p.X))/2;
                 cy=(world.Junctions.Min(p=>p.Y)+world.Junctions.Max(p=>p.Y))/2;
             }
-            world.Start=world.Junctions.Where(p=>p.Roads.Any(r=>r.Allowed))
+            world.Start=world.Junctions.Where(p=>p.Roads.Any(r=>r.Allowed && r.Ferry==null))
                 .Aggregate((Spot)null,(best,p)=>best==null || Square(p,cx,cy)<Square(best,cx,cy) ? p : best);
             world.Index();
             AttachCameras(); nodes=null;

@@ -186,7 +186,7 @@ namespace AudioDrive {
                 if(world.Location!=null) rows.Add("Координаты WGS 84, широта и долгота: "+world.Location.Coordinates(x,y));
                 else rows.Add("У этой учебной карты нет географических координат.");
             }
-            rows.Add("Текущая дорога: "+car.Lane.Name);
+            rows.Add(car.RidingFerry!=null ? "На пароме: "+car.RidingFerry.Name+". До прибытия "+Math.Ceiling(car.FerryRemaining/60)+" мин." : "Текущая дорога: "+car.Lane.Name);
             if(level!=0) rows.Add("Уровень дороги по карте: "+level);
             var areas=world.AreasAt(x,y).OrderBy(a=>a.Level).ToArray();
             foreach(var area in areas.GroupBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).Select(g=>g.First()))
@@ -279,7 +279,7 @@ namespace AudioDrive {
                 }
                 return;
             }
-            if(ReadCameraRelation(id,members,tags) || ReadRailStops(id,members,tags)) return;
+            if(ReadFerryRelation(id,members,tags) || ReadCameraRelation(id,members,tags) || ReadRailStops(id,members,tags)) return;
             string type=Get(tags,"type");
             if(type!="boundary" && type!="multipolygon") return;
             int level=AdminLevel(tags);
