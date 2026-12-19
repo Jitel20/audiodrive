@@ -147,6 +147,9 @@ namespace AudioDrive {
             new Service("Где поесть",MealVenue),
             new Service("Заправки",FuelStation),
             new Service("Магазины",Shop),
+            new Service("Государственные учреждения",PermitPlaces.Government),
+            new Service("Министерства иностранных дел",PermitPlaces.ForeignMinistry),
+            new Service("Дипломатические учреждения",point=>PermitPlaces.DiplomaticCountry(point)!=null),
             new Service("Банки, банкоматы и обмен валют",ExchangePoint),
             new Service("Автомойки и уход за автомобилем",AppearanceService),
             new Service("Места отдыха и карманы",point=>RoadRest.Label(point.Tags)!="")

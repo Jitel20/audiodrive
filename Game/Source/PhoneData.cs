@@ -60,7 +60,23 @@ namespace AudioDrive {
             TaxiAccount account;
             return country!=null && Apps(driver,food).TryGetValue(country.ToUpperInvariant(),out account) ? account : null;
         }
+        static void MergeItaly(Dictionary<string,TaxiAccount> apps) {
+            TaxiAccount vatican,italy;
+            if(apps==null || !apps.TryGetValue("VA",out vatican)) return;
+            if(!apps.TryGetValue("IT",out italy)) apps["IT"]=vatican;
+            else { italy.Registered|=vatican.Registered; italy.Reputation=Math.Max(italy.Reputation,vatican.Reputation); }
+            apps.Remove("VA");
+        }
         internal static void Migrate(DriverProfile driver) {
+            driver.Country=CountryAccess.Normalize(driver.Country);
+            MergeItaly(driver.TaxiApps); MergeItaly(driver.FoodApps);
+            if(driver.TaxiOrder!=null) driver.TaxiOrder.Country=CountryAccess.Normalize(driver.TaxiOrder.Country);
+            if(driver.FoodOrder!=null) driver.FoodOrder.Country=CountryAccess.Normalize(driver.FoodOrder.Country);
+            CountryRecord vatican,italy;
+            if(driver.Countries!=null && driver.Countries.TryGetValue("VA",out vatican)) {
+                if(!driver.Countries.TryGetValue("IT",out italy) || vatican.Status>italy.Status) driver.Countries["IT"]=vatican;
+                driver.Countries.Remove("VA");
+            }
             if(!driver.TaxiRegistered && driver.TaxiReputation==0 && driver.TaxiOrder==null) return;
             if(driver.TaxiApps.Count==0) {
                 string country=driver.TaxiOrder==null ? driver.Country : driver.TaxiOrder.Country;

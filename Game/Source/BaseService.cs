@@ -168,6 +168,7 @@ namespace AudioDrive {
             var car=new Drive(world,engineRunning:true,vehicle:origin.Vehicle);
             car.RestoreParked(origin.Lane,origin.Offset,origin.Lateral,origin.FuelLiters);
             car.CopyTransferContext(origin);
+            car.EnableBorders(world);
             car.RestoreAppearance(origin.Appearance);
             car.Accessories.AddRange(origin.Accessories);
             bool alreadyThere=MapLocation.Distance(address,origin.X,origin.Y)<=PointInteraction.Radius &&
@@ -184,6 +185,7 @@ namespace AudioDrive {
             double limit=600+route.Roads.Sum(edge=>edge.Length)*2;
             while(car.AutopilotActive && elapsed<limit) {
                 car.Tick(step,false,false,false);
+                if(car.AtBorder) return new BaseTransfer {Error="Для возвращения на базу необходимо пройти пограничный контроль в обычной поездке."};
                 if(car.AtToll) return new BaseTransfer {Error="Для проезда до базы требуется оплатить дорогу в обычной поездке."};
                 elapsed+=step;
             }

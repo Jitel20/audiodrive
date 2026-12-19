@@ -103,7 +103,7 @@ namespace AudioDrive {
         }
         internal static bool InCountry(World world,Spot point,string code) {
             return AreaMatches(world,point.X,point.Y,code) ??
-                string.Equals(MapLocation.Tag(point.Tags,"addr:country"),code,StringComparison.OrdinalIgnoreCase);
+                string.Equals(CountryAccess.Normalize(MapLocation.Tag(point.Tags,"addr:country")),CountryAccess.Normalize(code),StringComparison.OrdinalIgnoreCase);
         }
         static bool? AreaMatches(World world,double x,double y,string code) {
             int level=int.MaxValue;
@@ -111,7 +111,7 @@ namespace AudioDrive {
             foreach(var area in world.AreasAt(x,y)) {
                 if(area.Level>level || area.CountryCode=="") continue;
                 if(area.Level<level) { level=area.Level; matches=false; }
-                matches|=string.Equals(area.CountryCode,code,StringComparison.OrdinalIgnoreCase);
+                matches|=string.Equals(CountryAccess.Normalize(area.CountryCode),CountryAccess.Normalize(code),StringComparison.OrdinalIgnoreCase);
             }
             return level==int.MaxValue ? (bool?)null : matches;
         }

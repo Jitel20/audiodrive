@@ -455,6 +455,11 @@ namespace AudioDrive {
         }
         static readonly string[] PlaceKeys={"amenity","shop","tourism","leisure","historic","natural","railway","aeroway","building"};
         static string Place(Dictionary<string,string> tags,PlaceVoice voice) {
+            var institution=Get(tags,"office")!="" || Get(tags,"government")!="" || Get(tags,"building")=="government" || Get(tags,"amenity")!="" || Get(tags,"diplomatic")!="" ? new Spot {Tags=tags} : null;
+            if(institution!=null && (PermitPlaces.Government(institution) || PermitPlaces.DiplomaticCountry(institution)!=null)) {
+                string institutionName=Name(tags);
+                return institutionName!="" ? institutionName : PermitPlaces.Government(institution) ? "Государственное учреждение" : "Дипломатическое учреждение";
+            }
             string rest=RoadRest.Label(tags);
             if(rest!="") return Name(tags)=="" ? rest : Name(tags);
             if(Get(tags,"brand:wikidata")!="" || Get(tags,"brand")!="") {

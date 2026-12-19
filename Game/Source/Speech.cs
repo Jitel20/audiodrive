@@ -51,7 +51,7 @@ namespace AudioDrive {
         readonly WarningMode[] warnings=new WarningMode[Enum.GetValues(typeof(WarningKind)).Length];
         public WarningMode Warning(WarningKind kind) { return warnings[(int)kind]; }
         public void SetWarning(WarningKind kind,WarningMode mode) { warnings[(int)kind]=mode; }
-        readonly SpeechChannel[] channels={SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Sapi,
+        readonly SpeechChannel[] channels={SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Nvda,
             SpeechChannel.Nvda,SpeechChannel.Sapi,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda};
         public bool SpeakUnnamedJunctionRoads=true;
         public string VoiceName="";

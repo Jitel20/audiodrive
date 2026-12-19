@@ -291,13 +291,8 @@ namespace AudioDrive {
                     SpeakStatus(countries[selected].Value+". "+CountryAccess.Describe(current),SpeechGroup.Requested);
                     continue;
                 }
-                var requested=(CountryStatus)((int)current.Status+1);
-                var requirement=CountryAccess.Requirement(driver,code,requested);
-                if(requirement!=null) {
-                    DetailScreen.Show(this,countries[selected].Value,new[]{CountryAccess.Describe(current),
-                        "Следующий статус — "+CountryAccess.Label(requested)+". "+requirement});
-                } else if(ChoiceScreen.Choose(this,rows[selected],"Оформить: "+CountryAccess.Label(requested),"Назад")==0 &&
-                    CountryAccess.Apply(driver,code,requested)) profiles.Save(root);
+
+                ShowResult(CountryAccess.Describe(current)+". Разрешения оформляются в учреждениях во время поездки.");
             }
         }
         async Task StartInstalledTrip(DriverProfiles profiles=null,bool setupOnly=false) {
@@ -484,7 +479,7 @@ namespace AudioDrive {
             }
             string country=profiles==null ? null : CountryAccess.At(world,next.X,next.Y);
             if(resumed==null && country!=null && CountryAccess.Effective(profiles.Active,country).Status==CountryStatus.None) {
-                SpeakStatus("Для старта в этой стране нужно получить гостевой статус в меню персонажа.");
+                SpeakStatus("Для старта в этой стране нужно получить гостевой статус в дипломатическом учреждении.");
                 return false;
             }
             bool openBase=baseStart!=null && profiles!=null && !profiles.Active.Started;
@@ -497,6 +492,7 @@ namespace AudioDrive {
             trainingTrip=training;
             car=next;
             car.SettleToll=SettleRoadToll;
+            if(profiles!=null) car.EnableBorders(world);
             speedWarnings=new SpeedWarnings();
             speedWarnings.Update(car.SpeedLimit,0,0,false);
             environment=new EnvironmentDirector(); environmentClock=0; sound.Environment=null;
@@ -1088,7 +1084,7 @@ namespace AudioDrive {
         }
         void SlowTimeIfNeeded(bool lookAhead) {
             if(tripTime.Rate<=1) return;
-            if(!car.AtToll && !car.TollExitPending && !car.OutOfFuel && !(speechSettings.SlowTimeForControls && car.TimeNeedsDriver(lookAhead))) return;
+            if(!car.AtBorder && !car.AtToll && !car.TollExitPending && !car.OutOfFuel && !(speechSettings.SlowTimeForControls && car.TimeNeedsDriver(lookAhead))) return;
             tripTime.SetRate(0);
             Say("Обычная скорость игрового времени.",false,SpeechGroup.Warning);
         }
@@ -1308,6 +1304,11 @@ namespace AudioDrive {
             catch(UnauthorizedAccessException) { SpeakStatus("Не удалось сохранить настройки ориентиров."); }
         }
         async void InteractWithPoint() {
+            if(car.AtBorder) {
+                var borderScreen=trip; borderScreen.SetMenu(true);
+                try { ProcessBorder(); } finally { if(trip==borderScreen) borderScreen.SetMenu(false); }
+                return;
+            }
             if(car.AtToll || car.TollExitPending) {
                 var owner=trip;
                 owner.SetMenu(true);

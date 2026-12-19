@@ -179,6 +179,9 @@ namespace AudioDrive {
             }
             if(PointInteraction.AppearanceService(point)) add("Привести автомобиль в порядок",()=>RestoreAppearanceAt(point));
             if(PointInteraction.MealVenue(point)) add("Поесть",()=>EatAt(point));
+            if(PermitPlaces.Government(point)) add("Получить разрешение на работу",()=>PermitAt(point,CountryStatus.Work));
+            if(PermitPlaces.ForeignMinistry(point)) add("Получить гостевой статус в другой стране",()=>PermitAt(point,CountryStatus.Guest));
+            if(PermitPlaces.DiplomaticCountry(point)!=null) add("Получить гостевой статус в представляемой стране",()=>PermitAt(point,CountryStatus.Guest,true));
             if(PointInteraction.Shop(point)) add("Купить предметы",()=>BuyItemsAt(point,InventoryRules.ShopItems));
             if(actions.Count==0) return null;
             int choice=actions.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,point.Name,labels.Concat(new[]{"Назад"}).ToArray());

@@ -492,7 +492,7 @@ static class AutopilotLaneSmoke {
         Check(merging.Lane==narrow && merging.Speed>0 && merging.PhysicalLane==narrow.Rules.FirstLane,
             "the disappearing lane merges without stopping");
         Check(new SpeechSettings()[SpeechGroup.Maneuvers]==SpeechChannel.Nvda,"maneuvers default to NVDA");
-        Check(new SpeechSettings()[SpeechGroup.Surroundings]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Administration]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Road]==SpeechChannel.Sapi,"surroundings and boundaries default to NVDA independently of road announcements");
+        Check(new SpeechSettings()[SpeechGroup.Surroundings]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Administration]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Road]==SpeechChannel.Nvda,"surroundings and boundaries default to NVDA independently of road announcements");
     }
     static void CheckCruiseControls() {
         var cases=new[]{
@@ -747,8 +747,8 @@ static class AutopilotLaneSmoke {
     }
 
     static void CheckDriverProfiles(string catalog) {
-        Check(File.ReadAllLines(catalog).Select(line=>line.Split('\t')[0]).Distinct().Count()==197,
-            "citizenship catalog contains 197 distinct countries");
+        Check(File.ReadAllLines(catalog).Select(line=>line.Split('\t')[0]).Distinct().Count()==196,
+            "citizenship catalog contains 196 distinct countries");
         string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"drivers")).FullName;
         var world=new World {Location=new MapLocation(50,30,70000)};
         var first=new Spot {X=10,Y=1,Address="Общая улица 1",Tags=new Dictionary<string,string>{{"addr:country","BY"}}};
@@ -839,6 +839,26 @@ static class AutopilotLaneSmoke {
         Check(route!=null && CountryAccess.RouteWarning(map,route,driver,edge,0).Contains("Бразилия"),"route warns at a border");
         Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
             CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
+        var origin=new[]{new GeoPoint {X=-10,Y=-10},new GeoPoint {X=50,Y=-10},new GeoPoint {X=50,Y=10},
+            new GeoPoint {X=-10,Y=10},new GeoPoint {X=-10,Y=-10}};
+        map.Administration.Add(new AdministrativeArea("Италия",2,new[]{origin},new GeoPoint[0][],"IT"));
+        map.Start=start; map.Index();
+        var car=new Drive(map);
+        car.EnableBorders(map);
+        for(int i=0;i<2000 && !car.AtBorder;i++) car.Tick(0.03,true,false,false);
+        Check(car.AtBorder && car.X<50 && car.BorderDestination=="BR","car stops before geometric country border");
+        for(int i=0;i<100;i++) car.Tick(0.03,true,false,false);
+        Check(car.X<50,"throttle cannot bypass border");
+        car.ClearBorder();
+        for(int i=0;i<1000 && car.X<60;i++) car.Tick(0.03,true,false,false);
+        Check(car.X>=60,"cleared border permits continued driving");
+        Check(CountryAccess.Effective(new DriverProfile {Country="VA"},"IT").Status==CountryStatus.Citizen,"Italy and Vatican share citizenship");
+        var embassy=new Spot {Tags=new Dictionary<string,string>{{"office","diplomatic"},{"country","VA"}}};
+        Check(PermitPlaces.DiplomaticCountry(embassy)=="IT","diplomatic sending country normalized");
+        Check(PermitPlaces.ForeignMinistry(new Spot {Tags=new Dictionary<string,string>{{"office","government"},{"name:en","Ministry of Foreign Affairs"}}}),"foreign ministry classified");
+        Check(RoadToll.ReadWay(new Dictionary<string,string>{{"toll:hgv","yes"}},"",true)==null &&
+            RoadToll.ReadWay(new Dictionary<string,string>{{"toll","yes"},{"toll:motorcar","no"}},"",true)==null &&
+            !RoadToll.IsPoint(new Dictionary<string,string>{{"barrier","toll_booth"},{"toll:hgv","yes"}}),"truck-only tolls excluded");
         Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
     }
 
@@ -1014,13 +1034,13 @@ static class AutopilotLaneSmoke {
     }
     static void CheckPhoneData(string game) {
         var countries=PhoneData.Countries(game);
-        Check(countries.Length==197 && countries.Select(country=>PhoneData.TaxiName(country.Key)).Distinct().Count()==197 &&
+        Check(countries.Length==196 && countries.Select(country=>PhoneData.TaxiName(country.Key)).Distinct().Count()==196 &&
             PhoneData.TaxiName("RU")=="Такси.ru" && PhoneData.TaxiName("BY")=="Такси.by" &&
             PhoneData.TaxiName("LV")=="Такси.lv" && PhoneData.TaxiName("GB")=="Такси.uk" &&
             PhoneData.TaxiName("XK")=="Такси.xk","the phone catalog has a distinct service for each supported country");
         var descriptions=countries.Select(country=>PhoneData.TaxiDescription(country.Key)).ToArray();
         Check(descriptions.All(description=>!string.IsNullOrWhiteSpace(description)) &&
-            descriptions.Distinct().Count()==197,"all supported countries have distinct descriptions");
+            descriptions.Distinct().Count()==196,"all supported countries have distinct descriptions");
         var bank=GameCurrencies.Load(game);
         var dir=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"phone")).FullName;
         var profiles=DriverProfiles.Load(dir);
@@ -1078,9 +1098,9 @@ static class AutopilotLaneSmoke {
         driver.FoodApps.Add("RU",new TaxiAccount());
         driver.FoodApps.Add("BY",new TaxiAccount());
         var now=new DateTimeOffset(2026,12,13,13,0,0,TimeSpan.FromHours(3));
-        Check(PhoneData.Countries(game).Select(country=>PhoneData.AppName(country.Key,true)).Distinct().Count()==197 &&
+        Check(PhoneData.Countries(game).Select(country=>PhoneData.AppName(country.Key,true)).Distinct().Count()==196 &&
             PhoneData.AppName("GB",true)=="Еда.uk" && money.RoundUsdToLeadingDigit(35,"RUB")==300000 &&
-            money.RoundUsdToLeadingDigit(35,"USD")==4000,"197 distinct delivery apps and the rounded local fee");
+            money.RoundUsdToLeadingDigit(35,"USD")==4000,"196 distinct delivery apps and the rounded local fee");
         Check(!PhoneData.Register(driver,"RU","BY",money,now,()=>{},true) &&
             !PhoneData.Register(driver,"BY","BY",money,now,()=>{},true),"courier registration checks location and work rights");
         try { PhoneData.Register(driver,"RU","RU",money,now,()=>{throw new IOException();},true); } catch(IOException) {}
@@ -1715,6 +1735,6 @@ static class AutopilotLaneSmoke {
         Check(bank.Exchange(russia,large/2,"JPY","EUR") && bank.Balance(russia,"JPY")==large/2 &&
             bank.Balance(russia,"EUR")>0 && bank.Balance(russia,"USD")==122137 &&
             bank.DescribeWallet(russia).Length==3,"one wallet supports several independent balances without a cap");
-        Console.WriteLine("PASS 197 starting amounts, all currency pairs, unlimited integers, legacy saves and one-time grants.");
+        Console.WriteLine("PASS 196 starting amounts, all currency pairs, unlimited integers, legacy saves and one-time grants.");
     }
 }

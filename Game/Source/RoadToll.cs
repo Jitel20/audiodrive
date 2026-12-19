@@ -12,20 +12,29 @@ namespace AudioDrive {
             Charge=charge; Source=source; Country=country; Node=node;
         }
         static string Tag(Dictionary<string,string> tags,string name) { return MapLocation.Tag(tags,name); }
+        static bool PassengerToll(Dictionary<string,string> tags,bool point) {
+            string toll=Tag(tags,"toll:motorcar");
+            if(toll=="") toll=Tag(tags,"toll:motor_vehicle");
+            if(toll=="") toll=Tag(tags,"toll");
+            return toll=="yes" || point && toll=="" && Tag(tags,"toll:hgv")!="yes";
+        }
         internal static bool IsPoint(Dictionary<string,string> tags) {
-            return Tag(tags,"toll")!="no" && (Tag(tags,"barrier")=="toll_booth" || Tag(tags,"highway")=="toll_gantry");
+            return PassengerToll(tags,true) && (Tag(tags,"barrier")=="toll_booth" || Tag(tags,"highway")=="toll_gantry");
         }
         internal static RoadToll ReadPoint(Spot point,bool forward) {
             string direction=Tag(point.Tags,"direction");
             string charge=Tag(point.Tags,"charge:motorcar");
             if(charge=="") charge=Tag(point.Tags,"charge");
-            return IsPoint(point.Tags) && (direction!="forward" || forward) && (direction!="backward" || !forward) ?
+            return PassengerToll(point.Tags,true) && (Tag(point.Tags,"barrier")=="toll_booth" || Tag(point.Tags,"highway")=="toll_gantry") && (direction!="forward" || forward) && (direction!="backward" || !forward) ?
                 new RoadToll(charge,point.MapSource,Tag(point.Tags,"addr:country"),point.OsmId) : null;
         }
         internal static RoadToll ReadWay(Dictionary<string,string> tags,string source,bool forward) {
             string direction=forward ? ":forward" : ":backward";
-            string toll=Tag(tags,"toll"+direction);
+            string toll=Tag(tags,"toll:motorcar"+direction);
             if(toll=="") toll=Tag(tags,"toll:motorcar");
+            if(toll=="") toll=Tag(tags,"toll:motor_vehicle"+direction);
+            if(toll=="") toll=Tag(tags,"toll:motor_vehicle");
+            if(toll=="") toll=Tag(tags,"toll"+direction);
             if(toll=="") toll=Tag(tags,"toll");
             string charge=Tag(tags,"charge"+direction);
             if(charge=="") charge=Tag(tags,"charge:motorcar");

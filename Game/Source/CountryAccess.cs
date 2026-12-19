@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -42,12 +42,22 @@ namespace AudioDrive {
             return new HashSet<string>(codes.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries),StringComparer.OrdinalIgnoreCase);
         }
 
+        internal static string Normalize(string country) {
+            return string.Equals(country,"VA",StringComparison.OrdinalIgnoreCase) ? "IT" : country;
+        }
+        internal static bool GrantPermit(DriverProfile driver,string country,CountryStatus status,string basis) {
+            country=Normalize(country);
+            if(status!=CountryStatus.Guest && status!=CountryStatus.Work || Effective(driver,country).Status>=status) return false;
+            var record=GetRecord(driver,country);
+            record.Status=status; record.Basis=basis;
+            return true;
+        }
         internal static string Label(CountryStatus status) {
             return new[]{"Нет","Гость","Разрешение на работу","Вид на жительство","Гражданство"}[(int)status];
         }
         static bool HasPassport(DriverProfile driver,string country) {
             CountryRecord item;
-            return string.Equals(driver.Country,country,StringComparison.OrdinalIgnoreCase) ||
+            return string.Equals(Normalize(driver.Country),Normalize(country),StringComparison.OrdinalIgnoreCase) ||
                 driver.Countries!=null && driver.Countries.TryGetValue(country,out item) && item.Status==CountryStatus.Citizen;
         }
         static Rule FindRule(DriverProfile driver,string country,bool application) {
@@ -55,7 +65,8 @@ namespace AudioDrive {
                 rule.From.Any(origin=>HasPassport(driver,origin))).OrderByDescending(rule=>rule.Status).FirstOrDefault();
         }
         internal static CountryRecord Effective(DriverProfile driver,string country) {
-            if(string.Equals(driver.Country,country,StringComparison.OrdinalIgnoreCase))
+            country=Normalize(country);
+            if(string.Equals(Normalize(driver.Country),country,StringComparison.OrdinalIgnoreCase))
                 return new CountryRecord {Status=CountryStatus.Citizen,Basis="Исходное гражданство"};
             CountryRecord record;
             if(driver.Countries==null || !driver.Countries.TryGetValue(country,out record)) record=new CountryRecord();
@@ -97,7 +108,7 @@ namespace AudioDrive {
         }
         internal static string At(World world,double x,double y) {
             var area=AreaAt(world,x,y);
-            return area==null ? null : area.CountryCode;
+            return area==null ? null : Normalize(area.CountryCode);
         }
         static AdministrativeArea AreaAt(World world,double x,double y) {
             AdministrativeArea best=null;
@@ -110,6 +121,7 @@ namespace AudioDrive {
             var blocked=new Dictionary<string,string>();
             var checkedCountries=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Action<string,string> check=(code,name)=>{
+                code=Normalize(code);
                 if(!string.IsNullOrEmpty(code) && checkedCountries.Add(code) &&
                     Effective(driver,code).Status==CountryStatus.None) blocked.Add(code,name);
             };

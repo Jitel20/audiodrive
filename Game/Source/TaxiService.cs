@@ -160,7 +160,7 @@ namespace AudioDrive {
             return Math.Max(0,route.Roads.Take(route.Roads.Length-1).Sum(road=>road.Length)+route.DestinationOffset-from);
         }
         internal static string Country(World world,Spot point,Func<string,string> sourceCountry) {
-            return CountryAccess.At(world,point.X,point.Y) ?? Nonempty(MapLocation.Tag(point.Tags,"addr:country")) ?? sourceCountry(point.MapSource);
+            return CountryAccess.Normalize(CountryAccess.At(world,point.X,point.Y) ?? Nonempty(MapLocation.Tag(point.Tags,"addr:country")) ?? sourceCountry(point.MapSource));
         }
         static string Nonempty(string value) { return string.IsNullOrEmpty(value) ? null : value; }
         internal static bool StaysInCountry(World world,RoutePlan route,string country,Road current,double offset) {

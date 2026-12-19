@@ -1,0 +1,75 @@
+using System;
+
+namespace AudioDrive {
+    sealed partial class Drive {
+        World borderWorld;
+        string borderCountry,clearedCountry;
+        internal string BorderDestination {get;private set;}
+        double borderDistance;
+        internal bool AtBorder { get { return BorderDestination!=null && borderDistance<=4 && Speed<=0.1; } }
+        internal void EnableBorders(World world) {
+            borderWorld=world; borderCountry=CountryAccess.At(world,X,Y);
+        }
+        internal void ClearBorder() { if(AtBorder) clearedCountry=BorderDestination; }
+        string CountryOn(Road road,double offset) {
+            var start=road.Back.To; double t=offset/road.Length;
+            return CountryAccess.At(borderWorld,start.X+(road.To.X-start.X)*t,start.Y+(road.To.Y-start.Y)*t);
+        }
+        void ObserveBorder() {
+            if(borderWorld==null) return;
+            string current=CountryAccess.At(borderWorld,X,Y);
+            if(current!=null && current!=borderCountry) {
+                borderCountry=current;
+                if(current==clearedCountry) clearedCountry=null;
+            }
+            string previous=BorderDestination;
+            BorderDestination=null;
+            if(borderCountry==null) return;
+            var road=Lane; double offset=Offset,distance=0;
+            double horizon=Math.Max(105,Speed*Speed/6.4+30);
+            for(int i=0;i<80 && distance<horizon;i++) {
+                double end=Reverse ? 0 : road.Length;
+                double length=Math.Min(Math.Abs(end-offset),horizon-distance);
+                int steps=Math.Max(1,(int)Math.Ceiling(length/20));
+                for(int j=0;j<=steps;j++) {
+                    double along=length*j/steps;
+                    string target=CountryOn(road,offset+(Reverse ? -along : along));
+                    if(target==null || target==borderCountry || target==clearedCountry) continue;
+                    double low=Math.Max(0,along-length/steps),high=along;
+                    for(int k=0;k<12;k++) {
+                        double mid=(low+high)/2;
+                        if(CountryOn(road,offset+(Reverse ? -mid : mid))==target) high=mid; else low=mid;
+                    }
+                    BorderDestination=target; borderDistance=distance+high;
+                    if(borderDistance<gateDistance) { gateRoad=null; gateDistance=borderDistance; }
+                    if(previous!=target) SpecialMessage("Граница страны впереди. Автомобиль остановится. Для прохождения контроля нажмите F11.");
+                    return;
+                }
+                if(Reverse || length<Math.Abs(end-offset)) break;
+                distance+=length;
+                road=IntendedBranch(road);
+                if(road==null) break;
+                offset=0;
+            }
+        }
+    }
+    sealed partial class GameWindow {
+        void ProcessBorder() {
+            var driver=TaxiDriver;
+            if(driver==null || !car.AtBorder) return;
+            string country=car.BorderDestination;
+            string name=Array.Find(PhoneData.Countries(root),c=>c.Key==country).Value??country;
+            if(CountryAccess.Effective(driver,country).Status==CountryStatus.None) {
+                ShowResult("Для въезда в "+name+" требуется гостевой статус.");
+                return;
+            }
+            if(ChoiceScreen.Choose(ActiveScreen,"Пограничный контроль. "+name+". Формальности займут от 30 минут до двух часов игрового времени.",
+                "Пройти пограничный контроль","Назад")!=0) return;
+            int minutes=new Random().Next(30,121);
+            CommitParkedTime(tripTime.Now.AddMinutes(minutes),car);
+            car.AdvanceParkedTime(minutes*60);
+            car.ClearBorder();
+            ShowResult("Пограничный контроль завершён. Прошло "+minutes+" минут. Можно продолжать поездку.");
+        }
+    }
+}

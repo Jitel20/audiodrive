@@ -884,6 +884,7 @@ namespace AudioDrive {
             ObserveRoadGeometry(dt);
             ObserveAccess(dt);
             ObserveTolls();
+            ObserveBorder();
             CruiseLowered=false;
             if(brake || handbrake || Reverse || Arrived) CancelCruise();
             BoundCruise();

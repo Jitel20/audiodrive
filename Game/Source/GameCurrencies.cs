@@ -27,8 +27,8 @@ namespace AudioDrive {
             }
             var expected=new HashSet<string>(File.ReadLines(Path.Combine(root,"Countries.tsv"))
                 .Where(line=>line.Contains("\t")).Select(line=>line.Split('\t')[0]),StringComparer.OrdinalIgnoreCase);
-            if(expected.Count!=197 || !expected.SetEquals(result.byCountry.Keys))
-                throw new InvalidDataException("Таблица валют не соответствует списку 197 стран.");
+            if(expected.Count!=196 || !expected.SetEquals(result.byCountry.Keys))
+                throw new InvalidDataException("Таблица валют не соответствует списку 196 стран.");
             return result;
         }
 
@@ -62,11 +62,11 @@ namespace AudioDrive {
                 throw new InvalidDataException("Некорректный базовый курс доллара США.");
         }
 
-        internal string CurrencyFor(string country) { return byCountry[country].Code; }
+        internal string CurrencyFor(string country) { return byCountry[CountryAccess.Normalize(country)].Code; }
         internal bool TryCurrencyFor(string country,out string code) {
             Currency entry;
-            bool found=country!=null && byCountry.TryGetValue(country,out entry);
-            code=found ? byCountry[country].Code : null;
+            bool found=country!=null && byCountry.TryGetValue(CountryAccess.Normalize(country),out entry);
+            code=found ? byCountry[CountryAccess.Normalize(country)].Code : null;
             return found;
         }
         internal string DescribeAmount(string code,BigInteger amount) {
