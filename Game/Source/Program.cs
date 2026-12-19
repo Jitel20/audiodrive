@@ -1122,7 +1122,7 @@ namespace AudioDrive {
             if(car.OutOfFuel) return "Бак пуст.";
             string liters=car.FuelLiters<0.1 ? "меньше 0,1" : car.FuelLiters.ToString("0.#");
             int percent=Math.Max(1,(int)Math.Round(car.FuelLiters/car.Vehicle.TankLiters*100));
-            return "Остаток топлива: "+liters+" л из "+car.Vehicle.TankLiters+" л, "+percent+" процентов.";
+            return "Требуемое топливо: "+FuelPrices.Name(car.Vehicle.RequiredFuel)+". Остаток топлива: "+liters+" л из "+car.Vehicle.TankLiters+" л, "+percent+" процентов.";
         }
 
         void ShowVehicleStatus() {
@@ -1483,16 +1483,21 @@ namespace AudioDrive {
             if(!car.CanRefuel) return "Бак уже полон.";
             string country,code;
             if(!PointCurrency(station,out country,out code)) return "По карте не удалось определить страну и валюту заправки.";
-            var price=money.ConvertMinor(1000,"USD",code);
+            var fuel=ChooseFuel(station,country,code);
+            if(!fuel.HasValue) return null;
+            if(!FuelPrices.Compatible(car.Vehicle.RequiredFuel,fuel.Value)) return "Этот вид топлива не подходит автомобилю.";
+            double volume=ChooseFuelVolume(car.Vehicle.TankLiters-car.FuelLiters,"Заправить до полного бака");
+            if(volume<=0) return null;
+            var price=FuelMarket.Cost(money,country,code,fuel.Value,volume);
             string amount=money.DescribeAmount(code,price);
-            if(ChoiceScreen.Choose(ActiveScreen,station.Name,"Заправить полный бак за "+amount,"Назад")!=0) return null;
+            if(ChoiceScreen.Choose(ActiveScreen,"Заправить "+volume.ToString("0.##")+" л "+FuelPrices.Name(fuel.Value)+". Стоимость "+amount+".","Оплатить","Назад")!=0) return null;
             var driver=PointWallet(country);
             if(!money.Debit(driver,code,price)) return "Недостаточно средств в валюте "+code+". Стоимость "+amount+".";
             double previousFuel=car.FuelLiters;
-            car.Refuel();
+            car.RestoreFuel(Math.Min(car.Vehicle.TankLiters,previousFuel+volume));
             try { SaveTripTime(); }
             catch { car.RestoreFuel(previousFuel); money.Credit(driver,code,price); throw; }
-            return "Бак заправлен. Списано "+amount+".";
+            return "Заправлено "+volume.ToString("0.##")+" л. Списано "+amount+". "+FuelStatus();
         }
         string EatAt(Spot venue) {
             string country,code;

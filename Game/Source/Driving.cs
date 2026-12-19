@@ -11,11 +11,12 @@ namespace AudioDrive {
             179,50,6.8,11.2,2.476,2.84,63);
 
         public readonly string Name,Engine,Transmission;
+        public readonly FuelKind RequiredFuel;
         public readonly double MaxSpeedKph,TankLiters,CombinedConsumption,ZeroToHundred,Wheelbase;
         readonly double launchAcceleration,powerPerMass;
         VehicleProfile(string name,string engine,string transmission,double maxSpeedKph,double tankLiters,
-            double combinedConsumption,double zeroToHundred,double wheelbase,double launchAcceleration,double powerPerMass) {
-            Name=name; Engine=engine; Transmission=transmission; MaxSpeedKph=maxSpeedKph; TankLiters=tankLiters;
+            double combinedConsumption,double zeroToHundred,double wheelbase,double launchAcceleration,double powerPerMass,FuelKind requiredFuel=FuelKind.AI92) {
+            RequiredFuel=requiredFuel; Name=name; Engine=engine; Transmission=transmission; MaxSpeedKph=maxSpeedKph; TankLiters=tankLiters;
             CombinedConsumption=combinedConsumption; ZeroToHundred=zeroToHundred; Wheelbase=wheelbase;
             this.launchAcceleration=launchAcceleration; this.powerPerMass=powerPerMass;
         }

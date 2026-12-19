@@ -1458,7 +1458,14 @@ static class AutopilotLaneSmoke {
         Check(InventoryRules.Remove(driver,car,ItemKind.BeltPlug,save),"remove plug");
         Check(InventoryRules.Buy(driver,money,"USD",ItemKind.FuelCan,1,save),"buy can");
         var can=driver.Inventory.Last();
-        Check(InventoryRules.Fill(driver,money,"USD",can,85,save) && !InventoryRules.Fill(driver,money,"USD",can,16,save),"can capacity");
+        var fuelMarket=new FuelPrices(game);
+        Check(fuelMarket.Cost(money,"US","USD",FuelKind.AI95,1)==98 && fuelMarket.Cost(money,"US","USD",FuelKind.AI95,10)==982,"fuel price scales by actual volume");
+        Check(fuelMarket.Cost(money,"DE","EUR",FuelKind.AI95,10)>fuelMarket.Cost(money,"RU","EUR",FuelKind.AI95,10),"country fuel prices differ");
+        Check(FuelPrices.Available(new Spot(),"RU").Length==4,"untagged station has all types");
+        var station=new Spot {Tags=new Dictionary<string,string>{{"fuel:octane_95","yes"},{"fuel:diesel","yes"},{"fuel:octane_92","no"}}};
+        Check(FuelPrices.Available(station,"RU").SequenceEqual(new[]{FuelKind.AI95,FuelKind.Diesel}),"station respects mapped types");
+        Check(!FuelPrices.Compatible(FuelKind.AI92,FuelKind.Diesel) && FuelPrices.Compatible(FuelKind.AI92,FuelKind.AI95),"fuel compatibility");
+        Check(InventoryRules.Fill(driver,money,"USD",can,FuelKind.AI92,85,100,save) && !InventoryRules.Fill(driver,money,"USD",can,FuelKind.AI92,16,100,save),"can capacity");
         car.RestoreFuel(10);
         Check(InventoryRules.Pour(driver,car,can,25,save) && can.FuelTenths==60 && car.FuelLiters==12.5,"partial fuel transfer");
         Check(!InventoryRules.HasChildSeat(driver,car),"child seat absent");

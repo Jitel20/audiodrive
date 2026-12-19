@@ -8,10 +8,11 @@ namespace AudioDrive {
     sealed class InventoryItem {
         public ItemKind Kind {get;set;}
         public int FuelTenths {get;set;}
+        public FuelKind FuelType {get;set;}
         internal const int CanCapacity=100;
         internal string Label {
             get {
-                return Kind==ItemKind.FuelCan ? InventoryRules.Name(Kind)+". "+(FuelTenths/10.0).ToString("0.#")+" из 10 л" : InventoryRules.Name(Kind);
+                return Kind==ItemKind.FuelCan ? InventoryRules.Name(Kind)+". "+(FuelTenths/10.0).ToString("0.#")+" из 10 л"+(FuelTenths>0 ? ", "+FuelPrices.Name(FuelType) : "") : InventoryRules.Name(Kind);
             }
         }
     }
@@ -35,7 +36,7 @@ namespace AudioDrive {
                 case ItemKind.Coffee: return "Снижает жажду на 15 процентных пунктов, до минимальных 20 процентов.";
                 case ItemKind.ChildSeat: return "Необходимо для заказов такси с детьми. Устанавливается в автомобиль перед посадкой пассажира.";
                 case ItemKind.BeltPlug: return "Отключает сигнал отстёгнутого ремня. Чтобы пристегнуться, заглушку нужно снять.";
-                case ItemKind.FuelCan: return "Вмещает до 10 литров бензина. Заполняется на заправке. Можно доливать топливо в бак.";
+                case ItemKind.FuelCan: return "Вмещает до 10 литров топлива. Заполняется на заправке. Можно доливать топливо в бак.";
                 case ItemKind.RadarDetector: return "Предупреждает о камерах контроля скорости на дороге впереди за километр.";
                 default: return "";
             }
@@ -110,25 +111,21 @@ namespace AudioDrive {
         internal static int FuelRoom(Drive car) { return Math.Max(0,(int)Math.Floor((car.Vehicle.TankLiters-car.FuelLiters)*10+1e-8)); }
         internal static bool Pour(DriverProfile driver,Drive car,InventoryItem item,int tenths,Action save) {
             if(!driver.Inventory.Contains(item) || item.Kind!=ItemKind.FuelCan || car.Speed>0.1 || tenths<=0 ||
-                tenths>item.FuelTenths || tenths>FuelRoom(car)) return false;
+                tenths>item.FuelTenths || tenths>FuelRoom(car) || !FuelPrices.Compatible(car.Vehicle.RequiredFuel,item.FuelType)) return false;
             double fuel=car.FuelLiters;
             item.FuelTenths-=tenths; car.RestoreFuel(fuel+tenths/10.0);
             try { save(); }
             catch { item.FuelTenths+=tenths; car.RestoreFuel(fuel); throw; }
             return true;
         }
-        internal static BigInteger FuelPrice(GameCurrencies money,string currency,int tenths) {
-            // The existing 50-litre tank refill costs 10 USD: 2 US cents per tenth of a litre.
-            return money.ConvertMinor(2*tenths,"USD",currency);
-        }
-        internal static bool Fill(DriverProfile driver,GameCurrencies money,string currency,InventoryItem item,int tenths,Action save) {
+        internal static bool Fill(DriverProfile driver,GameCurrencies money,string currency,InventoryItem item,FuelKind kind,int tenths,BigInteger price,Action save) {
             if(!driver.Inventory.Contains(item) || item.Kind!=ItemKind.FuelCan || tenths<=0 ||
-                tenths>InventoryItem.CanCapacity-item.FuelTenths) return false;
-            var price=FuelPrice(money,currency,tenths);
+                tenths>InventoryItem.CanCapacity-item.FuelTenths || item.FuelTenths>0 && item.FuelType!=kind || price<=0) return false;
             if(!money.Debit(driver,currency,price)) return false;
-            item.FuelTenths+=tenths;
+            var oldType=item.FuelType;
+            item.FuelType=kind; item.FuelTenths+=tenths;
             try { save(); }
-            catch { item.FuelTenths-=tenths; money.Credit(driver,currency,price); throw; }
+            catch { item.FuelTenths-=tenths; item.FuelType=oldType; money.Credit(driver,currency,price); throw; }
             return true;
         }
     }

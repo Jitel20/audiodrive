@@ -106,6 +106,12 @@ namespace AudioDrive {
         }
         internal string[] Codes { get { return currencies.Keys.OrderBy(code=>code).ToArray(); } }
         internal string CurrencyLabel(string code) { return code+" — "+currencies[code].Name; }
+        internal BigInteger ConvertFuelMinor(int mills,long microliters,string code) {
+            var target=currencies[code];
+            BigInteger numerator=(BigInteger)mills*microliters*target.Rate*target.MinorScale;
+            BigInteger denominator=(BigInteger)1000000000*target.RateScale;
+            return BigInteger.Max(1,(numerator*2+denominator)/(denominator*2));
+        }
         internal BigInteger RequiredMinor(BigInteger targetAmount,string from,string to) {
             var source=currencies[from]; var target=currencies[to];
             var numerator=targetAmount*source.MinorScale*source.Rate*target.RateScale;

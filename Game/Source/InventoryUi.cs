@@ -103,6 +103,7 @@ namespace AudioDrive {
                 return;
             }
             if(item.Kind!=ItemKind.FuelCan) return;
+            if(item.FuelTenths>0 && !FuelPrices.Compatible(car.Vehicle.RequiredFuel,item.FuelType)) { ShowResult("Топливо в канистре не подходит автомобилю."); return; }
             int max=Math.Min(item.FuelTenths,InventoryRules.FuelRoom(car));
             if(max<=0) { ShowResult(item.FuelTenths==0 ? "Канистра пуста." : "В баке нет места для топлива."); return; }
             int amount=AskFuelAmount("Долить в бак",max);
@@ -159,12 +160,15 @@ namespace AudioDrive {
             int choice=ChoiceScreen.Choose(ActiveScreen,"Выберите канистру",cans.Select(item=>item.Label).Concat(new[]{"Назад"}).ToArray());
             if(choice<0 || choice>=cans.Length) return null;
             var can=cans[choice];
-            int amount=AskFuelAmount("Заполнить канистру",InventoryItem.CanCapacity-can.FuelTenths);
+            var fuel=ChooseFuel(point,country,currency);
+            if(!fuel.HasValue) return null;
+            if(can.FuelTenths>0 && can.FuelType!=fuel.Value) return "В канистре уже находится другой вид топлива.";
+            int amount=(int)Math.Round(ChooseFuelVolume((InventoryItem.CanCapacity-can.FuelTenths)/10.0,"Заполнить канистру полностью")*10);
             if(amount<=0) return null;
-            var price=InventoryRules.FuelPrice(money,currency,amount);
-            if(ChoiceScreen.Choose(ActiveScreen,"Залить "+(amount/10.0).ToString("0.#")+" л. Стоимость "+money.DescribeAmount(currency,price)+".",
+            var price=FuelMarket.Cost(money,country,currency,fuel.Value,amount/10.0);
+            if(ChoiceScreen.Choose(ActiveScreen,"Залить "+(amount/10.0).ToString("0.#")+" л "+FuelPrices.Name(fuel.Value)+". Стоимость "+money.DescribeAmount(currency,price)+".",
                 "Назад","Оплатить")!=1) return null;
-            return InventoryRules.Fill(driver,money,currency,can,amount,SaveTripTime) ? "Канистра заполнена. "+can.Label+"." : "Недостаточно средств.";
+            return InventoryRules.Fill(driver,money,currency,can,fuel.Value,amount,price,SaveTripTime) ? "Канистра заполнена. "+can.Label+"." : "Недостаточно средств.";
         }
         string InteractAt(Spot point) {
             var labels=new List<string>();
