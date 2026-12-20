@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace AudioDrive {
     enum Surrounding { Countryside, Village, Residential, Urban, Motorway, Woodland, Industrial, Waterfront }
-    enum PlaceVoice { None, Church, School, Bank, Atm, Factory, Shop, Market, Cafe, Station, Fuel, Park, Farm, Water, Works, Sport, Clinic }
+    enum PlaceVoice { None, Church, School, Bank, Atm, Factory, Shop, Market, Cafe, Station, Fuel, Park, Farm, Water, Works, Sport, Clinic, Airport }
 
     static class EnvironmentTags {
         static string Get(Dictionary<string,string> tags,string key) {
@@ -23,6 +23,7 @@ namespace AudioDrive {
             if(tags==null || Get(tags,"disused")=="yes" || Get(tags,"abandoned")=="yes" || Get(tags,"indoor")=="yes") return PlaceVoice.None;
             string amenity=Get(tags,"amenity"), building=Get(tags,"building"), leisure=Get(tags,"leisure");
             string land=Get(tags,"landuse"), natural=Get(tags,"natural"), manMade=Get(tags,"man_made");
+            if(Get(tags,"aeroway")=="terminal") return PlaceVoice.Airport;
             if(building=="church" || building=="cathedral" || building=="chapel" ||
                 (amenity=="place_of_worship" && Get(tags,"religion")=="christian")) return PlaceVoice.Church;
             switch(amenity) {
@@ -30,7 +31,7 @@ namespace AudioDrive {
                 case "bank": case "bank;atm": return PlaceVoice.Bank;
                 case "atm": return PlaceVoice.Atm;
                 case "marketplace": return PlaceVoice.Market;
-                case "cafe": case "restaurant": case "food_court": case "pub": return PlaceVoice.Cafe;
+                case "cafe": case "restaurant": case "fast_food": case "food_court": case "pub": return PlaceVoice.Cafe;
                 case "bus_station": case "ferry_terminal": return PlaceVoice.Station;
                 case "fuel": return PlaceVoice.Fuel;
                 case "hospital": case "clinic": return PlaceVoice.Clinic;
@@ -46,7 +47,7 @@ namespace AudioDrive {
                 case "pitch": case "stadium": case "sports_centre": return PlaceVoice.Sport;
             }
             if(land=="farmyard" || building=="barn" || building=="cowshed" || building=="stable") return PlaceVoice.Farm;
-            if(land=="construction" || building=="construction") return PlaceVoice.Works;
+            if(land=="construction" || building=="construction" || Get(tags,"highway")=="construction" || Get(tags,"roadworks")=="yes") return PlaceVoice.Works;
             if(natural=="spring" || natural=="hot_spring" || Get(tags,"waterway")=="waterfall") return PlaceVoice.Water;
             return PlaceVoice.None;
         }
@@ -80,6 +81,7 @@ namespace AudioDrive {
                 case PlaceVoice.Works: return "Стройка";
                 case PlaceVoice.Sport: return "Спортивная площадка";
                 case PlaceVoice.Clinic: return "Медицинское учреждение";
+                case PlaceVoice.Airport: return "Терминал аэропорта";
                 default: return "";
             }
         }
@@ -274,7 +276,8 @@ namespace AudioDrive {
             {PlaceVoice.Station,new Profile(135,5.5,20,0.67f)}, {PlaceVoice.Fuel,new Profile(38,3.1,13,0.50f)},
             {PlaceVoice.Park,new Profile(115,0,0,0.61f)}, {PlaceVoice.Farm,new Profile(130,5.0,18,0.69f)},
             {PlaceVoice.Water,new Profile(105,0,0,0.64f)}, {PlaceVoice.Works,new Profile(125,0,0,0.64f)},
-            {PlaceVoice.Sport,new Profile(105,4.4,17,0.60f)}, {PlaceVoice.Clinic,new Profile(37,2.7,16,0.34f)}
+            {PlaceVoice.Sport,new Profile(105,4.4,17,0.60f)}, {PlaceVoice.Clinic,new Profile(37,2.7,16,0.34f)},
+            {PlaceVoice.Airport,new Profile(65,5,20,0.48f)}
         };
         readonly HashSet<Spot> visited=new HashSet<Spot>();
         readonly TrackPasses trackPasses=new TrackPasses();
@@ -285,7 +288,7 @@ namespace AudioDrive {
         public EnvironmentFrame Sample(World world,double x,double y,double heading,Road road,double elapsed,bool railwayCrossing=false) {
             clock+=elapsed;
             var zone=world.Acoustics.Here(x,y,road.Motorway,road.ResidentialStreet);
-            double isolation=(road.Context&RoadContext.Tunnel)!=0 ? 0.10 : (road.Context&RoadContext.Covered)!=0 ? 0.48 : 1;
+            double isolation=(road.Context&RoadContext.Tunnel)!=0 ? 0.10 : (road.Context&RoadContext.ParkingStructure)!=0 ? 0.24 : (road.Context&RoadContext.Covered)!=0 ? 0.48 : 1;
             if(road.Motorway) isolation*=0.36;
             var nearby=world.Around(x,y).Where(p=>p.Voice!=PlaceVoice.None)
                 .Select(p=>Evaluate(p,x,y,heading,isolation*(p.Level==RoadLinks.Level(road) ? 1 : 0.19)))

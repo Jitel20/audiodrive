@@ -124,6 +124,7 @@ namespace AudioDrive {
                 return false;
             }
             Say("За оставшееся расстояние списано "+price+".",false,SpeechGroup.Requested);
+            sound.Play(Cue.Cash);
             return true;
         }
         void PayRoadToll() {
@@ -148,6 +149,7 @@ namespace AudioDrive {
                 return;
             }
             sound.Play(Cue.GateOpen);
+            sound.Play(Cue.Cash,delayMs:600);
             SpeakStatus("Проезд оплачен. "+price+".",SpeechGroup.Requested);
         }
     }

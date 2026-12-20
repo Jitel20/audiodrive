@@ -10,6 +10,7 @@ namespace AudioDrive {
         bool shoulderWasOccupied;
         Road gateApproach,audibleGate;
         public bool GateOpeningSound { get; private set; }
+        public bool GateClosingSound { get; private set; }
         public RoadSound ShoulderSurface {
             get {
                 var info=RoadShoulder(Math.Sign(Lateral));
@@ -125,7 +126,7 @@ namespace AudioDrive {
                 "Ворота открыты. Проезд разрешён.";
         }
         void ObserveAccess(double dt) {
-            streetTime+=dt; gateClock+=dt; GateOpeningSound=false;
+            streetTime+=dt; gateClock+=dt; GateOpeningSound=false; GateClosingSound=false;
             var road=Reverse ? Lane.Back : Lane;
             var turns=Turns;
             double distance=Reverse ? Offset : Lane.Length-Offset;
@@ -150,6 +151,7 @@ namespace AudioDrive {
                 string range=gate!=gateApproach && gap>4 ? "Через "+Math.Round(gap)+" метров. " : "";
                 SpecialMessage(range+GateDescription(gate,closed));
             }
+            GateClosingSound=gate!=null && gate==gateApproach && closed && !gateWasClosed && gap<=12;
             gateApproach=gate; gateGap=gap; gateWasClosed=closed;
             if(gate!=null && !closed && gap<=12 && gate!=audibleGate) {
                 audibleGate=gate;
@@ -159,7 +161,7 @@ namespace AudioDrive {
         }
         void ResetAccess() {
             shoulderTarget=0; shoulderWasOccupied=false;
-            gateApproach=audibleGate=null; GateOpeningSound=false;
+            gateApproach=audibleGate=null; GateOpeningSound=false; GateClosingSound=false;
             streetTime=shoulderCueAt=gateGap=0; gateWasClosed=false;
         }
     }

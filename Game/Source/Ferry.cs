@@ -258,6 +258,9 @@ namespace AudioDrive {
                 try { CommitParkedTime(tripTime.Now.AddMinutes(borderMinutes),car); }
                 catch { car.AbortFerry(); if(!price.IsZero) money.Credit(wallet,code,price); throw; }
                 if(borderMinutes>0) car.AdvanceParkedTime(borderMinutes*60);
+                if(borderMinutes>0) sound.Play(Cue.Stamp);
+                if(!price.IsZero) sound.Play(Cue.Cash,delayMs:borderMinutes>0 ? 650 : 0);
+                sound.Wipers=false;
                 ShowResult((borderMinutes>0 ? "Пограничный контроль завершён. Прошло "+borderMinutes+" минут. " : "")+"Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.");
                 return true;
             } catch(Exception error) { ShowResult("Не удалось начать переправу. "+error.Message); return true; }

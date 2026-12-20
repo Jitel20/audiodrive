@@ -214,3 +214,83 @@ https://freesound.org/people/loganzsound/sounds/874835/
 rough-road.wav — crossing tracks.wav, FreqMan (CC BY 4.0), cropped and filtered interior recording.
 https://freesound.org/people/FreqMan/sounds/20530/
 https://creativecommons.org/licenses/by/4.0/
+
+Дополнительные звуки автомобиля, персонажа, заказов и посещений. Все записи
+сокращены и приведены к PCM WAV, 22 050 Гц, 16 бит, моно. Где не указано иное,
+лицензия CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
+
+gear.wav — gear select.wav, greatsoundstube.
+https://freesound.org/people/greatsoundstube/sounds/629324/
+handbrake.wav — handbrake on.wav, greatsoundstube.
+https://freesound.org/people/greatsoundstube/sounds/629323/
+car-door-open.wav — car door open from inside.wav, greatsoundstube.
+https://freesound.org/people/greatsoundstube/sounds/629321/
+car-door-close.wav — car door close from outside.wav, greatsoundstube.
+https://freesound.org/people/greatsoundstube/sounds/629315/
+boot.wav — car boot open.wav, greatsoundstube.
+https://freesound.org/people/greatsoundstube/sounds/629316/
+boot-close.wav — Car Trunk, jackthemurray.
+https://freesound.org/people/jackthemurray/sounds/433591/
+starter-failed.wav — Car not starting.wav, Ika.Komura.
+https://freesound.org/people/Ika.Komura/sounds/520773/
+wiper.wav — Windshield Wiper In Car.mp3, RutgerMuller.
+https://freesound.org/people/RutgerMuller/sounds/50768/
+hunger.wav — Growling stomach / Stomach rumbles, Breviceps.
+https://freesound.org/people/Breviceps/sounds/447911/
+yawn.wav — yawn.wav, Illud.
+https://freesound.org/people/Illud/sounds/494691/
+eat.wav — Chewing Crunch Cornflakes, Borgory.
+https://freesound.org/people/Borgory/sounds/548367/
+drink.wav — Water_Drink.wav, Q.K.
+https://freesound.org/people/Q.K./sounds/56270/
+item-move.wav — Plastic Bag, EchoCinematics.
+https://freesound.org/people/EchoCinematics/sounds/533332/
+rank-up.wav — Success 01, rhodesmas (CC BY 3.0, обрезано и обработано).
+https://freesound.org/people/rhodesmas/sounds/320653/
+https://creativecommons.org/licenses/by/3.0/
+garage-door.wav — Squeaky Garage Door Open/Close, SamsterBirdies.
+https://freesound.org/people/SamsterBirdies/sounds/581601/
+wash.wav — Carwash fountain vibration (contact microphone), Felix Blume.
+https://freesound.org/people/felix.blume/sounds/188312/
+shop-door.wav — shop_door_bell.wav, 3bagbrew.
+https://freesound.org/people/3bagbrew/sounds/57743/
+coffee.wav — expresso coffee machine, bruno.auzet.
+https://freesound.org/people/bruno.auzet/sounds/785884/
+cash.wav — Cash Register Print'n'Rip A1, unfa.
+https://freesound.org/people/unfa/sounds/163592/
+home-door.wav — door - open 01.wav, Anthousai.
+https://freesound.org/people/Anthousai/sounds/398750/
+money-received.wav — Coin Jingling, chridopher.
+https://freesound.org/people/chridopher/sounds/713447/
+home-room.wav — Room tone Very quiet Small apartment room loopable, visionear.
+https://freesound.org/people/visionear/sounds/565535/
+poi-airport.wav — Airport 01, LilMati.
+https://freesound.org/people/LilMati/sounds/376199/
+metal-road.wav — Under the bridge.wav, JFBSAUVE (CC BY 4.0, обрезано и обработано).
+https://freesound.org/people/JFBSAUVE/sounds/19935/
+https://creativecommons.org/licenses/by/4.0/
+parking-bed.wav — UndergroundCarPark_medium, LampEight.
+https://freesound.org/people/LampEight/sounds/178020/
+wet-road.wav — Passing Car (Wet road), Breviceps.
+https://freesound.org/people/Breviceps/sounds/462862/
+snow-road.wav — Car num.3, Ryysryys.
+https://freesound.org/people/Ryysryys/sounds/713853/
+concrete-road.wav — композиция из asphalt.wav (Felix Blume) и bridge-joint.wav (LicaRedMoth).
+wipe.wav — WindowWipe.wav, mitchanary.
+https://freesound.org/people/mitchanary/sounds/505171/
+stamp.wav — traditional stamp.wav, I.fekry.
+https://freesound.org/people/I.fekry/sounds/470710/
+gate-close.wav — Metal gate closing.WAV, thomasanthony321.
+https://freesound.org/people/thomasanthony321/sounds/682775/
+order-found.wav — Phone.ogg, egomassive, исходный сэмпл Xylophone - C5, Samulis.
+https://freesound.org/people/egomassive/sounds/536748/
+order-accept.wav, order-cancel.wav, order-complete.wav, app-installed.wav —
+Interface Sounds, Kenney (confirmation_001, back_003, confirmation_003, confirmation_004).
+https://kenney.nl/assets/interface-sounds
+indoor-cafe.wav — Restaurant, Joseph Sardin, BigSoundBank.
+https://bigsoundbank.com/restaurant-s0624.html
+indoor-shop.wav — Supermarket cash registers, Joseph Sardin, BigSoundBank.
+https://bigsoundbank.com/supermarket-cash-registers-s0579.html
+
+phone-ring.wav — Ringtone: StarTac filp-phone, knufds (CC0).
+https://freesound.org/people/knufds/sounds/345738/

@@ -14,6 +14,7 @@ namespace AudioDrive {
                 if(installed) return await ShowFood(driver,country,brand);
                 driver.BrandApps.Add(brand.Key,new TaxiAccount());
                 try { SaveTripTime(); } catch { driver.BrandApps.Remove(brand.Key); throw; }
+                sound.Play(Cue.AppInstalled);
             }
         }
 
@@ -93,6 +94,8 @@ namespace AudioDrive {
             if(!brand.Register(world,car,driver,money,tripTime.Now,SaveTripTime))
                 return "Не удалось завершить регистрацию. Проверьте баланс. Взнос: "+price+".";
             newMail=true;
+            sound.Play(Cue.OrderAccept);
+            sound.Play(Cue.Cash,delayMs:600);
             return "Регистрация завершена. "+brand.Name+".";
         }
     }

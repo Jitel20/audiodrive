@@ -5,7 +5,7 @@ namespace AudioDrive {
     [Flags]
     enum RoadContext {
         Open=0, Bridge=1, Viaduct=2, Tunnel=4, Covered=8, Ford=16, EmbeddedRails=32,
-        SpeedBump=64, RaisedTable=128, RumbleStrip=256, CattleGrid=512
+        SpeedBump=64, RaisedTable=128, RumbleStrip=256, CattleGrid=512, ParkingStructure=1024
     }
     [Flags]
     enum RoadImpact {
@@ -79,6 +79,21 @@ namespace AudioDrive {
         public RoadContact(RoadImpact impact,double speed,bool rear=false) { Impact=impact; Speed=speed; Rear=rear; }
     }
 
+    sealed class RoadAcoustics {
+        readonly List<Tuple<Spot,Road>> bridges=new List<Tuple<Spot,Road>>();
+        double lastX=double.NaN,lastY=double.NaN;
+        public RoadContext Sample(World world,Road current,double x,double y) {
+            double dx=x-lastX,dy=y-lastY;
+            if(double.IsNaN(lastX) || dx*dx+dy*dy>=1600) {
+                lastX=x; lastY=y; bridges.Clear();
+                foreach(var node in world.RoadsNear(x,y,85)) foreach(var road in node.Roads) {
+                    if(RoadTags.Elevated(road.Context)) bridges.Add(Tuple.Create(node,road));
+                }
+            }
+            return RoadTags.AcousticContext(bridges,current,x,y);
+        }
+    }
+
     static class RoadTags {
         static string Get(Dictionary<string,string> tags,string key) {
             string value;
@@ -115,6 +130,9 @@ namespace AudioDrive {
             if(Active(bridge)) context|=bridge=="viaduct" || bridge=="flyover" ? RoadContext.Viaduct : RoadContext.Bridge;
             if(Active(tunnel) && tunnel!="culvert" && tunnel!="building_passage") context|=RoadContext.Tunnel;
             else if(tunnel=="building_passage" || Active(Get(tags,"covered"))) context|=RoadContext.Covered;
+            string parking=Get(tags,"parking"),location=Get(tags,"location");
+            if(parking=="multi-storey" || parking=="underground" || Get(tags,"building")=="parking" ||
+                (Get(tags,"highway")=="service" && (location=="underground" || Get(tags,"indoor")=="yes"))) context|=RoadContext.ParkingStructure;
             if(Active(Get(tags,"ford")) || Get(tags,"highway")=="ford") context|=RoadContext.Ford;
             if(Active(Get(tags,"embedded_rails")) || Get(tags,"railway")=="tram") context|=RoadContext.EmbeddedRails;
             if(Get(tags,"barrier")=="cattle_grid") context|=RoadContext.CattleGrid;
@@ -135,6 +153,23 @@ namespace AudioDrive {
         }
         public static bool Elevated(RoadContext context) {
             return (context&(RoadContext.Bridge|RoadContext.Viaduct))!=0;
+        }
+        internal static RoadContext AcousticContext(IEnumerable<Tuple<Spot,Road>> bridges,Road current,double x,double y) {
+            var context=current.Context;
+            if((context&(RoadContext.Tunnel|RoadContext.Covered|RoadContext.ParkingStructure))!=0) return context;
+            int level=RoadLinks.Level(current);
+            foreach(var bridge in bridges) {
+                var node=bridge.Item1; var road=bridge.Item2;
+                if(RoadLinks.Level(road)<=level) continue;
+                double dx=road.To.X-node.X,dy=road.To.Y-node.Y;
+                double length=dx*dx+dy*dy;
+                if(length<=0) continue;
+                double projection=Math.Max(0,Math.Min(1,((x-node.X)*dx+(y-node.Y)*dy)/length));
+                double distanceX=x-node.X-projection*dx,distanceY=y-node.Y-projection*dy;
+                double width=Math.Max(3,road.HalfWidth)+2;
+                if(distanceX*distanceX+distanceY*distanceY<=width*width) return context|RoadContext.Covered;
+            }
+            return context;
         }
         public static RoadImpact Boundary(RoadContext previous,RoadContext next) {
             RoadImpact impact=RoadImpact.None;

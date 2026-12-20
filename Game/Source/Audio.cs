@@ -6,29 +6,36 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace AudioDrive {
-    enum RoadSound { Asphalt, Gravel, Dirt, Paving }
+    enum RoadSound { Asphalt, Gravel, Dirt, Paving, Metal, Wet, Snow, Concrete }
+    enum IndoorSound { None, Home, Garage, Cafe, Shop, Bank }
     enum Cue { Menu, Horn, TurnLeft, TurnRight, Gear, Junction, Landmark, RoadEnd, Edge, SpeedWarning, LaneChange,
         ControlWait, ControlClear, RailBell, Curve, MenuMove,
         DividerContact, GateOpen, SignalRed, SignalYellow, SignalGreen,
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
-        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector }
+        BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector,
+        StarterFailed, Handbrake, CarDoorOpen, CarDoorClose, Boot, FuelFill, Hunger, Yawn, Eat, Drink, ItemMove, Cash, MoneyReceived,
+        OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing }
 
     sealed class AudioMix {
         public const int Rate = 22050;
         sealed class Effect {
             public short[] Samples;
-            public int Channels=1;
+            public int Channels=1,DelayFrames;
             public double Position,Step=1,Envelope=1;
             public float Pan, Gain;
-            public bool InMenu,Infrastructure,Releasing,Preview,Repeating;
+            public bool InMenu,Infrastructure,Releasing,Preview,Repeating,Action;
         }
         readonly short[] grassRoll,ferryEngine,ferryWater;
         double ferryEnginePosition,ferryWaterPosition,ferryLevel;
-        readonly double[] vergePosition=new double[4],vergeLevels=new double[4];
+        readonly double[] vergePosition=new double[(int)RoadSound.Concrete+1],vergeLevels=new double[(int)RoadSound.Concrete+1];
         double vergePan,vergeGrass,vergeGrassPosition;
         readonly short[] engineIdle, enginePull, engineRoll, cabinWind, passingTrain;
         readonly AmbientAudio ambience;
         readonly short[][] roads;
+        readonly short[] wiper;
+        double wiperPosition,wiperLevel;
+        readonly short[][] indoorBeds;
+        readonly double[] indoorPositions=new double[6],indoorLevels=new double[6];
         readonly short[] gravelTexture,roughRoad;
         double gravelTexturePosition,roughRoadPosition;
         readonly Dictionary<Cue,short[]> clips;
@@ -39,14 +46,14 @@ namespace AudioDrive {
         readonly short[][] surroundings;
         readonly short[] bridgeRight;
         double bridgeRightPosition;
-        readonly double[] surroundPosition=new double[4],surroundLevel=new double[4];
+        readonly double[] surroundPosition=new double[5],surroundLevel=new double[5];
         readonly double[] reflections=new double[1633];
         int reflectionIndex;
         readonly List<Effect> effects = new List<Effect>();
         Effect roadWarning;
         Cue? roadWarningCue;
-        readonly double[] roadPositions = new double[4], roadLevels = new double[4];
-        double idlePosition, pullPosition, rollPosition, windPosition, filteredWind;
+        readonly double[] roadPositions = new double[(int)RoadSound.Concrete+1], roadLevels = new double[(int)RoadSound.Concrete+1];
+        double idlePosition, pullPosition, rollPosition, windPosition, filteredWind,idlePhase;
         double trainPosition,trainLevel,roughnessLevel,filteredRoughness;
         double lineLevel,slipLevel,shoulderLevel,tireTexture;
         double lanePan,laneGain,lanePhase;
@@ -65,7 +72,11 @@ namespace AudioDrive {
             passingTrain=ReadWave(folder,"passing-train");
             grassRoll=ReadWave(folder,"shoulder-grass");
             ferryEngine=ReadWave(folder,"ferry-engine"); ferryWater=ReadWave(folder,"ferry-water");
-            roads = new[] { ReadWave(folder,"asphalt"), ReadWave(folder,"gravel"), ReadWave(folder,"dirt"), ReadWave(folder,"paving") };
+            roads = new[] { ReadWave(folder,"asphalt"), ReadWave(folder,"gravel"), ReadWave(folder,"dirt"), ReadWave(folder,"paving"),
+                ReadWave(folder,"metal-road"),ReadWave(folder,"wet-road"),ReadWave(folder,"snow-road"),ReadWave(folder,"concrete-road") };
+            wiper=ReadWave(folder,"wiper");
+            indoorBeds=new[] { new short[0],ReadWave(folder,"home-room"),ReadWave(folder,"home-room"),
+                ReadWave(folder,"indoor-cafe"),ReadWave(folder,"indoor-shop"),ReadWave(folder,"home-room") };
             gravelTexture=ReadWave(folder,"gravel-texture");
             roughRoad=ReadWave(folder,"rough-road");
             var bridgeJoint=ReadWave(folder,"bridge-joint");
@@ -88,13 +99,13 @@ namespace AudioDrive {
             bridgeRight=new short[bridgeLeft.Length];
             for(int i=0;i<bridgeLeft.Length;i++) { bridgeLeft[i]=bridgeStereo[i*2]; bridgeRight[i]=bridgeStereo[i*2+1]; }
             surroundings=new[] {bridgeLeft.Length>0 ? bridgeLeft : ReadWave(folder,"bridge-air"),ReadWave(folder,"tunnel-bed"),
-                ReadWave(folder,"embedded-rails"),ReadWave(folder,"ford-bed")};
+                ReadWave(folder,"embedded-rails"),ReadWave(folder,"ford-bed"),ReadWave(folder,"parking-bed")};
             var turnTone = MakeCue(480,560);
             var junction=ReadWave(folder,"junction");
             clips = new Dictionary<Cue,short[]> {
                 {Cue.Menu,ReadWave(folder,"menu")}, {Cue.MenuMove,ReadWave(folder,"menu-move")},
                 {Cue.Horn,ReadWave(folder,"horn")}, {Cue.TurnLeft,turnTone}, {Cue.TurnRight,turnTone},
-                {Cue.Gear,MakeCue(460,325)},
+                {Cue.Gear,ReadWave(folder,"gear")},
                 {Cue.Junction,junction}, {Cue.JunctionSide,junction}, {Cue.JunctionBoth,RightThenLeft(junction)},
                 {Cue.Landmark,MakeCue(800,1050)},
                 {Cue.RoadEnd,MakeCue(410,285,205)}, {Cue.Edge,MakeCue(240,260)},
@@ -114,7 +125,19 @@ namespace AudioDrive {
                 {Cue.LaneAddedBoth,RightThenLeft(ReadWave(folder,"lane-added"))},
                 {Cue.NewMail,ReadWave(folder,"new-mail")}, {Cue.PhoneMove,ReadWave(folder,"phone-move")},
                 {Cue.PhoneSelect,ReadWave(folder,"phone-select")}, {Cue.PhoneSearch,ReadWave(folder,"phone-search")},
-                {Cue.Narrowing,ReadWave(folder,"road-narrowing")}, {Cue.AlarmClock,ReadWave(folder,"alarm-clock")}, {Cue.RadarDetector,ReadWave(folder,"radar-beep")}
+                {Cue.Narrowing,ReadWave(folder,"road-narrowing")}, {Cue.AlarmClock,ReadWave(folder,"alarm-clock")}, {Cue.RadarDetector,ReadWave(folder,"radar-beep")},
+                {Cue.StarterFailed,ReadWave(folder,"starter-failed")}, {Cue.Handbrake,ReadWave(folder,"handbrake")},
+                {Cue.CarDoorOpen,ReadWave(folder,"car-door-open")}, {Cue.CarDoorClose,ReadWave(folder,"car-door-close")}, {Cue.Boot,ReadWave(folder,"boot")},
+                {Cue.FuelFill,ReadWave(folder,"poi-fuel")}, {Cue.Hunger,ReadWave(folder,"hunger")}, {Cue.Yawn,ReadWave(folder,"yawn")},
+                {Cue.Eat,ReadWave(folder,"eat")}, {Cue.Drink,ReadWave(folder,"drink")}, {Cue.ItemMove,ReadWave(folder,"item-move")},
+                {Cue.Cash,ReadWave(folder,"cash")}, {Cue.MoneyReceived,ReadWave(folder,"money-received")},
+                {Cue.OrderFound,ReadWave(folder,"order-found")}, {Cue.OrderAccept,ReadWave(folder,"order-accept")},
+                {Cue.OrderCancel,ReadWave(folder,"order-cancel")}, {Cue.OrderComplete,ReadWave(folder,"order-complete")},
+                {Cue.RankUp,ReadWave(folder,"rank-up")}, {Cue.AppInstalled,ReadWave(folder,"app-installed")},
+                {Cue.HomeDoor,ReadWave(folder,"home-door")}, {Cue.GarageDoor,ReadWave(folder,"garage-door")}, {Cue.Wash,ReadWave(folder,"wash")},
+                {Cue.Wipe,ReadWave(folder,"wipe")}, {Cue.Coffee,ReadWave(folder,"coffee")}, {Cue.ShopDoor,ReadWave(folder,"shop-door")},
+                {Cue.Stamp,ReadWave(folder,"stamp")}, {Cue.GateClose,ReadWave(folder,"gate-close")}, {Cue.Atm,ReadWave(folder,"poi-atm")},
+                {Cue.BootClose,ReadWave(folder,"boot-close")}, {Cue.PhoneRing,ReadWave(folder,"phone-ring")}
             };
         }
         internal static RoadSound Classify(string surface) {
@@ -123,7 +146,11 @@ namespace AudioDrive {
                 case "ground": case "dirt": case "earth": case "mud": case "sand":
                 case "grass": case "unpaved": case "clay": return RoadSound.Dirt;
                 case "paving_stones": case "cobblestone": case "sett":
-                case "unhewn_cobblestone": case "concrete:plates": return RoadSound.Paving;
+                case "unhewn_cobblestone": return RoadSound.Paving;
+                case "concrete:plates": return RoadSound.Concrete;
+                case "metal": case "metal_grid": return RoadSound.Metal;
+                case "wet": case "wet_asphalt": return RoadSound.Wet;
+                case "snow": case "ice": return RoadSound.Snow;
                 default: return RoadSound.Asphalt;
             }
         }
@@ -173,19 +200,25 @@ namespace AudioDrive {
             }
             return stereo;
         }
-        public void Play(Cue cue,float pan,bool preview=false) {
+        public void Play(Cue cue,float pan,bool preview=false,int delayMs=0) {
             short[] samples=clips[cue];
             if(samples.Length==0) return;
             if(preview) foreach(var effect in effects) if(effect.Preview) effect.Releasing=true;
-            if(effects.Count>=8 && cue!=Cue.AlarmClock) return;
+            if(effects.Count>=(cue>=Cue.StarterFailed ? 16 : 8) && cue!=Cue.AlarmClock) return;
             bool update=cue==Cue.UpdateFound;
             bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
+            bool action=cue>=Cue.StarterFailed;
             float gain=cue==Cue.AlarmClock ? 0.38f : cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f :
                 cue==Cue.LaneChange ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
-                cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : 0.42f;
+                cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : action ? 0.25f : cue==Cue.Gear ? 0.25f : 0.42f;
             effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
-                Preview=preview,InMenu=preview || update || phone || cue==Cue.NewMail || cue==Cue.AlarmClock || cue==Cue.Menu || cue==Cue.MenuMove });
+                DelayFrames=Math.Max(0,delayMs)*Rate/1000,Preview=preview,Infrastructure=action,Action=action,
+                InMenu=preview || action || update || phone || cue==Cue.NewMail || cue==Cue.AlarmClock || cue==Cue.Menu || cue==Cue.MenuMove });
+        }
+        public void ClearActionSounds() {
+            effects.RemoveAll(effect=>effect.Action && effect.DelayFrames>0);
+            foreach(var effect in effects) if(effect.Action) effect.Releasing=true;
         }
         public void Play(RoadContact contact,bool preview=false) {
             short[] samples;
@@ -263,7 +296,9 @@ namespace AudioDrive {
         double Engine() {
             double moving=SmoothRamp(speed/9);
             double load=throttleLevel*(0.35+0.65*SmoothRamp(speed/4));
-            double idle=Loop(engineIdle,ref idlePosition,0.99+0.06*load);
+            idlePhase+=2*Math.PI*0.37/Rate;
+            if(idlePhase>=2*Math.PI) idlePhase-=2*Math.PI;
+            double idle=RoadLoop(engineIdle,ref idlePosition,0.99+0.06*load+Math.Sin(idlePhase)*0.014*(1-moving));
             double pull=Loop(enginePull,ref pullPosition,0.89+0.19*SmoothRamp(speed/23)+0.07*load);
             double roll=Loop(engineRoll,ref rollPosition,0.90+0.15*SmoothRamp(speed/25));
             return idle*0.24*(1-moving)*(1-0.55*load)
@@ -273,7 +308,7 @@ namespace AudioDrive {
             RoadContext context=RoadContext.Open,EnvironmentFrame scene=null,float roughness=0,float grade=0,float train=0,
             float laneLine=0,float tireSlip=0,float shoulder=0,
             float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false,
-            Cue? warningLoop=null,bool ferry=false) {
+            Cue? warningLoop=null,bool ferry=false,IndoorSound indoor=IndoorSound.None,bool wipers=false) {
             UpdateRoadWarning(running && !muted ? warningLoop : null);
             ambience.Select(running && !muted && !ferry ? scene : null);
             if(muted) effects.Clear();
@@ -289,6 +324,7 @@ namespace AudioDrive {
             bool exposed=RoadTags.Elevated(context),tunnel=(context&RoadContext.Tunnel)!=0;
             bool sheltered=(context&RoadContext.Covered)!=0;
             bool embedded=(context&RoadContext.EmbeddedRails)!=0,ford=(context&RoadContext.Ford)!=0;
+            bool parking=(context&RoadContext.ParkingStructure)!=0;
             for(int i=0;i<output.Length;i+=2) {
                 speed+=(targetSpeed-speed)*0.00055;
                 cabinLevel+=(targetCabin-cabinLevel)*0.0018;
@@ -301,7 +337,7 @@ namespace AudioDrive {
                 for(int r=0;r<roads.Length;r++) {
                     roadLevels[r]+=((r==(int)surface ? 1 : 0)-roadLevels[r])*0.00034;
                     if(roadLevels[r]>0.00001)
-                        road+=roadLevels[r]*Loop(roads[r],ref roadPositions[r],rollingRate);
+                        road+=roadLevels[r]*RoadLoop(roads[r],ref roadPositions[r],rollingRate);
                 }
                 if(roadLevels[(int)RoadSound.Gravel]>0.00001)
                     road+=RoadLoop(gravelTexture,ref gravelTexturePosition,rollingRate)*roadLevels[(int)RoadSound.Gravel]*0.22;
@@ -312,10 +348,10 @@ namespace AudioDrive {
                 if(roughnessLevel>0.00001)
                     rolling+=RoadLoop(roughRoad,ref roughRoadPosition,rollingRate)*roughnessLevel*SmoothRamp(speed/13)*0.14;
                 for(int layer=0;layer<surroundings.Length;layer++) {
-                    bool active=layer==0 ? exposed : layer==1 ? tunnel : layer==2 ? embedded : ford;
+                    bool active=layer==0 ? exposed : layer==1 ? tunnel : layer==2 ? embedded : layer==3 ? ford : parking;
                     surroundLevel[layer]+=((active ? 1 : 0)-surroundLevel[layer])*0.00016;
                     if(surroundLevel[layer]<0.00001) continue;
-                    double gain=layer==1 ? 0.065 : layer==2 ? 0.14 : 0.12;
+                    double gain=layer==1 || layer==4 ? 0.065 : layer==2 ? 0.14 : 0.12;
                     double motion=layer==1 ? Math.Min(1,(speed+2)/11) : Math.Min(1,speed/10);
                     double step=layer==2 ? 0.83+speed*0.02 : layer==0 ? 0.85+0.20*SmoothRamp(speed/25) : 1;
                     double sample=RoadLoop(surroundings[layer],ref surroundPosition[layer],step);
@@ -334,7 +370,7 @@ namespace AudioDrive {
                 reflections[reflectionIndex]=dry;
                 if(++reflectionIndex==reflections.Length) reflectionIndex=0;
                 coveredLevel+=((sheltered ? 1 : 0)-coveredLevel)*0.00016;
-                double enclosure=surroundLevel[1]*0.24+coveredLevel*0.05;
+                double enclosure=surroundLevel[1]*0.24+coveredLevel*0.12+surroundLevel[4]*0.16;
                 double cabin=(dry+roadAmbience+filteredWind)*cabinLevel*speechLevel;
                 filteredCabin+=(cabin-filteredCabin)*0.22;
                 double echo=reflected*enclosure*cabinLevel*speechLevel;
@@ -342,6 +378,11 @@ namespace AudioDrive {
                 double rail=Loop(passingTrain,ref trainPosition,1)*trainLevel*cabinLevel*speechLevel*0.68;
                 double stereoBridge=bridgeDifference*cabinLevel*speechLevel;
                 double left=filteredCabin+echo+rail+stereoBridge,right=filteredCabin+echo*0.84+rail*0.84-stereoBridge;
+                wiperLevel+=((running && engineRunning && !muted && !ferry && wipers ? 1 : 0)-wiperLevel)*0.0007;
+                if(wiperLevel>0.00001) {
+                    double sweep=RoadLoop(wiper,ref wiperPosition,1)*wiperLevel*speechLevel*0.16;
+                    left+=sweep; right+=sweep*0.92;
+                }
                 vergePan+=(verge-vergePan)*0.00088;
                 double vergeNoise=0;
                 for(int r=0;r<roads.Length;r++) {
@@ -381,8 +422,16 @@ namespace AudioDrive {
                 double wake=ferryLevel>0.00001 ? FerryLoop(ferryWater,ref ferryWaterPosition)*0.24*ferryLevel*speechLevel : 0;
                 left+=ship+wake; right+=ship+wake*0.86;
                 ambience.Add(ref left,ref right,speechLevel,1-0.77*surroundLevel[1]-0.18*coveredLevel);
+                for(int layer=1;layer<indoorBeds.Length;layer++) {
+                    double target=!running && !muted && (int)indoor==layer ? 1 : 0;
+                    indoorLevels[layer]+=(target-indoorLevels[layer])*0.00022;
+                    if(indoorLevels[layer]<0.00001) continue;
+                    double room=RoadLoop(indoorBeds[layer],ref indoorPositions[layer],1)*indoorLevels[layer]*0.10*speechLevel;
+                    left+=room; right+=room;
+                }
                 for(int j=effects.Count-1;j>=0;j--) {
                     var effect=effects[j];
+                    if(effect.DelayFrames>0) { effect.DelayFrames--; continue; }
                     int frame=(int)effect.Position;
                     int frames=effect.Samples.Length/effect.Channels;
                     int sample=frame*effect.Channels;
@@ -451,12 +500,13 @@ namespace AudioDrive {
 
         readonly Thread worker;
         readonly string folder;
-        readonly ConcurrentQueue<Tuple<Cue,float,bool>> pending=new ConcurrentQueue<Tuple<Cue,float,bool>>();
+        readonly ConcurrentQueue<Tuple<Cue,float,bool,int>> pending=new ConcurrentQueue<Tuple<Cue,float,bool,int>>();
         readonly ConcurrentQueue<Tuple<RoadContact,bool>> contacts=new ConcurrentQueue<Tuple<RoadContact,bool>>();
         volatile bool stop;
         long speakingUntil;
         volatile int warningLoop=-1;
-        public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic, Ferry;
+        int clearActions;
+        public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic, Ferry, Wipers;
         public volatile float MusicVolume,MusicScale=1;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
         public volatile RoadSound Surface;
@@ -464,6 +514,7 @@ namespace AudioDrive {
         public volatile float Verge;
         public volatile bool GrassShoulder;
         public volatile RoadContext Context;
+        public volatile IndoorSound Indoor;
         public volatile EnvironmentFrame Environment;
         public DrivingSound() {
             folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Audio");
@@ -471,14 +522,20 @@ namespace AudioDrive {
             worker=new Thread(Run) { IsBackground=true };
             worker.Start();
         }
-        public void Play(Cue cue,float pan=0,bool preview=false) {
-            if(!Muted && pending.Count<16) pending.Enqueue(Tuple.Create(cue,pan,preview));
+        public void Play(Cue cue,float pan=0,bool preview=false,int delayMs=0) {
+            if(!Muted && pending.Count<16) pending.Enqueue(Tuple.Create(cue,pan,preview,delayMs));
         }
         public void Play(RoadContact contact,bool preview=false) {
             if(!Muted && contacts.Count<20) contacts.Enqueue(Tuple.Create(contact,preview));
         }
         public void SetRoadWarning(Cue? cue) {
             warningLoop=cue.HasValue ? (int)cue.Value : -1;
+        }
+        public void EndTripAudio() {
+            Indoor=IndoorSound.None; Wipers=false;
+            Tuple<Cue,float,bool,int> cue;
+            while(pending.TryDequeue(out cue)) {}
+            Interlocked.Exchange(ref clearActions,1);
         }
         public void Duck(int milliseconds) {
             Interlocked.Exchange(ref speakingUntil,DateTime.UtcNow.Ticks+milliseconds*TimeSpan.TicksPerMillisecond);
@@ -505,15 +562,16 @@ namespace AudioDrive {
                         Thread.Sleep(2);
                         continue;
                     }
-                    Tuple<Cue,float,bool> cue;
-                    while(pending.TryDequeue(out cue)) mix.Play(cue.Item1,cue.Item2,cue.Item3);
+                    Tuple<Cue,float,bool,int> cue;
+                    while(pending.TryDequeue(out cue)) mix.Play(cue.Item1,cue.Item2,cue.Item3,cue.Item4);
+                    if(Interlocked.Exchange(ref clearActions,0)!=0) mix.ClearActionSounds();
                     Tuple<RoadContact,bool> contact;
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     int warning=warningLoop;
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
-                        warning<0 ? (Cue?)null : (Cue)warning,Ferry);
+                        warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;

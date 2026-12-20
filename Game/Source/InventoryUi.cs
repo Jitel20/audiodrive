@@ -36,6 +36,7 @@ namespace AudioDrive {
                 if(car.Speed>0.1) { ShowResult("Сначала остановитесь."); continue; }
                 if(driver.Inventory.Count>=driver.InventoryCapacity) { ShowResult("Нет свободной ячейки в инвентаре."); continue; }
                 if(!InventoryRules.Remove(driver,car,kind,SaveTripTime)) { ShowResult("Нельзя снять кресло во время перевозки пассажира с ребёнком."); continue; }
+                sound.Play(Cue.ItemMove);
                 ShowResult("Аксессуар снят в инвентарь.");
             }
         }
@@ -85,13 +86,17 @@ namespace AudioDrive {
                 var destination=storage ? driver.Inventory : driver.Storage;
                 if(!InventoryRules.Transfer(items,destination,storage ? driver.InventoryCapacity : driver.StorageCapacity,item,SaveTripTime))
                     ShowResult("Нет свободной ячейки.");
-                else ShowResult("Предмет перемещён.");
+                else { sound.Play(Cue.ItemMove); ShowResult("Предмет перемещён."); }
             }
         }
         void UseInventoryItem(DriverProfile driver,List<InventoryItem> items,InventoryItem item,bool storage) {
             if(item.Kind==ItemKind.HotDog || item.Kind==ItemKind.Coffee) {
-                ShowResult(InventoryRules.Eat(driver,items,item,SaveTripTime) ?
-                    "Предмет употреблён. "+driver.CurrentNeeds.Describe() : "Потребность уже не превышает 20 процентов.");
+                bool eaten=InventoryRules.Eat(driver,items,item,SaveTripTime);
+                if(eaten) {
+                    if(item.Kind==ItemKind.HotDog) sound.Play(Cue.ItemMove);
+                    sound.Play(item.Kind==ItemKind.HotDog ? Cue.Eat : Cue.Drink,delayMs:item.Kind==ItemKind.HotDog ? 850 : 0);
+                }
+                ShowResult(eaten ? "Предмет употреблён. "+driver.CurrentNeeds.Describe() : "Потребность уже не превышает 20 процентов.");
                 return;
             }
             if(storage) { ShowResult("Сначала заберите предмет в инвентарь."); return; }
@@ -99,7 +104,9 @@ namespace AudioDrive {
             if(InventoryRules.Accessory(item.Kind)) {
                 if(car.Accessories.Contains(item.Kind)) { ShowResult("Такой аксессуар уже установлен."); return; }
                 if(item.Kind==ItemKind.BeltPlug && car.SeatBeltFastened) { ShowResult("Сначала отстегните ремень."); return; }
-                if(InventoryRules.Install(driver,car,item,SaveTripTime)) ShowResult("Аксессуар установлен.");
+                if(InventoryRules.Install(driver,car,item,SaveTripTime)) {
+                    sound.Play(Cue.ItemMove); ShowResult("Аксессуар установлен.");
+                }
                 return;
             }
             if(item.Kind!=ItemKind.FuelCan) return;
@@ -107,8 +114,10 @@ namespace AudioDrive {
             int max=Math.Min(item.FuelTenths,InventoryRules.FuelRoom(car));
             if(max<=0) { ShowResult(item.FuelTenths==0 ? "Канистра пуста." : "В баке нет места для топлива."); return; }
             int amount=AskFuelAmount("Долить в бак",max);
-            if(amount>0 && InventoryRules.Pour(driver,car,item,amount,SaveTripTime))
+            if(amount>0 && InventoryRules.Pour(driver,car,item,amount,SaveTripTime)) {
+                sound.Play(Cue.FuelFill);
                 ShowResult("Долито "+(amount/10.0).ToString("0.#")+" л. "+FuelStatus());
+            }
         }
         int AskFuelAmount(string action,int max) {
             using(var dialog=new Form {Text="Аудиодороги",Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
@@ -147,6 +156,8 @@ namespace AudioDrive {
                 if(ChoiceScreen.Choose(ActiveScreen,"Купить "+count+" шт. "+InventoryRules.Name(item)+". Стоимость "+money.DescribeAmount(currency,price)+".",
                     "Назад","Купить")!=1) continue;
                 if(!InventoryRules.Buy(driver,money,currency,item,count,SaveTripTime,country)) { ShowResult("Недостаточно средств или свободных ячеек."); continue; }
+                sound.Play(Cue.Cash);
+                sound.Play(item==ItemKind.Coffee ? Cue.Coffee : Cue.ItemMove,delayMs:1000);
                 ShowResult("Покупка выполнена. Предметы в инвентаре.");
             }
         }
@@ -168,28 +179,37 @@ namespace AudioDrive {
             var price=FuelMarket.Cost(money,country,currency,fuel.Value,amount/10.0);
             if(ChoiceScreen.Choose(ActiveScreen,"Залить "+(amount/10.0).ToString("0.#")+" л "+FuelPrices.Name(fuel.Value)+". Стоимость "+money.DescribeAmount(currency,price)+".",
                 "Назад","Оплатить")!=1) return null;
-            return InventoryRules.Fill(driver,money,currency,can,fuel.Value,amount,price,SaveTripTime) ? "Канистра заполнена. "+can.Label+"." : "Недостаточно средств.";
+            if(!InventoryRules.Fill(driver,money,currency,can,fuel.Value,amount,price,SaveTripTime)) return "Недостаточно средств.";
+            sound.Play(Cue.FuelFill);
+            sound.Play(Cue.Cash,delayMs:1800);
+            return "Канистра заполнена. "+can.Label+".";
         }
         string InteractAt(Spot point) {
             var labels=new List<string>();
             var actions=new List<Func<string>>();
-            Action<string,Func<string>> add=(label,action)=>{ labels.Add(label); actions.Add(action); };
-            if(RoadRest.Label(point.Tags)!="") add("Отдохнуть",()=>RestAt(point));
-            if(PointInteraction.ExchangePoint(point)) add("Обмен валют",()=>ExchangeAt(point));
+            var scenes=new List<IndoorSound>();
+            Action<string,Func<string>,IndoorSound> add=(label,action,scene)=>{ labels.Add(label); actions.Add(action); scenes.Add(scene); };
+            if(RoadRest.Label(point.Tags)!="") add("Отдохнуть",()=>RestAt(point),IndoorSound.None);
+            if(PointInteraction.ExchangePoint(point)) add("Обмен валют",()=>ExchangeAt(point),IndoorSound.Bank);
             if(PointInteraction.FuelStation(point)) {
-                add("Заправить бак",()=>RefuelAt(point));
-                add("Купить хот-доги и кофе",()=>BuyItemsAt(point,InventoryRules.FuelItems));
-                add("Заполнить канистру",()=>FillCanisterAt(point));
+                add("Заправить бак",()=>RefuelAt(point),IndoorSound.None);
+                add("Купить хот-доги и кофе",()=>BuyItemsAt(point,InventoryRules.FuelItems),IndoorSound.Shop);
+                add("Заполнить канистру",()=>FillCanisterAt(point),IndoorSound.None);
             }
-            if(PointInteraction.AppearanceService(point)) add("Привести автомобиль в порядок",()=>RestoreAppearanceAt(point));
-            if(PointInteraction.MealVenue(point)) add("Поесть",()=>EatAt(point));
-            if(PermitPlaces.Government(point)) add("Получить разрешение на работу",()=>PermitAt(point,CountryStatus.Work));
-            if(PermitPlaces.ForeignMinistry(point)) add("Получить гостевой статус в другой стране",()=>PermitAt(point,CountryStatus.Guest));
-            if(PermitPlaces.DiplomaticCountry(point)!=null) add("Получить гостевой статус в представляемой стране",()=>PermitAt(point,CountryStatus.Guest,true));
-            if(PointInteraction.Shop(point)) add("Купить предметы",()=>BuyItemsAt(point,InventoryRules.ShopItems));
+            if(PointInteraction.AppearanceService(point)) add("Привести автомобиль в порядок",()=>RestoreAppearanceAt(point),IndoorSound.None);
+            if(PointInteraction.MealVenue(point)) add("Поесть",()=>EatAt(point),IndoorSound.Cafe);
+            if(PermitPlaces.Government(point)) add("Получить разрешение на работу",()=>PermitAt(point,CountryStatus.Work),IndoorSound.Bank);
+            if(PermitPlaces.ForeignMinistry(point)) add("Получить гостевой статус в другой стране",()=>PermitAt(point,CountryStatus.Guest),IndoorSound.Bank);
+            if(PermitPlaces.DiplomaticCountry(point)!=null) add("Получить гостевой статус в представляемой стране",()=>PermitAt(point,CountryStatus.Guest,true),IndoorSound.Bank);
+            if(PointInteraction.Shop(point)) add("Купить предметы",()=>BuyItemsAt(point,InventoryRules.ShopItems),IndoorSound.Shop);
             if(actions.Count==0) return MapLocation.Tag(point.Tags,"amenity")=="ferry_terminal" ? "Подъедьте к месту посадки парома по автомобильной дороге и нажмите F11." : null;
             int choice=actions.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,point.Name,labels.Concat(new[]{"Назад"}).ToArray());
-            return choice>=0 && choice<actions.Count ? actions[choice]() : null;
+            if(choice<0 || choice>=actions.Count) return null;
+            sound.Indoor=scenes[choice];
+            if(sound.Indoor==IndoorSound.Shop) sound.Play(Cue.ShopDoor);
+            else if(sound.Indoor!=IndoorSound.None) sound.Play(Cue.HomeDoor);
+            try { return actions[choice](); }
+            finally { sound.Indoor=IndoorSound.None; }
         }
     }
 }

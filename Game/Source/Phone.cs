@@ -206,6 +206,7 @@ namespace AudioDrive {
                 var apps=PhoneData.Apps(driver,food);
                 apps.Add(code,new TaxiAccount());
                 try { SaveTripTime(); } catch { apps.Remove(code); throw; }
+                sound.Play(Cue.AppInstalled);
             }
         }
         async Task<bool> ShowInstalledApps(DriverProfile driver,KeyValuePair<string,string>[] countries) {
@@ -245,6 +246,8 @@ namespace AudioDrive {
                 return;
             }
             if(PhoneData.Register(driver,code,current,money,tripTime.Now,SaveTripTime,food)) {
+                sound.Play(Cue.OrderAccept);
+                sound.Play(Cue.Cash,delayMs:600);
                 ShowResult("Регистрация завершена.",name);
                 NotifyNewMail();
             } else ShowResult("Недостаточно средств. Взнос: "+price+".",name);
@@ -312,6 +315,7 @@ namespace AudioDrive {
                         ShowResult("На включённых картах нет подходящих заказов выбранного вида.",name);
                         continue;
                     }
+                    sound.Play(Cue.OrderFound);
                     int selected=PhoneChoose("Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance))
                         .Concat(new[]{"Назад"}).ToArray());
                     if(selected<0 || selected==offered.Length) continue;
@@ -331,6 +335,7 @@ namespace AudioDrive {
                     }
                     driver.TaxiOrder=proposal;
                     try { SaveTripTime(); } catch { driver.TaxiOrder=null; throw; }
+                    sound.Play(Cue.OrderAccept);
                     continue;
                 }
                 int action=ChoosePhoneMenu(ref intro,name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),TaxiDescription(country),4,
@@ -342,12 +347,18 @@ namespace AudioDrive {
                         driver.TaxiOrder=null;
                         try { SaveTripTime(); } catch { driver.TaxiOrder=order; throw; }
                         ClearWorkNavigation();
+                        sound.Play(Cue.OrderCancel);
                         ShowResult("Заказ отменён.",name);
                     }
                 } else if(action==3) ShowTaxiRank(name,account);
                 else return false;
             }
             return false;
+        }
+        void PlayWorkReward(bool promotion,int delay=0) {
+            sound.Play(Cue.OrderComplete,delayMs:delay);
+            sound.Play(Cue.MoneyReceived,delayMs:delay+550);
+            if(promotion) sound.Play(Cue.RankUp,delayMs:delay+2000);
         }
         string TaxiCategoryLabel(TaxiAccount account,TaxiRank rank) {
             return rank.Label+(rank.Available(account.Reputation,administratorMode) ? "" : ". Откроется при "+rank.Threshold+" репутации.");

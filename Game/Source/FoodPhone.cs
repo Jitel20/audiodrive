@@ -36,6 +36,7 @@ namespace AudioDrive {
                             driver.FoodOrder=null;
                             try { SaveTripTime(); } catch { driver.FoodOrder=order; throw; }
                             ClearWorkNavigation();
+                            sound.Play(Cue.OrderCancel);
                             ShowResult("Доставка отменена.",name);
                         }
                     } else if(action==3) SpeakStatus(progress(),SpeechGroup.Requested);
@@ -85,12 +86,14 @@ namespace AudioDrive {
                     ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки.",name);
                     continue;
                 }
+                sound.Play(Cue.OrderFound);
                 int offer=PhoneChoose("Заказы на доставку",offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance))
                     .Concat(new[]{"Назад"}).ToArray());
                 if(offer<0 || offer>=offers.Length ||
                     PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance),"Принять заказ","Назад")!=0) continue;
                 driver.FoodOrder=offers[offer];
                 try { SaveTripTime(); } catch { driver.FoodOrder=null; throw; }
+                sound.Play(Cue.OrderAccept);
             }
             return false;
         }

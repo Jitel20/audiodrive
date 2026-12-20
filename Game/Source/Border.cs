@@ -69,6 +69,7 @@ namespace AudioDrive {
             CommitParkedTime(tripTime.Now.AddMinutes(minutes),car);
             car.AdvanceParkedTime(minutes*60);
             car.ClearBorder();
+            sound.Play(Cue.Stamp);
             ShowResult("Пограничный контроль завершён. Прошло "+minutes+" минут. Можно продолжать поездку.");
         }
     }

@@ -128,6 +128,41 @@ static class RoadWarningAudioSmoke {
         }
     }
 
+    static void CheckActionSounds(string folder) {
+        var mix=new AudioMix(folder);
+        var buffer=new short[AudioMix.Rate*10];
+        foreach(Cue cue in Enum.GetValues(typeof(Cue))) {
+            if(cue<Cue.StarterFailed) continue;
+            mix.Play(cue,0);
+            mix.Render(buffer,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+            Check(buffer.Any(value=>Math.Abs((int)value)>50),"action sound is available and audible during menus: "+cue);
+        }
+        mix.Play(Cue.Stamp,0,delayMs:250);
+        var delayed=new short[AudioMix.Rate/5*2];
+        mix.Render(delayed,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+        Check(delayed.All(value=>value==0),"queued action sound respects its delay");
+        mix.Render(buffer,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+        Check(buffer.Any(value=>value!=0),"delayed action sound plays in menu");
+        mix.Render(buffer,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false,indoor:IndoorSound.Home);
+        Check(buffer.Any(value=>value!=0),"housing ambience is audible in the menu");
+        mix.Render(buffer,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+        Check(buffer.Skip(AudioMix.Rate*4).All(value=>value==0),"housing ambience stops after leaving");
+        foreach(var entry in new[]{Tuple.Create("metal",RoadSound.Metal,"metal-road"),Tuple.Create("wet",RoadSound.Wet,"wet-road"),
+            Tuple.Create("snow",RoadSound.Snow,"snow-road"),Tuple.Create("concrete:plates",RoadSound.Concrete,"concrete-road")}) {
+            Check(AudioMix.Classify(entry.Item1)==entry.Item2 && AudioMix.ReadWave(folder,entry.Item3).Any(value=>value!=0),"road surface recording: "+entry.Item1);
+        }
+        Check(AudioMix.ReadWave(folder,"wiper").Any(value=>value!=0),"windshield wiper recording exists");
+        var world=new World();
+        var start=new Spot {X=-20,Y=0}; var end=new Spot {X=20,Y=0};
+        var bridge=new Road {To=end,Context=RoadContext.Bridge,Layer=1,HalfWidth=4};
+        start.Roads.Add(bridge); world.Junctions.Add(start); world.Junctions.Add(end);
+        var ground=new Road {Layer=0}; var acoustic=new RoadAcoustics();
+        Check((acoustic.Sample(world,ground,0,0)&RoadContext.Covered)!=0,"acoustic cover below an elevated bridge");
+        Check((acoustic.Sample(world,ground,0,20)&RoadContext.Covered)==0,"no acoustic cover beside bridge");
+        Check(acoustic.Sample(world,bridge,0,0)==RoadContext.Bridge,"bridge deck avoids its own underpass echo");
+        Console.WriteLine("PASS interaction sounds, delayed audio, indoor ambience, road surface recordings and underpass acoustics.");
+    }
+
     public static void Run(string folder) {
         int mailFrames=AudioMix.ReadWave(folder,"new-mail").Length;
         var mail=new short[mailFrames*2];
@@ -146,6 +181,7 @@ static class RoadWarningAudioSmoke {
                 "new lane cue plays on the announced side only");
         }
         CheckSeatBeltSounds(folder);
+        CheckActionSounds(folder);
         CheckTrackPasses(folder);
         CheckJunctionChannels(folder);
         CheckState(ControlKind.Signal,Cue.SignalRed,17,10.5);

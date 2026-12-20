@@ -510,7 +510,7 @@ namespace AudioDrive {
             switch(AudioMix.Classify(Lane.Surface)) {
                 case RoadSound.Gravel: baseGrip=0.78; break;
                 case RoadSound.Dirt: baseGrip=0.66; break;
-                case RoadSound.Paving: baseGrip=0.88; break;
+                case RoadSound.Paving: case RoadSound.Concrete: baseGrip=0.88; break;
                 default: baseGrip=1; break;
             }
             return baseGrip*(1-0.19*Roughness);

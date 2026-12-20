@@ -15,25 +15,41 @@ namespace AudioDrive {
             while(true) {
                 int area=ChoiceScreen.Choose(ActiveScreen,"База","Жильё","Гараж","Покинуть базу");
                 if(area==0) {
-                    int home=ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Хранилище","Назад");
-                    if(home==1) { ShowBaseStorage(); continue; }
-                    if(home!=0) continue;
-                    string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
-                    ShowResult(("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
+                    sound.Play(Cue.HomeDoor);
+                    sound.Indoor=IndoorSound.Home;
+                    try {
+                        while(true) {
+                            int home=ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Хранилище","Назад");
+                            if(home==1) { ShowBaseStorage(); continue; }
+                            if(home!=0) break;
+                            string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
+                            sound.Play(Cue.Yawn);
+                            ShowResult(("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
+                        }
+                    } finally { sound.Indoor=IndoorSound.None; }
                     continue;
                 }
                 if(area==1) {
-                    int action=ChoiceScreen.Choose(ActiveScreen,"Гараж. "+car.AppearanceStatus,
-                        "Осмотреть автомобиль. 15 минут","Привести автомобиль в порядок","Назад");
-                    if(action==0) {
-                        string warning=AdvanceAtBase(TimeSpan.FromMinutes(15));
-                        ShowResult(("Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. "+warning).TrimEnd(),"Гараж");
-                    } else if(action==1) {
-                        string result=RestoreAppearanceAt(null);
-                        if(result!=null) ShowResult(result,"Гараж");
-                    }
+                    sound.Play(Cue.GarageDoor);
+                    sound.Indoor=IndoorSound.Garage;
+                    try {
+                        while(true) {
+                            int action=ChoiceScreen.Choose(ActiveScreen,"Гараж. "+car.AppearanceStatus,
+                                "Осмотреть автомобиль. 15 минут","Привести автомобиль в порядок","Назад");
+                            if(action==0) {
+                                string warning=AdvanceAtBase(TimeSpan.FromMinutes(15));
+                                sound.Play(Cue.Boot);
+                                sound.Play(Cue.BootClose,delayMs:1800);
+                                ShowResult(("Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. "+warning).TrimEnd(),"Гараж");
+                            } else if(action==1) {
+                                string result=RestoreAppearanceAt(null);
+                                if(result!=null) ShowResult(result,"Гараж");
+                            } else break;
+                        }
+                    } finally { sound.Indoor=IndoorSound.None; }
                     continue;
                 }
+                sound.Play(Cue.CarDoorOpen); sound.Play(Cue.CarDoorClose,delayMs:1400);
                 return null;
             }
         }
@@ -62,6 +78,7 @@ namespace AudioDrive {
                 driver.Needs=oldNeeds.After(time-tripTime.Now,driver.Gender,activity);
                 try { tripProfiles.Save(root); }
                 catch { driver.GameTime=oldTime; driver.VehiclePosition=before; driver.Needs=oldNeeds; throw; }
+                PlayNeedsChange(oldNeeds,driver.Needs);
             }
             tripTime.JumpTo(time);
             clockSaveElapsed=0;

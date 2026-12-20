@@ -126,7 +126,10 @@ namespace AudioDrive {
                 environment=new EnvironmentDirector(); environmentClock=0;
             }
             CheckAlarm();
-            ShowResult((fuel ? "Помощь оказана. Долито "+volume.ToString("0.##")+" л. "+FuelStatus() :
+            sound.Play(Cue.PhoneRing);
+            if(fuel) sound.Play(Cue.FuelFill,delayMs:1800);
+            sound.Play(Cue.Cash,delayMs:fuel ? 3600 : 1800);
+            ShowResult("Звонок службы помощи. "+(fuel ? "Помощь оказана. Долито "+volume.ToString("0.##")+" л. "+FuelStatus() :
                 "Эвакуация завершена. Автомобиль у заправки. "+name+".")+" Списано "+money.DescribeAmount(currency,price)+".");
             if(trip!=null) trip.SetMenu(false);
             return true;

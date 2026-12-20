@@ -53,6 +53,8 @@ namespace AudioDrive {
             }
             try { SaveTripTime(); }
             catch { if(previous==null) driver.Countries.Remove(target); else driver.Countries[target]=previous; money.Credit(driver,currency,price); throw; }
+            sound.Play(Cue.Stamp);
+            sound.Play(Cue.Cash,delayMs:650);
             return CountryAccess.Label(status)+" оформлен. "+countries.First(c=>c.Key==target).Value+".";
         }
     }
