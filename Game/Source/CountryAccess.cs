@@ -57,7 +57,7 @@ namespace AudioDrive {
         }
         static bool HasPassport(DriverProfile driver,string country) {
             CountryRecord item;
-            return string.Equals(Normalize(driver.Country),Normalize(country),StringComparison.OrdinalIgnoreCase) ||
+            return string.Equals(Normalize(driver.PrimaryCitizenship??driver.Country),Normalize(country),StringComparison.OrdinalIgnoreCase) ||
                 driver.Countries!=null && driver.Countries.TryGetValue(country,out item) && item.Status==CountryStatus.Citizen;
         }
         static Rule FindRule(DriverProfile driver,string country,bool application) {
@@ -66,8 +66,8 @@ namespace AudioDrive {
         }
         internal static CountryRecord Effective(DriverProfile driver,string country) {
             country=Normalize(country);
-            if(string.Equals(Normalize(driver.Country),country,StringComparison.OrdinalIgnoreCase))
-                return new CountryRecord {Status=CountryStatus.Citizen,Basis="Исходное гражданство"};
+            if(string.Equals(Normalize(driver.PrimaryCitizenship??driver.Country),country,StringComparison.OrdinalIgnoreCase))
+                return new CountryRecord {Status=CountryStatus.Citizen,Basis="Первичное гражданство"};
             CountryRecord record;
             if(driver.Countries==null || !driver.Countries.TryGetValue(country,out record)) record=new CountryRecord();
             var rule=FindRule(driver,country,false);

@@ -42,6 +42,7 @@ namespace AudioDrive {
             if(target==null || !countries.Any(c=>c.Key==target)) return "Страна учреждения не входит в игровой список.";
             if(CountryAccess.Effective(driver,target).Status>=status) return "У персонажа уже есть этот или более высокий статус.";
             var price=status==CountryStatus.Work ? money.AdministrationFee(country,200) : money.Price(country,currency,EconomyCategory.Administration,diplomatic ? 2500 : 5000);
+            price=Skills.Discount(price,5*Skills.Level(driver,SkillKind.Bureaucracy));
             string label=CountryAccess.Label(status)+". "+countries.First(c=>c.Key==target).Value+". Стоимость "+money.DescribeAmount(currency,price)+".";
             if(ChoiceScreen.Choose(ActiveScreen,label,"Оформить","Назад")!=0) return null;
             CountryRecord previous=null;

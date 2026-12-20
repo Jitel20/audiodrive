@@ -140,22 +140,23 @@ namespace AudioDrive {
             if(driver==null) return "Покупки доступны в поездке за персонажа.";
             string country,currency;
             if(!PointCurrency(point,out country,out currency)) return "По карте не удалось определить валюту магазина.";
+            int discount=VisitDiscount(point,SkillKind.Trade);
             while(true) {
                 int free=driver.InventoryCapacity-driver.Inventory.Count;
                 if(free<=0) return "Инвентарь заполнен.";
                 var choices=catalog.Select(kind=>InventoryRules.Name(kind)+". "+money.DescribeAmount(currency,
-                    InventoryRules.Price(money,country,currency,kind,1))).Concat(new[]{"Назад"}).ToArray();
-                int picked=ChoiceScreen.Choose(ActiveScreen,"Покупки. Свободно "+free+" ячеек.",choices);
+                    Skills.Discount(InventoryRules.Price(money,country,currency,kind,1),discount))).Concat(new[]{"Назад"}).ToArray();
+                int picked=ChoiceScreen.Choose(ActiveScreen,"Покупки. Свободно "+free+" ячеек."+DiscountLabel(discount),choices);
                 if(picked<0 || picked>=catalog.Length) return null;
                 var item=catalog[picked];
                 int quantity=ChoiceScreen.Choose(ActiveScreen,"Количество. "+InventoryRules.Name(item),
                     Enumerable.Range(1,free).Select(n=>n+" шт.").Concat(new[]{"Назад"}).ToArray());
                 if(quantity<0 || quantity>=free) continue;
                 int count=quantity+1;
-                var price=InventoryRules.Price(money,country,currency,item,count);
+                var price=Skills.Discount(InventoryRules.Price(money,country,currency,item,count),discount);
                 if(ChoiceScreen.Choose(ActiveScreen,"Купить "+count+" шт. "+InventoryRules.Name(item)+". Стоимость "+money.DescribeAmount(currency,price)+".",
                     "Назад","Купить")!=1) continue;
-                if(!InventoryRules.Buy(driver,money,currency,item,count,SaveTripTime,country)) { ShowResult("Недостаточно средств или свободных ячеек."); continue; }
+                if(!InventoryRules.Buy(driver,money,currency,item,count,SaveTripTime,country,discount)) { ShowResult("Недостаточно средств или свободных ячеек."); continue; }
                 sound.Play(Cue.Cash);
                 sound.Play(item==ItemKind.Coffee ? Cue.Coffee : Cue.ItemMove,delayMs:1000);
                 ShowResult("Покупка выполнена. Предметы в инвентаре.");
@@ -171,13 +172,14 @@ namespace AudioDrive {
             int choice=ChoiceScreen.Choose(ActiveScreen,"Выберите канистру",cans.Select(item=>item.Label).Concat(new[]{"Назад"}).ToArray());
             if(choice<0 || choice>=cans.Length) return null;
             var can=cans[choice];
-            var fuel=ChooseFuel(point,country,currency);
+            int discount=VisitDiscount(point,SkillKind.Trade);
+            var fuel=ChooseFuel(point,country,currency,discount);
             if(!fuel.HasValue) return null;
             if(can.FuelTenths>0 && can.FuelType!=fuel.Value) return "В канистре уже находится другой вид топлива.";
             int amount=(int)Math.Round(ChooseFuelVolume((InventoryItem.CanCapacity-can.FuelTenths)/10.0,"Заполнить канистру полностью")*10);
             if(amount<=0) return null;
-            var price=FuelMarket.Cost(money,country,currency,fuel.Value,amount/10.0);
-            if(ChoiceScreen.Choose(ActiveScreen,"Залить "+(amount/10.0).ToString("0.#")+" л "+FuelPrices.Name(fuel.Value)+". Стоимость "+money.DescribeAmount(currency,price)+".",
+            var price=Skills.Discount(FuelMarket.Cost(money,country,currency,fuel.Value,amount/10.0),discount);
+            if(ChoiceScreen.Choose(ActiveScreen,"Залить "+(amount/10.0).ToString("0.#")+" л "+FuelPrices.Name(fuel.Value)+". Стоимость "+money.DescribeAmount(currency,price)+"."+DiscountLabel(discount),
                 "Назад","Оплатить")!=1) return null;
             if(!InventoryRules.Fill(driver,money,currency,can,fuel.Value,amount,price,SaveTripTime)) return "Недостаточно средств.";
             sound.Play(Cue.FuelFill);
@@ -202,6 +204,8 @@ namespace AudioDrive {
             if(PermitPlaces.ForeignMinistry(point)) add("Получить гостевой статус в другой стране",()=>PermitAt(point,CountryStatus.Guest),IndoorSound.Bank);
             if(PermitPlaces.DiplomaticCountry(point)!=null) add("Получить гостевой статус в представляемой стране",()=>PermitAt(point,CountryStatus.Guest,true),IndoorSound.Bank);
             if(PointInteraction.Shop(point)) add("Купить предметы",()=>BuyItemsAt(point,InventoryRules.ShopItems),IndoorSound.Shop);
+            var learning=Skills.Classify(point);
+            if(learning!=LearningPlace.None) add(learning==LearningPlace.Library ? "Посетить библиотеку" : "Посетить учебное заведение",()=>LearningAt(point,learning),IndoorSound.Home);
             if(actions.Count==0) return MapLocation.Tag(point.Tags,"amenity")=="ferry_terminal" ? "Подъедьте к месту посадки парома по автомобильной дороге и нажмите F11." : null;
             int choice=actions.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,point.Name,labels.Concat(new[]{"Назад"}).ToArray());
             if(choice<0 || choice>=actions.Count) return null;

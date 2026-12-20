@@ -92,6 +92,8 @@ namespace AudioDrive {
             }
             if(Shop(point)) types.Add(MapLocation.Tag(point.Tags,"shop")=="supermarket" ? "Супермаркет" : "Магазин");
             if(AppearanceService(point)) types.Add("Автомойка");
+            var learning=Skills.Classify(point);
+            if(learning!=LearningPlace.None) types.Add(Skills.PlaceLabel(learning));
             if(PermitPlaces.ForeignMinistry(point)) types.Add("МИД");
             else if(PermitPlaces.Government(point)) types.Add("Государственное учреждение");
             if(PermitPlaces.DiplomaticCountry(point)!=null) types.Add("Дипломатическое учреждение");
@@ -189,6 +191,9 @@ namespace AudioDrive {
             new Service("Дипломатические учреждения",point=>PermitPlaces.DiplomaticCountry(point)!=null),
             new Service("Банки, банкоматы и обмен валют",ExchangePoint),
             new Service("Автомойки и уход за автомобилем",AppearanceService),
+            new Service("Библиотеки",point=>Skills.Classify(point)==LearningPlace.Library),
+            new Service("Школы",point=>Skills.Classify(point)==LearningPlace.School),
+            new Service("Другие учебные заведения",point=>Skills.Classify(point)==LearningPlace.Advanced),
             new Service("Места отдыха и карманы",point=>RoadRest.Label(point.Tags)!="")
         };
         internal static Spot[] Nearby(World world,double x,double y,int radius=Radius,Service service=null) {

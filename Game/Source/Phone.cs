@@ -37,12 +37,13 @@ namespace AudioDrive {
             while(trip!=null) {
                 int unread=driver.Mailbox.Count(letter=>!letter.Read && !letter.Deleted);
                 int item=PhoneChoose("Телефон",unread==0 ? "Почта" : "Почта. Непрочитанных: "+unread,
-                    "Будильник","Контакты","Установленные приложения","Магазин приложений","Назад");
+                    "Будильник","Контакты","Установленные приложения","Магазин приложений","Профиль телефона","Назад");
                 if(item==0) ShowMail(driver);
                 else if(item==1) ShowAlarm(driver);
                 else if(item==2) { if(await ShowContacts()) return; }
                 else if(item==3) { if(await ShowInstalledApps(driver,countries)) return; }
                 else if(item==4) { if(await ShowAppStore(driver,countries)) return; }
+                else if(item==5) DetailScreen.Show(ActiveScreen,"Профиль телефона",new[]{Identity(driver)});
                 else return;
             }
         }
@@ -125,9 +126,10 @@ namespace AudioDrive {
             int folder=0;
             string intro=AppWelcome("Почта");
             while(true) {
-                var items=folders.Concat(new[]{"О приложении","Назад"}).ToArray();
-                folder=intro==null ? ChooseApp("Почта",MailDescription,3,folder,items) :
-                    ChoosePhoneMenu(ref intro,"Почта",MailDescription,3,items);
+                var items=folders.Concat(new[]{"Учётная запись","О приложении","Назад"}).ToArray();
+                folder=intro==null ? ChooseApp("Почта",MailDescription,4,folder,items) :
+                    ChoosePhoneMenu(ref intro,"Почта",MailDescription,4,items);
+                if(folder==3) { DetailScreen.Show(ActiveScreen,"Учётная запись почты",new[]{Identity(driver)}); continue; }
                 if(folder<0 || folder>=folders.Length) return;
                 ShowMailFolder(driver,folders[folder],folder==1,folder==2);
             }
@@ -232,7 +234,7 @@ namespace AudioDrive {
             string name=PhoneData.AppName(code,food);
             string currency=money.CurrencyFor(code);
             string price=money.DescribeAmount(currency,money.AdministrationFee(code,food ? 35 : 50));
-            string prompt="Регистрация нужна, чтобы принимать заказы и получать репутацию. Она доступна в стране приложения при наличии права на работу. "+
+            string prompt=Identity(driver)+" Регистрация нужна, чтобы принимать заказы и получать репутацию. Она доступна в стране приложения при наличии права на работу. "+
                 "Разовый взнос составляет "+price+". После подтверждения взнос спишется, и вы сможете принимать заказы. Готовы начать регистрацию?";
             if(!ConfirmRegistration("Регистрация. "+name,prompt,"Зарегистрироваться")) return;
             string current=CountryAccess.At(world,car.X,car.Y);
@@ -316,11 +318,11 @@ namespace AudioDrive {
                         continue;
                     }
                     sound.Play(Cue.OrderFound);
-                    int selected=PhoneChoose("Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance))
+                    int selected=PhoneChoose("Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
                         .Concat(new[]{"Назад"}).ToArray());
                     if(selected<0 || selected==offered.Length) continue;
                     var proposal=offered[selected];
-                    if(PhoneChoose(proposal.Describe(money,driver.CurrentNeeds,car.Appearance),"Принять заказ","Назад")!=0) continue;
+                    if(PhoneChoose(proposal.Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
                     if(!proposal.Terms.Available(account.Reputation,administratorMode)) {
                         ShowTaxiRank(name,account);
                         continue;
@@ -341,7 +343,7 @@ namespace AudioDrive {
                 int action=ChoosePhoneMenu(ref intro,name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),TaxiDescription(country),4,
                     "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Ранг и репутация","О приложении","Назад");
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
-                if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance),"Следующее действие. "+order.Action});
+                if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Следующее действие. "+order.Action});
                 else if(action==2) {
                     if(PhoneChoose("Отменить заказ такси?","Назад","Отменить заказ")==1) {
                         driver.TaxiOrder=null;
@@ -364,7 +366,7 @@ namespace AudioDrive {
             return rank.Label+(rank.Available(account.Reputation,administratorMode) ? "" : ". Откроется при "+rank.Threshold+" репутации.");
         }
         void ShowTaxiRank(string name,TaxiAccount account) {
-            SpeakStatus(TaxiRank.Progress(account.Reputation),SpeechGroup.Requested);
+            DetailScreen.Show(ActiveScreen,"Ранг и репутация",new[]{Identity(TaxiDriver),TaxiRank.Progress(account.Reputation)});
         }
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
             return await RouteToWorkPoint(order.Current,order.Country,"Такси");

@@ -221,7 +221,7 @@ namespace AudioDrive {
         DriverProfiles ReadDriverProfiles() {
             if(money==null) money=GameCurrencies.Load(root);
             var profiles=DriverProfiles.Load(root);
-            bool changed=false;
+            bool changed=profiles.PrimaryMigrationPending;
             foreach(var driver in profiles.Drivers) {
                 changed|=money.GrantStartingMoney(driver);
                 if(string.IsNullOrEmpty(driver.GameTime)) { driver.GameTime=GameClock.Stamp(DateTimeOffset.Now); changed=true; }
@@ -259,7 +259,8 @@ namespace AudioDrive {
                         continue;
                     }
                     var driver=profiles.Drivers[choice-1];
-                    int action=ChoiceScreen.Choose(this,entries[choice-1],"Выбрать персонажа","Карточка персонажа","Изменить имя","Настроить базу","Страны и разрешения","Назад");
+                    int action=ChoiceScreen.Choose(this,entries[choice-1],"Выбрать персонажа","Карточка персонажа","Изменить имя","Настроить базу","Страны и разрешения","Навыки","Назад");
+                    if(action==5) ShowSkills(driver,this);
                     if(action==4) ShowCountryAccess(profiles,driver,ordered);
                     if(action==0 || action==3) {
                         profiles.ActiveId=driver.Id;
@@ -269,8 +270,8 @@ namespace AudioDrive {
                     }
                     if(action==1) {
                         string country;
-                        if(!countries.TryGetValue(driver.Country,out country)) country=driver.Country;
-                        DetailScreen.Show(this,"Карточка персонажа",new[]{driver.FullName,"Пол: "+driver.Gender,"Гражданство: "+country,
+                        if(!countries.TryGetValue(driver.PrimaryCitizenship??driver.Country,out country)) country=driver.PrimaryCitizenship??driver.Country;
+                        DetailScreen.Show(this,"Карточка персонажа",new[]{driver.FullName,"Пол: "+driver.Gender,"Первичное гражданство: "+country,
                             "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),driver.CurrentNeeds.Describe(),
                             "Игровое время. "+FormatTime(DriverTime(driver)),"Опыт: "+driver.Experience,"Кошелёк."}.Concat(money.DescribeWallet(driver)));
                     }
@@ -484,6 +485,7 @@ namespace AudioDrive {
             clockSaveElapsed=0;
             trainingTrip=training;
             car=next;
+            car.SkillDriver=profiles==null ? null : profiles.Active;
             sound.Wipers=false;
             car.SettleToll=SettleRoadToll;
             if(profiles!=null) car.EnableBorders(world);
@@ -547,6 +549,7 @@ namespace AudioDrive {
                 case 11: SpeakStatus(NeedsStatus(),SpeechGroup.Requested); break;
                 case 12: ShowInventory(false); break;
                 case 13: ShowAccessories(); break;
+                case 14: ShowSkills(TaxiDriver,ActiveScreen); break;
             }
         }
         async Task Navigator() {
@@ -1374,6 +1377,9 @@ namespace AudioDrive {
                     feedback=FinishBrandRegistration(driver,registrations[selected-registrationIndex],out newMail);
                 else if(foodStop!=null && selected==foodIndex) {
                     bool delivering=delivery.Collected;
+                    var brand=delivery.BrandAppKey==null ? null : GroceryBrand.Find(delivery.BrandAppKey);
+                    var account=brand==null ? PhoneData.Account(driver,delivery.Country,true) : brand.Account(driver);
+                    int reward=Skills.Reputation(driver,delivery.Rank.Reputation,car.Appearance,true,account);
                     if(!delivering && !FoodService.IsOpen(foodStop,tripTime.Now))
                         feedback="Заведение закрыто. Заказ сохранён. Часы работы: "+OpeningHours.Schedule(foodStop)+".";
                     else if(FoodService.Advance(world,car,driver,money,tripTime.Now,SaveTripTime,out newMail)) {
@@ -1383,7 +1389,7 @@ namespace AudioDrive {
                         sound.Play(Cue.BootClose,delayMs:2350);
                         if(delivering) PlayWorkReward(newMail,3200);
                         if(delivering) feedback="Заказ доставлен. Получено "+money.DescribeAmount(delivery.Currency,delivery.Payment)+
-                            ". Начислено опыта: "+delivery.PickupExperience+". Репутация: плюс "+Drive.AppearanceReputation(delivery.Rank.Reputation,car.Appearance)+".";
+                            ". Начислено опыта: "+delivery.PickupExperience+". Репутация: плюс "+reward+".";
                         else if(PhoneChoose("Заказ получен.","Построить маршрут к получателю","Вернуться к поездке")==0)
                             keepMenu=await RouteToWorkPoint(delivery.Current,delivery.Country,delivery.AppName);
                     } else feedback="Действие с заказом недоступно.";
@@ -1391,6 +1397,7 @@ namespace AudioDrive {
                 else if(passenger!=null && selected==open.Length) {
                     bool dropping=order.OnBoard;
                     var account=PhoneData.Account(driver,order.Country);
+                    int reward=Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account);
                     var priorRank=account==null ? null : TaxiRank.Current(account.Reputation);
                     if(!dropping && order.Tariff==TaxiTariff.Child && !car.Accessories.Contains(ItemKind.ChildSeat))
                         feedback="Установите детское кресло из инвентаря перед посадкой пассажира.";
@@ -1401,7 +1408,7 @@ namespace AudioDrive {
                         if(dropping) {
                             var rank=TaxiRank.Current(account.Reputation);
                             feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+
-                                ". Начислено опыта: "+order.AwardedExperience+". Репутация: плюс "+Drive.AppearanceReputation(order.Terms.Reward,car.Appearance)+".";
+                                ". Начислено опыта: "+order.AwardedExperience+". Репутация: плюс "+reward+".";
                             if(rank!=priorRank) {
                                 feedback+=" Новый ранг: "+rank.Name+". Открылся тариф «"+rank.Label+"».";
                                 newMail=true;
@@ -1440,8 +1447,9 @@ namespace AudioDrive {
             System.Numerics.BigInteger price=0;
             if(point!=null) {
                 if(!PointCurrency(point,out country,out currency)) return "По карте не удалось определить валюту услуги.";
-                price=money.Price(country,currency,EconomyCategory.AutoService,(int)Math.Ceiling(missing*PointInteraction.WashPriceCents(point)));
-                priceText=" Стоимость "+money.DescribeAmount(currency,price)+".";
+                int discount=VisitDiscount(point,SkillKind.Economy);
+                price=Skills.Discount(money.Price(country,currency,EconomyCategory.AutoService,(int)Math.Ceiling(missing*PointInteraction.WashPriceCents(point))),discount);
+                priceText=" Стоимость "+money.DescribeAmount(currency,price)+"."+DiscountLabel(discount);
             }
             string prompt=car.AppearanceStatus+" Восстановление до 100 процентов займёт "+
                 (int)elapsed.TotalMinutes+" мин. "+elapsed.Seconds+" сек."+priceText;
@@ -1499,14 +1507,15 @@ namespace AudioDrive {
             if(!car.CanRefuel) return "Бак уже полон.";
             string country,code;
             if(!PointCurrency(station,out country,out code)) return "По карте не удалось определить страну и валюту заправки.";
-            var fuel=ChooseFuel(station,country,code);
+            int discount=VisitDiscount(station,SkillKind.Trade);
+            var fuel=ChooseFuel(station,country,code,discount);
             if(!fuel.HasValue) return null;
             if(!FuelPrices.Compatible(car.Vehicle.RequiredFuel,fuel.Value)) return "Этот вид топлива не подходит автомобилю.";
             double volume=ChooseFuelVolume(car.Vehicle.TankLiters-car.FuelLiters,"Заправить до полного бака");
             if(volume<=0) return null;
-            var price=FuelMarket.Cost(money,country,code,fuel.Value,volume);
+            var price=Skills.Discount(FuelMarket.Cost(money,country,code,fuel.Value,volume),discount);
             string amount=money.DescribeAmount(code,price);
-            if(ChoiceScreen.Choose(ActiveScreen,"Заправить "+volume.ToString("0.##")+" л "+FuelPrices.Name(fuel.Value)+". Стоимость "+amount+".","Оплатить","Назад")!=0) return null;
+            if(ChoiceScreen.Choose(ActiveScreen,"Заправить "+volume.ToString("0.##")+" л "+FuelPrices.Name(fuel.Value)+". Стоимость "+amount+"."+DiscountLabel(discount),"Оплатить","Назад")!=0) return null;
             var driver=PointWallet(country);
             if(!money.Debit(driver,code,price)) return "Недостаточно средств в валюте "+code+". Стоимость "+amount+".";
             double previousFuel=car.FuelLiters;
@@ -1520,10 +1529,11 @@ namespace AudioDrive {
         string EatAt(Spot venue) {
             string country,code;
             if(!PointCurrency(venue,out country,out code)) return "По карте не удалось определить страну и валюту заведения.";
-            var price=money.Price(country,code,EconomyCategory.Restaurant,PointInteraction.MealPriceCents(venue.Tags));
+            int discount=VisitDiscount(venue,SkillKind.Economy);
+            var price=Skills.Discount(money.Price(country,code,EconomyCategory.Restaurant,PointInteraction.MealPriceCents(venue.Tags)),discount);
             string amount=money.DescribeAmount(code,price);
             if(ChoiceScreen.Choose(ActiveScreen,venue.Name,"Поесть за "+amount+". "+
-                PointInteraction.MealMinutes+" минут игрового времени","Назад")!=0)
+                PointInteraction.MealMinutes+" минут игрового времени."+DiscountLabel(discount),"Назад")!=0)
                 return null;
             var driver=PointWallet(country);
             var previous=driver.CurrentNeeds;
@@ -1722,7 +1732,8 @@ namespace AudioDrive {
             if(tripProfiles!=null && tripTime.Now>before) {
                 var driver=tripProfiles.Active;
                 var previous=driver.CurrentNeeds;
-                driver.Needs=previous.After(tripTime.Now-before,driver.Gender,NeedsActivity.Awake);
+                driver.Needs=previous.After(tripTime.Now-before,driver.Gender,NeedsActivity.Awake,driver);
+                PruneDiscountVisits(driver);
                 string warning=driver.Needs.WarningsSince(previous);
                 PlayNeedsChange(previous,driver.Needs);
                 if(warning!="") Say(warning.TrimEnd(),false,SpeechGroup.Warning);

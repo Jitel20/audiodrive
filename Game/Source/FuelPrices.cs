@@ -69,11 +69,11 @@ namespace AudioDrive {
     sealed partial class GameWindow {
         FuelPrices fuelPrices;
         FuelPrices FuelMarket { get { return fuelPrices??(fuelPrices=new FuelPrices(root)); } }
-        FuelKind? ChooseFuel(Spot station,string country,string currency) {
+        FuelKind? ChooseFuel(Spot station,string country,string currency,int discount=0) {
             var available=FuelPrices.Available(station,country);
             if(available.Length==0) { ShowResult("На этой АЗС нет доступных в игре видов топлива."); return null; }
-            var options=available.Select(kind=>FuelPrices.Name(kind)+". "+money.DescribeAmount(currency,FuelMarket.Cost(money,country,currency,kind,1))+" за литр").Concat(new[]{"Назад"}).ToArray();
-            int choice=ChoiceScreen.Choose(ActiveScreen,"Выберите топливо. Для автомобиля требуется "+FuelPrices.Name(car.Vehicle.RequiredFuel)+".",options);
+            var options=available.Select(kind=>FuelPrices.Name(kind)+". "+money.DescribeAmount(currency,Skills.Discount(FuelMarket.Cost(money,country,currency,kind,1),discount))+" за литр").Concat(new[]{"Назад"}).ToArray();
+            int choice=ChoiceScreen.Choose(ActiveScreen,"Выберите топливо. Для автомобиля требуется "+FuelPrices.Name(car.Vehicle.RequiredFuel)+"."+DiscountLabel(discount),options);
             return choice>=0 && choice<available.Length ? (FuelKind?)available[choice] : null;
         }
         double ChooseFuelVolume(double room,string fullLabel) {

@@ -63,9 +63,9 @@ namespace AudioDrive {
                 ShowResult("Для въезда в "+name+" требуется гостевой статус.");
                 return;
             }
-            if(ChoiceScreen.Choose(ActiveScreen,"Пограничный контроль. "+name+". Формальности займут от 30 минут до двух часов игрового времени.",
+            if(ChoiceScreen.Choose(ActiveScreen,"Пограничный контроль. "+name+". Формальности займут от "+Skills.BorderMinutes(driver,30)+" до "+Skills.BorderMinutes(driver,120)+" минут игрового времени.",
                 "Пройти пограничный контроль","Назад")!=0) return;
-            int minutes=new Random().Next(30,121);
+            int minutes=Skills.BorderMinutes(driver,new Random().Next(30,121));
             CommitParkedTime(tripTime.Now.AddMinutes(minutes),car);
             car.AdvanceParkedTime(minutes*60);
             car.ClearBorder();

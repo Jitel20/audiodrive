@@ -67,7 +67,7 @@ namespace AudioDrive {
             car.AdvanceParkedTime(elapsed.TotalSeconds);
             return driver==null ? "" : driver.CurrentNeeds.WarningsSince(previous);
         }
-        void CommitParkedTime(DateTimeOffset time,Drive vehicle,NeedsActivity activity=NeedsActivity.Awake) {
+        void CommitParkedTime(DateTimeOffset time,Drive vehicle,NeedsActivity activity=NeedsActivity.Awake,DriverProfile needsSkills=null) {
             var driver=tripProfiles==null ? null : tripProfiles.Active;
             if(driver!=null) {
                 var before=driver.VehiclePosition;
@@ -75,7 +75,7 @@ namespace AudioDrive {
                 var oldNeeds=driver.CurrentNeeds;
                 driver.VehiclePosition=ParkedVehicle.Capture(world,vehicle);
                 driver.GameTime=GameClock.Stamp(time);
-                driver.Needs=oldNeeds.After(time-tripTime.Now,driver.Gender,activity);
+                driver.Needs=oldNeeds.After(time-tripTime.Now,driver.Gender,activity,needsSkills??driver);
                 try { tripProfiles.Save(root); }
                 catch { driver.GameTime=oldTime; driver.VehiclePosition=before; driver.Needs=oldNeeds; throw; }
                 PlayNeedsChange(oldNeeds,driver.Needs);
@@ -248,7 +248,7 @@ namespace AudioDrive {
             Travel+=meters;
             var surface=AudioMix.Classify(Lane.Surface);
             int dirt=surface==RoadSound.Dirt ? 3 : surface==RoadSound.Gravel ? 2 : 1;
-            RestoreAppearance(Appearance-meters*dirt/25000.0);
+            RestoreAppearance(Appearance-meters*dirt/25000.0*Skills.Factor(SkillDriver,SkillKind.CarCare,5));
         }
         internal void RestoreParked(Road road,double offset,double lateral,double fuel) {
             SetStart(road,offset);
@@ -258,6 +258,7 @@ namespace AudioDrive {
             fuelLiters=Math.Max(0,Math.Min(Vehicle.TankLiters,fuel));
         }
         internal void CopyTransferContext(Drive source) {
+            SkillDriver=source.SkillDriver;
             Turns=source.Turns;
             gateClock=source.gateClock;
             RoadControls.CopyClock(source.RoadControls);

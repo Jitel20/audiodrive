@@ -28,6 +28,7 @@ namespace AudioDrive {
     sealed partial class Drive {
         const double CrankingTime=1.35;
         public readonly VehicleProfile Vehicle;
+        internal DriverProfile SkillDriver;
         double fuelLiters;
         public double FuelUsed { get; private set; }
         public double FuelLiters { get { return fuelLiters; } }
@@ -821,7 +822,7 @@ namespace AudioDrive {
                 liters+=distance*roadLoad/1000;
                 liters+=Math.Max(0,Speed*Speed-initialSpeed*initialSpeed)*0.00009;
             }
-            double consumed=Math.Min(FuelLiters,liters);
+            double consumed=Math.Min(FuelLiters,liters*Skills.Factor(SkillDriver,SkillKind.Fuel,3));
             fuelLiters-=consumed;
             FuelUsed+=consumed;
             if(OutOfFuel) StopEngine();

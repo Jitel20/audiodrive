@@ -14,6 +14,12 @@ namespace AudioDrive {
         internal string FullName { get { return string.IsNullOrWhiteSpace(Surname) ? Name : Name+" "+Surname; } }
         public string Gender {get;set;}
         public string Country {get;set;}
+        public string PrimaryCitizenship {get;set;}
+        public string LibraryNumber {get;set;}
+        public string EducationNumber {get;set;}
+        public Dictionary<string,int> SkillLevels {get;set;}
+        public List<LearningRecord> LearningHistory {get;set;}
+        public Dictionary<string,DiscountVisit> DiscountVisits {get;set;}
         public DriverBase Base {get;set;}
         public bool Started {get;set;}
         public Dictionary<string,CountryRecord> Countries {get;set;}
@@ -34,6 +40,7 @@ namespace AudioDrive {
         public FoodOrder FoodOrder {get;set;}
         public List<PhoneLetter> Mailbox {get;set;}
         public long Experience {get;set;}
+        public decimal SkillExperienceRemainder {get;set;}
         public DriverNeeds Needs {get;set;}
         internal DriverNeeds CurrentNeeds { get { return Needs??(Needs=new DriverNeeds()); } }
         public ParkedVehicle VehiclePosition {get;set;}
@@ -44,6 +51,7 @@ namespace AudioDrive {
             BrandApps=new Dictionary<string,TaxiAccount>(StringComparer.Ordinal);
             FoodApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
             Mailbox=new List<PhoneLetter>();
+            SkillLevels=new Dictionary<string,int>(); LearningHistory=new List<LearningRecord>(); DiscountVisits=new Dictionary<string,DiscountVisit>();
         }
     }
     sealed class DriverBase {
@@ -55,11 +63,12 @@ namespace AudioDrive {
         public int Version {get;set;}
         public string ActiveId {get;set;}
         public List<DriverProfile> Drivers {get;set;}
+        internal bool PrimaryMigrationPending;
         public DriverProfiles() { Version=1; Drivers=new List<DriverProfile>(); }
         internal DriverProfile Active { get { return Drivers.FirstOrDefault(p=>p.Id==ActiveId); } }
         internal DriverProfile Add(string name,string gender,string country,string surname=null) {
             var profile=new DriverProfile {Id=Guid.NewGuid().ToString("N"),Name=name,Surname=surname,Gender=gender,Country=country,
-                GameTime=GameClock.Stamp(DateTimeOffset.Now)};
+                PrimaryCitizenship=CountryAccess.Normalize(country),GameTime=GameClock.Stamp(DateTimeOffset.Now)};
             Drivers.Add(profile); ActiveId=profile.Id;
             return profile;
         }
@@ -74,6 +83,11 @@ namespace AudioDrive {
                 if(driver.Inventory==null) driver.Inventory=new List<InventoryItem>();
                 if(driver.Storage==null) driver.Storage=new List<InventoryItem>();
                 PhoneData.Migrate(driver);
+                if(string.IsNullOrEmpty(driver.PrimaryCitizenship)) { driver.PrimaryCitizenship=driver.Country; data.PrimaryMigrationPending=true; }
+                if(driver.SkillLevels==null) driver.SkillLevels=new Dictionary<string,int>();
+                if(driver.LearningHistory==null) driver.LearningHistory=new List<LearningRecord>();
+                if(driver.DiscountVisits==null) driver.DiscountVisits=new Dictionary<string,DiscountVisit>();
+                driver.InventoryCapacity=Math.Max(driver.InventoryCapacity,10+2*Skills.Level(driver,SkillKind.Capacity));
             }
             return data;
         }
@@ -83,6 +97,7 @@ namespace AudioDrive {
             try {
                 File.WriteAllText(temp,new JavaScriptSerializer().Serialize(this));
                 if(File.Exists(path)) File.Replace(temp,path,null); else File.Move(temp,path);
+                PrimaryMigrationPending=false;
             } finally { if(File.Exists(temp)) File.Delete(temp); }
         }
         internal static string AskName(IWin32Window owner,string previous="") {

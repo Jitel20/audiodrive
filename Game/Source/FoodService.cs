@@ -43,17 +43,20 @@ namespace AudioDrive {
         public int DeliveryMeters {get;set;}
         public string Fare {get;set;}
         public int? PickupExperience {get;set;}
+        public decimal? PickupExperienceRemainder {get;set;}
         internal bool Collected { get { return PickupExperience.HasValue; } }
         internal TaxiPoint Current { get { return Collected ? Dropoff : Pickup; } }
         internal string Action { get { return Collected ? "Передать заказ" : "Забрать заказ"; } }
         internal BigInteger Payment { get { return BigInteger.Parse(Fare,CultureInfo.InvariantCulture); } }
         internal FoodRank Rank { get { return FoodRank.For(Category); } }
         internal int BaseExperience { get { return Rank.BaseExperience+Math.Min(5,DeliveryMeters/2000); } }
-        internal string Describe(GameCurrencies money,DriverNeeds needs,double appearance=100) {
+        internal string Describe(GameCurrencies money,DriverNeeds needs,double appearance=100,DriverProfile driver=null) {
+            var brand=BrandAppKey==null ? null : GroceryBrand.Find(BrandAppKey);
+            var account=driver==null ? null : brand==null ? PhoneData.Account(driver,Country,true) : brand.Account(driver);
             return (BrandAppKey==null ? Rank.Label+". " : "")+"Забрать: "+Pickup.Label+". Доставить: "+Dropoff.Label+
                 ". До заведения "+(PickupMeters/1000.0).ToString("0.#")+" км. Доставка "+
                 (DeliveryMeters/1000.0).ToString("0.#")+" км. Оплата "+money.DescribeAmount(Currency,Payment)+
-                ". Опыт: "+(PickupExperience??needs.TaxiExperience(BaseExperience))+". Репутация: "+Drive.AppearanceReputation(Rank.Reputation,appearance)+".";
+                ". Опыт: "+(PickupExperience??Skills.ExperienceQuote(driver,needs,BaseExperience))+". Репутация: "+Skills.Reputation(driver,Rank.Reputation,appearance,true,account)+".";
         }
     }
 
@@ -181,17 +184,25 @@ namespace AudioDrive {
             if(account==null || !account.Registered || CountryAccess.Effective(driver,order.Country).Status<CountryStatus.Work) return false;
             if(!order.Collected) {
                 if(!IsOpen(order.Pickup.Resolve(world),now)) return false;
-                order.PickupExperience=driver.CurrentNeeds.TaxiExperience(order.BaseExperience);
-                try { save(); } catch { order.PickupExperience=null; throw; }
+                decimal remainder;
+                var previousPickupRemainder=order.PickupExperienceRemainder;
+                order.PickupExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder);
+                order.PickupExperienceRemainder=remainder;
+                try { save(); } catch { order.PickupExperience=null; order.PickupExperienceRemainder=previousPickupRemainder; throw; }
                 return true;
             }
             long previousExperience=driver.Experience,previousReputation=account.Reputation;
+            decimal previousExperienceRemainder=driver.SkillExperienceRemainder;
             long experience=checked(previousExperience+order.PickupExperience.Value);
-            long reputation=checked(previousReputation+Drive.AppearanceReputation(order.Rank.Reputation,car.Appearance));
+            int previousRemainder=account.ReputationRemainder;
+            int reward=Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account);
+            long reputation=checked(previousReputation+reward);
             var rank=FoodRank.Current(reputation);
             money.Credit(driver,order.Currency,order.Payment);
             driver.Experience=experience;
+            if(order.PickupExperienceRemainder.HasValue) driver.SkillExperienceRemainder=order.PickupExperienceRemainder.Value;
             account.Reputation=reputation;
+            Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account,true);
             driver.FoodOrder=null;
             var letter=FoodRank.Current(previousReputation)==rank ? null : PhoneData.Send(driver,order.Country,
                 brand==null ? "Новая категория доставки" : "Новый уровень курьера",brand==null ?
@@ -201,7 +212,9 @@ namespace AudioDrive {
             catch {
                 driver.FoodOrder=order;
                 driver.Experience=previousExperience;
+                driver.SkillExperienceRemainder=previousExperienceRemainder;
                 account.Reputation=previousReputation;
+                account.ReputationRemainder=previousRemainder;
                 if(letter!=null) driver.Mailbox.Remove(letter);
                 money.Debit(driver,order.Currency,order.Payment);
                 throw;

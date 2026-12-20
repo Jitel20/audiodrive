@@ -8,6 +8,7 @@ namespace AudioDrive {
         public TaxiPoint RegistrationPoint {get;set;}
         public bool Registered {get;set;}
         public long Reputation {get;set;}
+        public int ReputationRemainder {get;set;}
     }
     sealed class PhoneLetter {
         public string Sender {get;set;}

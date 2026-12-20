@@ -16,7 +16,7 @@ namespace AudioDrive {
             var account=brand==null ? PhoneData.Account(driver,code,true) : brand.Account(driver);
             if(brand!=null && !account.Registered) return await ShowBrandRegistration(driver,brand,account);
             string intro=AppWelcome(name,account);
-            Func<string> progress=()=>brand==null ? FoodRank.Progress(account.Reputation) : GroceryBrand.Progress(account.Reputation);
+            Func<string> progress=()=>Identity(driver)+" "+(brand==null ? FoodRank.Progress(account.Reputation) : GroceryBrand.Progress(account.Reputation));
             while(trip!=null) {
                 if(!account.Registered) {
                     if(ChoosePhoneMenu(ref intro,name,description,1,"Начать регистрацию","О приложении","Назад")!=0) return false;
@@ -30,7 +30,7 @@ namespace AudioDrive {
                     if(action==0) {
                         if(await RouteToWorkPoint(order.Current,order.Country,name)) return true;
                     } else if(action==1) {
-                        DetailScreen.Show(ActiveScreen,"Заказ доставки",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance),"Следующее действие. "+order.Action});
+                        DetailScreen.Show(ActiveScreen,"Заказ доставки",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Следующее действие. "+order.Action});
                     } else if(action==2) {
                         if(PhoneChoose("Отменить доставку? Оплата и награда за заказ начислены не будут.","Назад","Отменить")==1) {
                             driver.FoodOrder=null;
@@ -39,12 +39,12 @@ namespace AudioDrive {
                             sound.Play(Cue.OrderCancel);
                             ShowResult("Доставка отменена.",name);
                         }
-                    } else if(action==3) SpeakStatus(progress(),SpeechGroup.Requested);
+                    } else if(action==3) DetailScreen.Show(ActiveScreen,"Уровень и репутация",new[]{progress()});
                     else return false;
                     continue;
                 }
                 int selected=ChoosePhoneMenu(ref intro,name,description,2,"Найти заказы","Уровень и репутация","О приложении","Назад");
-                if(selected==1) { SpeakStatus(progress(),SpeechGroup.Requested); continue; }
+                if(selected==1) { DetailScreen.Show(ActiveScreen,"Уровень и репутация",new[]{progress()}); continue; }
                 if(selected!=0) return false;
                 if(order!=null || driver.TaxiOrder!=null) {
                     string active=order==null ? PhoneData.TaxiName(driver.TaxiOrder.Country) : order.AppName;
@@ -87,10 +87,10 @@ namespace AudioDrive {
                     continue;
                 }
                 sound.Play(Cue.OrderFound);
-                int offer=PhoneChoose("Заказы на доставку",offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance))
+                int offer=PhoneChoose("Заказы на доставку",offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
                     .Concat(new[]{"Назад"}).ToArray());
                 if(offer<0 || offer>=offers.Length ||
-                    PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance),"Принять заказ","Назад")!=0) continue;
+                    PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
                 driver.FoodOrder=offers[offer];
                 try { SaveTripTime(); } catch { driver.FoodOrder=null; throw; }
                 sound.Play(Cue.OrderAccept);

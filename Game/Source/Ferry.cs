@@ -247,14 +247,14 @@ namespace AudioDrive {
                 if(!TryFerryPrice(ferry,out country,out code,out price)) { ShowResult("Не удалось определить цену переправы."); return true; }
                 string cost=price.IsZero ? "Бесплатно" : money.DescribeAmount(code,price);
                 bool international=driver!=null && arrival!=null && country!=null && CountryAccess.Normalize(country)!=arrival;
-                string borderText=international ? " Перед посадкой будет пограничный контроль, от 30 до 120 минут игрового времени." : "";
+                string borderText=international ? " Перед посадкой будет пограничный контроль, от "+Skills.BorderMinutes(driver,30)+" до "+Skills.BorderMinutes(driver,120)+" минут игрового времени." : "";
                 if(ChoiceScreen.Choose(ActiveScreen,"Переправа. "+cost+". Длительность "+Math.Ceiling(data.Seconds/60)+" минут."+borderText,
                     "Начать переправу","Назад")!=0) return true;
                 var wallet=driver??(price.IsZero ? null : PointWallet(country));
                 if(!price.IsZero && !money.Debit(wallet,code,price)) { ShowResult("Недостаточно денег."); return true; }
                 if(!car.BeginFerry(ferry)) { if(!price.IsZero) money.Credit(wallet,code,price); return true; }
                 tripTime.SetRate(0);
-                int borderMinutes=international ? new Random().Next(30,121) : 0;
+                int borderMinutes=international ? Skills.BorderMinutes(driver,new Random().Next(30,121)) : 0;
                 try { CommitParkedTime(tripTime.Now.AddMinutes(borderMinutes),car); }
                 catch { car.AbortFerry(); if(!price.IsZero) money.Credit(wallet,code,price); throw; }
                 if(borderMinutes>0) car.AdvanceParkedTime(borderMinutes*60);

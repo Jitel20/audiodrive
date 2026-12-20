@@ -10,10 +10,12 @@ namespace AudioDrive {
 
         public DriverNeeds() { Alertness=100; }
 
-        internal DriverNeeds After(TimeSpan duration,string gender,NeedsActivity activity) {
+        internal DriverNeeds After(TimeSpan duration,string gender,NeedsActivity activity,DriverProfile driver=null) {
             double hours=duration.TotalHours;
             double appetite=gender=="Женский" ? 0.85 : 1;
             double fatigue=gender=="Мужской" ? 0.85 : 1;
+            appetite*=Skills.Factor(driver,SkillKind.Modesty,3);
+            fatigue*=Skills.Factor(driver,SkillKind.Stamina,3);
             if(activity==NeedsActivity.Sleeping) appetite*=0.5;
             return new DriverNeeds {
                 Hunger=activity==NeedsActivity.Eating ? 0 : Clamp(Hunger+5*hours*appetite),
@@ -38,9 +40,10 @@ namespace AudioDrive {
         static int ExperiencePenalty(double strain) {
             return strain>=90 ? 30 : strain>=70 ? 15 : 0;
         }
-        internal int TaxiExperience(decimal baseExperience) {
+        internal decimal ExperienceAfterNeeds(decimal baseExperience) {
             int penalty=Math.Min(75,ExperiencePenalty(Hunger)+ExperiencePenalty(Thirst)+ExperiencePenalty(100-Alertness));
-            return (int)Math.Round(baseExperience*(100-penalty)/100,MidpointRounding.AwayFromZero);
+            return baseExperience*(100-penalty)/100;
         }
+        internal int TaxiExperience(decimal baseExperience) { return (int)Math.Round(ExperienceAfterNeeds(baseExperience),MidpointRounding.AwayFromZero); }
     }
 }

@@ -472,6 +472,10 @@ namespace AudioDrive {
         }
         static readonly string[] PlaceKeys={"amenity","shop","tourism","leisure","historic","natural","railway","aeroway","building"};
         static string Place(Dictionary<string,string> tags,PlaceVoice voice) {
+            if(Get(tags,"amenity")!="" || Get(tags,"education")!="" || Get(tags,"building")!="") {
+                var learning=Skills.Classify(tags);
+                if(learning!=LearningPlace.None) return Name(tags)=="" ? Skills.PlaceLabel(learning) : Name(tags);
+            }
             var institution=Get(tags,"office")!="" || Get(tags,"government")!="" || Get(tags,"building")=="government" || Get(tags,"amenity")!="" || Get(tags,"diplomatic")!="" ? new Spot {Tags=tags} : null;
             if(institution!=null && (PermitPlaces.Government(institution) || PermitPlaces.DiplomaticCountry(institution)!=null)) {
                 string institutionName=Name(tags);

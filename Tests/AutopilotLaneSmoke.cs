@@ -186,6 +186,7 @@ static class AutopilotLaneSmoke {
         CheckCurrencies(Path.GetDirectoryName(args[0]));
         CheckGameTime();
         CheckDriverNeeds();
+        CheckSkills(Path.GetDirectoryName(args[0]));
         CheckLandmarkCatalog();
         CheckPointInteraction(Path.GetDirectoryName(args[0]));
         CheckTaxi(Path.GetDirectoryName(args[0]));
@@ -1018,6 +1019,13 @@ static class AutopilotLaneSmoke {
             profiles.Active.Mailbox.Single().Sender=="Такси.ru" && profiles.Active.Mailbox.Single().Subject.Contains("Новый ранг") &&
             PhoneData.Account(profiles.Active,"BY").Reputation==750,
             "completed order preserves payment, locked experience, new rank and a single letter");
+        var skilled=new DriverProfile {Country="RU",TaxiOrder=new TaxiOrder {Pickup=offer.Pickup,Dropoff=offer.Dropoff,Country="RU",Currency="RUB",Fare=offer.Fare,QuotedExperience=100}};
+        skilled.TaxiApps.Add("RU",new TaxiAccount {Registered=true});
+        skilled.SkillLevels[SkillKind.Professional.ToString()]=5; skilled.SkillLevels[SkillKind.Passenger.ToString()]=5;
+        car.SetStart(map.Start.Roads[0],600);
+        Check(TaxiService.Complete(map,car,skilled,bank,()=>{}) && skilled.TaxiOrder.PickupExperience==125 && skilled.Experience==0,"skilled taxi driver locks the enhanced experience at pickup");
+        car.SetStart(middle.Roads.Single(r=>r.Allowed),4000);
+        Check(TaxiService.Complete(map,car,skilled,bank,()=>{}) && skilled.Experience==125 && skilled.TaxiApps["RU"].Reputation==12 && skilled.TaxiApps["RU"].ReputationRemainder==5000,"actual taxi order awards skilled experience and reputation");
         map.Addresses.Add(new Spot {X=10,Y=720,Address="Улица 2",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=810,Address="Улица 3",Tags=address.Tags});
         map.Addresses.Add(new Spot {X=10,Y=5000,Address="Улица 100",Tags=address.Tags});
@@ -1171,6 +1179,13 @@ static class AutopilotLaneSmoke {
         Check(driver.FoodOrder==null && driver.Experience==5 && driver.FoodApps["RU"].Reputation==25 &&
             driver.FoodApps["BY"].Reputation==0 && driver.Mailbox.Count==2 && money.Balance(driver,"RUB")==10000000-money.AdministrationFee("RU",35)+order.Payment,
             "cash, XP, independent reputation and rank mail survive restart");
+        var skilledCourier=new DriverProfile {Country="RU",FoodOrder=new FoodOrder {Pickup=order.Pickup,Dropoff=order.Dropoff,Country="RU",Currency="RUB",Fare=order.Fare,Category=order.Category,DeliveryMeters=order.DeliveryMeters}};
+        skilledCourier.FoodApps.Add("RU",new TaxiAccount {Registered=true});
+        skilledCourier.SkillLevels[SkillKind.Professional.ToString()]=5; skilledCourier.SkillLevels[SkillKind.Courier.ToString()]=5;
+        car.SetStart(road,300);
+        Check(FoodService.Advance(world,car,skilledCourier,money,now,()=>{},out mail) && skilledCourier.FoodOrder.PickupExperience==6,"skilled courier locks enhanced experience at pickup");
+        car.SetStart(road,4200);
+        Check(FoodService.Advance(world,car,skilledCourier,money,now,()=>{},out mail) && skilledCourier.Experience==6 && skilledCourier.SkillExperienceRemainder==0.25m && skilledCourier.FoodApps["RU"].Reputation==6 && skilledCourier.FoodApps["RU"].ReputationRemainder==2500,"actual delivery pays skill bonuses and retains both fractional remainders");
 
         var brands=PhoneData.Countries(game).SelectMany(country=>GroceryBrand.For(country.Key)).ToArray();
         Check(brands.Length==452 && brands.All(brand=>brand.Count>=150) &&
@@ -1665,6 +1680,80 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS selective and full data cleanup.");
     }
 
+    sealed class SkillRandom : Random {
+        readonly int value;
+        public int Calls;
+        public SkillRandom(int value) { this.value=value; }
+        public override int Next(int maximum) { Calls++; return value; }
+    }
+    static void CheckSkills(string game) {
+        Check(Skills.Books.Length==11 && Skills.Books.Select(b=>b.Kind).Distinct().Count()==11 && Skills.Books.All(b=>b.Year>1900 && b.Description!=""),"eleven complete skill books");
+        string directory=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"skills")).FullName;
+        var profiles=new DriverProfiles(); var driver=profiles.Add("Анна","Женский","BY","Ковальская");
+        var other=profiles.Add("Иван","Мужской","RU","Петров");
+        Action save=()=>profiles.Save(directory);
+        Check(driver.PrimaryCitizenship=="BY" && Skills.Level(driver,SkillKind.Fuel)==0 && driver.InventoryCapacity==10,"new profile starts without skills and keeps primary citizenship");
+        string legacyDirectory=Directory.CreateDirectory(Path.Combine(directory,"legacy")).FullName;
+        File.WriteAllText(Path.Combine(legacyDirectory,"Drivers.json"),"{\"Version\":1,\"ActiveId\":\"old\",\"Drivers\":[{\"Id\":\"old\",\"Name\":\"Old\",\"Country\":\"RU\"}]}");
+        var oldProfiles=DriverProfiles.Load(legacyDirectory);
+        Check(oldProfiles.PrimaryMigrationPending && oldProfiles.Active.PrimaryCitizenship=="RU" && Skills.Level(oldProfiles.Active,SkillKind.Fuel)==0,"legacy profile gains immutable primary citizenship and zero skills");
+        oldProfiles.Save(legacyDirectory);
+        Check(!DriverProfiles.Load(legacyDirectory).PrimaryMigrationPending,"primary citizenship migration is persisted");
+        var now=new DateTimeOffset(2026,12,1,9,0,0,TimeSpan.Zero);
+        driver.Experience=28600;
+        Check(!Skills.Learn(driver,SkillKind.Fuel,LearningPlace.Library,now,"Library","BY",_=>{}),"library registration required");
+        Check(Skills.Register(profiles,driver,true,save) && Skills.Register(profiles,driver,false,save) && Skills.Register(profiles,other,true,save),"independent free accounts");
+        Check(driver.LibraryNumber.Length==10 && driver.EducationNumber.Length==12 && driver.LibraryNumber.All(char.IsDigit) && driver.EducationNumber.All(char.IsDigit) && driver.LibraryNumber!=other.LibraryNumber && !Skills.Register(profiles,driver,true,save),"unique immutable numeric account identifiers");
+        Check(!Skills.Learn(driver,SkillKind.Fuel,LearningPlace.Advanced,now,"University","BY",_=>{}),"cannot skip study stages");
+        bool failed=false;
+        try { Skills.Learn(driver,SkillKind.Capacity,LearningPlace.Library,now,"Library","BY",_=>{throw new IOException();}); } catch(IOException) { failed=true; }
+        Check(failed && driver.Experience==28600 && driver.InventoryCapacity==10 && driver.LearningHistory.Count==0 && Skills.Level(driver,SkillKind.Capacity)==0,"failed training rolls back experience, skill, history and capacity");
+        foreach(var book in Skills.Books) for(int level=1;level<=5;level++) {
+            var before=now; var place=Skills.Required(level);
+            Check(Skills.Learn(driver,book.Kind,place,now,Skills.PlaceLabel(place),"BY",end=>{now=end; save();}),"sequential skill training");
+            Check(now==before.AddHours(level*5) && Skills.Level(driver,book.Kind)==level,"training consumes agreed time and unlocks one level");
+        }
+        Check(driver.Experience==0 && driver.InventoryCapacity==20 && driver.LearningHistory.Count==55 && driver.LearningHistory.Count(r=>r.Level==1)==11 && !Skills.Learn(driver,SkillKind.Fuel,LearningPlace.Advanced,now,"University","BY",_=>{}),"all levels cost 28600 XP, capacity and history are correct");
+        Check(Math.Abs(Skills.Factor(driver,SkillKind.Fuel,3)-0.85)<1e-8 && Math.Abs(Skills.Factor(driver,SkillKind.CarCare,5)-0.75)<1e-8 && Skills.BorderMinutes(driver,120)==60 && Skills.Experience(driver,100)==125,"skill multipliers");
+        var needs=new DriverNeeds().After(TimeSpan.FromHours(2),driver.Gender,NeedsActivity.Awake,driver);
+        Check(Math.Abs(needs.Hunger-7.225)<1e-8 && Math.Abs(needs.Thirst-11.56)<1e-8 && Math.Abs(needs.Alertness-93.2)<1e-8,"physiology and gender effects multiply");
+        Check(new DriverNeeds {Hunger=90,Thirst=90,Alertness=0}.TaxiExperience(Skills.Experience(driver,100))==31,"experience skill applied before needs penalties");
+        other.SkillLevels[SkillKind.Professional.ToString()]=1;
+        decimal remainder;
+        Check(Skills.ExperienceQuote(other,new DriverNeeds(),10,out remainder)==10 && remainder==0.5m,"small XP bonuses accumulate rather than being lost");
+        other.SkillExperienceRemainder=remainder;
+        Check(Skills.ExperienceQuote(other,new DriverNeeds(),10,out remainder)==11 && remainder==0,"completed fractional XP bonus awards a whole experience point");
+        Check(Skills.Reputation(driver,100,100,false)==125 && Skills.Reputation(driver,100,10,true)==62,"reputation bonus and appearance penalty");
+        var small=new TaxiAccount(); other.SkillLevels[SkillKind.Passenger.ToString()]=1;
+        Check(Skills.Reputation(other,10,100,false,small,true)==10 && Skills.Reputation(other,10,100,false,small,true)==11,"fractional reputation bonus is accumulated per application");
+        for(int level=0;level<=5;level++) {
+            var rolls=Enumerable.Range(0,100).Select(roll=>Skills.DiscountRoll(level,roll)).ToArray();
+            Check(rolls.Count(x=>x==10)==5*level && rolls.Count(x=>x==25)==(level==5 ? 10 : level==4 ? 3 : 0),"discount probabilities are exclusive and exact");
+        }
+        var location=new MapLocation(0,0,111195); var point=new Spot {OsmType="node",OsmId=55,X=10};
+        var random=new SkillRandom(0); var nextRandom=new SkillRandom(99);
+        Check(Skills.VisitDiscount(driver,location,point,SkillKind.Trade,random,save)==25 && Skills.VisitDiscount(driver,location,point,SkillKind.Trade,nextRandom,save)==25 && nextRandom.Calls==0,"reopening a shop cannot reroll its price");
+        profiles=DriverProfiles.Load(directory); driver=profiles.Drivers[0];
+        Check(driver.PrimaryCitizenship=="BY" && driver.LibraryNumber.Length==10 && driver.EducationNumber.Length==12 && driver.LearningHistory.Count==55 && Skills.Level(driver,SkillKind.Bureaucracy)==5 && Skills.VisitDiscount(driver,location,point,SkillKind.Trade,nextRandom,()=>{})==25 && nextRandom.Calls==0,"profile, learning and visit discount persist across restart");
+        Skills.PruneVisits(driver,location,100,0);
+        Check(Skills.VisitDiscount(driver,location,point,SkillKind.Trade,nextRandom,()=>{})==0 && nextRandom.Calls==1 && Skills.Discount(1000,25)==750,"discount can reroll only after departing the visit");
+        var wallet=GameCurrencies.Load(game); wallet.Credit(driver,"USD",100000);
+        var beforePurchase=wallet.Balance(driver,"USD"); var quoted=Skills.Discount(InventoryRules.Price(wallet,"US","USD",ItemKind.Coffee,2),25);
+        Check(InventoryRules.Buy(driver,wallet,"USD",ItemKind.Coffee,2,()=>{},"US",25) && wallet.Balance(driver,"USD")==beforePurchase-quoted,"actual inventory debit matches discounted quote");
+        var world=new World {Start=new Spot()}; Edge(world,world.Start,new Spot {Y=2000},100,1);
+        var plain=new Drive(world); var skilled=new Drive(world) {SkillDriver=driver};
+        for(int i=0;i<500;i++) { plain.Tick(.03,true,false,false); skilled.Tick(.03,true,false,false); }
+        Check(plain.FuelUsed>0 && Math.Abs(skilled.FuelUsed/plain.FuelUsed-.85)<1e-6 && Math.Abs((100-skilled.Appearance)/(100-plain.Appearance)-.75)<1e-6,"driving applies fuel and car care skills");
+        string fixture=Path.Combine(directory,"education.osm");
+        File.WriteAllText(fixture,@"<osm version='0.6'><node id='1' lat='0' lon='0'/><node id='2' lat='0.001' lon='0'/><node id='3' lat='0.0001' lon='0.00003'><tag k='amenity' v='library'/><tag k='name' v='Library'/><tag k='opening_hours' v='24/7'/></node><node id='4' lat='0.0002' lon='0.00003'><tag k='amenity' v='school'/></node><node id='5' lat='0.0003' lon='0.00003'><tag k='education' v='centre'/></node><way id='10'><nd ref='1'/><nd ref='2'/><tag k='highway' v='residential'/></way></osm>");
+        string index=Path.Combine(directory,"education.bin");
+        var imported=MapImport.Load(new[]{fixture},0,0,_=>{},addressIndex:index);
+        foreach(var place in new[]{LearningPlace.Library,LearningPlace.School,LearningPlace.Advanced}) {
+            var service=PointInteraction.Services.First(s=>s.Label==(place==LearningPlace.Library ? "Библиотеки" : place==LearningPlace.School ? "Школы" : "Другие учебные заведения"));
+            Check(PointInteraction.Nearby(imported,0,0,50,service).Any(p=>Skills.Classify(p)==place),"education service is indexed and reachable: "+place);
+        }
+        Console.WriteLine("PASS skills, learning institutions, account registration and migration, bonus arithmetic, persistent visit discounts and vehicle effects.");
+    }
     static void CheckPointInteraction(string game) {
         Func<int,int,int,DateTimeOffset> time=(day,hour,minute)=>new DateTimeOffset(2026,12,day,hour,minute,0,TimeSpan.FromHours(3));
         Check(OpeningHours.Evaluate("24/7",time(6,3,0))==OpeningState.Open,"24-hour station");
