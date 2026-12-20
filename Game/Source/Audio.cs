@@ -29,9 +29,16 @@ namespace AudioDrive {
         readonly short[] engineIdle, enginePull, engineRoll, cabinWind, passingTrain;
         readonly AmbientAudio ambience;
         readonly short[][] roads;
+        readonly short[] gravelTexture,roughRoad;
+        double gravelTexturePosition,roughRoadPosition;
         readonly Dictionary<Cue,short[]> clips;
         readonly Dictionary<RoadImpact,short[]> impactClips;
+        readonly Dictionary<RoadImpact,short[]> alternateImpacts;
+        readonly Random impactVariation=new Random();
+        short[] lastBump;
         readonly short[][] surroundings;
+        readonly short[] bridgeRight;
+        double bridgeRightPosition;
         readonly double[] surroundPosition=new double[4],surroundLevel=new double[4];
         readonly double[] reflections=new double[1633];
         int reflectionIndex;
@@ -59,6 +66,8 @@ namespace AudioDrive {
             grassRoll=ReadWave(folder,"shoulder-grass");
             ferryEngine=ReadWave(folder,"ferry-engine"); ferryWater=ReadWave(folder,"ferry-water");
             roads = new[] { ReadWave(folder,"asphalt"), ReadWave(folder,"gravel"), ReadWave(folder,"dirt"), ReadWave(folder,"paving") };
+            gravelTexture=ReadWave(folder,"gravel-texture");
+            roughRoad=ReadWave(folder,"rough-road");
             var bridgeJoint=ReadWave(folder,"bridge-joint");
             impactClips=new Dictionary<RoadImpact,short[]> {
                 {RoadImpact.Railway,ReadWave(folder,"rail-crossing")},
@@ -70,7 +79,15 @@ namespace AudioDrive {
                 {RoadImpact.CattleGrid,ReadWave(folder,"cattle-grid")},
                 {RoadImpact.Ford,ReadWave(folder,"ford-splash")}
             };
-            surroundings=new[] {ReadWave(folder,"bridge-air"),ReadWave(folder,"tunnel-bed"),
+            alternateImpacts=new Dictionary<RoadImpact,short[]> {
+                {RoadImpact.SpeedBump,ReadWave(folder,"speed-bump-alt")},
+                {RoadImpact.Railway,ReadWave(folder,"rail-crossing-alt")}
+            };
+            var bridgeStereo=ReadWave(folder,"bridge-air",2);
+            var bridgeLeft=new short[bridgeStereo.Length/2];
+            bridgeRight=new short[bridgeLeft.Length];
+            for(int i=0;i<bridgeLeft.Length;i++) { bridgeLeft[i]=bridgeStereo[i*2]; bridgeRight[i]=bridgeStereo[i*2+1]; }
+            surroundings=new[] {bridgeLeft.Length>0 ? bridgeLeft : ReadWave(folder,"bridge-air"),ReadWave(folder,"tunnel-bed"),
                 ReadWave(folder,"embedded-rails"),ReadWave(folder,"ford-bed")};
             var turnTone = MakeCue(480,560);
             var junction=ReadWave(folder,"junction");
@@ -173,9 +190,16 @@ namespace AudioDrive {
         public void Play(RoadContact contact,bool preview=false) {
             short[] samples;
             if(!impactClips.TryGetValue(contact.Impact,out samples) || samples.Length==0 || effects.Count>=7) return;
+            short[] alternate;
+            if(alternateImpacts.TryGetValue(contact.Impact,out alternate) && alternate.Length>0) {
+                if(contact.Impact==RoadImpact.SpeedBump && contact.Rear && lastBump!=null) samples=lastBump;
+                else if(impactVariation.Next(2)==0) samples=alternate;
+                if(contact.Impact==RoadImpact.SpeedBump && !contact.Rear) lastBump=samples;
+            }
             if(preview) foreach(var effect in effects) if(effect.Preview) effect.Releasing=true;
             double velocity=Math.Max(0.4,Math.Min(29,contact.Speed));
             double step=0.72+Math.Sqrt(velocity)*0.105;
+            if(!preview) step*=0.96+impactVariation.NextDouble()*0.08;
             if(contact.Impact==RoadImpact.ViaductJoint) step*=0.82;
             if(contact.Impact==RoadImpact.RumbleStrip || contact.Impact==RoadImpact.CattleGrid)
                 step=Math.Max(0.58,Math.Min(1.85,velocity/9));
@@ -203,6 +227,22 @@ namespace AudioDrive {
                 value=value*(1-portion)+samples[start]*portion;
             }
             position=index+1>=samples.Length ? overlap : index+1;
+            return value;
+        }
+        static double RoadLoop(short[] samples,ref double position,double step) {
+            const int overlap=2205;
+            if(samples.Length<overlap*2) return Loop(samples,ref position,step);
+            int index=(int)position;
+            double fraction=position-index;
+            double value=samples[index]+(samples[Math.Min(index+1,samples.Length-1)]-samples[index])*fraction;
+            int start=index-(samples.Length-overlap);
+            if(start>=0) {
+                double blend=(start+fraction)/overlap;
+                double head=samples[start]+(samples[start+1]-samples[start])*fraction;
+                value=value*(1-blend)+head*blend;
+            }
+            position+=step;
+            if(position>=samples.Length) position=overlap+position-samples.Length;
             return value;
         }
         void UpdateRoadWarning(Cue? cue) {
@@ -263,17 +303,28 @@ namespace AudioDrive {
                     if(roadLevels[r]>0.00001)
                         road+=roadLevels[r]*Loop(roads[r],ref roadPositions[r],rollingRate);
                 }
-                double rolling=road*0.38*Math.Min(1,speed/(speed*0.65+5)),roadAmbience=0;
+                if(roadLevels[(int)RoadSound.Gravel]>0.00001)
+                    road+=RoadLoop(gravelTexture,ref gravelTexturePosition,rollingRate)*roadLevels[(int)RoadSound.Gravel]*0.22;
+                double rolling=road*0.38*Math.Min(1,speed/(speed*0.65+5)),roadAmbience=0,bridgeDifference=0;
                 roughnessLevel+=(roughness-roughnessLevel)*0.00028;
                 filteredRoughness+=(road-filteredRoughness)*0.047;
                 rolling+=filteredRoughness*roughnessLevel*SmoothRamp(speed/13)*0.53;
+                if(roughnessLevel>0.00001)
+                    rolling+=RoadLoop(roughRoad,ref roughRoadPosition,rollingRate)*roughnessLevel*SmoothRamp(speed/13)*0.14;
                 for(int layer=0;layer<surroundings.Length;layer++) {
                     bool active=layer==0 ? exposed : layer==1 ? tunnel : layer==2 ? embedded : ford;
                     surroundLevel[layer]+=((active ? 1 : 0)-surroundLevel[layer])*0.00016;
                     if(surroundLevel[layer]<0.00001) continue;
                     double gain=layer==1 ? 0.065 : layer==2 ? 0.14 : 0.12;
                     double motion=layer==1 ? Math.Min(1,(speed+2)/11) : Math.Min(1,speed/10);
-                    roadAmbience+=surroundLevel[layer]*gain*motion*Loop(surroundings[layer],ref surroundPosition[layer],layer==2 ? 0.83+speed*0.02 : 1);
+                    double step=layer==2 ? 0.83+speed*0.02 : layer==0 ? 0.85+0.20*SmoothRamp(speed/25) : 1;
+                    double sample=RoadLoop(surroundings[layer],ref surroundPosition[layer],step);
+                    if(layer==0 && bridgeRight.Length>0) {
+                        double rightSample=RoadLoop(bridgeRight,ref bridgeRightPosition,step);
+                        bridgeDifference=(sample-rightSample)*surroundLevel[layer]*gain*motion*0.5;
+                        sample=(sample+rightSample)*0.5;
+                    }
+                    roadAmbience+=surroundLevel[layer]*gain*motion*sample;
                 }
                 double wind=Loop(cabinWind,ref windPosition,1)*0.29*SmoothRamp((speed-11)/18)
                     *(1-0.66*surroundLevel[1]);
@@ -289,7 +340,8 @@ namespace AudioDrive {
                 double echo=reflected*enclosure*cabinLevel*speechLevel;
                 trainLevel+=(train-trainLevel)*0.00014;
                 double rail=Loop(passingTrain,ref trainPosition,1)*trainLevel*cabinLevel*speechLevel*0.68;
-                double left=filteredCabin+echo+rail,right=filteredCabin+echo*0.84+rail*0.84;
+                double stereoBridge=bridgeDifference*cabinLevel*speechLevel;
+                double left=filteredCabin+echo+rail+stereoBridge,right=filteredCabin+echo*0.84+rail*0.84-stereoBridge;
                 vergePan+=(verge-vergePan)*0.00088;
                 double vergeNoise=0;
                 for(int r=0;r<roads.Length;r++) {

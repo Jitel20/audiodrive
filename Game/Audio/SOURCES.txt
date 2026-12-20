@@ -42,21 +42,24 @@ https://bigsoundbank.com/recent-car-horn-6-s0968.html
 
 ДОРОЖНЫЕ ЗВУКИ, ДОБАВЛЕННЫЕ В 0.6
 
-bridge-joint.wav, bridge-air.wav — Cars Driving Over Bridge Joints, LicaRedMoth.
+bridge-joint.wav — Cars Driving Over Bridge Joints, LicaRedMoth.
 https://freesound.org/people/LicaRedMoth/sounds/866213/
+bridge-air.wav — In the car crossing bridge, pedrgloria (CC0), запись из салона.
+https://freesound.org/people/pedrgloria/sounds/645113/
 
-rail-crossing.wav — композиция из мостовых стыков LicaRedMoth и записи
-Railroad Crossing and Freight Train Passes, PostProdDog. Взята дорожная
-часть записи у переезда. Удар подвески дополнен низкочастотным тоном.
+rail-crossing.wav, rail-crossing-alt.wav, tram-crossing.wav — дорожные фрагменты
+Railroad Crossing and Freight Train Passes, PostProdDog (CC0), с фильтрацией.
 https://freesound.org/people/PostProdDog/sounds/591236/
-
-tram-crossing.wav, embedded-rails.wav — Tram passing Recording 16,
-naved_fardeen_khan. Для удара также использована запись стыков LicaRedMoth.
+embedded-rails.wav — Tram passing Recording 16, naved_fardeen_khan.
 https://freesound.org/people/naved_fardeen_khan/sounds/838583/
 
-speed-bump.wav, raised-table.wav, rumble-strip.wav — Passing car + road bump,
-Breviceps. Для первых двух эффектов добавлен низкочастотный тон подвески.
-https://freesound.org/people/Breviceps/sounds/508170/
+speed-bump.wav, raised-table.wav — Cars driving slowly with engine noise in parking lot,
+evsecrets (CC0).
+https://freesound.org/people/evsecrets/sounds/332641/
+speed-bump-alt.wav — car20.wav, audiosophie (CC0).
+https://freesound.org/people/audiosophie/sounds/663291/
+rumble-strip.wav — TRANSPORTATION CAR PASS BY 01.wav, sengjinn (CC0).
+https://freesound.org/people/sengjinn/sounds/176215/
 
 cattle-grid.wav — ритмическая композиция из записи мостовых стыков LicaRedMoth.
  
@@ -205,3 +208,9 @@ alarm-clock.wav — Geckoerer, Alarmclock-bleeps.ogg (2020), CC BY-SA 4.0, https
 radar-beep.wav - Short Beep.ogg, YJJcoolcool, CC0, https://commons.wikimedia.org/wiki/File:Short_Beep.ogg (converted to mono PCM).
 ferry-engine.wav - ferry engine room2.wav by mrmayo (CC0), https://freesound.org/people/mrmayo/sounds/74915/ ; excerpt converted to mono PCM.
 ferry-water.wav - back of ferry boat.wav by mrmayo (CC0), https://freesound.org/people/mrmayo/sounds/74916/ ; excerpt converted to mono PCM.
+
+gravel-texture.wav — Car Drives Over Gravel Left to Right, loganzsound (CC0).
+https://freesound.org/people/loganzsound/sounds/874835/
+rough-road.wav — crossing tracks.wav, FreqMan (CC BY 4.0), cropped and filtered interior recording.
+https://freesound.org/people/FreqMan/sounds/20530/
+https://creativecommons.org/licenses/by/4.0/
