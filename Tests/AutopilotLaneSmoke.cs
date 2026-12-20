@@ -1486,6 +1486,16 @@ static class AutopilotLaneSmoke {
         var input=Enumerable.Range(0,22050).Select(n=>(short)(Math.Sin(n*2*Math.PI*180/22050)*10000)).ToArray();
         var compressed=FastSapiSpeech.Compress(input,2);
         Check(compressed.Length==11025 && compressed.Any(x=>x!=0),"fast SAPI audio time compression");
+        var ending=Enumerable.Range(0,44100*4).Select(n=>(short)(n>=44100*4-441 ? 7456 : Math.Sin(n*2*Math.PI*180/44100)*10000)).ToArray();
+        var accelerated=FastSapiSpeech.Compress(ending,1.9,44100);
+        Check(accelerated.Length==(int)Math.Round(ending.Length/1.9) && accelerated.Skip(accelerated.Length-441).All(x=>x==7456),"accelerated SAPI preserves the complete final audio window");
+        var names=new Dictionary<string,string>{{"name","Minsk"},{"name:en","Minsk"},{"name:ru","Минск"},{"addr:street:ru","Советская"},{"addr:street:en","Soviet Street"}};
+        Check(MapNames.Language=="ru" && MapNames.First(names)=="Минск" && MapNames.Preferred(names,"addr:street")=="Советская","map names follow the Russian game language");
+        names.Remove("name:ru"); names["name"]="Мінск";
+        Check(MapNames.First(names)=="Minsk","English fallback when Russian translation is missing");
+        MapNames.LocalNames=true;
+        try { Check(MapNames.First(names)=="Мінск","local map language preference remains available"); }
+        finally { MapNames.LocalNames=false; }
         Console.WriteLine("PASS random base indexes, source road tags, opposing lane rejection, fuel compatibility, roadside quotes and SAPI speed");
     }
     static void CheckFerry(string game) {

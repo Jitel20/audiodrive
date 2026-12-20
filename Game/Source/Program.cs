@@ -611,8 +611,8 @@ namespace AudioDrive {
         }
         void ShowMapNameSettings(IWin32Window owner) {
             if(trip!=null) { ShowResult("Завершите поездку, чтобы изменить язык названий."); return; }
-            int choice=ChoiceScreen.ChooseAt(owner,"Язык названий на карте. Сейчас: "+(MapNames.LocalNames ? "местные названия." : "язык системы, английский, местный."),
-                MapNames.LocalNames ? 1 : 0,"Язык системы, английский, местный","Местные названия","Назад");
+            int choice=ChoiceScreen.ChooseAt(owner,"Язык названий на карте. Сейчас: "+(MapNames.LocalNames ? "местные названия." : "русский, английский, местный."),
+                MapNames.LocalNames ? 1 : 0,"Язык игры (русский), английский, местный","Местные названия","Назад");
             if(choice<0 || choice>1) return;
             speechSettings.LocalMapNames=MapNames.LocalNames=choice==1;
             speechSettings.Save(speechSettingsPath);

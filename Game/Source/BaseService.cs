@@ -15,9 +15,8 @@ namespace AudioDrive {
             while(true) {
                 int area=ChoiceScreen.Choose(ActiveScreen,"База","Жильё","Гараж","Покинуть базу");
                 if(area==0) {
-                    int home=ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Хранилище","Инвентарь","Назад");
-                    if(home==1) { ShowInventory(true); continue; }
-                    if(home==2) { ShowInventory(false); continue; }
+                    int home=ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Хранилище","Назад");
+                    if(home==1) { ShowBaseStorage(); continue; }
                     if(home!=0) continue;
                     string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
                     ShowResult(("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
@@ -36,6 +35,13 @@ namespace AudioDrive {
                     continue;
                 }
                 return null;
+            }
+        }
+        void ShowBaseStorage() {
+            while(true) {
+                int choice=ChoiceScreen.Choose(ActiveScreen,"Хранилище","Предметы в хранилище","Инвентарь","Назад");
+                if(choice<0 || choice==2) return;
+                ShowInventory(choice==0);
             }
         }
         string AdvanceAtBase(TimeSpan elapsed,NeedsActivity activity=NeedsActivity.Awake) {
