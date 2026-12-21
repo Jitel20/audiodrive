@@ -41,6 +41,13 @@ static class UpdaterSmoke {
         }
         string test=Path.Combine(args[0],Guid.NewGuid().ToString("N").Substring(0,8));
         Directory.CreateDirectory(test);
+        Check(Updates.Repository(test)=="Jitel20/audiodrive","missing repository falls back to official source");
+        File.WriteAllText(Path.Combine(test,"UpdateRepository.txt"),"");
+        Check(Updates.Repository(test)=="Jitel20/audiodrive","empty repository falls back to official source");
+        File.WriteAllText(Path.Combine(test,"UpdateRepository.txt"),"owner/example");
+        Check(Updates.Repository(test)=="Jitel20/audiodrive","official repository embedded regardless of old configuration");
+        Updates.CleanLegacyFiles(test);
+        Check(!File.Exists(Path.Combine(test,"UpdateRepository.txt")),"obsolete update configuration removed");
         var app=Path.Combine(test,"game");
         var stage=Path.Combine(app,".updates","test");
         var payload=Path.Combine(stage,"payload");

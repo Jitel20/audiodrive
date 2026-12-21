@@ -14,10 +14,11 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.114";
+        public const string VersionText="0.115";
         const string RepositoryFile="UpdateRepository.txt";
+        const string DefaultRepository="Jitel20/audiodrive";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
-            "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm","UpdateRepository.txt"};
+            "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm"};
         public sealed class Release {
             public string tag_name { get; set; }
             public string body { get; set; }
@@ -29,11 +30,37 @@ namespace AudioDrive {
             public long size { get; set; }
             public string browser_download_url { get; set; }
         }
-        public static string Repository(string root) {
-            var path=Path.Combine(root,RepositoryFile);
-            if(!File.Exists(path)) return null;
-            var value=File.ReadAllText(path).Trim();
-            return Regex.IsMatch(value,@"\A[A-Za-z0-9-]+/[A-Za-z0-9_.-]+\z") && !value.EndsWith("/.") && !value.EndsWith("/..") ? value : null;
+        public static string Repository(string root) { return DefaultRepository; }
+        internal static void CleanLegacyFiles(string root) {
+            // Keep the development checkout intact.
+            if(Directory.Exists(Path.Combine(root,"Source")) &&
+                Directory.Exists(Path.Combine(root,"..",".git"))) return;
+            foreach(string name in new[]{RepositoryFile,"RadioStations.tsv","CountryAccess.tsv","Currencies.tsv","Economy.tsv","FuelPrices.tsv"}) {
+                if(name!=RepositoryFile && typeof(Updates).Assembly.GetManifestResourceInfo(name)==null) continue;
+                try { File.Delete(Path.Combine(root,name)); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+            string source=Path.Combine(root,"Source");
+            using(var manifest=typeof(Updates).Assembly.GetManifestResourceStream("LegacySourceFiles.txt")) {
+                if(manifest!=null && Directory.Exists(source) && (File.GetAttributes(source)&FileAttributes.ReparsePoint)==0) {
+                    using(var reader=new StreamReader(manifest)) {
+                        string name;
+                        while((name=reader.ReadLine())!=null) {
+                            if(!Regex.IsMatch(name,@"\A[A-Za-z0-9_.-]+\z")) continue;
+                            try { File.Delete(Path.Combine(source,name)); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                        }
+                    }
+                    try { if(!Directory.EnumerateFileSystemEntries(source).Any()) Directory.Delete(source); }
+                    catch(IOException) {} catch(UnauthorizedAccessException) {}
+                }
+            }
+            string updates=Path.Combine(root,".updates");
+            if(!Directory.Exists(updates)) return;
+            foreach(string stage in Directory.GetDirectories(updates)) {
+                if(!Regex.IsMatch(Path.GetFileName(stage),@"\A[0-9a-f]{12}\z") || !File.Exists(Path.Combine(stage,"installed"))) continue;
+                try { Directory.Delete(stage,true); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+            try { if(!Directory.EnumerateFileSystemEntries(updates).Any()) Directory.Delete(updates); }
+            catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
         static HttpWebRequest Request(string url,string accept) {
             var uri=new Uri(url);
@@ -164,6 +191,7 @@ namespace AudioDrive {
                 } catch(ArgumentException) {}
                 string stage=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
                 Install(install,stage);
+                File.WriteAllText(Path.Combine(stage,"installed"),"");
                 try { Directory.Delete(Path.Combine(stage,"backup"),true); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             } catch(Exception error) {
                 MessageBox.Show("Не удалось установить обновление. "+error.Message,"Аудиодороги");
