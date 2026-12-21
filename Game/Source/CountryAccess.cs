@@ -110,10 +110,13 @@ namespace AudioDrive {
             var area=AreaAt(world,x,y);
             return area==null ? null : Normalize(area.CountryCode);
         }
+        internal static bool GameRussianRegion(string iso) {
+            return new[]{"UA-09","UA-14","UA-23","UA-43","UA-65","UA-40","RU-DPR","RU-LPR","RU-ZAP","RU-KHE","RU-CR","RU-SEV"}.Contains(iso,StringComparer.OrdinalIgnoreCase);
+        }
         static AdministrativeArea AreaAt(World world,double x,double y) {
             AdministrativeArea best=null;
             foreach(var area in world.AreasAt(x,y))
-                if(area.CountryCode!="" && (best==null || area.Level<best.Level))
+                if(area.CountryCode!="" && (best==null || (area.GameCountryOverride && !best.GameCountryOverride) || (area.GameCountryOverride==best.GameCountryOverride && area.Level<best.Level)))
                     best=area;
             return best;
         }

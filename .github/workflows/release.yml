@@ -1,4 +1,4 @@
-﻿name: Windows release
+name: Windows release
 on:
   push:
     tags: ['v*']
@@ -22,6 +22,7 @@ jobs:
           Set-Content 'Game/UpdateRepository.txt' $env:GITHUB_REPOSITORY -Encoding ascii
           ./Tests/Run.ps1
           ./Game/Source/Build.ps1
+          ./Game/Source/PrepareRadioDecoder.ps1
           New-Item -ItemType Directory -Force dist/AudioDrive | Out-Null
           Copy-Item Game/* dist/AudioDrive -Recurse
           Compress-Archive -LiteralPath dist/AudioDrive -DestinationPath "dist/AudioDrive-$version-Windows-x64.zip"

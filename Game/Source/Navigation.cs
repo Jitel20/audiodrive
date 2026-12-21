@@ -22,7 +22,7 @@ namespace AudioDrive {
         }
         internal static bool LocalNames;
         internal const string Language="ru";
-        internal static string CacheKey { get { return LocalNames ? "local-4" : "game-"+Language+"-4"; } }
+        internal static string CacheKey { get { return LocalNames ? "local-5" : "game-"+Language+"-5"; } }
         internal static string Preferred(Dictionary<string,string> tags,string key) {
             string local=MapLocation.Tag(tags,key);
             if(!LocalNames) {

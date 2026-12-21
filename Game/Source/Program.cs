@@ -85,6 +85,7 @@ namespace AudioDrive {
             speechSettings=SpeechSettings.Load(speechSettingsPath);
             MapNames.LocalNames=speechSettings.LocalMapNames;
             sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
+            sound.Radio.Volume=speechSettings.RadioVolume/100f;
             sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
             sapiInterruption=new SapiInterruption(speech.Quiet);
@@ -694,6 +695,7 @@ namespace AudioDrive {
                 screen.AddVolume("Громкость фоновой музыки",speechSettings.MenuMusicVolume,5,value=>{
                     speechSettings.MenuMusicVolume=value; sound.MusicVolume=value/100f;
                 });
+                screen.AddVolume("Громкость радио",speechSettings.RadioVolume,5,value=>{ speechSettings.RadioVolume=value; sound.Radio.Volume=value/100f; });
                 screen.AddVolume("Громкость речи SAPI",speechSettings.Volume,1,value=>speechSettings.Volume=value);
                 screen.AddToggle("Звуковые эффекты",audio.Checked,value=>audio.Checked=value);
                 screen.AddToggle("Звуки окружения",environmentEnabled,value=>{
@@ -701,9 +703,9 @@ namespace AudioDrive {
                     if(!value) sound.Environment=null;
                 });
                 screen.AddBack();
-                var before=new[]{speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,speechSettings.Volume};
+                var before=new[]{speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,speechSettings.RadioVolume,speechSettings.Volume};
                 screen.ShowDialog(owner);
-                if(!before.SequenceEqual(new[]{speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,speechSettings.Volume}))
+                if(!before.SequenceEqual(new[]{speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,speechSettings.RadioVolume,speechSettings.Volume}))
                     SaveSpeechSettings();
             }
         }
@@ -808,7 +810,7 @@ namespace AudioDrive {
         void ReportSpeechSaveError() {
             MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Аудиодороги");
         }
-        const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, J — стеклоочистители, W — газ, S — тормоз, A и D — перестроение или выбор съезда из крайней полосы, пробел — ручной тормоз, R — передача, Shift плюс U — разворот, B — ремень безопасности, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, Q — голод, жажда и бодрость, C — денежные средства, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон. Control плюс Shift плюс T — теги дороги. I — инвентарь, U — статус аксессуаров, Control плюс U — аксессуары.";
+        const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, J — стеклоочистители, W — газ, S — тормоз, A и D — перестроение или выбор съезда из крайней полосы, пробел — ручной тормоз, R — передача, Shift плюс U — разворот, B — ремень безопасности, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, Q — голод, жажда и бодрость, C — денежные средства, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон. Control плюс R — радио, Control плюс Page Up и Page Down — станции, Control плюс H — включить или выключить радио. Control плюс Shift плюс T — теги дороги. I — инвентарь, U — статус аксессуаров, Control плюс U — аксессуары.";
         void ShowHelp() {
             Pause();
             DetailScreen.Show(ActiveScreen,"Справка",new[]{
@@ -1738,6 +1740,7 @@ namespace AudioDrive {
                 PlayNeedsChange(previous,driver.Needs);
                 if(warning!="") Say(warning.TrimEnd(),false,SpeechGroup.Warning);
             }
+            RadioPosition();
             CheckAlarm();
             clockSaveElapsed+=real;
             if(tripProfiles!=null && clockSaveElapsed>=30) CheckpointTime();
@@ -1940,7 +1943,8 @@ namespace AudioDrive {
             bool phone=e.KeyData==(Keys.Control|Keys.T), landmarks=e.KeyData==(Keys.Control|Keys.M),
                 navigator=e.KeyData==(Keys.Control|Keys.N), accessories=e.KeyData==(Keys.Control|Keys.U);
             bool roadTags=e.KeyData==(Keys.Control|Keys.Shift|Keys.T);
-            bool control=fullHelp || phone || landmarks || navigator || accessories || roadTags;
+            bool radio=e.KeyData==(Keys.Control|Keys.R) || e.KeyData==(Keys.Control|Keys.H) || e.KeyData==(Keys.Control|Keys.PageUp) || e.KeyData==(Keys.Control|Keys.PageDown);
+            bool control=radio || fullHelp || phone || landmarks || navigator || accessories || roadTags;
             bool fullLocation=e.KeyData==(Keys.Shift|Keys.L);
             bool turnaround=e.KeyData==(Keys.Shift|Keys.U);
             bool allowShift=fullLocation || turnaround || roadTags;
@@ -1956,7 +1960,8 @@ namespace AudioDrive {
             if (!driving.Focused) return;
             if(control) {
                 e.Handled=true;
-                if(roadTags) ShowCurrentRoadTags();
+                if(radio) { RadioPosition(); if(e.KeyCode==Keys.R) { trip.SetMenu(true); try { RadioMenu(); } finally { if(trip!=null) trip.SetMenu(false); } } else Say(e.KeyCode==Keys.H ? sound.Radio.Toggle() : sound.Radio.Step(e.KeyCode==Keys.PageUp ? 1 : -1),true,SpeechGroup.Requested); }
+                else if(roadTags) ShowCurrentRoadTags();
                 else if(phone) OpenTripApp(ShowPhone);
                 else if(landmarks) OpenLandmarksShortcut();
                 else if(accessories) OpenInventoryShortcut(true);

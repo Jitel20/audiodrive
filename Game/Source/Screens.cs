@@ -277,7 +277,7 @@ namespace AudioDrive {
             }
             if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
             if(!MenuOpen && driving.Focused && (key==(Keys.Control|Keys.M) || key==(Keys.Control|Keys.T) ||
-                key==(Keys.Control|Keys.N) || key==(Keys.Control|Keys.Shift|Keys.T) || key==(Keys.Control|Keys.U) || key==Keys.F11)) {
+                key==(Keys.Control|Keys.R) || key==(Keys.Control|Keys.H) || key==(Keys.Control|Keys.PageUp) || key==(Keys.Control|Keys.PageDown) || key==(Keys.Control|Keys.N) || key==(Keys.Control|Keys.Shift|Keys.T) || key==(Keys.Control|Keys.U) || key==Keys.F11)) {
                 if((message.LParam.ToInt64() & (1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
                 return true;
             }

@@ -154,14 +154,8 @@ namespace AudioDrive {
                 string.Equals(CountryAccess.Normalize(MapLocation.Tag(point.Tags,"addr:country")),CountryAccess.Normalize(code),StringComparison.OrdinalIgnoreCase);
         }
         static bool? AreaMatches(World world,double x,double y,string code) {
-            int level=int.MaxValue;
-            bool matches=false;
-            foreach(var area in world.AreasAt(x,y)) {
-                if(area.Level>level || area.CountryCode=="") continue;
-                if(area.Level<level) { level=area.Level; matches=false; }
-                matches|=string.Equals(CountryAccess.Normalize(area.CountryCode),CountryAccess.Normalize(code),StringComparison.OrdinalIgnoreCase);
-            }
-            return level==int.MaxValue ? (bool?)null : matches;
+            string country=CountryAccess.At(world,x,y);
+            return country==null ? (bool?)null : string.Equals(country,CountryAccess.Normalize(code),StringComparison.OrdinalIgnoreCase);
         }
         internal static Tuple<Road,double> BaseRoad(World world,Spot address,DriverProfile profile) {
             return RoutePlan.StartAt(world,address,(x,y)=>AreaMatches(world,x,y,profile.Country)??true);

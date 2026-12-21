@@ -498,6 +498,7 @@ namespace AudioDrive {
             public void Dispose() { Marshal.FreeHGlobal(Native); pinned.Free(); }
         }
 
+        internal readonly RadioReceiver Radio=new RadioReceiver(AppDomain.CurrentDomain.BaseDirectory);
         readonly Thread worker;
         readonly string folder;
         readonly ConcurrentQueue<Tuple<Cue,float,bool,int>> pending=new ConcurrentQueue<Tuple<Cue,float,bool,int>>();
@@ -532,7 +533,7 @@ namespace AudioDrive {
             warningLoop=cue.HasValue ? (int)cue.Value : -1;
         }
         public void EndTripAudio() {
-            Indoor=IndoorSound.None; Wipers=false;
+            Radio.Stop(); Indoor=IndoorSound.None; Wipers=false;
             Tuple<Cue,float,bool,int> cue;
             while(pending.TryDequeue(out cue)) {}
             Interlocked.Exchange(ref clearActions,1);
@@ -540,7 +541,7 @@ namespace AudioDrive {
         public void Duck(int milliseconds) {
             Interlocked.Exchange(ref speakingUntil,DateTime.UtcNow.Ticks+milliseconds*TimeSpan.TicksPerMillisecond);
         }
-        public void Dispose() { stop=true; worker.Join(500); }
+        public void Dispose() { Radio.Dispose(); stop=true; worker.Join(500); }
         void Run() {
             var mix = new AudioMix(folder);
             const int rate=AudioMix.Rate;
@@ -572,6 +573,7 @@ namespace AudioDrive {
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
                         warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);
+                    Radio.Mix(buffer.Samples,speaking,Muted);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;

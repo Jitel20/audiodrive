@@ -4,3 +4,4 @@ Game/*.ini
 Game/.updates/
 dist/
 .test-output/
+Game/RadioDecoder/

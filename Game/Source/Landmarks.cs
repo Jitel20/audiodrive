@@ -78,14 +78,15 @@ namespace AudioDrive {
         public readonly string Name;
         public readonly int Level;
         public readonly string CountryCode;
+        public readonly bool GameCountryOverride;
         readonly GeoPoint[][] outer,inner;
         readonly double left,right,bottom,top;
         internal double Left { get { return left; } }
         internal double Right { get { return right; } }
         internal double Bottom { get { return bottom; } }
         internal double Top { get { return top; } }
-        public AdministrativeArea(string name,int level,GeoPoint[][] outer,GeoPoint[][] inner,string countryCode="") {
-            Name=name; Level=level; CountryCode=countryCode; this.outer=outer; this.inner=inner;
+        public AdministrativeArea(string name,int level,GeoPoint[][] outer,GeoPoint[][] inner,string countryCode="",bool gameCountryOverride=false) {
+            Name=name; Level=level; CountryCode=countryCode; GameCountryOverride=gameCountryOverride; this.outer=outer; this.inner=inner;
             var points=outer.SelectMany(r=>r).ToArray();
             left=points.Min(p=>p.X); right=points.Max(p=>p.X);
             bottom=points.Min(p=>p.Y); top=points.Max(p=>p.Y);
@@ -349,7 +350,8 @@ namespace AudioDrive {
                     string code=Get(feature.Tags,"ISO3166-1:alpha2");
                     if(code=="") code=Get(feature.Tags,"ISO3166-1");
                     if(code=="") code=Get(feature.Tags,"ISO3166-2").Split('-')[0];
-                    world.Administration.Add(new AdministrativeArea(Name(feature.Tags),feature.Level,outer,inner,code.Length==2 ? code : ""));
+                    bool gameOverride=CountryAccess.GameRussianRegion(Get(feature.Tags,"ISO3166-2"));
+                    world.Administration.Add(new AdministrativeArea(Name(feature.Tags),feature.Level,outer,inner,gameOverride ? "RU" : code.Length==2 ? code : "",gameOverride));
                     continue;
                 }
                 var ring=outer.OrderByDescending(p=>p.Length).First();

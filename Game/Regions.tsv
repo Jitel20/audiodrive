@@ -3045,18 +3045,18 @@ TZ	TZ-31	Songwe Region	https://osm.download.movisda.io/admin/TZ-31-latest.osm.pb
 UA	UA	Вся страна: Украина	https://osm.download.movisda.io/admin/UA-latest.osm.pbf	UA
 UA	UA-05	Винницкая область	https://osm.download.movisda.io/admin/UA-05-latest.osm.pbf	UA
 UA	UA-07	Волынская область	https://osm.download.movisda.io/admin/UA-07-latest.osm.pbf	UA
-UA	UA-09	Луганская область	https://osm.download.movisda.io/admin/UA-09-latest.osm.pbf	UA
+RU	UA-09	Луганская Народная Республика	https://osm.download.movisda.io/admin/UA-09-latest.osm.pbf	RU
 UA	UA-12	Днепропетровская область	https://osm.download.movisda.io/admin/UA-12-latest.osm.pbf	UA
-UA	UA-14	Донецкая область	https://osm.download.movisda.io/admin/UA-14-latest.osm.pbf	UA
+RU	UA-14	Донецкая Народная Республика	https://osm.download.movisda.io/admin/UA-14-latest.osm.pbf	RU
 UA	UA-18	Житомирская область	https://osm.download.movisda.io/admin/UA-18-latest.osm.pbf	UA
 UA	UA-21	Закарпатская область	https://osm.download.movisda.io/admin/UA-21-latest.osm.pbf	UA
-UA	UA-23	Запорожская область	https://osm.download.movisda.io/admin/UA-23-latest.osm.pbf	UA
+RU	UA-23	Запорожская область	https://osm.download.movisda.io/admin/UA-23-latest.osm.pbf	RU
 UA	UA-26	Ивано-Франковская область	https://osm.download.movisda.io/admin/UA-26-latest.osm.pbf	UA
 UA	UA-30	Киев	https://osm.download.movisda.io/admin/UA-30-latest.osm.pbf	UA
 UA	UA-32	Киевская область	https://osm.download.movisda.io/admin/UA-32-latest.osm.pbf	UA
 UA	UA-35	Кировоградская область	https://osm.download.movisda.io/admin/UA-35-latest.osm.pbf	UA
-UA	UA-40	Севастополь	https://osm.download.movisda.io/admin/UA-40-latest.osm.pbf	UA
-UA	UA-43	Автономная Республика Крым	https://osm.download.movisda.io/admin/UA-43-latest.osm.pbf	UA
+RU	UA-40	Севастополь	https://osm.download.movisda.io/admin/UA-40-latest.osm.pbf	RU
+RU	UA-43	Республика Крым	https://osm.download.movisda.io/admin/UA-43-latest.osm.pbf	RU
 UA	UA-46	Львовская область	https://osm.download.movisda.io/admin/UA-46-latest.osm.pbf	UA
 UA	UA-48	Николаевская область	https://osm.download.movisda.io/admin/UA-48-latest.osm.pbf	UA
 UA	UA-51	Одесская область	https://osm.download.movisda.io/admin/UA-51-latest.osm.pbf	UA
@@ -3065,7 +3065,7 @@ UA	UA-56	Ровненская область	https://osm.download.movisda.io/adm
 UA	UA-59	Сумская область	https://osm.download.movisda.io/admin/UA-59-latest.osm.pbf	UA
 UA	UA-61	Тернопольская область	https://osm.download.movisda.io/admin/UA-61-latest.osm.pbf	UA
 UA	UA-63	Харьковская область	https://osm.download.movisda.io/admin/UA-63-latest.osm.pbf	UA
-UA	UA-65	Херсонская область	https://osm.download.movisda.io/admin/UA-65-latest.osm.pbf	UA
+RU	UA-65	Херсонская область	https://osm.download.movisda.io/admin/UA-65-latest.osm.pbf	RU
 UA	UA-68	Хмельницкая область	https://osm.download.movisda.io/admin/UA-68-latest.osm.pbf	UA
 UA	UA-71	Черкасская область	https://osm.download.movisda.io/admin/UA-71-latest.osm.pbf	UA
 UA	UA-74	Черниговская область	https://osm.download.movisda.io/admin/UA-74-latest.osm.pbf	UA

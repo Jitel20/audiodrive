@@ -294,3 +294,6 @@ https://bigsoundbank.com/supermarket-cash-registers-s0579.html
 
 phone-ring.wav — Ringtone: StarTac filp-phone, knufds (CC0).
 https://freesound.org/people/knufds/sounds/345738/
+
+radio-static.wav: FM Radio Static by caculo, CC0, https://freesound.org/people/caculo/sounds/347039/ (excerpt, level adjusted).
+radio-tune.wav: radio_noises.aif by electrosnail, CC0, https://freesound.org/people/electrosnail/sounds/58932/ (excerpt, faded).
