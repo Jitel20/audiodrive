@@ -253,7 +253,7 @@ namespace AudioDrive {
                     int choice=ChoiceScreen.Choose(this,"Персонажи",new[]{"Создать персонажа"}.Concat(entries).Concat(new[]{"Назад"}).ToArray());
                     if(choice<0 || choice>entries.Length) return;
                     if(choice==0) {
-                        var created=DriverCreationScreen.Create(this,profiles,ordered);
+                        var created=DriverCreationScreen.Create(this,profiles,ordered,money);
                         if(created==null) continue;
                         money.GrantStartingMoney(created);
                         profiles.Save(root);

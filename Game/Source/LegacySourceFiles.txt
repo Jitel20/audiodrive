@@ -32,6 +32,7 @@ JourneyAnnouncements.cs
 LandmarkCatalog.cs
 Landmarks.cs
 LaneSituations.cs
+LegacySourceFiles.txt
 Lessons.cs
 MapManager.cs
 Maps.cs

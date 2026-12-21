@@ -166,12 +166,12 @@ namespace AudioDrive {
             catch { driver.Wallet=old; throw; }
             return true;
         }
-        internal bool GrantStartingMoney(DriverProfile driver) {
+        internal bool GrantStartingMoney(DriverProfile driver,bool lucky=false) {
             if(driver.StartingMoneyGranted) return false;
             Currency entry;
             if(!byCountry.TryGetValue(driver.Country,out entry))
                 throw new InvalidDataException("Гражданство персонажа отсутствует в таблице валют.");
-            Credit(driver,entry.Code,entry.StartingMinor);
+            Credit(driver,entry.Code,lucky ? entry.StartingMinor+entry.StartingMinor/2 : entry.StartingMinor);
             driver.StartingMoneyGranted=true;
             return true;
         }

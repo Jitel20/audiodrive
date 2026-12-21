@@ -178,6 +178,7 @@ static class AutopilotLaneSmoke {
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckDriverCreationTabOrder();
+        CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
         Check(changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
             changes.Any(entry=>entry[0].TrimEnd()=="Версия 0.65") &&
@@ -590,17 +591,48 @@ static class AutopilotLaneSmoke {
     static void CheckDriverCreationTabOrder() {
         using(var screen=new DriverCreationScreen(new[]{"Беларусь","Россия"})) {
             screen.Show();
-            var expected=new[]{"Имя","Фамилия","Пол","Гражданство"};
+            var expected=new[]{"Имя","Фамилия","Пол","Гражданство","Вид деятельности","Описание","Стартовые преимущества"};
             foreach(string field in expected) {
                 Check(screen.ActiveControl.AccessibleName==field,"creation tab reaches "+field);
                 Check(screen.SelectNextControl(screen.ActiveControl,true,true,true,true),"creation tab advances from "+field);
             }
             Check(screen.ActiveControl==screen.AcceptButton,"creation tab advances to submit");
             Check(screen.SelectNextControl(screen.ActiveControl,false,true,true,true) &&
-                screen.ActiveControl.AccessibleName=="Гражданство","shift tab returns to citizenship");
+                screen.ActiveControl.AccessibleName=="Стартовые преимущества","shift tab returns to benefits");
         }
     }
 
+    static void CheckStartingActivities(string game) {
+        var bank=GameCurrencies.Load(game);
+        var normal=new DriverProfile {Country="RU"};
+        bank.GrantStartingMoney(normal);
+        var expected=new[]{
+            new[]{SkillKind.Passenger},new[]{SkillKind.Courier},new[]{SkillKind.Professional,SkillKind.Modesty},
+            new[]{SkillKind.Stamina,SkillKind.Modesty,SkillKind.Capacity},new[]{SkillKind.Fuel,SkillKind.CarCare},
+            new[]{SkillKind.Trade,SkillKind.Economy},new SkillKind[0]
+        };
+        var profiles=new DriverProfiles();
+        Check(StartingActivity.All.Length==expected.Length,"seven activities");
+        for(int i=0;i<expected.Length;i++) {
+            var driver=profiles.Add("Имя","Мужской","RU","Фамилия");
+            StartingActivity.All[i].Grant(driver,bank);
+            foreach(SkillKind skill in Enum.GetValues(typeof(SkillKind)))
+                Check(Skills.Level(driver,skill)==(expected[i].Contains(skill) ? 2 : 0),"correct initial skill");
+            Check(driver.InventoryCapacity==(i==3 ? 14 : 10),"initial capacity");
+            Check(driver.TaxiApps.Count==(i==0 ? 1 : 0) && driver.FoodApps.Count==(i==1 ? 1 : 0),"only relevant app installed");
+            if(i==0) Check(driver.TaxiApps["RU"].Registered && TaxiRank.Current(driver.TaxiApps["RU"].Reputation).Tariff==TaxiTariff.Comfort,"taxi rank three");
+            if(i==1) Check(driver.FoodApps["RU"].Registered && FoodRank.Current(driver.FoodApps["RU"].Reputation)==FoodRank.For(FoodCategory.Cafe),"food rank three");
+            Check(driver.LibraryNumber==null && driver.EducationNumber==null,"no education registration");
+            var balance=bank.Balance(normal,"RUB");
+            Check(bank.Balance(driver,"RUB")== (i==6 ? balance+balance/2 : balance) && !bank.GrantStartingMoney(driver),"starting money once");
+        }
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"activity-test")).FullName;
+        profiles.Save(root);
+        var loaded=DriverProfiles.Load(root);
+        Check(loaded.Drivers.Count==7 && loaded.Drivers[3].InventoryCapacity==14 && loaded.Drivers[0].TaxiApps["RU"].Registered,"advantages survive reload");
+        Check(!File.ReadAllText(Path.Combine(root,"Drivers.json")).Contains("StartingActivity"),"activity choice itself is not persisted");
+        Console.WriteLine("PASS seven initial activities, exact skill levels, app ranks, starting money, inventory and persistence.");
+    }
     static void CheckMapMigration() {
         string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"map-migration");
         var legacy=Directory.CreateDirectory(Path.Combine(root,"Карты"));

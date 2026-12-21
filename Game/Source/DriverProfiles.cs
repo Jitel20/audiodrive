@@ -166,18 +166,48 @@ namespace AudioDrive {
                 MapLocation.Distance(p,point.X,point.Y)<5 && p.Address!="" && InCountry(world,p,profile.Country));
         }
     }
+    sealed class StartingActivity {
+        internal readonly string Name,Description,Benefits;
+        readonly SkillKind[] skills;
+        readonly bool? food;
+        internal readonly bool Lucky;
+        StartingActivity(string name,string description,string benefits,SkillKind[] skills,bool? food=null,bool lucky=false) {
+            Name=name; Description=description; Benefits=benefits; this.skills=skills; this.food=food; Lucky=lucky;
+        }
+        internal static readonly StartingActivity[] All={
+            new StartingActivity("Таксист","За рулём вы чувствуете себя как дома. Вы привыкли к городскому движению, ежедневному общению с пассажирами и разговорам на самые неожиданные темы. Каждая поездка для вас — маленькая история.","Регистрация в национальном приложении Такси, третий ранг. Общение с пассажирами, уровень 2.",new[]{SkillKind.Passenger},false),
+            new StartingActivity("Курьер","Вы привыкли проводить дни в движении. Забрать заказ, найти нужный адрес и доставить его получателю — привычная часть вашей жизни. Вы любите динамичную работу и редко задерживаетесь на одном месте.","Регистрация в национальном приложении Еда, третий уровень репутации. Курьерское мастерство, уровень 2.",new[]{SkillKind.Courier},true),
+            new StartingActivity("Студент","Ваша жизнь полна новых открытий, амбиций и планов на будущее. Вы привыкли учиться, совмещать разные занятия и справляться с трудностями студенческой жизни.","Профессиональное развитие и Неприхотливость, уровень 2.",new[]{SkillKind.Professional,SkillKind.Modesty}),
+            new StartingActivity("Спортсмен","Спорт давно стал неотъемлемой частью вашей жизни. Регулярные тренировки, дисциплина и стремление к новым достижениям сформировали ваш характер и отношение к окружающему миру.","Выносливость, Неприхотливость и Грузоподъёмность, уровень 2.",new[]{SkillKind.Stamina,SkillKind.Modesty,SkillKind.Capacity}),
+            new StartingActivity("Автолюбитель","Автомобиль для вас — гораздо больше, чем средство передвижения. Вы с удовольствием проводите время за рулём, интересуетесь устройством машин и готовы часами обсуждать всё, что связано с автомобилями.","Экономичное вождение и Уход за автомобилем, уровень 2.",new[]{SkillKind.Fuel,SkillKind.CarCare}),
+            new StartingActivity("Продавец","Вы знакомы с миром торговли. Ценники, акции, переговоры и покупательские привычки давно стали частью вашей повседневной жизни. Вы знаете, что даже самая обычная покупка порой требует особого подхода.","Торговля и Экономность, уровень 2.",new[]{SkillKind.Trade,SkillKind.Economy}),
+            new StartingActivity("Счастливчик","Иногда обстоятельства складываются удивительно удачно. Возможно, вы выиграли в лотерею, получили неожиданное наследство или просто оказались в нужное время в нужном месте. Кто знает, что ещё приготовила вам судьба?","Стартовая сумма денежных средств больше на 50%.",new SkillKind[0],lucky:true)
+        };
+        internal void Grant(DriverProfile driver,GameCurrencies money) {
+            foreach(var skill in skills) driver.SkillLevels[skill.ToString()]=2;
+            driver.InventoryCapacity=10+2*Skills.Level(driver,SkillKind.Capacity);
+            if(food.HasValue) {
+                string country=CountryAccess.Normalize(driver.PrimaryCitizenship);
+                var accounts=PhoneData.Apps(driver,food.Value);
+                accounts[country]=new TaxiAccount {Registered=true,Reputation=food.Value ? FoodRank.For(FoodCategory.Cafe).Threshold : TaxiRank.For(TaxiTariff.Comfort).Threshold};
+            }
+            money.GrantStartingMoney(driver,Lucky);
+        }
+        public override string ToString() { return Name; }
+    }
     sealed class DriverCreationScreen : Form {
         static readonly string[] Genders={"Мужской","Женский"};
         readonly TextBox givenName=new TextBox {MaxLength=80};
         readonly TextBox surname=new TextBox {MaxLength=80};
         readonly ComboBox gender=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
         readonly ComboBox country=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
+        readonly ComboBox activity=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
 
         internal DriverCreationScreen(string[] countries) {
             Text="Аудиодороги";
-            ClientSize=new Size(520,260);
+            ClientSize=new Size(620,430);
             StartPosition=FormStartPosition.CenterParent;
-            var fields=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=2,RowCount=5};
+            var fields=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=2,RowCount=8};
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             gender.Items.AddRange(Genders);
@@ -186,13 +216,24 @@ namespace AudioDrive {
             AddField(fields,"Фамилия",surname,1);
             AddField(fields,"Пол",gender,2);
             AddField(fields,"Гражданство",country,3);
+            activity.Items.AddRange(StartingActivity.All);
+            AddField(fields,"Вид деятельности",activity,4);
+            var description=new TextBox {ReadOnly=true,Multiline=true,Height=92,ScrollBars=ScrollBars.Vertical};
+            var benefits=new TextBox {ReadOnly=true,Multiline=true,Height=58};
+            AddField(fields,"Описание",description,5);
+            AddField(fields,"Стартовые преимущества",benefits,6);
+            activity.SelectedIndexChanged+=(s,e)=>{
+                var selected=activity.SelectedItem as StartingActivity;
+                description.Text=selected==null ? "" : selected.Description;
+                benefits.Text=selected==null ? "" : selected.Benefits;
+            };
             var create=MapManager.ButtonFor("Создать персонажа");
             var cancel=MapManager.ButtonFor("Отмена");
             create.TabIndex=0; cancel.TabIndex=1;
             cancel.DialogResult=DialogResult.Cancel;
             var buttons=MapManager.Buttons(create,cancel);
-            buttons.TabIndex=4;
-            fields.Controls.Add(buttons,0,4);
+            buttons.TabIndex=7;
+            fields.Controls.Add(buttons,0,7);
             fields.SetColumnSpan(buttons,2);
             Controls.Add(fields);
             AcceptButton=create; CancelButton=cancel;
@@ -202,6 +243,7 @@ namespace AudioDrive {
                 else if(string.IsNullOrWhiteSpace(surname.Text)) missing=surname;
                 else if(gender.SelectedIndex<0) missing=gender;
                 else if(country.SelectedIndex<0) missing=country;
+                else if(activity.SelectedIndex<0) missing=activity;
                 if(missing==null) DialogResult=DialogResult.OK;
                 else {
                     MessageBox.Show(this,"Заполните поле «"+missing.AccessibleName+"».",Text);
@@ -218,11 +260,13 @@ namespace AudioDrive {
             control.Dock=DockStyle.Fill;
             fields.Controls.Add(control,1,index);
         }
-        internal static DriverProfile Create(IWin32Window owner,DriverProfiles profiles,KeyValuePair<string,string>[] countries) {
+        internal static DriverProfile Create(IWin32Window owner,DriverProfiles profiles,KeyValuePair<string,string>[] countries,GameCurrencies money) {
             using(var dialog=new DriverCreationScreen(countries.Select(pair=>pair.Value).ToArray())) {
                 if(dialog.ShowDialog(owner)!=DialogResult.OK) return null;
-                return profiles.Add(dialog.givenName.Text.Trim(),Genders[dialog.gender.SelectedIndex],
+                var driver=profiles.Add(dialog.givenName.Text.Trim(),Genders[dialog.gender.SelectedIndex],
                     countries[dialog.country.SelectedIndex].Key,dialog.surname.Text.Trim());
+                ((StartingActivity)dialog.activity.SelectedItem).Grant(driver,money);
+                return driver;
             }
         }
     }
