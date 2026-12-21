@@ -71,6 +71,7 @@ namespace AudioDrive {
         readonly MenuListBox startupStatus=new MenuListBox { Dock=DockStyle.Top,Height=30,IntegralHeight=false };
         TripScreen trip;
         bool trainingTrip,starting=true;
+        TrainingJourney trainingJourney;
         DriverProfiles tripProfiles;
         GameCurrencies money;
         DriverProfile sessionWallet;
@@ -454,24 +455,23 @@ namespace AudioDrive {
         }
         bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,Action beforeStart=null,DriverProfiles profiles=null,Drive resumed=null) {
             if(busy || trip!=null || IsDisposed || world==null) return false;
-            var options=new List<string> {"Найти адрес или точку","Начать с точки по умолчанию"};
-            if(training) options.Add("Выбрать учебную точку");
-            options.Add("Назад");
-            int from=baseStart==null && resumed==null ? ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки",options.ToArray()) : 1;
-            if(from<0 || from==options.Count-1) return false;
             var next=resumed??new Drive(world,engineRunning:false);
-            if(baseStart!=null) next.SetStart(baseStart.Item1,baseStart.Item2);
-            if(from==0) {
-                using(var dialog=new AddressDialog(world,next.X,next.Y,true,this,installed,announce:AnnounceStatus)) {
-                    if(dialog.ShowDialog(this)!=DialogResult.OK) return false;
-                    next.SetStart(dialog.StartRoad.Item1,dialog.StartRoad.Item2);
-                }
-            } else if(training && from==2) {
-                var point=ChooseTrainingPoint(true);
-                if(point==null) return false;
-                var start=RoutePlan.StartAt(world,point);
+            if(training) {
+                var initial=Training.CoursePoints(world,true).Single(p=>p.Name=="Учебный район, старт");
+                var start=RoutePlan.StartAt(world,initial);
                 if(start==null) return false;
                 next.SetStart(start.Item1,start.Item2);
+            } else {
+                var options=new[]{"Найти адрес или точку","Начать с точки по умолчанию","Назад"};
+                int from=baseStart==null && resumed==null ? ChoiceScreen.Choose(this,installed ? "Старт по загруженным картам" : "Старт поездки",options) : 1;
+                if(from<0 || from==options.Length-1) return false;
+                if(baseStart!=null) next.SetStart(baseStart.Item1,baseStart.Item2);
+                if(from==0) {
+                    using(var dialog=new AddressDialog(world,next.X,next.Y,true,this,installed,announce:AnnounceStatus)) {
+                        if(dialog.ShowDialog(this)!=DialogResult.OK) return false;
+                        next.SetStart(dialog.StartRoad.Item1,dialog.StartRoad.Item2);
+                    }
+                }
             }
             string country=profiles==null ? null : CountryAccess.At(world,next.X,next.Y);
             if(resumed==null && country!=null && CountryAccess.Effective(profiles.Active,country).Status==CountryStatus.None) {
@@ -486,6 +486,7 @@ namespace AudioDrive {
             tripTime=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
             clockSaveElapsed=0;
             trainingTrip=training;
+            trainingJourney=training ? new TrainingJourney(world) : null;
             car=next;
             car.SkillDriver=profiles==null ? null : profiles.Active;
             sound.Wipers=false;
@@ -558,7 +559,7 @@ namespace AudioDrive {
             var options=new List<string> {"Построить маршрут к адресу или месту","Подсказка маршрута",
                 "Перестроить маршрут","Очистить маршрут",
                 car.AutopilotActive ? "Выключить автопилот" : "Включить автопилот","Места рядом","Настройки навигатора"};
-            if(trainingTrip) options.Add("Учебные точки");
+            if(trainingTrip) options.Add("Повторить текущее учебное задание");
             options.Add("Назад");
             int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор",options.ToArray());
             switch(chosen) {
@@ -571,8 +572,7 @@ namespace AudioDrive {
                 case 6: NavigatorSettings(); break;
                 case 7:
                     if(!trainingTrip) break;
-                    var point=ChooseTrainingPoint(false);
-                    if(point!=null) await BuildRoute(point);
+                    if(trainingJourney!=null) { trainingJourney.RestoreRoute(car); routeNotice=false; lastGuidedTurn=-1; Say(trainingJourney.Instruction,true,SpeechGroup.Requested); }
                     break;
             }
         }
@@ -948,11 +948,11 @@ namespace AudioDrive {
             string file=Path.Combine(root,"junction-course.osm");
             return WithMap(progress=>Task.Run(()=>Training.BuildMap(file,progress)),"Учебная карта");
         }
-        Spot ChooseTrainingPoint(bool start) {
-            var points=Training.CoursePoints(world,start).ToArray();
-            var labels=points.Select(point=>point.Name).Concat(new[] {"Назад"}).ToArray();
-            int chosen=ChoiceScreen.Choose(ActiveScreen,start ? "Старт на учебной карте" : "Учебные точки",labels);
-            return chosen>=0 && chosen<points.Length ? points[chosen] : null;
+        void AdvanceTraining() {
+            string instruction=trainingJourney.Advance(car);
+            if(instruction==null) return;
+            routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
+            Say(instruction,true,SpeechGroup.Requested);
         }
         async Task ChooseAddress() {
             if(busy) return;
@@ -1054,7 +1054,8 @@ namespace AudioDrive {
             sound.Running = true;
             if(!started) {
                 started=true;
-                Say(car.RidingFerry!=null ? "Вы на пароме. F11 сообщает время до прибытия." : JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);
+                if(trainingJourney!=null) Say(trainingJourney.Instruction,true,SpeechGroup.Requested);
+                else Say(car.RidingFerry!=null ? "Вы на пароме. F11 сообщает время до прибытия." : JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);
             }
         }
         void Pause() {
@@ -1741,6 +1742,7 @@ namespace AudioDrive {
                 PlayNeedsChange(previous,driver.Needs);
                 if(warning!="") Say(warning.TrimEnd(),false,SpeechGroup.Warning);
             }
+            if(trainingJourney!=null) AdvanceTraining();
             RadioPosition();
             CheckAlarm();
             clockSaveElapsed+=real;
@@ -2137,6 +2139,62 @@ namespace AudioDrive {
         }
     }
 
+    sealed class TrainingJourney {
+        readonly World world;
+        readonly Spot[] destinations;
+        readonly string[] guidance={
+            "Начнём движение по городу. F2 сообщает скорость и ограничение, F3 — ближайшую развилку. Следуйте подсказкам навигатора. Для поворота из крайней полосы нажмите A или D в сторону нужного съезда.",
+            "Теперь направляйтесь к учебному проспекту. F4 сообщает число попутных полос и положение машины. Следите за лимитом скорости.",
+            "Попробуйте перестроиться клавишами A и D. При смене полосы звучит сигнал. У края дороги и перед запрещённым перестроением раздаётся предупреждение. Сохраняйте безопасную скорость.",
+            "Следующий этап — перекрёстки. F9 сообщает состояние дорожных объектов. На красный сигнал, при занятом переходе и закрытом переезде остановитесь и дождитесь разрешения.",
+            "На перекрёстках слушайте направление сигнала и указания навигатора. Перед знаком СТОП полностью остановитесь. На кольце следуйте подсказкам о съезде.",
+            "Направляйтесь к участку с неровностями и рельсами. Сбавляйте скорость перед препятствиями.",
+            "Проедьте участок с мостом, тоннелем и дорожными неровностями. Прислушайтесь к изменению покрытия и акустики. F4 поможет узнать состояние дороги.",
+            "Далее попробуем круиз-контроль. На свободной прямой разгонитесь до безопасной скорости.",
+            "Клавиша K включает поддержание скорости. Page Up и Page Down меняют заданную скорость, тормоз отключает круиз. Продолжайте поездку, соблюдая ограничения и сигналы.",
+            "Последний этап — ориентирование по звукам окружающей местности. F5 сообщает ближайшие ориентиры, L — текущее местоположение.",
+            "Прислушайтесь к звукам посёлка, города и автомагистрали. Следуйте к финишу. При необходимости F8 повторит подсказку навигатора."
+        };
+        int stage;
+        bool moving;
+        RoutePlan activeRoute;
+        internal TrainingJourney(World world) {
+            this.world=world;
+            var points=Training.CoursePoints(world,false).ToDictionary(p=>p.Name);
+            destinations=new[]{
+                points["Учебный район, финиш"],points["Встречные полосы, старт"],points["Встречные полосы, финиш"],
+                points["Живые перекрёстки, старт"],points["Живые перекрёстки, финиш"],points["Дорога с препятствиями, старт"],
+                points["Дорога с препятствиями, финиш"],points["Тренировка круиза, старт"],points["Тренировка круиза, финиш"],
+                points["Звуковая экскурсия, старт"],points["Звуковая экскурсия, финиш"]
+            };
+        }
+        internal string Instruction {
+            get {
+                if(stage==0) return "Добро пожаловать на учебную карту. Пристегните ремень клавишей B и запустите двигатель клавишей E. F1 напоминает клавиши управления.";
+                if(stage==1) return "Удерживайте W, чтобы разогнаться примерно до 20 километров в час. Затем нажмите S и полностью остановитесь. Пробел — ручной тормоз.";
+                if(stage>=destinations.Length+2) return "Обучение завершено. Можно продолжить свободную поездку по учебной карте или выйти через меню поездки.";
+                return guidance[stage-2];
+            }
+        }
+        internal void RestoreRoute(Drive car) {
+            if(stage<2) return;
+            if(stage>=destinations.Length+2) { car.SetRoute(null); activeRoute=null; return; }
+            activeRoute=RoutePlan.Build(world,car.Lane,car.Offset,destinations[stage-2],car.Turns,car.PhysicalLane);
+            if(activeRoute!=null) car.SetRoute(activeRoute);
+        }
+        internal string Advance(Drive car) {
+            if(stage==0 && car.EngineRunning && car.SeatBeltFastened) { stage++; return Instruction; }
+            if(stage==1) {
+                if(car.Speed>=5) moving=true;
+                if(!moving || car.Speed>0.15) return null;
+                stage++; RestoreRoute(car); return Instruction;
+            }
+            if(stage>=destinations.Length+2 || activeRoute==null || car.Route!=activeRoute || !car.Arrived || car.Speed>0.15) return null;
+            stage++;
+            RestoreRoute(car);
+            return Instruction;
+        }
+    }
     static class Training {
         public static World BuildMap(string junctionFile,Action<string> status) {
             var world=MapImport.Load(junctionFile,0,0,status);

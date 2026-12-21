@@ -164,7 +164,7 @@ namespace AudioDrive {
     }
     sealed partial class GameWindow {
         void RadioPosition() {
-            if(car==null || world==null) return;
+            if(car==null || world==null || world.Location==null) return;
             var geo=world.Location.Geographic(car.X,car.Y);
             sound.Radio.Position(geo.Item1,geo.Item2);
         }
