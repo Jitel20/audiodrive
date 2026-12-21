@@ -58,13 +58,15 @@ static class TrainingMapSmoke {
         Check(lesson.Advance(learner)==null,"lesson waits for braking");
         learner.Speed=0;
         Check(lesson.Advance(learner)!=null && learner.Route!=null,"lesson starts first route after stopping");
+        var replanned=RoutePlan.Build(map,learner.Lane,learner.Offset,learner.Route.Address,learner.Turns,learner.PhysicalLane);
+        learner.SetRoute(replanned);
         for(int i=0;i<11;i++) {
             Check(learner.EnableAutopilot()==null,"guided leg can be driven "+i);
             for(int tick=0;tick<30000 && learner.AutopilotActive;tick++) learner.Tick(.03,false,false,false);
             Check(learner.Arrived,"guided leg reaches destination "+i);
             Check(lesson.Advance(learner)!=null,"guided lesson advances "+i);
         }
-        Check(lesson.Instruction.Contains("Обучение завершено"),"guided training concludes on same map");
+        Check(lesson.Instruction.Contains("Обучение завершено") && learner.Route==null,"guided training concludes on same map");
         Console.WriteLine("PASS unified training map, 72 routes, six courses, and a continuous drive across three districts.");
     }
 }

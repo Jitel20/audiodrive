@@ -14,11 +14,13 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.117";
+        public const string VersionText="0.118";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
         static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
             "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm"};
+        static readonly string[] DecoderLibraries={"avcodec","avdevice","avfilter","avformat","avutil","swresample","swscale"};
+        const string DecoderLibraryPattern=@"\ARadioDecoder/(?:avcodec|avdevice|avfilter|avformat|avutil|swresample|swscale)-[0-9]+\.dll\z";
         public sealed class Release {
             public string tag_name { get; set; }
             public string body { get; set; }
@@ -54,9 +56,9 @@ namespace AudioDrive {
                 }
             }
             string updates=Path.Combine(root,".updates");
-            if(!Directory.Exists(updates)) return;
+            if(!Directory.Exists(updates) || (File.GetAttributes(updates)&FileAttributes.ReparsePoint)!=0) return;
             foreach(string stage in Directory.GetDirectories(updates)) {
-                if(!Regex.IsMatch(Path.GetFileName(stage),@"\A[0-9a-f]{12}\z") || !File.Exists(Path.Combine(stage,"installed"))) continue;
+                if(!Regex.IsMatch(Path.GetFileName(stage),@"\A[0-9a-f]{12}\z") || (File.GetAttributes(stage)&FileAttributes.ReparsePoint)!=0 || !File.Exists(Path.Combine(stage,"installed"))) continue;
                 try { Directory.Delete(stage,true); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
             try { if(!Directory.EnumerateFileSystemEntries(updates).Any()) Directory.Delete(updates); }
@@ -70,6 +72,7 @@ namespace AudioDrive {
             var request=(HttpWebRequest)WebRequest.Create(uri);
             request.UserAgent="AudioDrive/"+VersionText;
             request.Accept=accept;
+            request.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
             request.Timeout=15000;
             request.ReadWriteTimeout=20000;
             return request;
@@ -126,7 +129,7 @@ namespace AudioDrive {
                 string.Equals(name,"Currencies.tsv",StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(name,"FuelPrices.tsv",StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(name,"Economy.tsv",StringComparison.OrdinalIgnoreCase)) return true;
-            if(name=="RadioStations.tsv" || name=="RadioSources.txt" || Regex.IsMatch(name,@"\ARadioDecoder/[A-Za-z0-9_.-]+\z",RegexOptions.IgnoreCase)) return true;
+            if(name=="RadioStations.tsv" || name=="RadioSources.txt" || string.Equals(name,"RadioDecoder/ffmpeg.exe",StringComparison.OrdinalIgnoreCase) || string.Equals(name,"RadioDecoder/LICENSE.txt",StringComparison.OrdinalIgnoreCase) || Regex.IsMatch(name,DecoderLibraryPattern,RegexOptions.IgnoreCase)) return true;
             return Regex.IsMatch(name,@"\AAudio/(?:[A-Za-z0-9_-]+\.wav|SOURCES\.txt)\z",RegexOptions.IgnoreCase);
         }
         internal static void Extract(string archive,string payload) {
@@ -144,7 +147,8 @@ namespace AudioDrive {
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
                 entry.ExtractToFile(target);
             }
-            if(AppFiles.Any(file=>!files.Contains(file)) || !files.Contains("Audio/engine-idle.wav"))
+            if(AppFiles.Any(file=>!files.Contains(file)) || !files.Contains("RadioDecoder/ffmpeg.exe") || !files.Contains("RadioDecoder/LICENSE.txt") ||
+                DecoderLibraries.Any(library=>!files.Any(file=>file.StartsWith("RadioDecoder/"+library+"-",StringComparison.OrdinalIgnoreCase))) || !files.Contains("Audio/engine-idle.wav"))
                 throw new InvalidDataException("Обновление не содержит все обязательные файлы игры.");
         }
         public static void StartWorker(string root,string stage) {

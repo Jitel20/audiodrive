@@ -62,12 +62,19 @@ static class UpdaterSmoke {
         using(var archive=ZipFile.Open(zip,ZipArchiveMode.Create)) {
             foreach(var file in new[]{"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt","README.txt","Countries.tsv",
                 "Regions.tsv","Economy.tsv","FuelPrices.tsv","demo.osm","junction-course.osm","UpdateRepository.txt","Audio/engine-idle.wav",
-                "SpeechSettings.ini","LandmarkSettings.ini","Drivers.json","Карты/world.pbf","../outside.txt","Audio/../outside.txt"})
+                "SpeechSettings.ini","LandmarkSettings.ini","Drivers.json","Карты/world.pbf","../outside.txt","Audio/../outside.txt",
+                "RadioDecoder/ffmpeg.exe","RadioDecoder/avcodec-62.dll","RadioDecoder/avdevice-62.dll","RadioDecoder/avfilter-11.dll","RadioDecoder/avformat-62.dll","RadioDecoder/avutil-60.dll","RadioDecoder/swresample-6.dll","RadioDecoder/swscale-9.dll","RadioDecoder/LICENSE.txt","RadioDecoder/extra.exe"})
                 using(var writer=new StreamWriter(archive.CreateEntry("AudioDrive/"+file).Open())) writer.Write("new");
         }
+        string incomplete=Path.Combine(stage,"incomplete.zip");
+        File.Copy(zip,incomplete);
+        using(var invalid=ZipFile.Open(incomplete,ZipArchiveMode.Update)) invalid.GetEntry("AudioDrive/RadioDecoder/avcodec-62.dll").Delete();
+        bool rejected=false;
+        try { Updates.Extract(incomplete,Path.Combine(stage,"incomplete")); } catch(InvalidDataException) { rejected=true; }
+        Check(rejected,"incomplete radio decoder rejected before installation");
         Updates.Extract(zip,payload);
         Check(!File.Exists(Path.Combine(payload,"SpeechSettings.ini")) && !Directory.Exists(Path.Combine(payload,"Карты")) &&
-            !File.Exists(Path.Combine(stage,"outside.txt")),"whitelisted extraction");
+            !File.Exists(Path.Combine(stage,"outside.txt")) && !File.Exists(Path.Combine(payload,"RadioDecoder","extra.exe")),"whitelisted extraction");
         Updates.Install(app,stage);
         Check(File.ReadAllText(Path.Combine(app,"AudioDrive.exe"))=="new" && File.ReadAllText(Path.Combine(app,"FuelPrices.tsv"))=="new" && File.ReadAllText(Path.Combine(app,"Economy.tsv"))=="new","executable and fuel prices applied");
         Check(File.ReadAllText(Path.Combine(app,"SpeechSettings.ini"))=="old speech" &&

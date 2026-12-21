@@ -70,6 +70,10 @@ namespace AudioDrive {
         }
         internal static void Migrate(DriverProfile driver) {
             driver.Country=CountryAccess.Normalize(driver.Country);
+            if(driver.TaxiApps==null) driver.TaxiApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
+            if(driver.FoodApps==null) driver.FoodApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
+            if(driver.BrandApps==null) driver.BrandApps=new Dictionary<string,TaxiAccount>(StringComparer.Ordinal);
+            if(driver.Mailbox==null) driver.Mailbox=new List<PhoneLetter>();
             MergeItaly(driver.TaxiApps); MergeItaly(driver.FoodApps);
             if(driver.TaxiOrder!=null) driver.TaxiOrder.Country=CountryAccess.Normalize(driver.TaxiOrder.Country);
             if(driver.FoodOrder!=null) driver.FoodOrder.Country=CountryAccess.Normalize(driver.FoodOrder.Country);

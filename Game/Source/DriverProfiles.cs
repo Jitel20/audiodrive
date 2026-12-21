@@ -184,6 +184,7 @@ namespace AudioDrive {
             new StartingActivity("Счастливчик","Иногда обстоятельства складываются удивительно удачно. Возможно, вы выиграли в лотерею, получили неожиданное наследство или просто оказались в нужное время в нужном месте. Кто знает, что ещё приготовила вам судьба?","Стартовая сумма денежных средств больше на 50%.",new SkillKind[0],lucky:true)
         };
         internal void Grant(DriverProfile driver,GameCurrencies money) {
+            if(driver.StartingMoneyGranted) return;
             foreach(var skill in skills) driver.SkillLevels[skill.ToString()]=2;
             driver.InventoryCapacity=10+2*Skills.Level(driver,SkillKind.Capacity);
             if(food.HasValue) {

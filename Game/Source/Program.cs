@@ -2189,7 +2189,9 @@ namespace AudioDrive {
                 if(!moving || car.Speed>0.15) return null;
                 stage++; RestoreRoute(car); return Instruction;
             }
-            if(stage>=destinations.Length+2 || activeRoute==null || car.Route!=activeRoute || !car.Arrived || car.Speed>0.15) return null;
+            if(stage>=destinations.Length+2 || car.Route==null || !car.Arrived || car.Speed>0.15) return null;
+            var target=destinations[stage-2];
+            if(car.Route.Address!=target && (car.Route.Address.Name!=target.Name || MapLocation.Distance(car.Route.Address,target.X,target.Y)>1)) return null;
             stage++;
             RestoreRoute(car);
             return Instruction;

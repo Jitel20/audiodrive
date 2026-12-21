@@ -178,6 +178,10 @@ static class AutopilotLaneSmoke {
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckDriverCreationTabOrder();
+        CheckRadioCoverage();
+        var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
+        PhoneData.Migrate(legacyPhone);
+        Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
         Check(changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
@@ -602,6 +606,24 @@ static class AutopilotLaneSmoke {
         }
     }
 
+    static void CheckRadioCoverage() {
+        using(var receiver=new RadioReceiver(AppDomain.CurrentDomain.BaseDirectory)) {
+            Check(receiver.Available().Length==0,"no FM stations without a geographical position");
+            receiver.Position(55.75204,37.61781);
+            var moscow=receiver.Available();
+            Check(moscow.Length==52 && moscow.All(station=>station.City=="Москва"),"Moscow stations from embedded catalog");
+            Check(moscow[0].Distance(55.75204,37.61781)<0.01,"city center coverage");
+            receiver.Position(55.75204+75/111.195,37.61781);
+            Check(receiver.Available().Length==52,"coverage at 75 km");
+            receiver.Position(55.75204+101/111.195,37.61781);
+            Check(receiver.Available().Length==0,"no coverage past 100 km");
+            receiver.Position(59.93863,30.31413);
+            Check(receiver.Available().Length==42,"Saint Petersburg coverage");
+            receiver.ResetPosition();
+            Check(receiver.Available().Length==0 && receiver.Status=="Радио выключено","training map cannot reuse previous geographic position");
+        }
+        Console.WriteLine("PASS embedded radio catalogue, city coverage, range and trip reset.");
+    }
     static void CheckStartingActivities(string game) {
         var bank=GameCurrencies.Load(game);
         var normal=new DriverProfile {Country="RU"};

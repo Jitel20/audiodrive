@@ -32,7 +32,8 @@ namespace AudioDrive {
         int staticIndex,tuneIndex;
         Process process;
         RadioStation selected;
-        bool enabled, disposed, connecting;
+        bool enabled, disposed, connecting, positioned;
+        DateTime retryAfter;
         int generation;
         double lat,lon,distance=100,noiseRemaining,noiseInterval,left,right;
         internal volatile float Volume=.35f;
@@ -58,18 +59,20 @@ namespace AudioDrive {
                 .Where(line=>line[0]!='#').Select(line=>new RadioStation(line.Split('\t'))).ToArray();
         }
         internal RadioStation[] Available() {
-            lock(sync) return stations.Where(s=>s.Distance(lat,lon)<100)
+            lock(sync) return stations.Where(s=>positioned && s.Distance(lat,lon)<100)
                 .GroupBy(s=>s.Frequency).Select(g=>g.OrderBy(s=>s.Distance(lat,lon)).First()).OrderBy(s=>s.Frequency).ToArray();
         }
         internal void Position(double latitude,double longitude) {
             lock(sync) {
-                lat=latitude; lon=longitude;
+                if(double.IsNaN(latitude) || double.IsNaN(longitude) || Math.Abs(latitude)>90 || Math.Abs(longitude)>180) { ResetPosition(); return; }
+                positioned=true; lat=latitude; lon=longitude;
                 if(selected==null) return;
                 double before=distance; distance=selected.Distance(lat,lon);
                 if(enabled && before<100 && distance>=100) StopProcess();
-                else if(enabled && before>=100 && distance<100) Start();
+                else if(enabled && distance<100 && (before>=100 || process==null && !connecting && DateTime.UtcNow>=retryAfter)) Start();
             }
         }
+        internal void ResetPosition() { lock(sync) { positioned=false; selected=null; distance=100; Stop(); } }
         internal string Status {
             get {
                 lock(sync) {
@@ -80,7 +83,8 @@ namespace AudioDrive {
         }
         internal string Tune(RadioStation station) {
             lock(sync) {
-                StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=station; distance=station.Distance(lat,lon); enabled=true;
+                if(!positioned) return "В этой точке нет известных FM-станций.";
+                StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=station; distance=station.Distance(lat,lon); enabled=true; retryAfter=DateTime.MinValue;
                 if(distance<100) Start();
                 return Status;
             }
@@ -97,13 +101,13 @@ namespace AudioDrive {
         internal string Toggle() {
             lock(sync) {
                 if(enabled) { Stop(); return Status; }
-                if(selected!=null) return Tune(selected);
+                if(selected!=null && selected.Distance(lat,lon)<100) return Tune(selected);
                 return Step(1);
             }
         }
         internal void Stop() { lock(sync) { enabled=false; StopProcess(); } }
         void StopProcess() {
-            generation++; connecting=false; samples.Clear();
+            generation++; connecting=false; samples.Clear(); left=right=0;
             if(process!=null) { try { process.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {} process=null; }
         }
         void Start() {
@@ -128,6 +132,9 @@ namespace AudioDrive {
                     if(count==carry) break;
                     lock(sync) {
                         if(id!=generation) return;
+                        // Keep network bursts buffered without cutting the audio stream.
+                        while(samples.Count>=85000 && id==generation) Monitor.Wait(sync,100);
+                        if(id!=generation) return;
                         for(int i=0;i+3<count;i+=4) {
                             if(samples.Count>=88200) { samples.Dequeue(); samples.Dequeue(); }
                             samples.Enqueue((short)(buffer[i]|buffer[i+1]<<8)); samples.Enqueue((short)(buffer[i+2]|buffer[i+3]<<8));
@@ -138,18 +145,19 @@ namespace AudioDrive {
                 }
             } catch(IOException) {} catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {}
             finally {
-                lock(sync) if(id==generation) { process=null; connecting=false; }
+                lock(sync) if(id==generation) { process=null; connecting=false; retryAfter=DateTime.UtcNow.AddSeconds(15); }
                 if(current!=null) { try { if(!current.HasExited) current.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {} current.Dispose(); }
             }
         }
         internal void Mix(short[] output,bool speaking,bool muted) {
             lock(sync) {
                 if(!enabled || disposed || distance>=100) return;
+                Monitor.PulseAll(sync);
                 double gain=muted ? 0 : Volume*(speaking ? .22 : .65);
                 for(int i=0;i+1<output.Length;i+=2) {
                     double l=0,r=0;
                     if(samples.Count>=2) { l=samples.Dequeue(); r=samples.Dequeue(); }
-                    if(distance>50) {
+                    if(distance>50 && (l!=0 || r!=0 || samples.Count>0)) {
                         if(--noiseInterval<=0) { noiseRemaining=22050*(distance<=75 ? .13 : .4); noiseInterval=22050*(distance<=75 ? 9+random.NextDouble()*18 : 1+random.NextDouble()*4); }
                         if(noiseRemaining-->0) { double noise=staticSound!=null && staticSound.Length>0 ? staticSound[(staticIndex++ & int.MaxValue)%staticSound.Length] : (random.NextDouble()-.5)*14000; l=l*.4+noise; r=r*.4+noise; }
                     }
@@ -164,7 +172,7 @@ namespace AudioDrive {
     }
     sealed partial class GameWindow {
         void RadioPosition() {
-            if(car==null || world==null || world.Location==null) return;
+            if(car==null || world==null || world.Location==null) { sound.Radio.ResetPosition(); return; }
             var geo=world.Location.Geographic(car.X,car.Y);
             sound.Radio.Position(geo.Item1,geo.Item2);
         }

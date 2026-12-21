@@ -533,7 +533,7 @@ namespace AudioDrive {
             warningLoop=cue.HasValue ? (int)cue.Value : -1;
         }
         public void EndTripAudio() {
-            Radio.Stop(); Indoor=IndoorSound.None; Wipers=false;
+            Radio.ResetPosition(); Indoor=IndoorSound.None; Wipers=false;
             Tuple<Cue,float,bool,int> cue;
             while(pending.TryDequeue(out cue)) {}
             Interlocked.Exchange(ref clearActions,1);
