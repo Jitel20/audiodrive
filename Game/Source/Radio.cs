@@ -42,7 +42,20 @@ namespace AudioDrive {
             tuneIndex=tuneSound==null ? 0 : tuneSound.Length;
             decoder=Path.Combine(root,"RadioDecoder","ffmpeg.exe");
             string file=Path.Combine(root,"RadioStations.tsv");
-            stations=File.Exists(file) ? File.ReadLines(file).Where(s=>s.Length>0 && s[0]!='#').Select(s=>new RadioStation(s.Split('\t'))).ToArray() : new RadioStation[0];
+            stations=LoadStations(file);
+        }
+        static RadioStation[] LoadStations(string file) {
+            // The updater of older releases omitted new top-level files.
+            using(var embedded=typeof(RadioReceiver).Assembly.GetManifestResourceStream("RadioStations.tsv")) {
+                if(embedded!=null) {
+                    using(var reader=new StreamReader(embedded)) return ParseStations(reader.ReadToEnd());
+                }
+            }
+            return File.Exists(file) ? ParseStations(File.ReadAllText(file)) : new RadioStation[0];
+        }
+        static RadioStation[] ParseStations(string text) {
+            return text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)
+                .Where(line=>line[0]!='#').Select(line=>new RadioStation(line.Split('\t'))).ToArray();
         }
         internal RadioStation[] Available() {
             lock(sync) return stations.Where(s=>s.Distance(lat,lon)<100)

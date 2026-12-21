@@ -1,7 +1,7 @@
 FM frequencies: https://radiomap.eu/ru/moskva, https://radiomap.eu/ru/sankt-peterburg, https://radiomap.eu/ru/perm, https://radiomap.eu/ru/samara, https://radiomap.eu/ru/novosibirsk, https://radiomap.eu/by/mogilev
 Belarus: https://ru.wikipedia.org/wiki/Радиостанции_Минска ; https://www.lifemusic.su/gorod/brest.html
 Stream discovery: https://www.radio-browser.info/ and station-provided URLs. Streams are subject to broadcaster availability.
-Transmitter locations are represented by approximate primary city transmitter coordinates in this initial catalog.
+All transmitters use the geographical reference points of their respective city centers: https://www.geodatos.net/en/coordinates/russia and https://www.geonames.org/BY/largest-cities-in-belarus.html
 Decoder: FFmpeg n8.1.4-43-gfc652537fd, LGPL version 3 shared build.
 Source: https://github.com/FFmpeg/FFmpeg/tree/fc652537fd
 Build scripts: https://github.com/FFmpeg-Builds/FFmpeg-Builds
