@@ -288,11 +288,12 @@ namespace AudioDrive {
             long reputation=account.Reputation;
             if(category==TaxiCategory.Transfer && !TaxiRank.For(TaxiTariff.Transfer).Available(reputation,administratorMode) ||
                 category==TaxiCategory.Intercity && !TaxiRank.For(TaxiTariff.Intercity).Available(reputation,administratorMode)) return new TaxiOrder[0];
-            var offers=new List<TaxiOrder>(3);
+            var offers=new List<TaxiOrder>();
             var usedVenues=new List<Spot>(3);
             var usedStops=new List<Spot>(3);
             bool transfers=category==TaxiCategory.Transfer, intercity=category==TaxiCategory.Intercity;
             bool extendedPickup=!intercity && random.Next(100)<15;
+            int offerLimit=random.Next(1,6);
             bool metroAvailable=category==TaxiCategory.Standard && TaxiRank.For(TaxiTariff.Metro).Available(reputation,administratorMode);
             var transferPoints=transfers ? world.PlacesFor(new[]{"transfer"},car.X,car.Y,70000).Where(point=>Hotel(point) || Terminal(world,point)).ToArray() : new Spot[0];
             var localities=intercity || transfers ? world.Localities.Where(place=>intercity ? Settlement(place) :
@@ -390,7 +391,7 @@ namespace AudioDrive {
             var phases=airports.Length>0 && hotels.Length>0 ? new[]{1,2,0} : new[]{0};
             foreach(int phase in phases) foreach(var pickup in phase==0 ? pickups : airportPickups) {
                 cancel.ThrowIfCancellationRequested();
-                if(offers.Count==3 || phase!=0 && airportOffered) break;
+                if(offers.Count>=offerLimit || phase!=0 && airportOffered) break;
                 bool airportOnly=phase!=0;
                 int maximum=intercity || phase==2 || phase==0 && extendedPickup && !extendedOffered ? 10000 : 3000;
                 if(MapLocation.Distance(pickup,car.X,car.Y)>maximum+170) continue;
@@ -447,7 +448,7 @@ namespace AudioDrive {
                 foreach(var destination in options) {
                     cancel.ThrowIfCancellationRequested();
                     bool toMetro=destination==nearestMetro;
-                    if(toMetro && !economyOffered && offers.Count==2) continue;
+                    if(toMetro && !economyOffered && offers.Count==offerLimit-1) continue;
                     if(!airportOnly) {
                         if(sameCityStation(destination)) { if(localAttempts++>=8) continue; }
                         else if(attempts++>=8) break;
@@ -499,7 +500,7 @@ namespace AudioDrive {
                     usedStops.Add(target);
                     break;
                 }
-                if(offers.Count==3) break;
+                if(offers.Count>=offerLimit) break;
             }
             return offers.ToArray();
         }

@@ -35,7 +35,7 @@ namespace AudioDrive {
         bool enabled, disposed, connecting, positioned;
         DateTime retryAfter;
         int generation;
-        double lat,lon,distance=100,noiseRemaining,noiseInterval,left,right;
+        double lat,lon,distance=100,noiseRemaining,noiseInterval,left,right,bassLeft,bassRight,radioGain;
         internal volatile float Volume=.35f;
         internal RadioReceiver(string root) {
             staticSound=AudioMix.ReadWave(Path.Combine(root,"Audio"),"radio-static");
@@ -107,7 +107,7 @@ namespace AudioDrive {
         }
         internal void Stop() { lock(sync) { enabled=false; StopProcess(); } }
         void StopProcess() {
-            generation++; connecting=false; samples.Clear(); left=right=0;
+            generation++; connecting=false; samples.Clear(); left=right=bassLeft=bassRight=radioGain=0;
             if(process!=null) { try { process.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {} process=null; }
         }
         void Start() {
@@ -149,11 +149,11 @@ namespace AudioDrive {
                 if(current!=null) { try { if(!current.HasExited) current.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {} current.Dispose(); }
             }
         }
-        internal void Mix(short[] output,bool speaking,bool muted) {
+        internal void Mix(short[] output,bool speaking,bool muted,bool paused=false) {
             lock(sync) {
                 if(!enabled || disposed || distance>=100) return;
                 Monitor.PulseAll(sync);
-                double gain=muted ? 0 : Volume*(speaking ? .22 : .65);
+                double gain=muted ? 0 : Volume*(speaking ? .22 : .65)*(paused ? .5 : 1);
                 for(int i=0;i+1<output.Length;i+=2) {
                     double l=0,r=0;
                     if(samples.Count>=2) { l=samples.Dequeue(); r=samples.Dequeue(); }
@@ -163,8 +163,10 @@ namespace AudioDrive {
                     }
                     if(tuneSound!=null && tuneIndex<tuneSound.Length) { double tune=tuneSound[tuneIndex++]; l=l*.4+tune; r=r*.4+tune; }
                     left+=(l*.88+r*.12-left)*.68; right+=(r*.88+l*.12-right)*.68;
-                    output[i]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,output[i]+left*gain));
-                    output[i+1]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,output[i+1]+right*gain));
+                    bassLeft+=(left-bassLeft)*.035; bassRight+=(right-bassRight)*.035;
+                    radioGain+=(gain-radioGain)*.002;
+                    output[i]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,output[i]+(left+bassLeft*.18)*radioGain));
+                    output[i+1]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,output[i+1]+(right+bassRight*.18)*radioGain));
                 }
             }
         }

@@ -114,7 +114,8 @@ namespace AudioDrive {
                 .OrderBy(point=>random.Next()).Take(32).ToArray();
             if(venues.Length==0) return new FoodOrder[0];
             Func<Spot,IEnumerable<Spot>> approaches=point=>world.RoadsNear(point.X,point.Y,RoutePlan.MaxApproachDistance);
-            var offers=new List<FoodOrder>();
+            int offerLimit=random.Next(1,6);
+            var offers=new List<FoodOrder>(offerLimit);
             var origins=new List<Spot>();
             var destinations=new List<Spot>();
             foreach(var venue in venues) {
@@ -147,7 +148,7 @@ namespace AudioDrive {
                     destinations.Add(destination);
                     break;
                 }
-                if(offers.Count==3) break;
+                if(offers.Count>=offerLimit) break;
             }
             return offers.ToArray();
         }
@@ -204,7 +205,7 @@ namespace AudioDrive {
             account.Reputation=reputation;
             Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account,true);
             driver.FoodOrder=null;
-            var letter=FoodRank.Current(previousReputation)==rank ? null : PhoneData.Send(driver,order.Country,
+            var letter=(brand==null ? FoodRank.Current(previousReputation)==rank : GroceryBrand.Level(previousReputation)==GroceryBrand.Level(reputation)) ? null : PhoneData.Send(driver,order.Country,
                 brand==null ? "Новая категория доставки" : "Новый уровень курьера",brand==null ?
                 driver.FullName+", теперь вы можете принимать заказы из категории «"+rank.Label+"». Ваша репутация: "+reputation+"." :
                 driver.FullName+", вы достигли нового уровня в нашей сети. "+GroceryBrand.Progress(reputation),now,true,brand==null ? null : brand.Name);

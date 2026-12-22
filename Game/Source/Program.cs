@@ -1345,17 +1345,9 @@ namespace AudioDrive {
             var foodStop=FoodService.Interaction(world,car,delivery);
             var registrations=NearbyBrandRegistrations(driver);
             bool homeNearby=BaseNearby();
-            var points=PointInteraction.Nearby(world,car.X,car.Y);
+            var points=PointInteraction.Nearby(world,car.X,car.Y).Where(point=>point.Level==RoadLinks.Level(car.Lane)).ToArray();
             if(points.Length==0 && passenger==null && foodStop==null && !homeNearby && registrations.Length==0) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
-            var open=points.Where(point=>PointInteraction.IsOpen(point,tripTime.Now)).ToArray();
-            if(open.Length==0 && passenger==null && foodStop==null && !homeNearby && registrations.Length==0) {
-                var point=points[0];
-                string hours;
-                bool unknown=PointInteraction.Availability(point,tripTime.Now,out hours)==OpeningState.Unknown;
-                Say(point.Name+(unknown ? ". Не удалось определить часы работы. " : ". Действие сейчас недоступно. ")+"Часы работы: "+hours+".",
-                    true,SpeechGroup.Requested);
-                return;
-            }
+            var open=points;
             if(car.Speed>0.1) { Say("Остановитесь, чтобы взаимодействовать с точкой.",true,SpeechGroup.Requested); return; }
             screen.SetMenu(true);
             string feedback=null;
@@ -1371,11 +1363,11 @@ namespace AudioDrive {
                 if(homeNearby) options.Add("База. "+tripProfiles.Active.Base.Address);
                 int registrationIndex=options.Count;
                 options.AddRange(registrations.Select(brand=>"Продолжить регистрацию. "+brand.Name));
-                int selected=open.Length==1 && options.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
+                int selected=ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
                     options.Concat(new[]{"Назад"}).ToArray());
                 if(selected>=0 && selected<open.Length) {
                     var point=open[selected];
-                    feedback=InteractAt(point);
+                    feedback=PointCard(point);
                 }
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
                 else if(selected>=registrationIndex && selected<registrationIndex+registrations.Length)
@@ -1433,6 +1425,22 @@ namespace AudioDrive {
                     if(trip==screen && feedback!=null) ShowResult(feedback,"Взаимодействие с точкой");
                     if(trip==screen && newMail) NotifyNewMail();
                 } finally { if(trip==screen && !keepMenu) screen.SetMenu(false); }
+            }
+        }
+        string PointCard(Spot point) {
+            while(true) {
+                string openHours;
+                bool available=PointInteraction.Availability(point,tripTime.Now,out openHours)==OpeningState.Open;
+                int action=ChoiceScreen.Choose(ActiveScreen,point.Name,"Войти в "+point.Name+(available ? "" : ". Закрыто"),"Просмотреть информацию о "+point.Name,"Назад");
+                if(action==0) {
+                    if(available) return InteractAt(point);
+                    ShowResult("Точка сейчас недоступна. Часы работы: "+openHours+".",point.Name);
+                } else if(action==1) {
+                    var description=MapLocation.Tag(point.Tags,"description:ru");
+                    if(string.IsNullOrWhiteSpace(description)) description=MapLocation.Tag(point.Tags,"description");
+                    DetailScreen.Show(ActiveScreen,point.Name,new[]{PointInteraction.TypeLabel(point),point.Address,"Часы работы: "+openHours,
+                        string.IsNullOrWhiteSpace(description) ? "Описание в OpenStreetMap отсутствует." : description});
+                } else return null;
             }
         }
         string ServiceAppearancePoint(Spot point) {

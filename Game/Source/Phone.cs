@@ -298,27 +298,33 @@ namespace AudioDrive {
                         ShowResult("Для заказов в этой стране нужно право на работу. Откройте «Страны и разрешения» в меню персонажа.",name);
                         continue;
                     }
-                    TaxiOrder[] offered;
-                    SetBusy(true);
-                    sound.Play(Cue.PhoneSearch);
-                    try {
-                        var maps=new MapManager(root);
-                        var currencies=money;
-                        bool unlockRanks=administratorMode;
-                        using(var cancel=new CancellationTokenSource())
-                            offered=await LoadWithStatus("Ищу заказы такси. Escape отменяет поиск.",_=>Task.Run(()=>
-                                TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,
-                                    (TaxiCategory)category,unlockRanks,cancel.Token)),name,cancel);
-                    } catch(OperationCanceledException) {
-                        continue;
-                    } finally { if(!IsDisposed) SetBusy(false); }
-                    if(trip==null || IsDisposed) return false;
+                    string poolKey="taxi-"+category;
+                    var pool=OrderPool.Find(account,poolKey,tripTime.Now);
+                    TaxiOrder[] offered=pool==null ? null : pool.Taxi;
+                    if(offered==null) {
+                        SetBusy(true);
+                        sound.Play(Cue.PhoneSearch);
+                        try {
+                            var maps=new MapManager(root);
+                            var currencies=money;
+                            bool unlockRanks=administratorMode;
+                            using(var cancel=new CancellationTokenSource())
+                                offered=await LoadWithStatus("Ищу заказы такси. Escape отменяет поиск.",_=>Task.Run(()=>
+                                    TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,
+                                        (TaxiCategory)category,unlockRanks,cancel.Token)),name,cancel);
+                        } catch(OperationCanceledException) {
+                            continue;
+                        } finally { if(!IsDisposed) SetBusy(false); }
+                        if(trip==null || IsDisposed) return false;
+                        pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Taxi=offered};
+                        OrderPool.Store(account,poolKey,pool,SaveTripTime);
+                    }
                     if(offered.Length==0) {
-                        ShowResult("На включённых картах нет подходящих заказов выбранного вида.",name);
+                        ShowResult("На включённых картах нет подходящих заказов выбранного вида. "+OrderPool.Next(tripTime.Now),name);
                         continue;
                     }
                     sound.Play(Cue.OrderFound);
-                    int selected=PhoneChoose("Заказы такси",offered.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
+                    int selected=PhoneChoose("Заказы такси. "+OrderPool.Next(tripTime.Now),offered.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
                         .Concat(new[]{"Назад"}).ToArray());
                     if(selected<0 || selected==offered.Length) continue;
                     var proposal=offered[selected];
@@ -336,7 +342,7 @@ namespace AudioDrive {
                         ShowResult("Для заказа с детьми необходимо детское кресло.","Такси"); continue;
                     }
                     driver.TaxiOrder=proposal;
-                    try { SaveTripTime(); } catch { driver.TaxiOrder=null; throw; }
+                    try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Taxi=offered.Where(item=>item!=proposal).ToArray()},SaveTripTime); } catch { driver.TaxiOrder=null; throw; }
                     sound.Play(Cue.OrderAccept);
                     continue;
                 }

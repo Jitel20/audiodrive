@@ -575,7 +575,7 @@ namespace AudioDrive {
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
                         warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);
-                    Radio.Mix(buffer.Samples,speaking,Muted);
+                    Radio.Mix(buffer.Samples,speaking,Muted,!Running);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true;
                     index=(index+1)%buffers.Length;

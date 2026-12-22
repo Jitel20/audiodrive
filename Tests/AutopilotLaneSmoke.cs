@@ -180,6 +180,7 @@ static class AutopilotLaneSmoke {
         CheckDriverCreationTabOrder();
         CheckRadioCoverage();
         CheckAudioArchive(Path.GetDirectoryName(args[0]));
+        CheckOrderPools();
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
         PhoneData.Migrate(legacyPhone);
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
@@ -622,6 +623,8 @@ static class AutopilotLaneSmoke {
             Check(receiver.Available().Length==42,"Saint Petersburg coverage");
             receiver.Position(51.73733,36.18735);
             Check(receiver.Available().Length==22 && receiver.Available().All(s=>s.City=="Курск" && s.Url!=""),"Kursk FM catalogue");
+            receiver.Position(56.32867,44.00205);
+            Check(receiver.Available().Length==37 && receiver.Available().All(s=>s.City=="Нижний Новгород" && s.Url!=""),"Nizhny Novgorod FM catalogue");
             receiver.Position(54.74306,55.96779);
             Check(receiver.Available().Length==29 && receiver.Available().All(s=>s.City=="Уфа" && s.Url!=""),"Ufa FM catalogue");
             receiver.ResetPosition();
@@ -643,6 +646,27 @@ static class AutopilotLaneSmoke {
             Check(rejected,"modified encrypted archive rejected");
         }
         Console.WriteLine("PASS authenticated compressed audio, exact catalogue and stereo decoding.");
+    }
+    static void CheckOrderPools() {
+        var account=new TaxiAccount();
+        var now=new DateTimeOffset(2026,1,1,12,4,59,TimeSpan.Zero);
+        var pool=new OrderPool {Slot=OrderPool.Period(now),Taxi=new[]{new TaxiOrder()}};
+        OrderPool.Store(account,"taxi-0",pool,()=>{});
+        Check(OrderPool.Find(account,"taxi-0",now)==pool && OrderPool.Find(account,"taxi-0",now.AddSeconds(1))==null,"orders change at five-minute boundary");
+        Check(OrderPool.Next(now).Contains("12:05"),"next pool timestamp");
+        var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+        var restored=serializer.Deserialize<TaxiAccount>(serializer.Serialize(account));
+        Check(OrderPool.Find(restored,"taxi-0",now).Taxi.Length==1,"pool persists across restart");
+        var driver=new DriverProfile {Country="UA"};
+        var first=GroceryBrand.Find("UA/Q4491805");
+        var second=GroceryBrand.Find("UA/Q12165977");
+        Check(first==second && GroceryBrand.For("UA").Count(brand=>brand.Brand=="Фора")==1,"merged duplicate brands");
+        driver.BrandApps["UA/Q12165977"]=new TaxiAccount {Registered=true,Reputation=500};
+        GroceryBrand.Migrate(driver);
+        Check(first.Account(driver).Registered && first.Account(driver).Reputation==500,"merged brand retains reputation");
+        Check(GroceryBrand.Discount(0)==0 && GroceryBrand.Discount(99)==0 && GroceryBrand.Discount(100)==5 && GroceryBrand.Discount(250)==10 && GroceryBrand.Discount(500)==15 && GroceryBrand.Discount(900)==20 && GroceryBrand.Discount(1500)==25,"six brand tiers");
+        Check(GroceryBrand.DiscountFor(driver,"UA",new Spot {Tags=new Dictionary<string,string>{{"brand:wikidata","Q12165977"}}})==15,"discount applies to merged brand ID");
+        Console.WriteLine("PASS five-minute order pools, merged brand migration and six discount levels.");
     }
     static void CheckStartingActivities(string game) {
         var bank=GameCurrencies.Load(game);
@@ -1112,7 +1136,7 @@ static class AutopilotLaneSmoke {
         map.Addresses.Add(new Spot {X=10,Y=5800,Address="Улица 120",Tags=address.Tags});
         map.Index();
         var distinct=TaxiService.Generate(map,car,profiles.Active,bank,_=>null,new Random(42),"RU");
-        Check(distinct.Length==3 && distinct.Select(order=>order.Dropoff.Label).Distinct().Count()==3,
+        Check(distinct.Length>=1 && distinct.Length<=5 && distinct.Select(order=>order.Dropoff.Label).Distinct().Count()==distinct.Length,
             "three different destinations can still be offered");
         Console.WriteLine("PASS taxi offers, work rights, entrances, fare, restart, missing maps and one-time payment.");
     }
@@ -1262,7 +1286,7 @@ static class AutopilotLaneSmoke {
         Check(FoodService.Advance(world,car,skilledCourier,money,now,()=>{},out mail) && skilledCourier.Experience==6 && skilledCourier.SkillExperienceRemainder==0.25m && skilledCourier.FoodApps["RU"].Reputation==6 && skilledCourier.FoodApps["RU"].ReputationRemainder==2500,"actual delivery pays skill bonuses and retains both fractional remainders");
 
         var brands=PhoneData.Countries(game).SelectMany(country=>GroceryBrand.For(country.Key)).ToArray();
-        Check(brands.Length==452 && brands.All(brand=>brand.Count>=150) &&
+        Check(brands.Length==447 && brands.All(brand=>brand.Count>=150) &&
             brands.Select(brand=>brand.Key).Distinct().Count()==brands.Length,"offline grocery catalog is complete and has unique app keys");
         Check(GroceryBrand.For("JP").Single(brand=>brand.Id=="Q259340").Name.Contains("Япония") &&
             GroceryBrand.For("TW").Single(brand=>brand.Id=="Q259340").Name.Contains("Тайвань"),"multinational brands show country names");
@@ -1310,12 +1334,12 @@ static class AutopilotLaneSmoke {
         Check(branded.BrandAppKey==chain.Key && branded.Pickup.OsmId==10 && branded.Dropoff.OsmId==20 &&
             branded.Payment==(order.Payment*73+50)/100,"delivery uses the matching branch and pays 73 percent");
         driver.FoodOrder=branded;
-        chain.Account(driver).Reputation=20;
+        chain.Account(driver).Reputation=95;
         car.SetStart(road,300);
         Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && !mail,"brand pickup");
         car.SetStart(road,4200);
         Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && mail &&
-            chain.Account(driver).Reputation==25 && other.Account(driver).Reputation==0 &&
+            chain.Account(driver).Reputation==100 && other.Account(driver).Reputation==0 &&
             driver.FoodApps["RU"].Reputation==25 && driver.Mailbox.Last().Sender==chain.Name,"brand delivery advances only its own rank");
         Check(branded.Describe(money,driver.CurrentNeeds).StartsWith("Забрать: ") &&
             order.Describe(money,driver.CurrentNeeds).StartsWith("Продуктовые магазины."),"only general food orders show their category");

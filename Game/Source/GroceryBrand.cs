@@ -11,6 +11,8 @@ namespace AudioDrive {
         internal readonly string Country, Key, Brand, Id, CountryName;
         internal readonly int Count;
         readonly HashSet<string> aliases;
+        readonly HashSet<string> ids=new HashSet<string>(StringComparer.Ordinal);
+        readonly HashSet<string> keys=new HashSet<string>(StringComparer.Ordinal);
         bool multinational;
         internal string Name { get { return multinational ? Brand+" ("+CountryName+")" : Brand; } }
         internal string Description { get { return "Доставка продуктов из магазинов сети "+Brand+
@@ -19,6 +21,7 @@ namespace AudioDrive {
         GroceryBrand(string[] fields) {
             Country=fields[0]; CountryName=fields[1]; Brand=fields[2]; Count=int.Parse(fields[3],CultureInfo.InvariantCulture); Id=fields[4];
             Key=Country+"/"+(Id=="" ? Normalize(Brand) : Id);
+            keys.Add(Key); if(Id!="") ids.Add(Id);
             aliases=new HashSet<string>(fields.Skip(5).Concat(new[]{Brand}).Select(Normalize),StringComparer.Ordinal);
         }
         static readonly Lazy<GroceryBrand[]> catalog=new Lazy<GroceryBrand[]>(()=>{
@@ -33,7 +36,11 @@ namespace AudioDrive {
                 .ToDictionary(g=>g.Key,g=>g.Select(entry=>entry.Country).Distinct().Count());
             foreach(var entry in entries) entry.multinational=names[Normalize(entry.Brand)]>1 ||
                 entry.Id!="" && countries[entry.Id]>1;
-            return entries.ToArray();
+            return entries.GroupBy(entry=>entry.Country+"/"+Normalize(entry.Brand)).Select(group=>{
+                var main=group.OrderByDescending(entry=>entry.Count).First();
+                foreach(var other in group) { main.aliases.UnionWith(other.aliases); main.ids.UnionWith(other.ids); main.keys.UnionWith(other.keys); }
+                return main;
+            }).ToArray();
         });
         static readonly Lazy<HashSet<string>> KnownAliases=new Lazy<HashSet<string>>(()=>new HashSet<string>(catalog.Value.SelectMany(entry=>entry.aliases),StringComparer.Ordinal));
         internal static bool IsKnownAlias(string alias) { return KnownAliases.Value.Contains(alias); }
@@ -41,7 +48,7 @@ namespace AudioDrive {
             return string.Join(" ",(value??"").Normalize(NormalizationForm.FormKC).ToLowerInvariant().Replace('ё','е')
                 .Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
         }
-        internal static GroceryBrand Find(string key) { return catalog.Value.FirstOrDefault(entry=>entry.Key==key); }
+        internal static GroceryBrand Find(string key) { return catalog.Value.FirstOrDefault(entry=>key!=null && entry.keys.Contains(key)); }
         internal static GroceryBrand[] For(string country) {
             return catalog.Value.Where(entry=>entry.Country==country).OrderBy(entry=>entry.Brand).ToArray();
         }
@@ -58,11 +65,11 @@ namespace AudioDrive {
             if(brand=="") brand=MapLocation.Tag(point.Tags,"name");
             if(id=="Q1191685") id="Q11247682";
             if(Country=="RU" && Normalize(brand)=="магнит") id="Q940518";
-            bool matches=id!="" && Id!="" ? id==Id : aliases.Contains(Normalize(brand));
+            bool matches=id!="" && ids.Count>0 ? ids.Contains(id) : aliases.Contains(Normalize(brand));
             return matches;
         }
         internal IEnumerable<Spot> Candidates(World world,double x,double y,double radius) {
-            var keys=aliases.Select(alias=>"brand-name:"+alias).Concat(new[]{"brand-id:"+Id});
+            var keys=aliases.Select(alias=>"brand-name:"+alias).Concat(ids.Select(id=>"brand-id:"+id));
             if(Id=="Q11247682") keys=keys.Concat(new[]{"brand-id:Q1191685"});
             return world.PlacesFor(keys,x,y,radius);
         }
@@ -115,11 +122,39 @@ namespace AudioDrive {
             }
             return true;
         }
+        static readonly string[] ranks={"Стажёр","Помощник","Проверенный курьер","Специалист","Амбассадор сети","Партнёр сети"};
+        static readonly int[] thresholds={0,100,250,500,900,1500};
+        internal static int Level(long reputation) { return Array.FindLastIndex(thresholds,value=>value<=Math.Max(0,reputation)); }
+        internal static int Discount(long reputation) { return Level(reputation)*5; }
         internal static string Progress(long reputation) {
-            var rank=FoodRank.Current(reputation);
-            int level=(int)Enum.GetValues(typeof(FoodCategory)).Cast<FoodCategory>().First(category=>FoodRank.For(category)==rank)+1;
-            return "Уровень "+level+" из 5. Репутация: "+reputation+
-                (level==5 ? "." : " из "+FoodRank.For((FoodCategory)level).Threshold+" до следующего уровня.");
+            int level=Level(reputation);
+            return ranks[level]+". Репутация: "+reputation+(level==ranks.Length-1 ? ". Высший ранг." : " из "+thresholds[level+1]+". Следующий ранг: "+ranks[level+1]+".")+
+                " Скидка в магазинах сети: "+Discount(reputation)+"%.";
+        }
+        internal static void Migrate(DriverProfile driver) {
+            foreach(var pair in driver.BrandApps.ToArray()) {
+                var brand=Find(pair.Key);
+                if(brand==null || pair.Key==brand.Key) continue;
+                TaxiAccount current;
+                if(!driver.BrandApps.TryGetValue(brand.Key,out current)) driver.BrandApps[brand.Key]=pair.Value;
+                else {
+                    current.Registered|=pair.Value.Registered;
+                    if(pair.Value.Reputation>current.Reputation) {
+                        current.Reputation=pair.Value.Reputation; current.ReputationRemainder=pair.Value.ReputationRemainder;
+                    }
+                    if(current.RegistrationPoint==null && !current.Registered) current.RegistrationPoint=pair.Value.RegistrationPoint;
+                }
+                driver.BrandApps.Remove(pair.Key);
+            }
+            if(driver.FoodOrder!=null && driver.FoodOrder.BrandAppKey!=null) {
+                var brand=Find(driver.FoodOrder.BrandAppKey);
+                if(brand!=null) driver.FoodOrder.BrandAppKey=brand.Key;
+            }
+        }
+        internal static int DiscountFor(DriverProfile driver,string country,Spot point) {
+            if(driver==null || country==null) return 0;
+            return For(country).Where(brand=>brand.Matches(point)).Select(brand=>brand.Account(driver))
+                .Where(account=>account!=null && account.Registered).Select(account=>Discount(account.Reputation)).DefaultIfEmpty(0).Max();
         }
     }
 }

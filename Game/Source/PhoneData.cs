@@ -9,6 +9,27 @@ namespace AudioDrive {
         public bool Registered {get;set;}
         public long Reputation {get;set;}
         public int ReputationRemainder {get;set;}
+        public Dictionary<string,OrderPool> OfferPools {get;set;}
+    }
+    sealed class OrderPool {
+        public long Slot {get;set;}
+        public TaxiOrder[] Taxi {get;set;}
+        public FoodOrder[] Food {get;set;}
+        internal static long Period(DateTimeOffset now) { return now.Ticks/TimeSpan.FromMinutes(5).Ticks; }
+        internal static OrderPool Find(TaxiAccount account,string category,DateTimeOffset now) {
+            OrderPool pool;
+            return account.OfferPools!=null && account.OfferPools.TryGetValue(category,out pool) && pool!=null && pool.Slot==Period(now) ? pool : null;
+        }
+        internal static void Store(TaxiAccount account,string category,OrderPool pool,Action save) {
+            var previous=account.OfferPools;
+            account.OfferPools=previous==null ? new Dictionary<string,OrderPool>() : new Dictionary<string,OrderPool>(previous);
+            account.OfferPools[category]=pool;
+            try { save(); } catch { account.OfferPools=previous; throw; }
+        }
+        internal static string Next(DateTimeOffset now) {
+            var next=now.AddTicks(TimeSpan.FromMinutes(5).Ticks-now.Ticks%TimeSpan.FromMinutes(5).Ticks);
+            return "Следующие новые заказы в "+next.ToString("HH:mm")+".";
+        }
     }
     sealed class PhoneLetter {
         public string Sender {get;set;}
@@ -74,6 +95,7 @@ namespace AudioDrive {
             if(driver.FoodApps==null) driver.FoodApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
             if(driver.BrandApps==null) driver.BrandApps=new Dictionary<string,TaxiAccount>(StringComparer.Ordinal);
             if(driver.Mailbox==null) driver.Mailbox=new List<PhoneLetter>();
+            GroceryBrand.Migrate(driver);
             MergeItaly(driver.TaxiApps); MergeItaly(driver.FoodApps);
             if(driver.TaxiOrder!=null) driver.TaxiOrder.Country=CountryAccess.Normalize(driver.TaxiOrder.Country);
             if(driver.FoodOrder!=null) driver.FoodOrder.Country=CountryAccess.Normalize(driver.FoodOrder.Country);

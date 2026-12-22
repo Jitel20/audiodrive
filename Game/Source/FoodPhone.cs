@@ -68,31 +68,37 @@ namespace AudioDrive {
                     SpeakStatus(FoodRank.Progress(account.Reputation),SpeechGroup.Requested);
                     continue;
                 }
-                FoodOrder[] offers;
-                SetBusy(true);
-                sound.Play(Cue.PhoneSearch);
-                try {
-                    var maps=new MapManager(root);
-                    var now=tripTime.Now;
-                    bool administrator=administratorMode;
-                    using(var cancellation=new CancellationTokenSource())
-                        offers=await LoadWithStatus("Ищу заказы на доставку. Escape отменяет поиск.",_=>Task.Run(()=>
-                            FoodService.Generate(world,car,driver,money,maps.CountryBySource,taxiRandom,code,kind,now,
-                                administrator,cancellation.Token,brand)),name,cancellation);
-                } catch(OperationCanceledException) { continue; }
-                finally { if(!IsDisposed) SetBusy(false); }
-                if(trip==null || IsDisposed) return false;
+                string poolKey="food-"+index;
+                var pool=OrderPool.Find(account,poolKey,tripTime.Now);
+                FoodOrder[] offers=pool==null ? null : pool.Food;
+                if(offers==null) {
+                    SetBusy(true);
+                    sound.Play(Cue.PhoneSearch);
+                    try {
+                        var maps=new MapManager(root);
+                        var now=tripTime.Now;
+                        bool administrator=administratorMode;
+                        using(var cancellation=new CancellationTokenSource())
+                            offers=await LoadWithStatus("Ищу заказы на доставку. Escape отменяет поиск.",_=>Task.Run(()=>
+                                FoodService.Generate(world,car,driver,money,maps.CountryBySource,taxiRandom,code,kind,now,
+                                    administrator,cancellation.Token,brand)),name,cancellation);
+                    } catch(OperationCanceledException) { continue; }
+                    finally { if(!IsDisposed) SetBusy(false); }
+                    if(trip==null || IsDisposed) return false;
+                    pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Food=offers};
+                    OrderPool.Store(account,poolKey,pool,SaveTripTime);
+                }
                 if(offers.Length==0) {
-                    ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки.",name);
+                    ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. "+OrderPool.Next(tripTime.Now),name);
                     continue;
                 }
                 sound.Play(Cue.OrderFound);
-                int offer=PhoneChoose("Заказы на доставку",offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
+                int offer=PhoneChoose("Заказы на доставку. "+OrderPool.Next(tripTime.Now),offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
                     .Concat(new[]{"Назад"}).ToArray());
                 if(offer<0 || offer>=offers.Length ||
                     PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
                 driver.FoodOrder=offers[offer];
-                try { SaveTripTime(); } catch { driver.FoodOrder=null; throw; }
+                try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Food=offers.Where(item=>item!=offers[offer]).ToArray()},SaveTripTime); } catch { driver.FoodOrder=null; throw; }
                 sound.Play(Cue.OrderAccept);
             }
             return false;
