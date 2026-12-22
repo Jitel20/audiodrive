@@ -2,6 +2,7 @@ AddressDialog.cs
 AddressStore.cs
 AmbientAudio.cs
 Audio.cs
+AudioArchive.cs
 Autopilot.cs
 BaseService.cs
 Border.cs
@@ -39,6 +40,7 @@ Maps.cs
 MapTransport.cs
 Navigation.cs
 Package.ps1
+PackAudio.ps1
 PermitPlaces.cs
 Phone.cs
 PhoneData.cs

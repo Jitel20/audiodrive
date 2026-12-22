@@ -20,9 +20,9 @@ jobs:
           $version = $versionLine.Matches[0].Groups[1].Value
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and application version differ.' }
           Set-Content 'Game/UpdateRepository.txt' $env:GITHUB_REPOSITORY -Encoding ascii
+          ./Game/Source/PrepareRadioDecoder.ps1
           ./Tests/Run.ps1
           ./Game/Source/Build.ps1
-          ./Game/Source/PrepareRadioDecoder.ps1
           New-Item -ItemType Directory -Force dist/AudioDrive | Out-Null
           ./Game/Source/Package.ps1 -Destination dist/AudioDrive
           Compress-Archive -LiteralPath dist/AudioDrive -DestinationPath "dist/AudioDrive-$version-Windows-x64.zip"

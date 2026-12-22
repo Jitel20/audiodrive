@@ -18,6 +18,7 @@ namespace AudioDrive {
                 return;
             }
             Updates.CleanLegacyFiles(AppDomain.CurrentDomain.BaseDirectory);
+            AudioArchive.CleanLegacy(AppDomain.CurrentDomain.BaseDirectory);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new GameWindow());

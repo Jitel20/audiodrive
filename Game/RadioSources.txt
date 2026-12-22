@@ -6,3 +6,5 @@ Decoder: FFmpeg n8.1.4-43-gfc652537fd, LGPL version 3 shared build.
 Source: https://github.com/FFmpeg/FFmpeg/tree/fc652537fd
 Build scripts: https://github.com/FFmpeg-Builds/FFmpeg-Builds
 Original binary: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases
+
+Kursk: https://radiomap.eu/ru/kursk ; Ufa: https://xn--80aaaoum1amgu.xn--p1acf/ru/ufa ; national network feeds used where no regional feed is available.

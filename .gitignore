@@ -5,3 +5,4 @@ Game/.updates/
 dist/
 .test-output/
 Game/RadioDecoder/
+Game/Audio/*.wav

@@ -179,6 +179,7 @@ static class AutopilotLaneSmoke {
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckDriverCreationTabOrder();
         CheckRadioCoverage();
+        CheckAudioArchive(Path.GetDirectoryName(args[0]));
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
         PhoneData.Migrate(legacyPhone);
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
@@ -619,10 +620,29 @@ static class AutopilotLaneSmoke {
             Check(receiver.Available().Length==0,"no coverage past 100 km");
             receiver.Position(59.93863,30.31413);
             Check(receiver.Available().Length==42,"Saint Petersburg coverage");
+            receiver.Position(51.73733,36.18735);
+            Check(receiver.Available().Length==22 && receiver.Available().All(s=>s.City=="Курск" && s.Url!=""),"Kursk FM catalogue");
+            receiver.Position(54.74306,55.96779);
+            Check(receiver.Available().Length==29 && receiver.Available().All(s=>s.City=="Уфа" && s.Url!=""),"Ufa FM catalogue");
             receiver.ResetPosition();
             Check(receiver.Available().Length==0 && receiver.Status=="Радио выключено","training map cannot reuse previous geographic position");
         }
         Console.WriteLine("PASS embedded radio catalogue, city coverage, range and trip reset.");
+    }
+
+    static void CheckAudioArchive(string game) {
+        var archive=AudioArchive.Open(Path.Combine(game,"Audio"));
+        Check(archive!=null && archive.Names.Count()==119,"all compressed clips available");
+        Check(archive.Read("menu-music",2,900).Length>1000000 && archive.Read("engine-idle",1,30).Any(s=>s!=0),"stereo and mono audio decode");
+        using(var resource=typeof(AudioArchive).Assembly.GetManifestResourceStream("Audio.dat"))
+        using(var buffer=new MemoryStream()) {
+            resource.CopyTo(buffer);
+            byte[] bytes=buffer.ToArray(); bytes[32]^=1;
+            bool rejected=false;
+            try { AudioArchive.Decrypt(bytes); } catch(InvalidDataException) { rejected=true; }
+            Check(rejected,"modified encrypted archive rejected");
+        }
+        Console.WriteLine("PASS authenticated compressed audio, exact catalogue and stereo decoding.");
     }
     static void CheckStartingActivities(string game) {
         var bank=GameCurrencies.Load(game);

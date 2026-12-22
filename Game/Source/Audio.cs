@@ -155,6 +155,8 @@ namespace AudioDrive {
             }
         }
         internal static short[] ReadWave(string folder,string name,int channelCount=1,int secondsLimit=30) {
+            var archive=AudioArchive.Open(folder);
+            if(archive!=null) return archive.Read(name,channelCount,secondsLimit);
             try {
                 using (var r = new BinaryReader(File.OpenRead(Path.Combine(folder,name+".wav")))) {
                     if (r.ReadUInt32()!=0x46464952) return new short[0];
