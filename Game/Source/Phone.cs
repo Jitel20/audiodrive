@@ -183,10 +183,11 @@ namespace AudioDrive {
                 } else {
                     var country=countries[selected-1];
                     var brands=GroceryBrand.For(country.Key);
-                    int app=PhoneChoose(country.Value,new[]{PhoneData.TaxiName(country.Key),PhoneData.AppName(country.Key,true)}
+                    int app=PhoneChoose(country.Value,new[]{PhoneData.TaxiName(country.Key),PhoneData.AppName(country.Key,true),Government.Name(country.Key)}
                         .Concat(brands.Select(brand=>brand.Name)).Concat(new[]{"Назад"}).ToArray());
                     if(app==0 || app==1) { if(await ShowStoreCard(driver,country,app==1)) return true; }
-                    else if(app>=2 && app<brands.Length+2 && await ShowBrandCard(driver,country,brands[app-2])) return true;
+                    else if(app==2) { if(await ShowGovernmentCard(driver,country)) return true; }
+                    else if(app>=3 && app<brands.Length+3 && await ShowBrandCard(driver,country,brands[app-3])) return true;
                 }
             }
         }
@@ -213,7 +214,7 @@ namespace AudioDrive {
         }
         async Task<bool> ShowInstalledApps(DriverProfile driver,KeyValuePair<string,string>[] countries) {
             var installed=countries.Where(country=>PhoneData.Account(driver,country.Key)!=null ||
-                PhoneData.Account(driver,country.Key,true)!=null || GroceryBrand.For(country.Key).Any(brand=>brand.Account(driver)!=null)).ToArray();
+                PhoneData.Account(driver,country.Key,true)!=null || Government.Account(driver,country.Key)!=null || GroceryBrand.For(country.Key).Any(brand=>brand.Account(driver)!=null)).ToArray();
             int selected=0;
             while(true) {
                 selected=PhoneChooseAt(installed.Length==0 ?
@@ -223,10 +224,13 @@ namespace AudioDrive {
                 var entry=installed[selected];
                 var apps=new[]{false,true}.Where(food=>PhoneData.Account(driver,entry.Key,food)!=null).ToArray();
                 var brands=GroceryBrand.For(entry.Key).Where(brand=>brand.Account(driver)!=null).ToArray();
+                bool gov=Government.Account(driver,entry.Key)!=null;
                 int app=PhoneChoose(entry.Value,apps.Select(food=>PhoneData.AppName(entry.Key,food))
-                    .Concat(brands.Select(brand=>brand.Name)).Concat(new[]{"Назад"}).ToArray());
+                    .Concat(gov ? new[]{Government.Name(entry.Key)} : new string[0]).Concat(brands.Select(brand=>brand.Name)).Concat(new[]{"Назад"}).ToArray());
                 if(app>=0 && app<apps.Length && await (apps[app] ? ShowFood(driver,entry) : ShowTaxi(driver,entry))) return true;
-                if(app>=apps.Length && app<apps.Length+brands.Length && await ShowFood(driver,entry,brands[app-apps.Length])) return true;
+                if(gov && app==apps.Length && await ShowGovernment(driver,entry)) return true;
+                int brandIndex=app-apps.Length-(gov ? 1 : 0);
+                if(brandIndex>=0 && brandIndex<brands.Length && await ShowFood(driver,entry,brands[brandIndex])) return true;
             }
         }
         void RegisterWorkApp(DriverProfile driver,KeyValuePair<string,string> country,bool food=false) {

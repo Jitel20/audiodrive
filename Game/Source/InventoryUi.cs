@@ -200,7 +200,11 @@ namespace AudioDrive {
             }
             if(PointInteraction.AppearanceService(point)) add("Привести автомобиль в порядок",()=>RestoreAppearanceAt(point),IndoorSound.None);
             if(PointInteraction.MealVenue(point)) add("Поесть",()=>EatAt(point),IndoorSound.Cafe);
-            if(PermitPlaces.Government(point)) add("Получить разрешение на работу",()=>PermitAt(point,CountryStatus.Work),IndoorSound.Bank);
+            if(PermitPlaces.Government(point)) {
+                add("Получить разрешение на работу",()=>PermitAt(point,CountryStatus.Work),IndoorSound.Bank);
+                add("Получить вид на жительство",()=>PermitAt(point,CountryStatus.Residence),IndoorSound.Bank);
+                add("Получить гражданство",()=>PermitAt(point,CountryStatus.Citizen),IndoorSound.Bank);
+            }
             if(PermitPlaces.ForeignMinistry(point)) add("Получить гостевой статус в другой стране",()=>PermitAt(point,CountryStatus.Guest),IndoorSound.Bank);
             if(PermitPlaces.DiplomaticCountry(point)!=null) add("Получить гостевой статус в представляемой стране",()=>PermitAt(point,CountryStatus.Guest,true),IndoorSound.Bank);
             if(PointInteraction.Shop(point)) add("Купить предметы",()=>BuyItemsAt(point,InventoryRules.ShopItems),IndoorSound.Shop);

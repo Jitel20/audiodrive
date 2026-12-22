@@ -201,6 +201,7 @@ static class AutopilotLaneSmoke {
         CheckTransferStations();
         CheckPhoneData(Path.GetDirectoryName(args[0]));
         CheckFoodDelivery(Path.GetDirectoryName(args[0]));
+        CheckGovernment(Path.GetDirectoryName(args[0]));
         CheckFerry(Path.GetDirectoryName(args[0]));
         CheckNewMechanics(Path.GetDirectoryName(args[0]));
         CheckSeatBelt(); CheckInventory(Path.GetDirectoryName(args[0]));
@@ -907,11 +908,14 @@ static class AutopilotLaneSmoke {
         Check(CountryAccess.Effective(driver,"BR").Status==CountryStatus.None,"uncovered country starts without status");
         Check(CountryAccess.Apply(driver,"BY",CountryStatus.Guest) &&
             !CountryAccess.Apply(driver,"BY",CountryStatus.Residence),"applications preserve hierarchy");
-        CountryAccess.AddDistance(driver,"BY",10000);
+        driver.GovApps["BY"]=new TaxiAccount {Registered=true};
         Check(CountryAccess.Apply(driver,"BY",CountryStatus.Work),"work qualification");
-        CountryAccess.AddDistance(driver,"BY",40000);
+        Check(!CountryAccess.Apply(driver,"BY",CountryStatus.Residence),"residence requires rank four");
+        driver.GovApps["BY"].Reputation=700;
         Check(CountryAccess.Apply(driver,"BY",CountryStatus.Residence),"residency qualification");
-        CountryAccess.AddDistance(driver,"BY",150000);
+        Check(!CountryAccess.Apply(driver,"BY",CountryStatus.Citizen),"citizenship requires rank six");
+        driver.GovApps["BY"].Reputation=20000;
+        Check(Government.Level(driver,"BY")==6,"non-citizen rank capped");
         Check(CountryAccess.Apply(driver,"BY",CountryStatus.Citizen),"citizenship qualification");
         profiles.Save(root);
         driver=DriverProfiles.Load(root).Active;
@@ -924,8 +928,7 @@ static class AutopilotLaneSmoke {
             CountryAccess.Effective(new DriverProfile{Country="VU"},"FR").Status==CountryStatus.None,
             "no Commonwealth-wide or revoked visa rights");
         var bloc=new DriverProfile {Country="PE"};
-        Check(CountryAccess.Effective(bloc,"EC").Status==CountryStatus.Guest &&
-            CountryAccess.Apply(bloc,"EC",CountryStatus.Work),"conditional agreement requires filing");
+        Check(CountryAccess.Effective(bloc,"EC").Status==CountryStatus.Work,"agreement grants work automatically");
 
         var map=new World();
         var start=new Spot {X=0};
@@ -1187,7 +1190,7 @@ static class AutopilotLaneSmoke {
         var guest=new DriverProfile {Country="US"};
         guest.TaxiApps.Add("RU",new TaxiAccount());
         CountryAccess.Apply(guest,"RU",CountryStatus.Guest);
-        CountryAccess.AddDistance(guest,"RU",10000);
+
         CountryAccess.Apply(guest,"RU",CountryStatus.Work);
         Check(PhoneData.CanRegister(guest,"RU","RU") && !PhoneData.Register(guest,"RU","RU",bank,now,()=>{}),
             "work permission is sufficient but the fee must be affordable in local currency");
@@ -1196,6 +1199,50 @@ static class AutopilotLaneSmoke {
         PhoneData.Migrate(legacy);
         Check(legacy.TaxiApps.Count==1 && legacy.TaxiApps["RU"].Reputation==92 && legacy.TaxiApps["RU"].Registered &&
             legacy.TaxiOrder.Country=="RU","legacy account is moved to the active order country exactly once");
+    }
+    static void CheckGovernment(string game) {
+        var countries=PhoneData.Countries(game);
+        Check(countries.Select(c=>Government.Name(c.Key)).Distinct().Count()==196,"unique government applications");
+        var bank=GameCurrencies.Load(game);
+        var fuel=new FuelPrices(game);
+        var root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"government")).FullName;
+        var profiles=new DriverProfiles();
+        var driver=profiles.Add("Анна","Женский","RU");
+        bank.GrantStartingMoney(driver);
+        Check(Government.Account(driver,"RU").Registered && Government.Level(driver,"RU")==6 && Government.Account(driver,"RU").Reputation==3000,"initial citizenship account");
+        driver.GovApps["DE"]=new TaxiAccount();
+        var now=new DateTimeOffset(2026,1,1,12,0,0,TimeSpan.Zero);
+        Check(!Government.Register(driver,"DE","RU",now,()=>{}),"registration requires presence in country");
+        Check(Government.Register(driver,"DE","DE",now,()=>profiles.Save(root)) && !Government.Register(driver,"DE","DE",now,()=>{}),"free one-time registration");
+        Check(Government.Level(driver,"DE")==1 && bank.Balance(driver,"RUB")==10000000,"independent reputation and free registration");
+        var world=new World {Start=new Spot(),Location=new MapLocation(55,37,6000)};
+        var road=Edge(world,world.Start,new Spot {Y=6000},801,1);
+        world.Administration.Add(new AdministrativeArea("Россия",2,new[]{new GeoPoint[]{
+            new Spot {X=-100,Y=-100},new Spot {X=100,Y=-100},new Spot {X=100,Y=6100},new Spot {X=-100,Y=6100},new Spot {X=-100,Y=-100}
+        }},new GeoPoint[0][],"RU"));
+        world.Places.Add(new Spot {Y=300,Name="Школа",OsmType="node",OsmId=10,Tags=new Dictionary<string,string>{{"amenity","school"}}});
+        world.Addresses.Add(new Spot {Y=4200,Address="Улица 5",OsmType="node",OsmId=20});
+        world.Index();
+        var car=new Drive(world);
+        car.SetStart(road,0);
+        var offers=Government.Generate(world,car,driver,bank,fuel,_=>"RU",new Random(12),"RU",CancellationToken.None);
+        Check(offers.Length==1 && offers[0].IsGovernment,"government route generation uses school and address");
+        var order=offers[0];
+        Check(order.Payment==fuel.Cost(bank,"RU","RUB",car.Vehicle.RequiredFuel,order.DeliveryMeters*car.Vehicle.CombinedConsumption/100000.0),"only shortest delivery distance is compensated");
+        int reward=Government.Reputation(order.DeliveryMeters),xp=Government.Experience(order.DeliveryMeters);
+        driver.FoodOrder=order; profiles.Save(root);
+        driver=DriverProfiles.Load(root).Active; order=driver.FoodOrder;
+        car.SetStart(road,order.Pickup.Resolve(world).Y);
+        bool mail;
+        Check(FoodService.Advance(world,car,driver,bank,now,()=>{},out mail),"government pickup");
+        car.SetStart(road,order.Dropoff.Resolve(world).Y);
+        var before=bank.Balance(driver,"RUB");
+        try { FoodService.Advance(world,car,driver,bank,now,()=>{throw new IOException();},out mail); } catch(IOException) {}
+        Check(driver.FoodOrder==order && Government.Account(driver,"RU").Reputation==3000 && bank.Balance(driver,"RUB")==before,"government payout rollback");
+        Check(FoodService.Advance(world,car,driver,bank,now,()=>{},out mail) && !FoodService.Advance(world,car,driver,bank,now,()=>{},out mail),"government award once");
+        Check(driver.Experience==xp && Government.Account(driver,"RU").Reputation==3000+reward && bank.Balance(driver,"RUB")==before+order.Payment,"exact XP, reputation and reimbursement");
+        Check(Skills.StackDiscounts(25,10)==35 && Skills.StackDiscounts(25,25)==50,"brand and skill discounts combine");
+        Console.WriteLine("PASS 196 government applications, free local registration, rank cap, real route, compensation, rollback and stacked discounts.");
     }
     static void CheckFoodDelivery(string game) {
         var money=GameCurrencies.Load(game);

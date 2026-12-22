@@ -37,6 +37,7 @@ namespace AudioDrive {
         public Dictionary<string,TaxiAccount> TaxiApps {get;set;}
         public Dictionary<string,TaxiAccount> FoodApps {get;set;}
         public Dictionary<string,TaxiAccount> BrandApps {get;set;}
+        public Dictionary<string,TaxiAccount> GovApps {get;set;}
         public FoodOrder FoodOrder {get;set;}
         public List<PhoneLetter> Mailbox {get;set;}
         public long Experience {get;set;}
@@ -69,6 +70,7 @@ namespace AudioDrive {
         internal DriverProfile Add(string name,string gender,string country,string surname=null) {
             var profile=new DriverProfile {Id=Guid.NewGuid().ToString("N"),Name=name,Surname=surname,Gender=gender,Country=country,
                 PrimaryCitizenship=CountryAccess.Normalize(country),GameTime=GameClock.Stamp(DateTimeOffset.Now)};
+            Government.Initialize(profile);
             Drivers.Add(profile); ActiveId=profile.Id;
             return profile;
         }
@@ -83,6 +85,7 @@ namespace AudioDrive {
                 if(driver.Inventory==null) driver.Inventory=new List<InventoryItem>();
                 if(driver.Storage==null) driver.Storage=new List<InventoryItem>();
                 PhoneData.Migrate(driver);
+                if(Government.Initialize(driver)) data.PrimaryMigrationPending=true;
                 if(string.IsNullOrEmpty(driver.PrimaryCitizenship)) { driver.PrimaryCitizenship=driver.Country; data.PrimaryMigrationPending=true; }
                 if(driver.SkillLevels==null) driver.SkillLevels=new Dictionary<string,int>();
                 if(driver.LearningHistory==null) driver.LearningHistory=new List<LearningRecord>();

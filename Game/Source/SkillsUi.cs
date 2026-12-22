@@ -97,7 +97,7 @@ namespace AudioDrive {
             PruneDiscountVisits(driver);
             string country,currency;
             int brandDiscount=PointCurrency(point,out country,out currency) ? GroceryBrand.DiscountFor(driver,country,point) : 0;
-            return Math.Max(brandDiscount,Skills.VisitDiscount(driver,world.Location,point,kind,taxiRandom,SaveTripTime));
+            return Skills.StackDiscounts(brandDiscount,Skills.VisitDiscount(driver,world.Location,point,kind,taxiRandom,SaveTripTime));
         }
         static string DiscountLabel(int percent) { return percent==0 ? "" : " Скидка "+percent+"%."; }
     }

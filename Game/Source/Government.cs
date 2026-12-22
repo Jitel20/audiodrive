@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AudioDrive {
+    static class Government {
+        static readonly string[] ranks={"Незнакомец","Знакомое лицо","Надёжный человек","Доверенное лицо","Уважаемый житель","Добропорядочный гражданин","Заслуженный гражданин","Почётный гражданин","Особо уважаемый гражданин","Национальное достояние"};
+        static readonly int[] thresholds={0,100,300,700,1500,3000,5000,7500,10000,20000};
+        internal static string Name(string country) { return "Gov."+(country=="GB" ? "uk" : country.ToLowerInvariant()); }
+        internal static bool Initialize(DriverProfile driver) {
+            if(driver.GovApps!=null) return false;
+            driver.GovApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
+            string country=CountryAccess.Normalize(driver.PrimaryCitizenship??driver.Country);
+            if(!string.IsNullOrEmpty(country)) driver.GovApps[country]=new TaxiAccount {Registered=true,Reputation=3000};
+            return true;
+        }
+        internal static TaxiAccount Account(DriverProfile driver,string country) {
+            TaxiAccount account;
+            return driver!=null && driver.GovApps!=null && country!=null && driver.GovApps.TryGetValue(country,out account) ? account : null;
+        }
+        internal static int Level(DriverProfile driver,string country) {
+            var account=Account(driver,country);
+            long reputation=account==null ? 0 : account.Reputation;
+            int level=Array.FindLastIndex(thresholds,value=>value<=Math.Max(0,reputation))+1;
+            return CountryAccess.Effective(driver,country).Status==CountryStatus.Citizen ? level : Math.Min(6,level);
+        }
+        internal static string Progress(DriverProfile driver,string country) {
+            int level=Level(driver,country);
+            var account=Account(driver,country);
+            long reputation=account==null ? 0 : account.Reputation;
+            string next=level==10 ? "Высший ранг." : level==6 && CountryAccess.Effective(driver,country).Status!=CountryStatus.Citizen ?
+                "Для дальнейшего роста ранга необходимо гражданство. Репутация продолжает накапливаться." : "Следующий уровень при "+thresholds[level]+" репутации.";
+            return ranks[level-1]+", уровень "+level+". Репутация: "+reputation+". "+next;
+        }
+        internal static bool Register(DriverProfile driver,string country,string current,DateTimeOffset now,Action save) {
+            var account=Account(driver,country);
+            if(account==null || account.Registered || !string.Equals(country,current,StringComparison.OrdinalIgnoreCase)) return false;
+            account.Registered=true;
+            var letter=PhoneData.Send(driver,country,"Регистрация завершена",driver.FullName+", государственный профиль активирован. Регистрация бесплатна.",now,sender:Name(country));
+            try { save(); } catch { account.Registered=false; driver.Mailbox.Remove(letter); throw; }
+            return true;
+        }
+        internal static int Experience(int meters) { return 5+2*(meters/1000); }
+        internal static int Reputation(int meters) { return 10+3*(meters/1000); }
+        internal static BigInteger Compensation(GameCurrencies money,FuelPrices fuel,VehicleProfile vehicle,string country,int meters) {
+            return fuel.Cost(money,country,money.CurrencyFor(country),vehicle.RequiredFuel,meters*vehicle.CombinedConsumption/100000.0);
+        }
+        // The labels describe the passenger/cargo; the corresponding OSM tag identifies the facility.
+        static readonly Dictionary<string,string[]> tasks=new Dictionary<string,string[]> {
+            {"school",new[]{"Перевозка школьника","Перевозка преподавателя","Доставка учебных материалов"}},
+            {"university",new[]{"Перевозка студента","Перевозка преподавателя","Перевозка учащегося на экзамен"}},
+            {"college",new[]{"Перевозка студента","Перевозка преподавателя"}},
+            {"kindergarten",new[]{"Перевозка ребёнка в детский сад"}},
+            {"library",new[]{"Перевозка посетителя библиотеки","Доставка книг между библиотеками"}},
+            {"hospital",new[]{"Перевозка пациента","Перевозка медицинского работника","Доставка медикаментов"}},
+            {"clinic",new[]{"Перевозка пациента на обследование","Перевозка медицинского работника"}},
+            {"doctors",new[]{"Перевозка пациента"}}, {"pharmacy",new[]{"Перевозка пожилого человека","Доставка лекарств"}},
+            {"social_facility",new[]{"Перевозка социального работника","Доставка продуктов","Доставка одежды"}},
+            {"place_of_worship",new[]{"Перевозка посетителя религиозного учреждения","Перевозка священнослужителя"}},
+            {"townhall",new[]{"Перевозка гражданина в государственное учреждение","Перевозка государственного служащего","Доставка государственных документов","Доставка корреспонденции между учреждениями","Доставка материалов в избирательный участок","Перевозка коммунального служащего"}},
+            {"courthouse",new[]{"Перевозка посетителя суда","Доставка документов"}},
+            {"embassy",new[]{"Перевозка сотрудника дипломатического учреждения"}},
+            {"theatre",new[]{"Перевозка посетителя театра","Перевозка сотрудника культуры"}},
+            {"museum",new[]{"Перевозка посетителя музея","Доставка материалов"}},
+            {"arts_centre",new[]{"Перевозка участника культурного мероприятия","Доставка материалов"}},
+            {"sports_centre",new[]{"Перевозка спортсмена","Перевозка тренера","Доставка спортивного инвентаря"}},
+            {"stadium",new[]{"Перевозка участника соревнования","Доставка спортивного инвентаря"}},
+            {"station",new[]{"Перевозка сотрудника железнодорожной станции"}},
+            {"aerodrome",new[]{"Перевозка работника аэропорта"}},
+            {"post_office",new[]{"Перевозка почтового служащего","Доставка почтовой корреспонденции"}},
+            {"park",new[]{"Доставка материалов в общественный парк","Перевозка коммунального работника"}},
+            {"animal_shelter",new[]{"Доставка кормов в приют","Перевозка волонтёра"}},
+            {"car_repair",new[]{"Перевозка автомобилиста в автосервис","Доставка инструментов"}},
+            {"fuel",new[]{"Доставка топлива водителю"}}, {"charity",new[]{"Доставка одежды в благотворительную организацию","Перевозка волонтёра"}}, {"rehabilitation",new[]{"Перевозка посетителя реабилитационного центра"}}, {"road_service",new[]{"Перевозка сотрудника дорожной службы","Доставка инструментов коммунальным работникам"}}
+        };
+        internal static string[] Tasks(Spot point) {
+            foreach(string key in new[]{"amenity","tourism","leisure","railway","aeroway","shop","office","healthcare"}) {
+                string[] labels;
+                if(tasks.TryGetValue(MapLocation.Tag(point.Tags,key),out labels)) return labels;
+            }
+            return PermitPlaces.Government(point) ? tasks["townhall"] : new string[0];
+        }
+        static IEnumerable<Spot> Sample(IEnumerable<Spot> source,int limit,Random random,CancellationToken cancel) {
+            var result=new List<Spot>(); int seen=0;
+            foreach(var point in source) {
+                cancel.ThrowIfCancellationRequested();
+                int slot=random.Next(++seen);
+                if(result.Count<limit) result.Add(point); else if(slot<limit) result[slot]=point;
+            }
+            return result.OrderBy(p=>random.Next());
+        }
+        internal static FoodOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,FuelPrices fuel,Func<string,string> sourceCountry,
+            Random random,string country,CancellationToken cancel) {
+            var account=Account(driver,country);
+            if(world.Location==null || account==null || !account.Registered || driver.TaxiOrder!=null || driver.FoodOrder!=null || CountryAccess.Effective(driver,country).Status<CountryStatus.Guest) return new FoodOrder[0];
+            if(CountryAccess.At(world,car.X,car.Y)!=country) return new FoodOrder[0];
+            Func<Spot,bool> local=p=>TaxiService.Country(world,p,sourceCountry)==country;
+            var facilities=Sample(world.Around(car.X,car.Y,10000).Where(p=>Tasks(p).Length>0 && local(p)),32,random,cancel).ToArray();
+            var addresses=Sample(world.Around(car.X,car.Y,10000,false).Where(p=>p.Address!="" && p.Level==0 && local(p)),48,random,cancel).ToArray();
+            var offers=new List<FoodOrder>(); int limit=random.Next(1,6);
+            var pickupRoutes=new Dictionary<Spot,RoutePlan>();
+            foreach(var facility in facilities) {
+                cancel.ThrowIfCancellationRequested();
+                var labels=Tasks(facility); string task=labels[random.Next(labels.Length)];
+                bool passenger=task.StartsWith("Перевозка",StringComparison.Ordinal);
+                bool fromFacility=random.Next(2)==0;
+                if(task.Contains(" в ") || task.Contains(" на экзамен")) fromFacility=false;
+                if(task.Contains("водителю") || task.Contains("на дом")) fromFacility=true;
+                IEnumerable<Spot> targets=task.Contains("между библиотеками") ? facilities.Where(p=>MapLocation.Tag(p.Tags,"amenity")=="library" && p!=facility) :
+                    task.Contains("между учреждениями") ? facilities.Where(p=>PermitPlaces.Government(p) && p!=facility) : addresses;
+                foreach(var address in targets.OrderBy(p=>random.Next()).Take(12)) {
+                    var pickup=fromFacility ? facility : address; var drop=fromFacility ? address : facility;
+                    if(MapLocation.Distance(pickup,car.X,car.Y)>10000 || MapLocation.Distance(pickup,drop.X,drop.Y)<400 || offers.Any(o=>o.Dropoff.Label==TaxiPoint.From(world,drop).Label)) continue;
+                    RoutePlan first;
+                    if(!pickupRoutes.TryGetValue(pickup,out first)) {
+                        first=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approachNodes:world.RoadsNear(pickup.X,pickup.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxCost:10000,cancel:cancel);
+                        pickupRoutes[pickup]=first;
+                    }
+                    if(first==null || !TaxiService.StaysInCountry(world,first,country,car.Lane,car.Offset)) continue;
+                    var road=first.Roads.Last(); double offset=first.DestinationOffset;
+                    var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxCost:50000,cancel:cancel);
+                    if(route==null || route.Meters<400 || !TaxiService.StaysInCountry(world,route,country,road,offset)) continue;
+                    int meters=(int)Math.Round(route.Meters);
+                    offers.Add(new FoodOrder {GovernmentTask=task,GovernmentPassenger=passenger,Country=country,Currency=money.CurrencyFor(country),
+                        Pickup=TaxiPoint.From(world,pickup),Dropoff=TaxiPoint.From(world,drop),PickupMeters=(int)Math.Round(first.Meters),DeliveryMeters=meters,
+                        Fare=Compensation(money,fuel,car.Vehicle,country,meters).ToString(CultureInfo.InvariantCulture)});
+                    break;
+                }
+                if(offers.Count>=limit) break;
+            }
+            return offers.ToArray();
+        }
+    }
+}

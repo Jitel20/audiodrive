@@ -36,7 +36,10 @@ namespace AudioDrive {
         public TaxiPoint Dropoff {get;set;}
         public string Country {get;set;}
         public string BrandAppKey {get;set;}
-        internal string AppName { get { var brand=GroceryBrand.Find(BrandAppKey); return brand==null ? PhoneData.AppName(Country,true) : brand.Name; } }
+        public string GovernmentTask {get;set;}
+        public bool GovernmentPassenger {get;set;}
+        internal bool IsGovernment { get { return !string.IsNullOrEmpty(GovernmentTask); } }
+        internal string AppName { get { if(IsGovernment) return Government.Name(Country); var brand=GroceryBrand.Find(BrandAppKey); return brand==null ? PhoneData.AppName(Country,true) : brand.Name; } }
         public string Currency {get;set;}
         public FoodCategory Category {get;set;}
         public int PickupMeters {get;set;}
@@ -46,13 +49,14 @@ namespace AudioDrive {
         public decimal? PickupExperienceRemainder {get;set;}
         internal bool Collected { get { return PickupExperience.HasValue; } }
         internal TaxiPoint Current { get { return Collected ? Dropoff : Pickup; } }
-        internal string Action { get { return Collected ? "Передать заказ" : "Забрать заказ"; } }
+        internal string Action { get { return GovernmentPassenger ? (Collected ? "Высадить пассажира" : "Забрать пассажира") : Collected ? "Передать заказ" : "Забрать заказ"; } }
         internal BigInteger Payment { get { return BigInteger.Parse(Fare,CultureInfo.InvariantCulture); } }
         internal FoodRank Rank { get { return FoodRank.For(Category); } }
-        internal int BaseExperience { get { return Rank.BaseExperience+Math.Min(5,DeliveryMeters/2000); } }
+        internal int BaseExperience { get { return IsGovernment ? Government.Experience(DeliveryMeters) : Rank.BaseExperience+Math.Min(5,DeliveryMeters/2000); } }
         internal string Describe(GameCurrencies money,DriverNeeds needs,double appearance=100,DriverProfile driver=null) {
             var brand=BrandAppKey==null ? null : GroceryBrand.Find(BrandAppKey);
             var account=driver==null ? null : brand==null ? PhoneData.Account(driver,Country,true) : brand.Account(driver);
+            if(IsGovernment) return GovernmentTask+". "+(GovernmentPassenger ? "Забрать пассажира: " : "Забрать груз: ")+Pickup.Label+". Доставить: "+Dropoff.Label+". До точки "+(PickupMeters/1000.0).ToString("0.#")+" км. Маршрут "+(DeliveryMeters/1000.0).ToString("0.#")+" км. Компенсация топлива: "+money.DescribeAmount(Currency,Payment)+". Опыт: "+(PickupExperience??Skills.ExperienceQuote(driver,needs,BaseExperience))+". Государственная репутация: "+Government.Reputation(DeliveryMeters)+".";
             return (BrandAppKey==null ? Rank.Label+". " : "")+"Забрать: "+Pickup.Label+". Доставить: "+Dropoff.Label+
                 ". До заведения "+(PickupMeters/1000.0).ToString("0.#")+" км. Доставка "+
                 (DeliveryMeters/1000.0).ToString("0.#")+" км. Оплата "+money.DescribeAmount(Currency,Payment)+
@@ -181,10 +185,10 @@ namespace AudioDrive {
             var order=driver.FoodOrder;
             if(order==null || car.Speed>0.1 || car.SeatBeltFastened || Interaction(world,car,order)==null) return false;
             var brand=GroceryBrand.Find(order.BrandAppKey);
-            var account=order.BrandAppKey==null ? PhoneData.Account(driver,order.Country,true) : brand==null ? null : brand.Account(driver);
-            if(account==null || !account.Registered || CountryAccess.Effective(driver,order.Country).Status<CountryStatus.Work) return false;
+            var account=order.IsGovernment ? Government.Account(driver,order.Country) : order.BrandAppKey==null ? PhoneData.Account(driver,order.Country,true) : brand==null ? null : brand.Account(driver);
+            if(account==null || !account.Registered || CountryAccess.Effective(driver,order.Country).Status<(order.IsGovernment ? CountryStatus.Guest : CountryStatus.Work)) return false;
             if(!order.Collected) {
-                if(!IsOpen(order.Pickup.Resolve(world),now)) return false;
+                if(!order.IsGovernment && !IsOpen(order.Pickup.Resolve(world),now)) return false;
                 decimal remainder;
                 var previousPickupRemainder=order.PickupExperienceRemainder;
                 order.PickupExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder);
@@ -196,16 +200,17 @@ namespace AudioDrive {
             decimal previousExperienceRemainder=driver.SkillExperienceRemainder;
             long experience=checked(previousExperience+order.PickupExperience.Value);
             int previousRemainder=account.ReputationRemainder;
-            int reward=Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account);
+            int reward=order.IsGovernment ? Government.Reputation(order.DeliveryMeters) : Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account);
+            int previousGovLevel=order.IsGovernment ? Government.Level(driver,order.Country) : 0;
             long reputation=checked(previousReputation+reward);
             var rank=FoodRank.Current(reputation);
             money.Credit(driver,order.Currency,order.Payment);
             driver.Experience=experience;
             if(order.PickupExperienceRemainder.HasValue) driver.SkillExperienceRemainder=order.PickupExperienceRemainder.Value;
             account.Reputation=reputation;
-            Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account,true);
+            if(!order.IsGovernment) Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account,true);
             driver.FoodOrder=null;
-            var letter=(brand==null ? FoodRank.Current(previousReputation)==rank : GroceryBrand.Level(previousReputation)==GroceryBrand.Level(reputation)) ? null : PhoneData.Send(driver,order.Country,
+            var letter=order.IsGovernment ? (Government.Level(driver,order.Country)==previousGovLevel ? null : PhoneData.Send(driver,order.Country,"Новый государственный ранг",Government.Progress(driver,order.Country),now,sender:Government.Name(order.Country))) : (brand==null ? FoodRank.Current(previousReputation)==rank : GroceryBrand.Level(previousReputation)==GroceryBrand.Level(reputation)) ? null : PhoneData.Send(driver,order.Country,
                 brand==null ? "Новая категория доставки" : "Новый уровень курьера",brand==null ?
                 driver.FullName+", теперь вы можете принимать заказы из категории «"+rank.Label+"». Ваша репутация: "+reputation+"." :
                 driver.FullName+", вы достигли нового уровня в нашей сети. "+GroceryBrand.Progress(reputation),now,true,brand==null ? null : brand.Name);

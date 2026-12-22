@@ -41,13 +41,15 @@ namespace AudioDrive {
             }
             if(target==null || !countries.Any(c=>c.Key==target)) return "Страна учреждения не входит в игровой список.";
             if(CountryAccess.Effective(driver,target).Status>=status) return "У персонажа уже есть этот или более высокий статус.";
-            var price=status==CountryStatus.Work ? money.AdministrationFee(country,200) : money.Price(country,currency,EconomyCategory.Administration,diplomatic ? 2500 : 5000);
+            string requirement=CountryAccess.Requirement(driver,target,status);
+            if(requirement!=null) return requirement;
+            var price=status>=CountryStatus.Residence ? System.Numerics.BigInteger.Zero : status==CountryStatus.Work ? money.AdministrationFee(country,200) : money.Price(country,currency,EconomyCategory.Administration,diplomatic ? 2500 : 5000);
             price=Skills.Discount(price,5*Skills.Level(driver,SkillKind.Bureaucracy));
             string label=CountryAccess.Label(status)+". "+countries.First(c=>c.Key==target).Value+". Стоимость "+money.DescribeAmount(currency,price)+".";
             if(ChoiceScreen.Choose(ActiveScreen,label,"Оформить","Назад")!=0) return null;
             CountryRecord previous=null;
             if(driver.Countries!=null) driver.Countries.TryGetValue(target,out previous);
-            if(previous!=null) previous=new CountryRecord {Status=previous.Status,Basis=previous.Basis,Meters=previous.Meters};
+            if(previous!=null) previous=new CountryRecord {Status=previous.Status,Basis=previous.Basis};
             if(!money.Debit(driver,currency,price)) return "Недостаточно средств.";
             if(!CountryAccess.GrantPermit(driver,target,status,diplomatic ? "Дипломатическое учреждение" : "Государственное учреждение")) {
                 money.Credit(driver,currency,price); return "Статус уже получен.";

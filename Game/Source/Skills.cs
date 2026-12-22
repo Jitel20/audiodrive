@@ -72,6 +72,7 @@ namespace AudioDrive {
             if(commit && account!=null) account.ReputationRemainder=numerator%10000;
             return Drive.AppearanceReputation(basis,appearance)+numerator/10000;
         }
+        internal static int StackDiscounts(int brand,int skill) { return Math.Min(100,brand+skill); }
         internal static BigInteger Discount(BigInteger price,int percent) { return price<=0 ? price : BigInteger.Max(1,(price*(100-percent)+50)/100); }
         internal static int DiscountRoll(int level,int roll) {
             int large=level==5 ? 10 : level==4 ? 3 : 0;

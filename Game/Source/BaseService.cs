@@ -113,7 +113,7 @@ namespace AudioDrive {
                 CheckAlarm();
                 car.SettleToll=SettleRoadToll;
                 tripCountry=CountryAccess.At(world,car.X,car.Y);
-                countryTravel=car.Travel; countryClock=0;
+                countryClock=0;
                 workNavigation=null; lastNotice=null; routeNotice=false; pendingExitNotice=null; lastGuidedTurn=-1;
                 edgeNotice=forkNotice=barrierNotice=specialStopNotice=atEnd=false;
                 journey=new JourneyAnnouncements(world,car);

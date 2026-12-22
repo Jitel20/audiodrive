@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AudioDrive {
+    sealed partial class GameWindow {
+        static string GovernmentDescription(string country) {
+            return "Государственное приложение страны "+country+". Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.";
+        }
+        async Task<bool> ShowGovernmentCard(DriverProfile driver,KeyValuePair<string,string> country) {
+            string code=country.Key,name=Government.Name(code);
+            while(true) {
+                bool installed=Government.Account(driver,code)!=null;
+                if(ChooseApp(name,GovernmentDescription(country.Value),1,0,installed ? "Открыть" : "Установить","О приложении","Назад")!=0) return false;
+                if(installed) return await ShowGovernment(driver,country);
+                driver.GovApps.Add(code,new TaxiAccount());
+                try { SaveTripTime(); } catch { driver.GovApps.Remove(code); throw; }
+                sound.Play(Cue.AppInstalled);
+            }
+        }
+        void GovernmentProfile(DriverProfile driver,KeyValuePair<string,string> country) {
+            string code=country.Key;
+            var status=CountryAccess.Effective(driver,code);
+            string primary=PhoneData.Countries(root).FirstOrDefault(c=>c.Key==driver.PrimaryCitizenship).Value??driver.PrimaryCitizenship;
+            DetailScreen.Show(ActiveScreen,Government.Name(code),new[]{driver.FullName,"Пол: "+driver.Gender,"Первичное гражданство: "+primary,
+                "Страна: "+country.Value,"Статус: "+CountryAccess.Describe(status),Government.Progress(driver,code)});
+        }
+        async Task<bool> ShowGovernment(DriverProfile driver,KeyValuePair<string,string> country) {
+            string code=country.Key,name=Government.Name(code),description=GovernmentDescription(country.Value);
+            var account=Government.Account(driver,code);
+            string intro=AppWelcome(name,account);
+            while(trip!=null) {
+                if(!account.Registered) {
+                    int action=ChoosePhoneMenu(ref intro,name,description,1,"Зарегистрироваться","О приложении","Назад");
+                    if(action!=0) return false;
+                    if(!ConfirmRegistration(name,"Регистрация бесплатна и доступна только на территории страны. Она позволит пользоваться государственным профилем и заказами. Зарегистрироваться?","Зарегистрироваться")) continue;
+                    if(Government.Register(driver,code,CountryAccess.At(world,car.X,car.Y),tripTime.Now,SaveTripTime)) {
+                        ShowResult("Регистрация завершена.",name); NotifyNewMail();
+                    } else ShowResult("Регистрация доступна только на территории страны приложения.",name);
+                    continue;
+                }
+                var order=driver.FoodOrder;
+                bool active=order!=null && order.IsGovernment && order.Country==code;
+                int selected=ChoosePhoneMenu(ref intro,name,description,4,"Мой профиль","Государственная репутация","Доступные статусы",
+                    active ? "Текущий государственный заказ" : "Найти заказы","О приложении","Назад");
+                if(selected==0) GovernmentProfile(driver,country);
+                else if(selected==1) ShowResult(Government.Progress(driver,code),name);
+                else if(selected==2) DetailScreen.Show(ActiveScreen,"Государственные статусы",new[]{CountryAccess.Describe(CountryAccess.Effective(driver,code)),
+                    "Разрешение на работу: уровень 1 или действующее международное соглашение.","Вид на жительство: уровень 4.","Гражданство: уровень 6.","Оформление в государственных учреждениях."});
+                else if(selected!=3) return false;
+                else if(active) {
+                    int option=PhoneChoose(order.Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Построить маршрут к текущей точке","Отменить заказ","Назад");
+                    if(option==0 && await RouteToWorkPoint(order.Current,order.Country,name)) return true;
+                    if(option==1 && PhoneChoose("Отменить государственный заказ?","Назад","Отменить")==1) {
+                        driver.FoodOrder=null;
+                        try { SaveTripTime(); } catch { driver.FoodOrder=order; throw; }
+                        ClearWorkNavigation(); sound.Play(Cue.OrderCancel);
+                    }
+                } else {
+                    if(order!=null || driver.TaxiOrder!=null) { ShowResult("Сначала завершите или отмените текущий заказ.",name); continue; }
+                    if(CountryAccess.At(world,car.X,car.Y)!=code || CountryAccess.Effective(driver,code).Status<CountryStatus.Guest) { ShowResult("Заказы доступны на территории страны приложения.",name); continue; }
+                    const string key="gov";
+                    var pool=OrderPool.Find(account,key,tripTime.Now);
+                    var offers=pool==null ? null : pool.Food;
+                    if(offers==null) {
+                        SetBusy(true); sound.Play(Cue.PhoneSearch);
+                        try {
+                            var maps=new MapManager(root); var fuel=FuelMarket;
+                            using(var cancel=new CancellationTokenSource()) offers=await LoadWithStatus("Ищу государственные заказы. Escape отменяет поиск.",_=>Task.Run(()=>Government.Generate(world,car,driver,money,fuel,maps.CountryBySource,taxiRandom,code,cancel.Token)),name,cancel);
+                        } catch(OperationCanceledException) { continue; }
+                        finally { if(!IsDisposed) SetBusy(false); }
+                        if(trip==null || IsDisposed) return false;
+                        pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Food=offers}; OrderPool.Store(account,key,pool,SaveTripTime);
+                    }
+                    if(offers.Length==0) { ShowResult("Подходящих заказов нет. "+OrderPool.Next(tripTime.Now),name); continue; }
+                    sound.Play(Cue.OrderFound);
+                    int choice=PhoneChoose("Государственные заказы. "+OrderPool.Next(tripTime.Now),offers.Select(o=>o.Describe(money,driver.CurrentNeeds,car.Appearance,driver)).Concat(new[]{"Назад"}).ToArray());
+                    if(choice<0 || choice>=offers.Length || PhoneChoose(offers[choice].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
+                    driver.FoodOrder=offers[choice];
+                    try { OrderPool.Store(account,key,new OrderPool {Slot=pool.Slot,Food=offers.Where(o=>o!=offers[choice]).ToArray()},SaveTripTime); }
+                    catch { driver.FoodOrder=null; throw; }
+                    sound.Play(Cue.OrderAccept);
+                }
+            }
+            return false;
+        }
+    }
+}

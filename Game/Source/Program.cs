@@ -79,7 +79,7 @@ namespace AudioDrive {
         GameClock tripTime;
         double clockSaveElapsed;
         string tripCountry;
-        double countryClock,countryTravel;
+        double countryClock;
         IWin32Window ActiveScreen { get { return trip==null ? (IWin32Window)this : trip; } }
         public GameWindow() {
             landmarkPath=Path.Combine(root,"LandmarkSettings.ini");
@@ -481,7 +481,7 @@ namespace AudioDrive {
             }
             bool openBase=baseStart!=null && profiles!=null && !profiles.Active.Started;
             if(beforeStart!=null) beforeStart();
-            tripProfiles=profiles; tripCountry=country; countryTravel=next.Travel; countryClock=0;
+            tripProfiles=profiles; tripCountry=country; countryClock=0;
             workNavigation=null;
             sessionWallet=null;
             tripTime=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
@@ -524,7 +524,7 @@ namespace AudioDrive {
             screen.FormClosed+=(s,e)=>{
                 trip=null; sound.EndTripAudio(); sound.MenuMusic=true; Show(); home.Focus();
                 if(tripProfiles!=null) {
-                    try { RecordCountryTravel(0,true); SaveTripTime(); }
+                    try { SaveTripTime(); }
                     catch(Exception error) { SpeakStatus("Не удалось сохранить поездку персонажа. "+error.Message); }
                     finally { tripProfiles=null; }
                 }
@@ -1375,19 +1375,18 @@ namespace AudioDrive {
                 else if(foodStop!=null && selected==foodIndex) {
                     bool delivering=delivery.Collected;
                     var brand=delivery.BrandAppKey==null ? null : GroceryBrand.Find(delivery.BrandAppKey);
-                    var account=brand==null ? PhoneData.Account(driver,delivery.Country,true) : brand.Account(driver);
-                    int reward=Skills.Reputation(driver,delivery.Rank.Reputation,car.Appearance,true,account);
-                    if(!delivering && !FoodService.IsOpen(foodStop,tripTime.Now))
+                    var account=delivery.IsGovernment ? Government.Account(driver,delivery.Country) : brand==null ? PhoneData.Account(driver,delivery.Country,true) : brand.Account(driver);
+                    int reward=delivery.IsGovernment ? Government.Reputation(delivery.DeliveryMeters) : Skills.Reputation(driver,delivery.Rank.Reputation,car.Appearance,true,account);
+                    if(!delivery.IsGovernment && !delivering && !FoodService.IsOpen(foodStop,tripTime.Now))
                         feedback="Заведение закрыто. Заказ сохранён. Часы работы: "+OpeningHours.Schedule(foodStop)+".";
                     else if(FoodService.Advance(world,car,driver,money,tripTime.Now,SaveTripTime,out newMail)) {
                         ClearWorkNavigation();
-                        sound.Play(Cue.Boot);
-                        sound.Play(Cue.ItemMove,delayMs:1500);
-                        sound.Play(Cue.BootClose,delayMs:2350);
+                        if(delivery.GovernmentPassenger) { sound.Play(Cue.CarDoorOpen); sound.Play(Cue.CarDoorClose,delayMs:1500); }
+                        else { sound.Play(Cue.Boot); sound.Play(Cue.ItemMove,delayMs:1500); sound.Play(Cue.BootClose,delayMs:2350); }
                         if(delivering) PlayWorkReward(newMail,3200);
-                        if(delivering) feedback="Заказ доставлен. Получено "+money.DescribeAmount(delivery.Currency,delivery.Payment)+
+                        if(delivering) feedback=(delivery.GovernmentPassenger ? "Пассажир высажен. Получено " : "Заказ доставлен. Получено ")+money.DescribeAmount(delivery.Currency,delivery.Payment)+
                             ". Начислено опыта: "+delivery.PickupExperience+". Репутация: плюс "+reward+".";
-                        else if(PhoneChoose("Заказ получен.","Построить маршрут к получателю","Вернуться к поездке")==0)
+                        else if(PhoneChoose(delivery.GovernmentPassenger ? "Пассажир в машине." : "Заказ получен.","Построить маршрут к получателю","Вернуться к поездке")==0)
                             keepMenu=await RouteToWorkPoint(delivery.Current,delivery.Country,delivery.AppName);
                     } else feedback="Действие с заказом недоступно.";
                 }
@@ -1722,18 +1721,17 @@ namespace AudioDrive {
             else discovered.Add(point);
         }
         static Tuple<double,double,string> AddressKey(Spot point) { return Tuple.Create(point.X,point.Y,point.Address+"|"+point.Name+"|"+point.OsmType+"|"+point.OsmId); }
-        void RecordCountryTravel(double dt,bool closing=false) {
+        void CheckCountryEntry(double dt) {
             if(tripProfiles==null) return;
             countryClock+=dt;
-            if(!closing && countryClock<1) return;
+            if(countryClock<1) return;
             countryClock=0;
             string country=CountryAccess.At(world,car.X,car.Y);
             var driver=tripProfiles.Active;
-            if(country==tripCountry) CountryAccess.AddDistance(driver,country,car.Travel-countryTravel);
-            else if(!closing && country!=null && CountryAccess.Effective(driver,country).Status==CountryStatus.None)
+            if(country!=tripCountry && country!=null && CountryAccess.Effective(driver,country).Status==CountryStatus.None)
                 Say("Для въезда в эту страну требуется гостевой статус.",true,SpeechGroup.Warning);
             tripCountry=country;
-            countryTravel=car.Travel;
+
         }
         void Tick() {
             double real=clock.Elapsed.TotalSeconds;
@@ -1791,7 +1789,7 @@ namespace AudioDrive {
                 Say("Топливо закончилось. Если заправка рядом, остановитесь и нажмите F11.",true,SpeechGroup.Requested);
             }
             if(journey.Observe(car,dt)) sound.Play(Cue.AreaChanged);
-            RecordCountryTravel(dt);
+            CheckCountryEntry(dt);
             if(car.AutopilotNotice!=null && !car.Arrived) Say(car.AutopilotNotice,true,SpeechGroup.Navigation);
             if(car.ExitNotice!=null) pendingExitNotice=car.ExitNotice;
             if(car.LaneCrossed!=0) {

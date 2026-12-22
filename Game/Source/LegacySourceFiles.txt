@@ -24,6 +24,8 @@ FuelPrices.cs
 GameClock.cs
 GameCurrencies.cs
 GameData.cs
+Government.cs
+GovernmentPhone.cs
 GroceryBrand.cs
 GroceryBrands.tsv
 GroceryPhone.cs

@@ -9,7 +9,6 @@ namespace AudioDrive {
     sealed class CountryRecord {
         public CountryStatus Status { get; set; }
         public string Basis { get; set; }
-        public double Meters { get; set; }
     }
 
     static class CountryAccess {
@@ -47,7 +46,7 @@ namespace AudioDrive {
         }
         internal static bool GrantPermit(DriverProfile driver,string country,CountryStatus status,string basis) {
             country=Normalize(country);
-            if(status!=CountryStatus.Guest && status!=CountryStatus.Work || Effective(driver,country).Status>=status) return false;
+            if(Requirement(driver,country,status)!=null) return false;
             var record=GetRecord(driver,country);
             record.Status=status; record.Basis=basis;
             return true;
@@ -61,7 +60,7 @@ namespace AudioDrive {
                 driver.Countries!=null && driver.Countries.TryGetValue(country,out item) && item.Status==CountryStatus.Citizen;
         }
         static Rule FindRule(DriverProfile driver,string country,bool application) {
-            return rules.Where(rule=>rule.Application==application && rule.To.Contains(country) &&
+            return rules.Where(rule=>(rule.Application==application || !application && rule.Status==CountryStatus.Work) && rule.To.Contains(country) &&
                 rule.From.Any(origin=>HasPassport(driver,origin))).OrderByDescending(rule=>rule.Status).FirstOrDefault();
         }
         internal static CountryRecord Effective(DriverProfile driver,string country) {
@@ -72,19 +71,18 @@ namespace AudioDrive {
             if(driver.Countries==null || !driver.Countries.TryGetValue(country,out record)) record=new CountryRecord();
             var rule=FindRule(driver,country,false);
             return rule==null || record.Status>=rule.Status ? record :
-                new CountryRecord {Status=rule.Status,Basis=rule.Basis,Meters=record.Meters};
+                new CountryRecord {Status=rule.Status,Basis=rule.Basis};
         }
         internal static string Describe(CountryRecord record) {
             return Label(record.Status)+(string.IsNullOrEmpty(record.Basis) ? "" : ". Основание: "+record.Basis);
         }
-        static readonly int[] RequiredKm={0,0,10,50,200};
         internal static string Requirement(DriverProfile driver,string country,CountryStatus requested) {
             var current=Effective(driver,country);
             if(requested<=current.Status || (int)requested!=(int)current.Status+1) return "Сначала получите предыдущий статус.";
-            var rule=FindRule(driver,country,true);
-            int km=rule!=null && rule.Status==requested ? 0 : RequiredKm[(int)requested];
-            return current.Meters>=km*1000 ? null :
-                "Нужно проехать в стране "+km+" км. Засчитано "+(current.Meters/1000).ToString("0.0")+" км.";
+            if(requested==CountryStatus.Guest) return null;
+            int level=requested==CountryStatus.Work ? 1 : requested==CountryStatus.Residence ? 4 : 6;
+            if(Government.Level(driver,country)<level) return "Требуется государственная репутация уровня "+level+".";
+            return null;
         }
         internal static bool Apply(DriverProfile driver,string country,CountryStatus requested) {
             if(Requirement(driver,country,requested)!=null) return false;
@@ -99,12 +97,6 @@ namespace AudioDrive {
             CountryRecord record;
             if(!driver.Countries.TryGetValue(country,out record)) driver.Countries.Add(country,record=new CountryRecord());
             return record;
-        }
-        internal static void AddDistance(DriverProfile driver,string country,double meters) {
-            if(string.IsNullOrEmpty(country) || meters<=0) return;
-            var current=Effective(driver,country);
-            if(current.Status>CountryStatus.None && current.Status<CountryStatus.Citizen)
-                GetRecord(driver,country).Meters+=meters;
         }
         internal static string At(World world,double x,double y) {
             var area=AreaAt(world,x,y);
