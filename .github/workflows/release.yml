@@ -7,6 +7,7 @@ permissions:
   contents: write
 jobs:
   release:
+    if: github.event_name != 'push' || !github.event.deleted
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v6.0.3
@@ -19,7 +20,6 @@ jobs:
           $versionLine = Select-String 'Game/Source/Updates.cs' -Pattern 'VersionText="([0-9.]+)"'
           $version = $versionLine.Matches[0].Groups[1].Value
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and application version differ.' }
-          Set-Content 'Game/UpdateRepository.txt' $env:GITHUB_REPOSITORY -Encoding ascii
           ./Game/Source/PrepareRadioDecoder.ps1
           ./Tests/Run.ps1
           ./Game/Source/Build.ps1
