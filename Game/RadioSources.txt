@@ -1,17 +1,16 @@
-FM frequencies: https://radiomap.eu/ru/moskva, https://radiomap.eu/ru/sankt-peterburg, https://radiomap.eu/ru/perm, https://radiomap.eu/ru/samara, https://radiomap.eu/ru/novosibirsk, https://radiomap.eu/by/mogilev
 Belarus: FMScan / FMLIST https://fmscan.org/ (retrieved 2026-12-23 with permission), 486 records including 100 OIRT; actual transmitter-site coordinates to the nearest arcminute.
 Stream discovery: https://www.radio-browser.info/ and station-provided URLs. Streams are subject to broadcaster availability.
-Russian transmitters use city-center geographical reference points: https://www.geodatos.net/en/coordinates/russia. Belarus uses FMScan transmitter coordinates.
 Decoder: FFmpeg n8.1.4-43-gfc652537fd, LGPL version 3 shared build.
 Source: https://github.com/FFmpeg/FFmpeg/tree/fc652537fd
 Build scripts: https://github.com/FFmpeg-Builds/FFmpeg-Builds
 Original binary: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases
 
-Kursk: https://radiomap.eu/ru/kursk ; Ufa: https://xn--80aaaoum1amgu.xn--p1acf/ru/ufa ; national network feeds used where no regional feed is available.
 
-Nizhny Novgorod: https://xn--80aaaoum1amgu.xn--p1acf/ru/nizhny-novgorod ; https://www.rosradio-online.ru/detail_00050.htm
 
 Belarus stream additions: https://www.radio-browser.info/ ; https://github.com/iptvru/iptvby/blob/main/by.m3u ; https://tingfm.com/radio/101459 ; https://electronicradioglobal.com/tvoe-radio-5107/ ; https://www.labkit.ru/ (published stream directory). Regional feeds without a verified URL are left blank. Stream availability may change.
 
 Latvia: FMScan / FMLIST https://fmscan.org/ (retrieved 2026-12-23 with permission), 276 FM assignments at 92 transmitter sites, checked against the Electronic Communications Office register https://esakari.lv/lv/fm-apraides-staciju-saraksts (one repeated register entry excluded). Coordinates from FMScan to the nearest arcminute.
 Latvia streams: https://www.radio-browser.info/ ; https://www.radio1.lv/player/radio.html ; https://www.onradio.lv/lv/online-radio/radio-1-jekabpils/ ; https://tingfm.com/radio/671. National feeds for LR1 Latgales, EHR Latviešu Hiti Sigulda and TOP Radio Vidzeme where regional streams could not be located. No direct Radio Ef-Ei stream found.
+
+Russia: FMScan / FMLIST https://fmscan.org/ (retrieved 2026-12-23 with permission), 903 assignments in Moscow, Moscow Oblast, Saint Petersburg, Leningrad Oblast, Novgorod Oblast, Tver Oblast, Nizhny Novgorod Oblast and Samara Oblast. Actual transmitter-site coordinates to the nearest arcminute: 295 site names and 299 distinct site/locator pairs. Old Russian city-center entries removed.
+Russian streams: https://rosradio-online.ru/regions.htm and https://www.radio-browser.info/ (local streams matched by program, frequency and locality wherever available; regional and national network feeds used as fallbacks). Additional public stream references: https://radio1.ru/ ; https://radio.menu/stations/radio-avtodor-ru-radio-avtodor/ ; https://www.online-red.com/radio/ekspress-fm.html ; https://radio-online.ru/1086-radio-tosno-pljus.html ; https://www.labkit.ru/ . Tested connection failures may reflect network availability. Six assignments lack a direct link.

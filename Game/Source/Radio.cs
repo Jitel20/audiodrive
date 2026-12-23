@@ -8,7 +8,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 namespace AudioDrive {
-    enum RadioBand { Oirt, Japan, Fm }
+    enum RadioBand { Oirt, Japan, Vhf, Fm }
     sealed class RadioStation {
         internal readonly string Name,City,Url;
         internal readonly double Frequency,Latitude,Longitude;
@@ -25,7 +25,7 @@ namespace AudioDrive {
             double x=Math.Sin((b-a)/2),y=Math.Sin((longitude-Longitude)*Math.PI/360);
             return 12742*Math.Asin(Math.Sqrt(Math.Min(1,x*x+Math.Cos(a)*Math.Cos(b)*y*y)));
         }
-        internal string BandName { get { return Band==RadioBand.Oirt ? "УКВ" : Band==RadioBand.Japan ? "FM Япония" : "FM"; } }
+        internal string BandName { get { return Band==RadioBand.Oirt || Band==RadioBand.Vhf ? "УКВ" : Band==RadioBand.Japan ? "FM Япония" : "FM"; } }
         internal string Description { get { return Frequency.ToString(Band==RadioBand.Oirt ? "0.00#" : "0.0##",CultureInfo.GetCultureInfo("ru-RU"))+" "+BandName+" — "+Name+", "+City; } }
         public override string ToString() { return Description+(Url=="" ? ". Поток недоступен" : ""); }
     }

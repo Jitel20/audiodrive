@@ -615,20 +615,25 @@ static class AutopilotLaneSmoke {
             Check(receiver.Available().Length==0,"no FM stations without a geographical position");
             receiver.Position(55.75204,37.61781);
             var moscow=receiver.Available();
-            Check(moscow.Length==52 && moscow.All(station=>station.City=="Москва"),"Moscow stations from embedded catalog");
-            Check(moscow[0].Distance(55.75204,37.61781)<0.01,"city center coverage");
-            receiver.Position(55.75204+75/111.195,37.61781);
-            Check(receiver.Available().Length==52,"coverage at 75 km");
-            receiver.Position(55.75204+101/111.195,37.61781);
-            Check(receiver.Available().Length==0,"no coverage past 100 km");
+            Check(moscow.Any(s=>s.Frequency==87.5 && s.City=="Moskva/Ostankino (MV)") &&
+                moscow.Any(s=>s.Frequency==72.92 && s.Band==RadioBand.Oirt && s.Name=="Радио Радонеж") &&
+                moscow.All(s=>s.Distance(55.75204,37.61781)<100),"Moscow actual transmitter coverage and OIRT");
+            var ostankino=moscow.First(s=>s.City=="Moskva/Ostankino (MV)");
+            Check(ostankino.Distance(55.75204,37.61781)>1,"transmitter coordinates replace city center coordinates");
+            receiver.Position(0,0);
+            Check(receiver.Available().Length==0,"no coverage far from installed transmitters");
             receiver.Position(59.93863,30.31413);
-            Check(receiver.Available().Length==42,"Saint Petersburg coverage");
+            Check(receiver.Available().Any(s=>s.Frequency==69.47 && s.Band==RadioBand.Oirt && s.City.Contains("Olgino")) &&
+                receiver.Available().Any(s=>s.Frequency==87.5 && s.City.Contains("LRTPC")),"Saint Petersburg actual transmitter coverage");
             receiver.Position(51.73733,36.18735);
-            Check(receiver.Available().Length==22 && receiver.Available().All(s=>s.City=="Курск" && s.Url!=""),"Kursk FM catalogue");
+            Check(receiver.Available().Length==0,"legacy Kursk list removed until the region is added");
             receiver.Position(56.32867,44.00205);
-            Check(receiver.Available().Length==37 && receiver.Available().All(s=>s.City=="Нижний Новгород" && s.Url!=""),"Nizhny Novgorod FM catalogue");
+            Check(receiver.Available().Any(s=>s.Frequency==88.4 && s.City.Contains("Nizhniy Novgorod/ORTPC")) &&
+                receiver.Available().Any(s=>s.Frequency==105.4 && s.Name=="Дорожное радио"),"Nizhny Novgorod actual transmitter coverage");
+            receiver.Position(53.1959,50.1002);
+            Check(receiver.Available().Any(s=>s.Frequency==97.3 && s.City.Contains("Samara/PC7")),"Samara transmitter coverage");
             receiver.Position(54.74306,55.96779);
-            Check(receiver.Available().Length==29 && receiver.Available().All(s=>s.City=="Уфа" && s.Url!=""),"Ufa FM catalogue");
+            Check(receiver.Available().Length==0,"legacy Ufa list removed until the region is added");
             receiver.Position(53.95,27.783333);
             var minsk=receiver.Available();
             Check(minsk.Any(s=>s.Band==RadioBand.Oirt && s.Frequency==70.43 && s.City.Contains("Kolodischi")) &&
@@ -657,6 +662,13 @@ static class AutopilotLaneSmoke {
             Check(latvia.Length==276 && latvia.All(s=>s.Band==RadioBand.Fm && s.Frequency>=87.5 && s.Frequency<=108) &&
                 latvia.Select(s=>s.City).Distinct().Count()==92 && latvia.Select(s=>s.Name).Distinct().Count()==41 && latvia.Count(s=>s.Url!="")==275 &&
                 latvia.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==276,"complete Latvian frequency allocation and transmitter catalogue");
+            var russianRows=entries.Where(row=>row.Length==9 && row[7]=="RU").ToArray();
+            var russian=russianRows.Select(row=>new RadioStation(row)).ToArray();
+            var expected=new Dictionary<string,int>{{"SP",45},{"LE",104},{"NO",46},{"TV",144},{"MV",54},{"MO",204},{"NN",150},{"SA",156}};
+            Check(russianRows.Length==903 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
+                russian.Count(s=>s.Band==RadioBand.Oirt)==21 && russian.Count(s=>s.Band==RadioBand.Vhf)==1 && russian.Count(s=>s.Band==RadioBand.Fm)==881 &&
+                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==903 && russian.Count(s=>s.Url!="")==897 &&
+                entries.Length==1665 && entries.All(row=>row.Length>=7),"eight complete Russian regions, no legacy entries or duplicated stations");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
         Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");
