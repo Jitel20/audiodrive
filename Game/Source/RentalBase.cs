@@ -48,6 +48,14 @@ namespace AudioDrive {
             }
         }
         internal static bool Matches(Spot point) { return DailyUsd(point)>0; }
+        internal static BigInteger SleepPrice(BigInteger daily) { return (daily+1)/3; }
+        internal static bool BuySleep(DriverProfile driver,GameCurrencies money,string currency,BigInteger price,DateTimeOffset now,Action<DateTimeOffset> commit) {
+            var end=now.AddHours(8);
+            if(!money.Debit(driver,currency,price)) return false;
+            try { commit(end); }
+            catch { money.Credit(driver,currency,price); throw; }
+            return true;
+        }
         internal static DateTimeOffset Midnight(DateTimeOffset time) { return new DateTimeOffset(time.Year,time.Month,time.Day,0,0,0,time.Offset); }
         internal static int Days(DateTimeOffset start,DateTimeOffset last) { return (last.Date-start.Date).Days+1; }
         internal static RentalBase Book(DriverProfile driver,TaxiPoint point,GameCurrencies money,string currency,BigInteger daily,DateTimeOffset start,DateTimeOffset last,Action save) {
@@ -91,13 +99,18 @@ namespace AudioDrive {
             if(driver==null || world.Location==null) return "Аренда доступна в поездке за персонажа.";
             while(true) {
                 var bookings=driver.Rentals.Where(r=>r.Matches(world,point) && (r.Reserved(tripTime.Now) || r.Storage.Count>0)).ToArray();
-                int choice=ChoiceScreen.Choose(ActiveScreen,point.Name,new[]{"Арендовать жильё"}.Concat(bookings.Select(r=>r.Label(tripTime.Now))).Concat(new[]{"Назад"}).ToArray());
-                if(choice<0 || choice>bookings.Length) return null;
+                int choice=ChoiceScreen.Choose(ActiveScreen,point.Name,new[]{"Арендовать жильё","Поспать 8 часов"}.Concat(bookings.Select(r=>r.Label(tripTime.Now))).Concat(new[]{"Назад"}).ToArray());
+                if(choice<0 || choice>=bookings.Length+2) return null;
                 if(choice==0) {
                     if(bookings.Any(r=>r.Reserved(tripTime.Now))) { ShowResult("В этом месте уже есть действующая или будущая аренда."); continue; }
                     BookRental(point,driver); continue;
                 }
-                var rental=bookings[choice-1];
+                if(choice==1) {
+                    string result=SleepAtLodging(point,driver);
+                    if(result!=null) return result;
+                    continue;
+                }
+                var rental=bookings[choice-2];
                 var options=new List<string>();
                 if(rental.Active(tripTime.Now)) options.Add("Войти в жильё");
                 if(rental.Reserved(tripTime.Now)) options.Add("Прекратить аренду досрочно");
@@ -116,10 +129,27 @@ namespace AudioDrive {
                 }
             }
         }
+        BigInteger RentalDailyPrice(Spot point,string country,string currency) {
+            return Skills.Discount(money.Price(country,currency,EconomyCategory.Restaurant,Lodging.DailyUsd(point)*100),VisitDiscount(point,SkillKind.Economy));
+        }
+        string SleepAtLodging(Spot point,DriverProfile driver) {
+            if(!PointInteraction.IsOpen(point,tripTime.Now)) return "Место сейчас закрыто.";
+            string country,currency;
+            if(!PointCurrency(point,out country,out currency)) return "Не удалось определить валюту услуги.";
+            var price=Lodging.SleepPrice(RentalDailyPrice(point,country,currency));
+            string amount=money.DescribeAmount(currency,price);
+            if(ChoiceScreen.Choose(ActiveScreen,point.Name,"Поспать 8 часов за "+amount+".","Назад")!=0) return null;
+            var previous=driver.CurrentNeeds;
+            if(!Lodging.BuySleep(driver,money,currency,price,tripTime.Now,time=>CommitParkedTime(time,car,NeedsActivity.Sleeping)))
+                return "Недостаточно средств в валюте "+currency+". Стоимость "+amount+".";
+            car.AdvanceParkedTime(TimeSpan.FromHours(8).TotalSeconds);
+            sound.Play(Cue.Yawn); sound.Play(Cue.Cash,delayMs:1800);
+            return ("Вы поспали 8 часов. Бодрость 100 процентов. Списано "+amount+". "+FormatTime(tripTime.Now)+" "+driver.CurrentNeeds.WarningsSince(previous)).TrimEnd();
+        }
         void BookRental(Spot point,DriverProfile driver) {
             string country,currency;
             if(!PointCurrency(point,out country,out currency)) { ShowResult("Не удалось определить валюту аренды."); return; }
-            var daily=Skills.Discount(money.Price(country,currency,EconomyCategory.Restaurant,Lodging.DailyUsd(point)*100),VisitDiscount(point,SkillKind.Economy));
+            var daily=RentalDailyPrice(point,country,currency);
             int choice=ChoiceScreen.Choose(ActiveScreen,"Стоимость за сутки: "+money.DescribeAmount(currency,daily)+".","Начать сегодня","Начать завтра","Назад");
             if(choice<0 || choice>1) return;
             var start=Lodging.Midnight(tripTime.Now).AddDays(choice);

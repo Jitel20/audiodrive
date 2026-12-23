@@ -54,8 +54,13 @@ namespace AudioDrive {
             }
         }
         string RestAt(Spot point) {
-            if(RoadRest.Emergency(point)) return "Аварийный карман. Здесь можно остановиться в аварийной ситуации.";
             if(tripProfiles==null) return "Место остановки доступно. Отдых с восстановлением бодрости доступен в поездке за персонажа.";
+            if(RoadRest.Bay(point)) {
+                if(ChoiceScreen.Choose(ActiveScreen,point.Name,"Поспать в машине. 8 часов","Назад")!=0) return null;
+                string sleepWarning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
+                sound.Play(Cue.Yawn);
+                return ("Вы поспали в машине 8 часов. Бодрость 100 процентов. "+FormatTime(tripTime.Now)+" "+sleepWarning).TrimEnd();
+            }
             if(ChoiceScreen.Choose(ActiveScreen,point.Name,"Отдохнуть 30 минут","Назад")!=0) return null;
             string warning=AdvanceAtBase(TimeSpan.FromMinutes(30),NeedsActivity.Resting);
             return ("Прошло 30 минут. Текущая бодрость: "+Math.Round(tripProfiles.Active.CurrentNeeds.Alertness)+"%. "+warning).TrimEnd();

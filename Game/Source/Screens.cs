@@ -88,7 +88,7 @@ namespace AudioDrive {
                 dialog.ShowDialog(owner);
         }
     }
-    sealed class VolumeScreen : Form {
+    sealed class VolumeScreen : Form,IMenuSound {
         readonly TableLayoutPanel rows=new TableLayoutPanel { Dock=DockStyle.Fill,ColumnCount=2,Padding=new Padding(12) };
         readonly IMenuSound sound;
         public VolumeScreen(IMenuSound sound=null) {
@@ -121,6 +121,14 @@ namespace AudioDrive {
             rows.SetColumnSpan(toggle,2);
             AddRow(toggle,0);
         }
+        public Button AddAction(string label,Action action) {
+            var button=new Button {Text=label,AutoSize=true,Dock=DockStyle.Fill};
+            button.Click+=(s,e)=>action();
+            AddRow(button,0);
+            rows.SetColumnSpan(button,2);
+            return button;
+        }
+        public void MenuMoved() { if(sound!=null) sound.MenuMoved(); }
         public void AddBack() {
             var done=new Button {Text="Назад",AutoSize=true,DialogResult=DialogResult.OK};
             AddRow(done,0);
@@ -134,6 +142,12 @@ namespace AudioDrive {
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(key==Keys.Escape) { Close(); return true; }
+            if((key==Keys.Left || key==Keys.Right) && ActiveControl is TrackBar) {
+                var slider=(TrackBar)ActiveControl;
+                int change=key==Keys.Right ? slider.SmallChange : -slider.SmallChange;
+                slider.Value=Math.Max(slider.Minimum,Math.Min(slider.Maximum,slider.Value+change));
+                return true;
+            }
             if(key==Keys.Up || key==Keys.Down) {
                 if(SelectNextControl(ActiveControl,key==Keys.Down,true,true,true) && sound!=null) sound.MenuMoved();
                 return true;

@@ -194,7 +194,7 @@ namespace AudioDrive {
             var actions=new List<Func<string>>();
             var scenes=new List<IndoorSound>();
             Action<string,Func<string>,IndoorSound> add=(label,action,scene)=>{ labels.Add(label); actions.Add(action); scenes.Add(scene); };
-            if(RoadRest.Label(point.Tags)!="") add("Отдохнуть",()=>RestAt(point),IndoorSound.None);
+            if(RoadRest.Label(point.Tags)!="") add(RoadRest.Bay(point) ? "Поспать в машине" : "Отдохнуть",()=>RestAt(point),IndoorSound.None);
             if(Lodging.Matches(point)) add("Аренда и жильё",()=>RentalAt(point),IndoorSound.None);
             if(PointInteraction.ExchangePoint(point)) add("Обмен валют",()=>ExchangeAt(point),IndoorSound.Bank);
             if(PointInteraction.FuelStation(point)) {

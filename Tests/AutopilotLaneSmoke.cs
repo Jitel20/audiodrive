@@ -178,6 +178,7 @@ static class AutopilotLaneSmoke {
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckDriverCreationTabOrder();
+        CheckSpeechMenuSlider();
         CheckRadioCoverage(Path.GetDirectoryName(args[0]));
         CheckRadioReceptionRules();
         CheckAudioArchive(Path.GetDirectoryName(args[0]));
@@ -187,8 +188,9 @@ static class AutopilotLaneSmoke {
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==1 && changes[0][0].TrimEnd()=="Версия 0.1" &&
-            changes[0][1].Trim()=="Первая общедоступная версия игры","public release changelog contains only the requested entry");
+        Check(changes.Length==2 && changes[0][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[1][0].TrimEnd()=="Версия 0.1" && changes[1][1].Trim()=="Первая общедоступная версия игры",
+            "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
         CheckGameTime();
@@ -375,6 +377,11 @@ static class AutopilotLaneSmoke {
             Check(paid!=null && free!=null && paid.Meters<free.Meters && free.Roads.All(road=>road.Toll==null),
                 "avoiding tolls selects an available free detour");
             Check(RoadRest.Near(world,target.X,target.Y,150).Count()==3,"all rest and bay points survive map preparation");
+            Check(RoadRest.Near(world,target.X,target.Y,150).Count(RoadRest.Bay)==2 &&
+                RoadRest.Bay(new Spot {Tags=new Dictionary<string,string>{{"parking","layby"}}}) &&
+                RoadRest.Bay(new Spot {Tags=new Dictionary<string,string>{{"highway","emergency_bay"}}}) &&
+                !RoadRest.Bay(new Spot {Tags=new Dictionary<string,string>{{"highway","rest_area"}}}),
+                "sleep in the car is available at standard and emergency bays while regular rest areas retain short rest");
             var before=paid.Roads[0]; var after=paid.Roads[1];
             var connection=LaneConnections.Between(before,after);
             Check(connection!=null && !connection.Carry(before,after,1).HasValue && connection.Carry(before,after,2)==1,
@@ -625,6 +632,27 @@ static class AutopilotLaneSmoke {
             Check(screen.ActiveControl==screen.AcceptButton,"creation tab advances to submit");
             Check(screen.SelectNextControl(screen.ActiveControl,false,true,true,true) &&
                 screen.ActiveControl.AccessibleName=="Вид деятельности","shift tab returns to activity list");
+        }
+    }
+
+    static void CheckSpeechMenuSlider() {
+        using(var screen=new VolumeScreen()) {
+            int rate=100, actions=0;
+            var channels=screen.AddAction("Каналы вывода",()=>actions++);
+            var voice=screen.AddAction("Голос SAPI",()=>actions++);
+            screen.AddSlider("Скорость SAPI",rate,25,600,5,value=>rate=value);
+            var sample=screen.AddAction("Прослушать образец",()=>actions++);
+            screen.AddBack();
+            screen.Show();
+            var message=System.Windows.Forms.Message.Create(IntPtr.Zero,0x100,IntPtr.Zero,IntPtr.Zero);
+            var process=typeof(VolumeScreen).GetMethod("ProcessCmdKey",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            Func<System.Windows.Forms.Keys,bool> key=k=>(bool)process.Invoke(screen,new object[]{message,k});
+            Check(screen.ActiveControl==channels && key(System.Windows.Forms.Keys.Down) && screen.ActiveControl==voice &&
+                key(System.Windows.Forms.Keys.Down) && screen.ActiveControl is System.Windows.Forms.TrackBar,"arrow keys reach the native speed slider directly");
+            Check(key(System.Windows.Forms.Keys.Right) && rate==105 && key(System.Windows.Forms.Keys.Left) && rate==100 && actions==0,
+                "left and right adjust speech rate without opening a dialog");
+            Check(key(System.Windows.Forms.Keys.Down) && screen.ActiveControl==sample && key(System.Windows.Forms.Keys.Up) &&
+                screen.ActiveControl is System.Windows.Forms.TrackBar,"up and down leave and return to the slider");
         }
     }
 
@@ -1090,6 +1118,23 @@ static class AutopilotLaneSmoke {
         var start=Lodging.Midnight(now); var last=start.AddDays(2);
         var initial=bank.Balance(driver,"USD");
         var daily=bank.Price("US","USD",EconomyCategory.Restaurant,16000);
+        var sleepPrice=Lodging.SleepPrice(daily);
+        Check(sleepPrice==(daily+1)/3 && Lodging.SleepPrice(100)==33 && Lodging.SleepPrice(101)==34,"sleep costs one third of the actual daily rate, rounded to the minor currency unit");
+        var sleepDriver=new DriverProfile {Country="US",Gender="Мужской",Needs=new DriverNeeds {Alertness=9}};
+        bank.GrantStartingMoney(sleepDriver);
+        var sleepBalance=bank.Balance(sleepDriver,"USD");
+        var clock=now.AddHours(5);
+        Check(Lodging.BuySleep(sleepDriver,bank,"USD",sleepPrice,clock,end=>{
+            sleepDriver.Needs=sleepDriver.CurrentNeeds.After(end-clock,sleepDriver.Gender,NeedsActivity.Sleeping,sleepDriver);
+            clock=end;
+        }) && clock==now.AddHours(13) && sleepDriver.CurrentNeeds.Alertness==100 &&
+            sleepDriver.CurrentNeeds.Hunger==20 && sleepDriver.CurrentNeeds.Thirst==32 &&
+            bank.Balance(sleepDriver,"USD")==sleepBalance-sleepPrice && sleepDriver.Rentals.Count==0,
+            "paid sleep crosses midnight, restores alertness, charges once and creates no rental");
+        var paidBalance=bank.Balance(sleepDriver,"USD");
+        try { Lodging.BuySleep(sleepDriver,bank,"USD",sleepPrice,clock,_=>{throw new IOException();}); } catch(IOException) {}
+        Check(bank.Balance(sleepDriver,"USD")==paidBalance && !Lodging.BuySleep(sleepDriver,bank,"USD",paidBalance+1,clock,_=>{throw new Exception("must not advance");}),
+            "failed or unaffordable sleep leaves the wallet intact");
         var rental=Lodging.Book(driver,location,bank,"USD",daily,start,last,()=>{});
         Check(rental!=null && rental.Active(now) && rental.Active(last.AddHours(23)) && !rental.Active(last.AddDays(1)),"inclusive calendar date and midnight expiry");
         Check(bank.Balance(driver,"USD")==initial-3*daily && Lodging.Refund(rental,now)==daily*2*70/100,"three calendar days and only unused days refunded");
@@ -1587,8 +1632,10 @@ static class AutopilotLaneSmoke {
         metro.Y=1100; world.Index();
         Check(search(TaxiCategory.Standard).All(item=>item.Tariff!=TaxiTariff.Metro),
             "pickup closer than 1 km to the nearest station is rejected rather than routed to a farther station");
-        PhoneData.Account(driver,"RU").Reputation=400;
+        PhoneData.Account(driver,"RU").Reputation=179;
         world.Places.Add(hotel); world.Index();
+        Check(search(TaxiCategory.Transfer).Length==0,"transfer stays locked before 180 reputation");
+        PhoneData.Account(driver,"RU").Reputation=180;
         var transfer=search(TaxiCategory.Transfer).Single();
         Check(transfer.Tariff==TaxiTariff.Transfer && transfer.Pickup.Name==hotel.Name && transfer.Dropoff.Name==terminal.Name,
             "transfer pairs an airport terminal with a hotel");
@@ -1602,11 +1649,17 @@ static class AutopilotLaneSmoke {
             stop!=null && stop.Level==0 && Math.Abs(stop.X)<0.001 && Math.Abs(stop.Y-terminalDoor.Y)<0.001,
             "a multilevel terminal uses a car-accessible approach to its entrance and saves that approach");
         terminal.X=0; terminal.Level=0; world.Entrances.Remove(terminalDoor); world.Index();
-        Check(TaxiRank.Current(549).Tariff==TaxiTariff.Transfer && TaxiRank.Current(550).Tariff==TaxiTariff.Intercity &&
-            TaxiRank.Current(749).Tariff==TaxiTariff.Intercity && TaxiRank.Current(750).Tariff==TaxiTariff.Business &&
-            TaxiRank.Progress(550).Contains("Откроется «Бизнес»"),"intercity unlocks at 550 and business unlocks at 750");
-        PhoneData.Account(driver,"RU").Reputation=550;
+        var progression=new[]{TaxiTariff.Economy,TaxiTariff.Metro,TaxiTariff.Comfort,TaxiTariff.Transfer,TaxiTariff.Intercity,TaxiTariff.Child,TaxiTariff.ComfortPlus,TaxiTariff.Business};
+        var thresholds=new[]{0,40,100,180,280,400,550,750};
+        for(int i=0;i<progression.Length;i++) {
+            Check(TaxiRank.For(progression[i]).Threshold==thresholds[i] && TaxiRank.Current(thresholds[i]).Tariff==progression[i] &&
+                (i==0 || TaxiRank.Current(thresholds[i]-1).Tariff==progression[i-1]),"taxi rank boundary "+progression[i]);
+        }
+        Check(TaxiRank.Progress(550).Contains("Откроется «Бизнес»"),"next rank follows new order");
+        PhoneData.Account(driver,"RU").Reputation=279;
         pickup.Y=7000; world.Index();
+        Check(search(TaxiCategory.Intercity).Length==0,"intercity stays locked before 280 reputation");
+        PhoneData.Account(driver,"RU").Reputation=280;
         var intercity=search(TaxiCategory.Intercity).Single();
         Check(intercity.Tariff==TaxiTariff.Intercity && intercity.TripMeters>=50000 && intercity.TripMeters<=200000,
             "intercity traverses the loaded road graph between different settlements");

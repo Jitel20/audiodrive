@@ -22,11 +22,11 @@ namespace AudioDrive {
             new TaxiRank(TaxiTariff.Economy,"Стажёр","Эконом",0,100,10),
             new TaxiRank(TaxiTariff.Metro,"Водитель","До метро",40,110,11,1.10m),
             new TaxiRank(TaxiTariff.Comfort,"Опытный водитель","Комфорт",100,130,12,1.20m),
-            new TaxiRank(TaxiTariff.Child,"Профессионал","Детский",180,140,13,1.30m),
-            new TaxiRank(TaxiTariff.ComfortPlus,"Старший водитель","Комфорт плюс",280,160,14,1.40m),
-            new TaxiRank(TaxiTariff.Transfer,"Водитель трансферов","Трансфер",400,150,16),
+            new TaxiRank(TaxiTariff.Child,"Профессионал","Детский",400,140,13,1.30m),
+            new TaxiRank(TaxiTariff.ComfortPlus,"Старший водитель","Комфорт плюс",550,160,14,1.40m),
+            new TaxiRank(TaxiTariff.Transfer,"Водитель трансферов","Трансфер",180,150,16),
             new TaxiRank(TaxiTariff.Business,"Водитель бизнес-класса","Бизнес",750,200,17,1.60m),
-            new TaxiRank(TaxiTariff.Intercity,"Водитель дальних поездок","Межгород",550,125,20)
+            new TaxiRank(TaxiTariff.Intercity,"Водитель дальних поездок","Межгород",280,125,20)
         };
         static readonly TaxiRank[] Progression=Ranks.OrderBy(rank=>rank.Threshold).ToArray();
         internal static TaxiRank For(TaxiTariff tariff) { return Ranks[(int)tariff]; }

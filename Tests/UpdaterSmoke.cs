@@ -14,6 +14,8 @@ static class UpdaterSmoke {
         Check(UpdateOffer.FormatNotes("").Contains("не указал"),"release notes fallback");
         Check(!Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.128",published_at="2026-12-23T17:14:47Z"}),"last development release ignored after the version reset");
         Check(!Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1",published_at="2026-12-24T00:00:00Z"}) &&
+            !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.1",published_at="2026-12-24T00:00:00Z"}) &&
+            Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.2",published_at="2026-12-24T00:00:00Z"}) &&
             Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.2",published_at="2026-12-24T00:00:00Z"}),"only newer public versions are offered");
         string announced=null;
         var instance=BindingFlags.NonPublic|BindingFlags.Instance;

@@ -42,7 +42,7 @@ namespace AudioDrive {
             }
             return MapLocation.Tag(tags,"parking")=="layby" ? "Карман для остановки" : "";
         }
-        internal static bool Emergency(Spot point) { return MapLocation.Tag(point.Tags,"highway")=="emergency_bay"; }
+        internal static bool Bay(Spot point) { return MapLocation.Tag(point.Tags,"highway")=="emergency_bay" || MapLocation.Tag(point.Tags,"parking")=="layby"; }
         internal static IEnumerable<Spot> Near(World world,double x,double y,int radius) {
             return world.Around(x,y,radius).Where(point=>Label(point.Tags)!="" && MapLocation.Distance(point,x,y)<=radius)
                 .OrderBy(point=>MapLocation.Distance(point,x,y));

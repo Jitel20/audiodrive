@@ -763,40 +763,34 @@ namespace AudioDrive {
         const string AutomaticVoice="Автоматически, русский при наличии";
         void ShowSpeechSettings(IWin32Window owner) {
             var voices=speech.Voices();
-            Func<string[]> items=()=>{
+            Func<string> voiceLabel=()=>{
                 int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
-                string voiceLabel=current>0 ? voices[current-1].Name : AutomaticVoice;
-                return new[]{"Каналы вывода по типам сообщений","Голос SAPI: "+voiceLabel,
-                    "Скорость SAPI: "+speechSettings.RatePercent+"%","Прослушать образец SAPI","Назад"};
+                return "Голос SAPI: "+(current>0 ? voices[current-1].Name : AutomaticVoice);
             };
-            ChoiceScreen.Interact(owner,"Озвучивание",items(),(screen,selected)=>{
-                int choice;
-                switch(selected) {
-                    case 0: ShowSpeechChannels(screen); break;
-                    case 1:
-                        if(voices.Length==0) { ReportNoSapi(); break; }
-                        var labels=new[] {AutomaticVoice}.Concat(voices.Select(v=>v.Name+" — "+v.Culture.DisplayName)).ToArray();
-                        int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
-                        choice=ChoiceScreen.ChooseAt(screen,"Голос SAPI",current,labels);
-                        if(choice>=0) { speechSettings.VoiceName=choice==0 ? "" : voices[choice-1].Name; SaveSpeechSettings(); }
-                        break;
-                    case 2:
-                        using(var rateScreen=new VolumeScreen(this)) {
-                            rateScreen.AccessibleName="Скорость SAPI";
-                            rateScreen.AddSlider("Скорость SAPI",speechSettings.RatePercent,25,600,5,value=>speechSettings.RatePercent=value);
-                            rateScreen.AddBack();
-                            rateScreen.ShowDialog(screen);
-                        }
+            using(var screen=new VolumeScreen(owner as IMenuSound)) {
+                screen.AccessibleName="Озвучивание";
+                screen.AddAction("Каналы вывода по типам сообщений",()=>ShowSpeechChannels(screen));
+                Button voice=null;
+                voice=screen.AddAction(voiceLabel(),()=>{
+                    if(voices.Length==0) { ReportNoSapi(); return; }
+                    var labels=new[] {AutomaticVoice}.Concat(voices.Select(v=>v.Name+" — "+v.Culture.DisplayName)).ToArray();
+                    int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
+                    int choice=ChoiceScreen.ChooseAt(screen,"Голос SAPI",current,labels);
+                    if(choice>=0) {
+                        speechSettings.VoiceName=choice==0 ? "" : voices[choice-1].Name;
+                        voice.Text=voiceLabel();
                         SaveSpeechSettings();
-                        break;
-                    case 3:
-                        if(!speech.SaySapi("Навигатор. Через двести метров поверните направо.",true)) ReportNoSapi();
-                        break;
-                    default: return false;
-                }
-                screen.UpdateItem(selected,items()[selected]);
-                return true;
-            });
+                    }
+                });
+                int previousRate=speechSettings.RatePercent;
+                screen.AddSlider("Скорость SAPI",previousRate,25,600,5,value=>speechSettings.RatePercent=value);
+                screen.AddAction("Прослушать образец SAPI",()=>{
+                    if(!speech.SaySapi("Навигатор. Через двести метров поверните направо.",true)) ReportNoSapi();
+                });
+                screen.AddBack();
+                screen.ShowDialog(owner);
+                if(previousRate!=speechSettings.RatePercent) SaveSpeechSettings();
+            }
         }
         void ShowSpeechChannels(IWin32Window owner) {
             Func<string[]> labels=()=>speechGroupLabels.Select((label,index)=>label+": "+
