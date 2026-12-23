@@ -768,3 +768,279 @@ Vasilevichi/RTPS Zashchebye (GO)	107.80	Гомель FM	52.150000	29.900000	http
 Sinkevichi/RTPS (BR)	107.80	Сталіца	52.216667	27.250000	https://media2.datacenter.by/stream/stalica/stream	FM
 Minsk/RTPS Kolodischi (MI)	107.90	Альфа радио	53.950000	27.783333	https://stream.sb.by/alpha	FM
 Krichev (Krychaw)/ARTPS (MA)	107.90	Сталіца	53.700000	31.683333	https://media2.datacenter.by/stream/stalica/stream	FM
+Andumi/Priežkalni/Bite BS (Tal)	87.5	Radio Skonto	57.150000	22.683333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	87.6	Latvijas Radio 3 Klasika	57.516667	25.383333	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Dzelmes/Audariņi/Audrēni/Bite BS (Ogr)	87.7	Star FM	56.650000	24.900000	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Liepāja/Tosmare/Tet, Sila iela 8 (Lie)	87.7	EHR Plus	56.550000	21.033333	https://stream.ehrhiti.lv:8000/khr.aac	FM	LV
+Oliņas/Augstkalni/Dobeles Tet tornis (Dob)	87.8	TOP Radio	56.633333	23.233333	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	87.9	Star FM	56.966667	26.283333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Ventspils/Kantsonciems, Dzintaru iela 50 (Ven)	87.9	Radio SWH Plus	57.400000	21.566667	https://live.radioswh.lv:8443/plusmp3	FM	LV
+Torņi/Tet (Bau)	88.0	EHR SuperHits	56.400000	24.150000	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Robežnieki/Bite BS (Lim)	88.0	Radio Skonto	57.650000	24.383333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	88.1	Latvijas Radio 3 Klasika	55.866667	26.533333	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Kalvene/Pāļi/Bite BS (Dku)	88.1	Radio SWH Rock	56.583333	21.733333	http://80.232.162.149:8000/rock96mp3	FM	LV
+Valmiera/AS Valmieras Piens, Rīgas iela 93 (Val)	88.2	EHR SuperHits	57.516667	25.383333	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Kandava/Andri/Bite BS (Tuk)	88.3	Radio TEV	57.033333	22.783333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Gulbene/Bite BS, Brīvības iela 89d (Gul)	88.4	European Hit Radio	57.166667	26.733333	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Oliņas/Augstkalni/Dobeles Tet tornis (Dob)	88.4	Relax FM Latvija	56.633333	23.233333	https://live.relaxfm.lv/01	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	88.4	Kurzemes Radio	56.500000	21.000000	http://31.170.16.6:8000/	FM	LV
+Ventspils/LVRTC Ventspils RTS, Ģertrūdes iela 18 (Ven)	88.5	Radio Melodija	57.383333	21.566667	https://live.relaxfm.lv/08	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	88.6	Radio Roks	56.916667	24.133333	https://live.relaxfm.lv/06	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	88.7	Latvijas Radio 1 Latgales studija	55.866667	26.533333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Lejaslāči/Tele2 BS (Tal)	88.7	EHR Latviešu Hiti	57.200000	22.616667	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Robežnieki/Bite BS (Lim)	88.8	Radio TEV	57.650000	24.383333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	88.9	EHR Latviešu Hiti	56.516667	27.416667	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Valka/Tet, Semināra iela 21 (Vak)	88.9	EHR SuperHits	57.766667	26.016667	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	88.9	Radio TEV	56.500000	21.000000	https://stream.radiotev.lv:8443/radiov	FM	LV
+Saldus/Tet, Kuldīgas iela 82 (Sal)	89.0	EHR SuperHits	56.666667	22.466667	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Taborkalns/Tele2 BS (Jek)	89.1	Star FM	56.566667	25.683333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	89.2	Radio SWH Rock	56.916667	24.133333	http://80.232.162.149:8000/rock96mp3	FM	LV
+Dundaga/LVRTC Dundagas RTS (Tal)	89.3	Radio SWH	57.500000	22.316667	http://80.232.162.149:8000/swh96mp3	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	89.4	Divu Krastu Radio	56.516667	27.416667	https://live.dkradio.lv/01	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	89.5	Latvijas Radio 5	57.516667	25.383333	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Misiņkalni/Bite BS (Dku)	89.5	Radio TEV	56.700000	21.583333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	89.6	TOP Radio	56.966667	26.283333	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Lejasbičuļi/Bite BS (Tuk)	89.6	Radio TEV	56.900000	23.300000	https://stream.radiotev.lv:8443/radiov	FM	LV
+Sigulda/LVRTC Siguldas NRRS, Televīzijas iela 15 (Sig)	89.8	EHR Latviešu Hiti Sigulda	57.150000	24.866667	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Ventspils/LVRTC Ventspils RTS, Ģertrūdes iela 18 (Ven)	89.8	Latvijas Radio 3 Klasika	57.383333	21.566667	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	90.0	Radio SWH Gold	56.916667	24.133333	http://80.232.162.149:8000/gold96mp3	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	90.1	Divu Krastu Radio	55.866667	26.533333	https://live.dkradio.lv/01	FM	LV
+Cīruļkalns/LVRTC Lielauces NRTS (Dob)	90.2	Latvijas Radio 2	56.483333	22.833333	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Kuprakalns/LVRTC Alūksnes NRTS (Alu)	90.2	Radio TEV	57.400000	27.066667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Kārkli/Tele2 BS (Val)	90.3	EHR SuperHits	57.683333	25.166667	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Upīškalns/AS Kurzemes Radio (Kul)	90.4	Radio TEV	56.933333	21.916667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Kusa/Grantiņi/Bite BS (Mad)	90.5	Radio SWH Rock	56.900000	26.133333	http://80.232.162.149:8000/rock96mp3	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	90.6	Latvijas Radio 1	55.866667	26.533333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	90.7	Latvijas Radio 1	56.916667	24.133333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Ventspils, Fabrikas iela 6b (Ven)	90.8	Latvijas Kristīgais Radio	57.383333	21.583333	https://radio.lkr.lv/	FM	LV
+Lejas Buliņi/Tet (Mad)	90.9	EHR SuperHits	56.883333	26.183333	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Liepāja/Tosmare/Tet, Sila iela 8 (Lie)	91.0	Star FM	56.550000	21.033333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Viesīte/LVRTC Viesītes NRTS, A. Brodeles iela 40a (Jek)	91.1	Latvijas Radio 1 Latgales studija	56.333333	25.533333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Dundaga/LVRTC Dundagas RTS (Tal)	91.1	Latvijas Radio 1	57.500000	22.316667	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Kaltiķi/LVRTC Kuldīgas RTS (Kul)	91.3	Latvijas Radio 5	56.933333	22.000000	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Rēzekne/Tet, Maskavas iela 5 (Rez)	91.4	Radio Ef-Ei	56.516667	27.333333		FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	91.5	Latvijas Radio 2	56.916667	24.133333	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Preiļi/Tet, Brīvības iela 72 (Pre)	91.6	Radio 1 Jēkabpils	56.300000	26.700000	https://www.radio1.lv:8000/stream.aac	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	91.9	Star FM	56.516667	27.416667	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Dimzukalns (Bau)	91.9	TOP Radio	56.666667	24.233333	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Kaltiķi/LVRTC Kuldīgas RTS (Kul)	92.0	Latvijas Radio 3 Klasika	56.933333	22.000000	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Sīpolkalni/Tele2 BS (Lim)	92.0	Star FM	57.633333	24.666667	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Ošāni/Tele2 BS (Jek)	92.1	EHR SuperHits	56.450000	25.783333	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Rugāji/Mārtiņbites 1/Bite BS (Bal)	92.2	Radio Skonto	57.000000	27.116667	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Meža Mendes/Tele2 BS (Ces)	92.3	EHR SuperHits	57.250000	25.400000	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	92.3	Retro FM Latvija	56.500000	21.000000	https://live.retrofm.lv/retrofmlatvia	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	92.4	TOP Radio	55.866667	26.533333	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Rauda/Tele2 BS (Tuk)	92.4	Kurzemes Radio	57.000000	23.183333	http://31.170.16.6:8000/	FM	LV
+Dzelmes/Audariņi/Audrēni/Bite BS (Ogr)	92.5	Radio TEV	56.650000	24.900000	https://stream.radiotev.lv:8443/radiov	FM	LV
+Jelgava/LVRTC Jelgavas NRRS, Sesavas iela 11a (Jel)	92.6	Kurzemes Radio	56.633333	23.750000	http://31.170.16.6:8000/	FM	LV
+Gaugariški/LVRTC Skaistas NRTS (Kra)	92.7	Latvijas Radio 1	55.966667	27.400000	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Limbaži/Tet, Pasta iela 3 (Lim)	92.8	Radio Skonto	57.500000	24.716667	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Ventspils/LVRTC Ventspils RTS, Ģertrūdes iela 18 (Ven)	92.8	Radio TEV	57.383333	21.566667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	92.9	European Hit Radio	55.866667	26.533333	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	92.9	Radio SWH Plus	56.500000	21.000000	https://live.radioswh.lv:8443/plusmp3	FM	LV
+Ulbroka/LVRTC Rīgas RS, Radiostacijas iela 21 (Rop)	93.1	Latvijas Radio 5	56.933333	24.266667	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Skujas/Bite BS (Vak)	93.2	Radio Marija Latvija	57.683333	25.900000	https://dreamsiteradiocp2.com/proxy/rmlatvia?mp=/stream	FM	LV
+Ugāle/Bite BS (Vnt)	93.2	Radio SWH Rock	57.266667	22.000000	http://80.232.162.149:8000/rock96mp3	FM	LV
+Taborkalns/Tele2 BS (Jek)	93.4	EHR Latviešu Hiti	56.566667	25.683333	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Sigulda/LVRTC Siguldas NRRS, Televīzijas iela 15 (Sig)	93.5	Radio TEV	57.150000	24.866667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	93.5	EHR Latviešu Hiti	56.500000	21.000000	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	93.6	Radio TEV	55.866667	26.533333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Gulbene/Bite BS, Brīvības iela 89d (Gul)	93.6	EHR SuperHits	57.166667	26.733333	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Saldus/Tet, Kuldīgas iela 82 (Sal)	93.6	European Hit Radio	56.666667	22.466667	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Ventspils/Kantsonciems, Dzintaru iela 50 (Ven)	93.7	Radio SWH Rock	57.400000	21.566667	http://80.232.162.149:8000/rock96mp3	FM	LV
+Preiļi/Tet, Brīvības iela 72 (Pre)	93.8	EHR SuperHits	56.300000	26.700000	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Rīga/Āgenskalns, Nometņu iela 62 (Rig)	93.9	Radio Melodija	56.933333	24.066667	https://live.relaxfm.lv/08	FM	LV
+Skujas/Bite BS (Vak)	94.0	Radio TEV	57.683333	25.900000	https://stream.radiotev.lv:8443/radiov	FM	LV
+Jēkabpils/Zīlāni/Tet, Sporta iela 1 (Jek)	94.1	Radio SWH Rock	56.500000	25.916667	http://80.232.162.149:8000/rock96mp3	FM	LV
+Kuprakalns/LVRTC Alūksnes NRTS (Alu)	94.2	Radio Skonto	57.400000	27.066667	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Blīdene/Mazramoliņi/Bite BS (Sal)	94.2	Radio TEV	56.633333	22.783333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Lejaslāči/Tele2 BS (Tal)	94.3	EHR SuperHits	57.200000	22.616667	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Gaugariški/LVRTC Skaistas NRTS (Kra)	94.5	Latvijas Radio 1 Latgales studija	55.966667	27.400000	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	94.5	Retro FM Latvija	56.916667	24.133333	https://live.retrofm.lv/retrofmlatvia	FM	LV
+Ventspils/Kantsonciems, Dzintaru iela 50 (Ven)	94.5	EHR Latviešu Hiti	57.400000	21.566667	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Skujas/Bite BS (Vak)	94.6	Radio Skonto	57.683333	25.900000	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	94.6	Radio SWH Spin	56.500000	21.000000	https://live.radioswh.lv:8443/spinmp3	FM	LV
+Kaugurēni/Bite BS (Sal)	94.7	Radio SWH	56.666667	22.533333	http://80.232.162.149:8000/swh96mp3	FM	LV
+Jēkabpils/Zīlāni/Tet, Sporta iela 1 (Jek)	94.7	Radio Skonto	56.500000	25.916667	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	94.9	Relax FM Latvija	56.916667	24.133333	https://live.relaxfm.lv/01	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	94.9	Radio TEV	56.516667	27.416667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Jurģukalns/Jaunjurģukalns/Bite BS (Ces)	95.0	Star FM	57.233333	25.333333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Dundaga/LVRTC Dundagas RTS (Tal)	95.0	Radio TEV	57.500000	22.316667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	95.2	Latgolys Radeja	55.866667	26.533333	http://www.radiolg.lv:8000/128_aac	FM	LV
+Liepāja/Tosmare/Tet, Sila iela 8 (Lie)	95.2	EHR SuperHits	56.550000	21.033333	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Vēveri/Bite BS (Lim)	95.3	Radio SWH Rock	57.383333	24.433333	http://80.232.162.149:8000/rock96mp3	FM	LV
+Kalna Titiņi/Tele2 BS (Aiz)	95.4	TOP Radio	56.600000	25.533333	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Svēte/Pumpuri 1/Bite BS (Jlg)	95.5	EHR Plus	56.583333	23.666667	https://stream.ehrhiti.lv:8000/khr.aac	FM	LV
+Jurģukalns/Jaunjurģukalns/Bite BS (Ces)	95.5	Radio TEV	57.233333	25.333333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Sildārzi/Bite BS (Tuk)	95.6	Radio SWH Plus	57.016667	22.966667	https://live.radioswh.lv:8443/plusmp3	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	95.6	Radio SWH Rock	56.500000	21.000000	http://80.232.162.149:8000/rock96mp3	FM	LV
+Jēkabpils, Mālu iela 11 (Jek)	95.8	Latgolys Radeja	56.500000	25.900000	http://www.radiolg.lv:8000/128_aac	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	95.8	Radio NABA	56.916667	24.133333	https://muste.latvijasradio.lv/shoutcast/mp4:naba.stream/playlist.m3u8	FM	LV
+Kaltiķi/LVRTC Kuldīgas RTS (Kul)	95.9	Latvijas Radio 1	56.933333	22.000000	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	95.9	Relax FM Latvija	57.516667	25.383333	https://live.relaxfm.lv/01	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	95.9	Radio Marija Latvija	56.516667	27.416667	https://dreamsiteradiocp2.com/proxy/rmlatvia?mp=/stream	FM	LV
+Krāslava/Tele2 BS, Indras iela (Kra)	96.1	Авторадио Латвия	55.900000	27.183333	https://live.relaxfm.lv/03	FM	LV
+Liepāja/Tosmare/Tet, Sila iela 8 (Lie)	96.1	European Hit Radio	56.550000	21.033333	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Robežnieki/Bite BS (Lim)	96.1	Radio SWH	57.650000	24.383333	http://80.232.162.149:8000/swh96mp3	FM	LV
+Rīga/Āgenskalns, Nometņu iela 62 (Rig)	96.2	EHR Plus	56.933333	24.066667	https://stream.ehrhiti.lv:8000/khr.aac	FM	LV
+Valka/Tet, Semināra iela 21 (Vak)	96.2	European Hit Radio	57.766667	26.016667	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	96.5	Radio SWH Rock	56.516667	27.416667	http://80.232.162.149:8000/rock96mp3	FM	LV
+Vēveri/Bite BS (Lim)	96.5	Radio TEV	57.383333	24.433333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Torņi/Tet (Bau)	96.5	TOP Radio	56.400000	24.150000	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Ventspils/LVRTC Ventspils RTS, Ģertrūdes iela 18 (Ven)	96.5	Latvijas Radio 5	57.383333	21.566667	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Misiņkalni/Bite BS (Dku)	96.6	Radio Skonto	56.700000	21.583333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	96.7	EHR SuperHits	55.866667	26.533333	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Gulbene/Bite BS, Brīvības iela 89d (Gul)	96.7	EHR Latviešu Hiti	57.166667	26.733333	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Rīga/Āgenskalns, Nometņu iela 62 (Rig)	96.8	EHR SuperHits	56.933333	24.066667	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Jēkabpils/Zīlāni/Tet, Sporta iela 1 (Jek)	96.9	Divu Krastu Radio	56.500000	25.916667	https://live.dkradio.lv/01	FM	LV
+Upīškalns/AS Kurzemes Radio (Kul)	96.9	Radio Skonto	56.933333	21.916667	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	97.0	Radio Skonto	57.516667	25.383333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Priedes/Bite BS (Aug)	97.0	Radio Marija Latvija	55.933333	26.916667	https://dreamsiteradiocp2.com/proxy/rmlatvia?mp=/stream	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	97.1	European Hit Radio	56.516667	27.416667	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Rauda/Tele2 BS (Tuk)	97.1	Radio Marija Latvija	57.000000	23.183333	https://dreamsiteradiocp2.com/proxy/rmlatvia?mp=/stream	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	97.1	Radio Marija Latvija	56.500000	21.000000	https://dreamsiteradiocp2.com/proxy/rmlatvia?mp=/stream	FM	LV
+Brocēni/Tele2 BS (Sal)	97.2	Radio Marija Latvija	56.683333	22.550000	https://dreamsiteradiocp2.com/proxy/rmlatvia?mp=/stream	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	97.3	Radio Marija Latvija	56.916667	24.133333	https://dreamsiteradiocp2.com/proxy/rmlatvia?mp=/stream	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	97.5	Radio Skonto	56.500000	21.000000	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Jurģukalns/Jaunjurģukalns/Bite BS (Ces)	97.6	Radio Skonto	57.233333	25.333333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Mazmežotne/Silavas/Bite BS (Bau)	97.6	Radio TEV	56.433333	24.016667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Skrunda/Ventas Līcenieki, Bite BS (Kul)	97.6	Radio Skonto	56.666667	22.016667	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Rožupe/Kristceļi/Bite BS (Liv)	97.7	TOP Radio	56.333333	26.366667	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Sildārzi/Bite BS (Tuk)	97.7	Star FM	57.016667	22.966667	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Ventspils/Kantsonciems, Dzintaru iela 50 (Ven)	97.8	EHR SuperHits	57.400000	21.566667	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	97.9	Latvijas Radio 5	56.500000	21.000000	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Dzelmes/Audariņi/Audrēni/Bite BS (Ogr)	97.9	Radio SWH Plus	56.650000	24.900000	https://live.radioswh.lv:8443/plusmp3	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	98.0	EHR SuperHits	56.516667	27.416667	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Jelgava/LVRTC Jelgavas NRRS, Sesavas iela 11a (Jel)	98.0	Relax FM Latvija	56.633333	23.750000	https://live.relaxfm.lv/01	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	98.1	EHR Latviešu Hiti	55.866667	26.533333	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Kaugurēni/Bite BS (Sal)	98.1	Radio Skonto	56.666667	22.533333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	98.1	Radio TEV	57.516667	25.383333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	98.3	TOP Radio	56.916667	24.133333	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Ošāni/Tele2 BS (Jek)	98.4	European Hit Radio	56.450000	25.783333	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Kaltiķi/LVRTC Kuldīgas RTS (Kul)	98.5	Latvijas Kristīgais Radio	56.933333	22.000000	https://radio.lkr.lv/	FM	LV
+Stāmeriena/LMT BS (Gul)	98.6	Radio SWH Rock	57.216667	26.866667	http://80.232.162.149:8000/rock96mp3	FM	LV
+Dzelmes/Audariņi/Audrēni/Bite BS (Ogr)	98.6	EHR SuperHits	56.650000	24.900000	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Čumalas (Tal)	98.7	Radio SWH Rock	57.216667	22.633333	http://80.232.162.149:8000/rock96mp3	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	98.8	Radio SWH Rock	57.516667	25.383333	http://80.232.162.149:8000/rock96mp3	FM	LV
+Mazmežotne/Ausekļi/LMT BS (Bau)	98.8	Radio SWH Rock	56.416667	24.050000	http://80.232.162.149:8000/rock96mp3	FM	LV
+Pāvilosta/Bite BS, Sakas iela 7 (Dku)	98.8	Latvijas Kristīgais Radio	56.866667	21.216667	https://radio.lkr.lv/	FM	LV
+Druva, Ziedu iela 1 (Sal)	98.9	Kurzemes Radio	56.683333	22.450000	http://31.170.16.6:8000/	FM	LV
+Jēkabpils/Zīlāni/Tet, Sporta iela 1 (Jek)	98.9	Radio TEV	56.500000	25.916667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	99.0	Chillax FM	56.916667	24.133333	https://streams.chillaxfm.lv/chillaxfm	FM	LV
+Zaķaploki/Bite BS (Gul)	99.0	TOP Radio	57.183333	27.050000	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Dagda/Brīvības iela 22a (Kra)	99.1	Radio Skonto	56.083333	27.516667	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Meža Mendes/Tele2 BS (Ces)	99.2	European Hit Radio	57.250000	25.400000	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Ventspils/LVRTC Ventspils RTS, Ģertrūdes iela 18 (Ven)	99.2	Latvijas Radio 1	57.383333	21.566667	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	99.4	Retro FM Latvija	55.866667	26.533333	https://live.retrofm.lv/retrofmlatvia	FM	LV
+Andumi/Priežkalni/Bite BS (Tal)	99.4	Radio TEV	57.150000	22.683333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	99.5	Lounge FM	56.916667	24.133333	https://stream.loungefm.lv:8443/lounge	FM	LV
+Balvi, Bērzpils iela 3c (Bal)	99.5	Latgolys Radeja	57.116667	27.266667	http://www.radiolg.lv:8000/128_aac	FM	LV
+Cīruļkalns/LVRTC Lielauces NRTS (Dob)	99.6	Latvijas Radio 1	56.483333	22.833333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Kalna Kainaži/Bite BS (Smi)	99.6	Radio TEV	57.366667	25.950000	https://stream.radiotev.lv:8443/radiov	FM	LV
+Pāvilosta/Bite BS, Sakas iela 7 (Dku)	99.7	Radio SWH	56.866667	21.216667	http://80.232.162.149:8000/swh96mp3	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	99.8	Radio Skonto	56.966667	26.283333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Daugavpils/TEC 1, 18. novembra iela 2 (Dau)	99.9	Latvijas Kristīgais Radio	55.850000	26.516667	https://radio.lkr.lv/	FM	LV
+Ventspils/Kantsonciems, Dzintaru iela 50 (Ven)	99.9	Radio SWH Spin	57.400000	21.566667	https://live.radioswh.lv:8443/spinmp3	FM	LV
+Aizpurve/LVRTC Aizpurves NRTS (Bal)	100.0	Latvijas Radio 1 Latgales studija	57.116667	27.616667	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	100.0	Radio SWH LV	56.916667	24.133333	https://live.radioswh.lv:8443/swh_lv	FM	LV
+Kaltiķi/LVRTC Kuldīgas RTS (Kul)	100.1	Radio SWH	56.933333	22.000000	http://80.232.162.149:8000/swh96mp3	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	100.1	Latvijas Kristīgais Radio	57.516667	25.383333	https://radio.lkr.lv/	FM	LV
+Māles/Elkas kalns/LVRTC Māles RRS (Ces)	100.3	Latvijas Radio 1	57.083333	25.583333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Kuprakalns/LVRTC Alūksnes NRTS (Alu)	100.5	Latvijas Radio 1 Latgales studija	57.400000	27.066667	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Rīga/Zaķusala/LTV, Zaķusalas krastmala 3 (Rig)	100.5	BBC World Service	56.933333	24.100000	https://a.files.bbci.co.uk/ms6/live/3441A116-B12E-4D2F-ACA8-C1984642FA4B/audio/simulcast/dash/nonuk/pc_hd_abr_v2/cfs/bbc_world_service.mpd	FM	LV
+Jaundruviņas/LVRTC Limbažu NRTS (Lim)	100.5	Latvijas Radio 5	57.516667	24.733333	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Ventspils/LVRTC Ventspils RTS, Ģertrūdes iela 18 (Ven)	100.5	Radio Skonto	57.383333	21.566667	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	100.6	Latvijas Kristīgais Radio	56.500000	21.000000	https://radio.lkr.lv/	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	100.7	Latvijas Radio 2	55.866667	26.533333	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Kaugurēni/Bite BS (Sal)	100.7	Radio TEV	56.666667	22.533333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Lejaslāči/Tele2 BS (Tal)	100.8	European Hit Radio	57.200000	22.616667	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Liepa/Tele2 BS (Ces)	100.9	TOP Radio Vidzeme	57.366667	25.433333	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	101.0	Latvijas Radio 2	56.516667	27.416667	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	101.0	Latvijas Radio 2	56.500000	21.000000	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Ulbroka/LVRTC Rīgas RS, Radiostacijas iela 21 (Rop)	101.0	EHR Latviešu Hiti	56.933333	24.266667	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Robežnieki/Bite BS (Lim)	101.1	Radio SWH Rock	57.650000	24.383333	http://80.232.162.149:8000/rock96mp3	FM	LV
+Jēkabpils/Zīlāni/Tet, Sporta iela 1 (Jek)	101.2	Radio SWH	56.500000	25.916667	http://80.232.162.149:8000/swh96mp3	FM	LV
+Krāslava/AS Krāslavas Piens, Izvaltas iela 2 (Kra)	101.3	Latvijas Kristīgais Radio	55.900000	27.133333	https://radio.lkr.lv/	FM	LV
+Kaltiķi/LVRTC Kuldīgas RTS (Kul)	101.3	Latvijas Radio 2	56.933333	22.000000	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	101.4	Radio SWH Plus	56.516667	27.416667	https://live.radioswh.lv:8443/plusmp3	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	101.5	Latvijas Radio 2	57.516667	25.383333	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	101.6	Alise Plus	55.866667	26.533333	https://fm2inet.aliseplus.lv/	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	101.8	Latvijas Radio 3 Klasika	56.516667	27.416667	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	101.8	Latvijas Kristīgais Radio	56.916667	24.133333	https://radio.lkr.lv/	FM	LV
+Ventspils/Kantsonciems, Dzintaru iela 50 (Ven)	101.9	European Hit Radio	57.400000	21.566667	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Lejas Buliņi/Tet (Mad)	102.0	European Hit Radio	56.883333	26.183333	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Kaugurēni/Bite BS (Sal)	102.0	Star FM	56.666667	22.533333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Viesīte/LVRTC Viesītes NRTS, A. Brodeles iela 40a (Jek)	102.2	Latvijas Radio 3 Klasika	56.333333	25.533333	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Čumalas (Tal)	102.2	Radio SWH	57.216667	22.633333	http://80.232.162.149:8000/swh96mp3	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	102.3	Radio Skonto Plus	56.916667	24.133333	https://stream.radioskontoplus.lv:8443/st128	FM	LV
+Pavārkalni/LVRTC Ēvaržu NRTS (Sal)	102.4	Latvijas Radio 5	56.600000	22.416667	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Valmiera/AS Valmieras Piens, Rīgas iela 93 (Val)	102.4	European Hit Radio	57.516667	25.383333	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	102.5	Latvijas Radio 1	56.966667	26.283333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Gaugariški/LVRTC Skaistas NRTS (Kra)	102.6	Latvijas Radio 2	55.966667	27.400000	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Rīga/Āgenskalns, Nometņu iela 62 (Rig)	102.7	Mix FM	56.933333	24.066667	https://live.relaxfm.lv/07	FM	LV
+Jēkabpils, Mālu iela 11 (Jek)	102.8	Latvijas Kristīgais Radio	56.500000	25.900000	https://radio.lkr.lv/	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	103.0	Latgolys Radeja	56.516667	27.416667	http://www.radiolg.lv:8000/128_aac	FM	LV
+Limbaži, Meliorācijas iela 5 (Lim)	103.0	EHR Latviešu Hiti	57.516667	24.733333	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Ventspils/LVRTC Ventspils RTS, Ģertrūdes iela 18 (Ven)	103.0	Latvijas Radio 2	57.383333	21.566667	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Smiltene/SIA 8 CBR, Rīgas iela 16 (Smi)	103.1	EHR Latviešu Hiti	57.416667	25.883333	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	103.2	Star FM	55.866667	26.533333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Upīškalns (Kul)	103.2	EHR SuperHits	56.933333	21.900000	http://stream.europeanhitradio.com:8000/Stream_21.aac	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	103.2	Авторадио Латвия	56.916667	24.133333	https://live.relaxfm.lv/03	FM	LV
+Valmiera, Cempu iela 8b (Val)	103.4	EHR Latviešu Hiti	57.516667	25.450000	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	103.5	Latvijas Radio 3 Klasika	56.966667	26.283333	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	103.7	Latvijas Radio 3 Klasika	56.916667	24.133333	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Upīškalns (Kul)	103.8	Star FM	56.933333	21.900000	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	103.8	Latvijas Radio 5	56.516667	27.416667	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	103.9	Radio TEV	56.966667	26.283333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	104.0	Latvijas Radio 5	55.866667	26.533333	http://lr5mp1.latvijasradio.lv:8012/;	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	104.0	Latvijas Radio 1	57.516667	25.383333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	104.2	Latvijas Radio 1 Latgales studija	56.516667	27.416667	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Dundaga/LVRTC Dundagas RTS (Tal)	104.2	Latvijas Radio 3 Klasika	57.500000	22.316667	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	104.3	European Hit Radio	56.916667	24.133333	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Kuprakalns/LVRTC Alūksnes NRTS (Alu)	104.3	Latvijas Radio 2	57.400000	27.066667	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Kaugurēni/Bite BS (Sal)	104.4	Radio SWH Gold	56.666667	22.533333	http://80.232.162.149:8000/gold96mp3	FM	LV
+Ventspils/Kantsonciems, Dzintaru iela 50 (Ven)	104.5	Radio SWH LV	57.400000	21.566667	https://live.radioswh.lv:8443/swh_lv	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	104.6	Latvijas Radio 3 Klasika	56.500000	21.000000	http://lr3mp0.latvijasradio.lv:8004/;	FM	LV
+Viesīte/LVRTC Viesītes NRTS, A. Brodeles iela 40a (Jek)	104.7	Latvijas Radio 2	56.333333	25.533333	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Lejaslāči/Tele2 BS (Tal)	104.7	Latvijas Kristīgais Radio	57.200000	22.616667	https://radio.lkr.lv/	FM	LV
+Meža Mendes/Tele2 BS (Ces)	104.7	EHR Latviešu Hiti	57.250000	25.400000	https://playerservices.streamtheworld.com/api/livestream-redirect/EHR_LATVIESU_HITI.mp3	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	105.0	Latvijas Radio 2	56.966667	26.283333	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Pope/Bite BS (Vnt)	105.0	Star FM	57.400000	21.850000	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	105.1	Radio Rēzekne	56.516667	27.416667	http://live.radio-rezekne.lv:8000/live.mp3	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	105.1	Radio SWH	56.500000	21.000000	http://80.232.162.149:8000/swh96mp3	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	105.2	Radio SWH	56.916667	24.133333	http://80.232.162.149:8000/swh96mp3	FM	LV
+Daugavpils/TEC 3, Mendeļejeva iela 13a (Dau)	105.2	Radio SWH	55.883333	26.550000	http://80.232.162.149:8000/swh96mp3	FM	LV
+Ventspils/Kantsonciems, Dzintaru iela 50 (Ven)	105.4	Radio SWH	57.400000	21.566667	http://80.232.162.149:8000/swh96mp3	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	105.5	Retro FM Latvija	56.516667	27.416667	https://live.retrofm.lv/retrofmlatvia	FM	LV
+Jaundruviņas/LVRTC Limbažu NRTS (Lim)	105.5	Latvijas Radio 1	57.516667	24.733333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	105.7	Radio SWH Plus	56.916667	24.133333	https://live.radioswh.lv:8443/plusmp3	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	105.8	Radio SWH LV	56.500000	21.000000	https://live.radioswh.lv:8443/swh_lv	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	105.9	Latvijas Kristīgais Radio	56.966667	26.283333	https://radio.lkr.lv/	FM	LV
+Aizpurve/LVRTC Aizpurves NRTS (Bal)	106.0	Latvijas Radio 1	57.116667	27.616667	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Smīdu kalns/Tele2 BS (Ces)	106.0	Radio Marija Latvija	57.216667	25.250000	https://dreamsiteradiocp2.com/proxy/rmlatvia?mp=/stream	FM	LV
+Ventspils/LVRTC Ventspils RTS, Ģertrūdes iela 18 (Ven)	106.0	TOP Radio	57.383333	21.566667	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Daugavpils/LVRTC Daugavpils RTS, Drujas iela 38a (Dau)	106.1	Radio Skonto	55.866667	26.533333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	106.2	Star FM	56.916667	24.133333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Jēkabpils/Zīlāni/Tet, Sporta iela 1 (Jek)	106.3	TOP Radio	56.500000	25.916667	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Upīškalns/AS Kurzemes Radio (Kul)	106.4	Kurzemes Radio	56.933333	21.916667	http://31.170.16.6:8000/	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	106.5	Radio SWH	56.516667	27.416667	http://80.232.162.149:8000/swh96mp3	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	106.5	Radio SWH	57.516667	25.383333	http://80.232.162.149:8000/swh96mp3	FM	LV
+Paģi/Tele2 BS (Bau)	106.6	Star FM	56.416667	24.183333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Dundaga/LVRTC Dundagas RTS (Tal)	106.7	Latvijas Radio 2	57.500000	22.316667	http://lr2mp1.latvijasradio.lv:8002/	FM	LV
+Kuprakalns/LVRTC Alūksnes NRTS (Alu)	106.8	Latvijas Radio 1	57.400000	27.066667	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	106.8	Radio TEV	56.916667	24.133333	https://stream.radiotev.lv:8443/radiov	FM	LV
+Limbaži/Tet, Pasta iela 3 (Lim)	106.9	Radio TEV	57.500000	24.716667	https://stream.radiotev.lv:8443/radiov	FM	LV
+Kaltiķi/LVRTC Kuldīgas RTS (Kul)	106.9	Radio SWH Rock	56.933333	22.000000	http://80.232.162.149:8000/rock96mp3	FM	LV
+Jēkabpils/Zīlāni/Tet, Sporta iela 1 (Jek)	107.0	Radio 1 Jēkabpils	56.500000	25.916667	https://www.radio1.lv:8000/stream.aac	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	107.1	Latvijas Radio 1	56.500000	21.000000	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Daugavpils/TEC 3, Mendeļejeva iela 13a (Dau)	107.2	Radio SWH Plus	55.883333	26.550000	https://live.radioswh.lv:8443/plusmp3	FM	LV
+Rīga/Zaķusala/LVRTC Rīgas RTS, Zaķusalas krastmala 1 (Rig)	107.2	Radio Skonto	56.916667	24.133333	https://stream.radioskonto.lv:8443/stereo	FM	LV
+Alūksne, Rūpniecības iela 9a (Alu)	107.3	Latvijas Kristīgais Radio	57.416667	27.016667	https://radio.lkr.lv/	FM	LV
+Upīškalns (Kul)	107.4	European Hit Radio	56.933333	21.900000	https://stream.ehrhiti.lv:8000/ehr.aac	FM	LV
+Valmiera/LVRTC Valmieras RTS, Rīgas iela 95 (Val)	107.4	Star FM	57.516667	25.383333	https://live.advailo.com/audio/mp3/icecast.audio	FM	LV
+Ignašāni/LVRTC Rēzeknes RTS (Rzk)	107.5	Latvijas Radio 1	56.516667	27.416667	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Viesīte/LVRTC Viesītes NRTS, A. Brodeles iela 40a (Jek)	107.6	Latvijas Radio 1	56.333333	25.533333	http://lr1mp1.latvijasradio.lv:8012/	FM	LV
+Liepāja/LVRTC Liepājas RTS, Celtnieku iela 6/8 (Lie)	107.6	TOP Radio	56.500000	21.000000	https://topradio.live.advailo.com/topradio/mp3/icecast.audio	FM	LV
+Cesvaine/LVRTC Cesvaines RTS, Rīgas iela 8 (Mad)	107.9	Radio SWH	56.966667	26.283333	http://80.232.162.149:8000/swh96mp3	FM	LV
+Kaugurēni/Bite BS (Sal)	107.9	Radio SWH Rock	56.666667	22.533333	http://80.232.162.149:8000/rock96mp3	FM	LV
+Ventspils/Tele2 BS, Dzelzceļnieku iela 1a (Ven)	107.9	Kurzemes Radio	57.383333	21.583333	http://31.170.16.6:8000/	FM	LV

@@ -638,6 +638,13 @@ static class AutopilotLaneSmoke {
             var noStream=receiver.Available().Single(s=>s.Frequency==98.1 && s.Name=="Радио Нафтан");
             Check(noStream.Url=="" && noStream.ToString().Contains("Поток недоступен") && receiver.Tune(noStream)=="Поток недоступен" && receiver.TakeNotice()==null,
                 "unavailable stream remains on the dial and does not attempt a connection");
+            receiver.Position(56.916667,24.133333);
+            Check(receiver.Available().Any(s=>s.Frequency==90.7 && s.Name=="Latvijas Radio 1" && s.City.Contains("Zaķusala") && s.Distance(56.916667,24.133333)<.01),
+                "Riga uses the actual Latvian transmitter location");
+            receiver.Position(56.516667,27.333333);
+            var rezekne=receiver.Available().Single(s=>s.Frequency==91.4 && s.Name=="Radio Ef-Ei");
+            Check(receiver.Tune(rezekne)=="Поток недоступен" && receiver.Available().Any(s=>s.Frequency==105.1 && s.Name=="Radio Rēzekne" && s.Url!=""),
+                "regional Latvian stations and unlisted streams on the dial");
             receiver.ResetPosition();
             Check(receiver.Available().Length==0 && receiver.Status=="Радио выключено","training map cannot reuse previous geographic position");
         }
@@ -646,6 +653,10 @@ static class AutopilotLaneSmoke {
             var belarus=entries.Where(row=>row.Length==7).Select(row=>new RadioStation(row)).ToArray();
             Check(belarus.Length==486 && belarus.Count(s=>s.Band==RadioBand.Oirt)==100 && belarus.Count(s=>s.Band==RadioBand.Fm)==386 &&
                 belarus.Select(s=>s.City).Distinct().Count()==76 && !entries.Any(row=>new[]{"Минск","Брест","Могилёв"}.Contains(row[0])),"full Belarus dataset replaces city-center records");
+            var latvia=entries.Where(row=>row.Length==8 && row[7]=="LV").Select(row=>new RadioStation(row)).ToArray();
+            Check(latvia.Length==276 && latvia.All(s=>s.Band==RadioBand.Fm && s.Frequency>=87.5 && s.Frequency<=108) &&
+                latvia.Select(s=>s.City).Distinct().Count()==92 && latvia.Select(s=>s.Name).Distinct().Count()==41 && latvia.Count(s=>s.Url!="")==275 &&
+                latvia.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==276,"complete Latvian frequency allocation and transmitter catalogue");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
         Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");

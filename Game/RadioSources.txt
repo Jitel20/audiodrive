@@ -12,3 +12,6 @@ Kursk: https://radiomap.eu/ru/kursk ; Ufa: https://xn--80aaaoum1amgu.xn--p1acf/r
 Nizhny Novgorod: https://xn--80aaaoum1amgu.xn--p1acf/ru/nizhny-novgorod ; https://www.rosradio-online.ru/detail_00050.htm
 
 Belarus stream additions: https://www.radio-browser.info/ ; https://github.com/iptvru/iptvby/blob/main/by.m3u ; https://tingfm.com/radio/101459 ; https://electronicradioglobal.com/tvoe-radio-5107/ ; https://www.labkit.ru/ (published stream directory). Regional feeds without a verified URL are left blank. Stream availability may change.
+
+Latvia: FMScan / FMLIST https://fmscan.org/ (retrieved 2026-12-23 with permission), 276 FM assignments at 92 transmitter sites, checked against the Electronic Communications Office register https://esakari.lv/lv/fm-apraides-staciju-saraksts (one repeated register entry excluded). Coordinates from FMScan to the nearest arcminute.
+Latvia streams: https://www.radio-browser.info/ ; https://www.radio1.lv/player/radio.html ; https://www.onradio.lv/lv/online-radio/radio-1-jekabpils/ ; https://tingfm.com/radio/671. National feeds for LR1 Latgales, EHR Latviešu Hiti Sigulda and TOP Radio Vidzeme where regional streams could not be located. No direct Radio Ef-Ei stream found.
