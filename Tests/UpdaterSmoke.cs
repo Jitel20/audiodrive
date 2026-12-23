@@ -56,13 +56,14 @@ static class UpdaterSmoke {
         File.WriteAllText(Path.Combine(app,"SpeechSettings.ini"),"old speech");
         File.WriteAllText(Path.Combine(app,"LandmarkSettings.ini"),"old landmark");
         File.WriteAllText(Path.Combine(app,"Drivers.json"),"old drivers");
+        File.WriteAllText(Path.Combine(app,"Admin.key"),"existing local file");
         File.WriteAllText(Path.Combine(app,"Карты","world.pbf"),"old map");
         File.WriteAllText(Path.Combine(app,"Карты","Внешние карты.txt"),"old registry");
         var zip=Path.Combine(stage,"test.zip");
         using(var archive=ZipFile.Open(zip,ZipArchiveMode.Create)) {
             foreach(var file in new[]{"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt","README.txt","Countries.tsv",
                 "Regions.tsv","Economy.tsv","FuelPrices.tsv","demo.osm","junction-course.osm","UpdateRepository.txt","Audio/engine-idle.wav",
-                "SpeechSettings.ini","LandmarkSettings.ini","Drivers.json","Карты/world.pbf","../outside.txt","Audio/../outside.txt",
+                "SpeechSettings.ini","LandmarkSettings.ini","Drivers.json","Admin.key","Карты/world.pbf","../outside.txt","Audio/../outside.txt",
                 "RadioDecoder/ffmpeg.exe","RadioDecoder/avcodec-62.dll","RadioDecoder/avdevice-62.dll","RadioDecoder/avfilter-11.dll","RadioDecoder/avformat-62.dll","RadioDecoder/avutil-60.dll","RadioDecoder/swresample-6.dll","RadioDecoder/swscale-9.dll","RadioDecoder/LICENSE.txt","RadioDecoder/extra.exe"})
                 using(var writer=new StreamWriter(archive.CreateEntry("AudioDrive/"+file).Open())) writer.Write("new");
         }
@@ -75,7 +76,9 @@ static class UpdaterSmoke {
         Updates.Extract(zip,payload);
         Check(!File.Exists(Path.Combine(payload,"SpeechSettings.ini")) && !Directory.Exists(Path.Combine(payload,"Карты")) &&
             !File.Exists(Path.Combine(stage,"outside.txt")) && !File.Exists(Path.Combine(payload,"RadioDecoder","extra.exe")),"whitelisted extraction");
+        Check(!File.Exists(Path.Combine(payload,"Admin.key")),"local access file excluded from update payload");
         Updates.Install(app,stage);
+        Check(File.ReadAllText(Path.Combine(app,"Admin.key"))=="existing local file","local access file preserved");
         Check(File.ReadAllText(Path.Combine(app,"AudioDrive.exe"))=="new" && File.ReadAllText(Path.Combine(app,"FuelPrices.tsv"))=="new" && File.ReadAllText(Path.Combine(app,"Economy.tsv"))=="new","executable and fuel prices applied");
         Check(File.ReadAllText(Path.Combine(app,"SpeechSettings.ini"))=="old speech" &&
             File.ReadAllText(Path.Combine(app,"LandmarkSettings.ini"))=="old landmark" &&

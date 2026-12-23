@@ -323,6 +323,7 @@ namespace AudioDrive {
                         pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Taxi=offered};
                         OrderPool.Store(account,poolKey,pool,SaveTripTime);
                     }
+                    offered=offered.Where(item=>item.Terms.Available(account.Reputation,administratorMode)).ToArray();
                     if(offered.Length==0) {
                         ShowResult("На включённых картах нет подходящих заказов выбранного вида. "+OrderPool.Next(tripTime.Now),name);
                         continue;
@@ -346,7 +347,7 @@ namespace AudioDrive {
                         ShowResult("Для заказа с детьми необходимо детское кресло.","Такси"); continue;
                     }
                     driver.TaxiOrder=proposal;
-                    try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Taxi=offered.Where(item=>item!=proposal).ToArray()},SaveTripTime); } catch { driver.TaxiOrder=null; throw; }
+                    try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Taxi=pool.Taxi.Where(item=>item!=proposal).ToArray()},SaveTripTime); } catch { driver.TaxiOrder=null; throw; }
                     sound.Play(Cue.OrderAccept);
                     continue;
                 }

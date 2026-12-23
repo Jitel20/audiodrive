@@ -88,6 +88,7 @@ namespace AudioDrive {
                     pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Food=offers};
                     OrderPool.Store(account,poolKey,pool,SaveTripTime);
                 }
+                if(!FoodRank.For(kind).Available(account.Reputation,administratorMode)) continue;
                 if(offers.Length==0) {
                     ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. "+OrderPool.Next(tripTime.Now),name);
                     continue;
@@ -97,6 +98,7 @@ namespace AudioDrive {
                     .Concat(new[]{"Назад"}).ToArray());
                 if(offer<0 || offer>=offers.Length ||
                     PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
+                if(!offers[offer].Rank.Available(account.Reputation,administratorMode)) continue;
                 driver.FoodOrder=offers[offer];
                 try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Food=offers.Where(item=>item!=offers[offer]).ToArray()},SaveTripTime); } catch { driver.FoodOrder=null; throw; }
                 sound.Play(Cue.OrderAccept);
