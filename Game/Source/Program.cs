@@ -1740,6 +1740,8 @@ namespace AudioDrive {
         void Tick() {
             double real=clock.Elapsed.TotalSeconds;
             clock.Restart();
+            string radioNotice=sound.Radio.TakeNotice();
+            if(trip!=null && radioNotice!=null) Say(radioNotice,false,SpeechGroup.Requested);
             if(paused || tripTime==null) return;
             SlowTimeIfNeeded(true);
             var before=tripTime.Now;

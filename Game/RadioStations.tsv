@@ -194,71 +194,6 @@
 Новосибирск	106.2	Радио 54	55.02259	82.93175	http://91.202.68.50:8000/;stream.mp3
 Новосибирск	106.7	Дача	55.02259	82.93175	http://listen13.vdfm.ru:8000/dacha
 Новосибирск	107.7	Relax FM	55.02259	82.93175	http://ic4.101.ru:8000/stream/air/aac/64/200
-Минск	87.5	Relax	53.90056	27.55861	http://live.humorfm.by:8000/radiorelax
-Минск	87.9	Народное радио	53.90056	27.55861	https://live.novoeradio.by:444/live/narodnoeradio_aac128/icecast.audio
-Минск	90.9	Шансон	53.90056	27.55861	http://stream2.datacenter.by:8010/shanson
-Минск	92.4	Радио Минск	53.90056	27.55861	https://radio.mk.by:8443/radiominsk
-Минск	92.8	Европа Плюс	53.90056	27.55861	http://81.91.190.73:8000/europa
-Минск	93.7	Юмор FM	53.90056	27.55861	http://live.humorfm.by:8000/veseloeradio
-Минск	94.1	Легенды FM	53.90056	27.55861	http://live.legendy.by:8000/legendyfm
-Минск	96.2	Победа	53.90056	27.55861	https://stream.sb.by/den_pobedy
-Минск	96.9	Ретро	53.90056	27.55861	https://air.sammit.tv:8443/retro
-Минск	97.4	Минская Волна	53.90056	27.55861	https://stream2.datacenter.by/mvradio
-Минск	98.0	Авторадио	53.90056	27.55861	https://live.humorfm.by:8443/avtoradio
-Минск	98.4	Новое радио	53.90056	27.55861	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio
-Минск	98.9	Русское радио	53.90056	27.55861	https://stream.rusradio.by:8443/live128
-Минск	99.5	Unistar	53.90056	27.55861	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8
-Минск	100.4	Energy	53.90056	27.55861	https://stream2.datacenter.by/energy
-Минск	101.2	Pilot FM	53.90056	27.55861	https://stream.hoster.by/pilotfm/pilot/icecast.audio
-Минск	101.7	Center FM	53.90056	27.55861	https://stream2.datacenter.by/stream
-Минск	102.1	Radio ROKS	53.90056	27.55861	http://stream.hoster.by/radioroks/roks_hd/icecast.audio
-Минск	102.5	Компас FM	53.90056	27.55861	https://radio.mil.by/live
-Минск	102.9	Культура	53.90056	27.55861	https://stream2.datacenter.by/kultura
-Минск	103.7	Radius FM	53.90056	27.55861	https://stream2.datacenter.by/radiusfm_main
-Минск	104.6	Супер FM	53.90056	27.55861	https://stream2.datacenter.by/sfm
-Минск	105.1	Сталіца	53.90056	27.55861	https://media2.datacenter.by/stream/stalica/stream
-Минск	105.7	Душевное радио	53.90056	27.55861	https://stream2.datacenter.by/dushevnoe
-Минск	106.2	Первый национальный канал	53.90056	27.55861	https://stream2.datacenter.by/1kanal
-Минск	107.1	Мир	53.90056	27.55861	https://stream2.datacenter.by/radiomir
-Минск	107.9	Alfa Radio	53.90056	27.55861	https://stream.sb.by/alpha
-Брест	87.5	Юмор FM	52.109	23.717	http://live.humorfm.by:8000/veseloeradio
-Брест	88.5	Культура	52.109	23.717	https://stream2.datacenter.by/kultura
-Брест	91.5	Center FM	52.109	23.717	https://stream2.datacenter.by/stream
-Брест	92.8	Новое радио	52.109	23.717	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio
-Брест	94.9	Душевное радио	52.109	23.717	https://stream2.datacenter.by/dushevnoe
-Брест	97.7	Город FM	52.109	23.717	https://stream2.datacenter.by/GorodFM
-Брест	98.6	Легенды FM	52.109	23.717	http://live.legendy.by:8000/legendyfm
-Брест	99.0	Народное радио	52.109	23.717	https://live.novoeradio.by:444/live/narodnoeradio_aac128/icecast.audio
-Брест	100.0	Первый национальный канал	52.109	23.717	https://stream2.datacenter.by/1kanal
-Брест	100.4	Радио Минск	52.109	23.717	https://radio.mk.by:8443/radiominsk
-Брест	100.8	Alfa Radio	52.109	23.717	https://stream.sb.by/alpha
-Брест	101.2	Radio ROKS	52.109	23.717	http://stream.hoster.by/radioroks/roks_hd/icecast.audio
-Брест	102.3	Unistar	52.109	23.717	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8
-Брест	102.9	Pilot FM	52.109	23.717	https://stream.hoster.by/pilotfm/pilot/icecast.audio
-Брест	103.7	Radius FM	52.109	23.717	https://stream2.datacenter.by/radiusfm_main
-Брест	104.8	Радио Брест	52.109	23.717	http://178.124.131.35:8012/trkbrest
-Брест	106.2	Радио Беларусь	52.109	23.717	
-Брест	106.6	Мир	52.109	23.717	https://stream2.datacenter.by/radiomir
-Могилёв	88.0	Народное радио	53.917	30.350	https://live.novoeradio.by:444/live/narodnoeradio_aac128/icecast.audio
-Могилёв	89.6	Сталіца	53.917	30.350	https://media2.datacenter.by/stream/stalica/stream
-Могилёв	90.0	Unistar	53.917	30.350	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8
-Могилёв	91.9	Юмор FM	53.917	30.350	http://live.humorfm.by:8000/veseloeradio
-Могилёв	93.2	Pilot FM	53.917	30.350	https://stream.hoster.by/pilotfm/pilot/icecast.audio
-Могилёв	93.8	Energy	53.917	30.350	https://stream2.datacenter.by/energy
-Могилёв	94.3	Center FM	53.917	30.350	https://stream2.datacenter.by/stream
-Могилёв	94.8	Компас FM	53.917	30.350	https://radio.mil.by/live
-Могилёв	95.7	Новое радио	53.917	30.350	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio
-Могилёв	96.4	Радио Могилёв	53.917	30.350	https://stream2.datacenter.by/tvrmogilev
-Могилёв	97.2	Alfa Radio	53.917	30.350	https://stream.sb.by/alpha
-Могилёв	98.1	Радио Минск	53.917	30.350	https://radio.mk.by:8443/radiominsk
-Могилёв	98.6	Русское радио	53.917	30.350	https://stream.rusradio.by:8443/live128
-Могилёв	99.1	Культура	53.917	30.350	https://stream2.datacenter.by/kultura
-Могилёв	100.9	Radius FM	53.917	30.350	https://stream2.datacenter.by/radiusfm_main
-Могилёв	102.1	Душевное радио	53.917	30.350	https://stream2.datacenter.by/dushevnoe
-Могилёв	103.4	Radio ROKS	53.917	30.350	http://stream.hoster.by/radioroks/roks_hd/icecast.audio
-Могилёв	104.5	Супер FM	53.917	30.350	https://stream2.datacenter.by/sfm
-Могилёв	105.9	Первый национальный канал	53.917	30.350	https://stream2.datacenter.by/1kanal
-Могилёв	107.8	Мир	53.917	30.350	https://stream2.datacenter.by/radiomir
 Курск	91.7	Маруся ФМ	51.73733	36.18735	https://listen.vdfm.ru:8000/marusya
 Курск	92.1	Новое радио	51.73733	36.18735	http://stream.newradio.ru/moscow.novoe.aacp
 Курск	92.7	Искатель	51.73733	36.18735	http://iskatel.hostingradio.ru:8015/iskatel-128.mp3
@@ -347,3 +282,489 @@
 Нижний Новгород	106.9	Шансон	56.32867	44.00205	http://online2.gkvr.ru:8000/chanson_nno_64.aac
 Нижний Новгород	107.4	РБК	56.32867	44.00205	http://hls-01-rbc.hostingradio.ru/rbc-nnovgorod/playlist.m3u8
 Нижний Новгород	107.8	Business FM	56.32867	44.00205	http://online-2.gkvr.ru:8000/bfm_nno_64.aac
+Bobruysk/RTPS Yasny Les (MA)	66.02	Радио Могилёв	53.183333	29.350000	https://stream2.datacenter.by/tvrmogilev	OIRT
+Svisloch (Śvisłač)/RTPS (HR)	66.08	Культура	53.033333	24.100000	https://stream2.datacenter.by/kultura	OIRT
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	66.20	Культура	53.700000	23.816667	https://stream2.datacenter.by/kultura	OIRT
+Gomel/RTPS (ul. Pushkina, 6) (GO)	66.20	Сталіца	52.433333	31.000000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Pinsk/RTPS Posenichi (BR)	66.32	Первый национальный канал	52.166667	26.050000	https://stream2.datacenter.by/1kanal	OIRT
+Smorgon'/RTPS (HR)	66.38	Сталіца	54.466667	26.400000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Smetanichi/RTPS (GO)	66.44	Гомель FM	52.216667	28.500000	http://s1.radioheart.ru:8001/radiogomelfm	OIRT
+Kostiukovichi (Kastsiukovičy)/RTPS (MA)	66.47	Первый национальный канал	53.333333	32.016667	https://stream2.datacenter.by/1kanal	OIRT
+Slonim/RTPS Novaja Strazha (HR)	66.56	Первый национальный канал	53.050000	25.466667	https://stream2.datacenter.by/1kanal	OIRT
+Ushachy/RTPS Astravenec (VI)	66.74	Культура	55.233333	28.633333	https://stream2.datacenter.by/kultura	OIRT
+Myadzel/RTPS Telyaki (MI)	66.86	Сталіца	54.883333	26.800000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Mstislavl/RTPS (MA)	66.89	Первый национальный канал	54.000000	31.683333	https://stream2.datacenter.by/1kanal	OIRT
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	66.98	Первый национальный канал	53.700000	23.816667	https://stream2.datacenter.by/1kanal	OIRT
+Gomel/RTPS (ul. Pushkina, 6) (GO)	66.98	Гомель FM	52.433333	31.000000	http://s1.radioheart.ru:8001/radiogomelfm	OIRT
+Berezino (Berazino)/ARTPS (MI)	67.07	Сталіца	53.816667	28.950000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Pinsk/RTPS Posenichi (BR)	67.10	Культура	52.166667	26.050000	https://stream2.datacenter.by/kultura	OIRT
+Smorgon'/RTPS (HR)	67.19	Радио Гродно	54.466667	26.400000	http://live.alpha.by:7000/tuner_grodno	OIRT
+Smetanichi/RTPS (GO)	67.22	Первый национальный канал	52.216667	28.500000	https://stream2.datacenter.by/1kanal	OIRT
+Kostiukovichi (Kastsiukovičy)/RTPS (MA)	67.25	Радио Могилёв	53.333333	32.016667	https://stream2.datacenter.by/tvrmogilev	OIRT
+Slonim/RTPS Novaja Strazha (HR)	67.34	Культура	53.050000	25.466667	https://stream2.datacenter.by/kultura	OIRT
+Bragin/RTPS (GO)	67.37	Первый национальный канал	51.783333	30.250000	https://stream2.datacenter.by/1kanal	OIRT
+Osipovichi/RTPS (MA)	67.46	Первый национальный канал	53.316667	28.683333	https://stream2.datacenter.by/1kanal	OIRT
+Myadzel/RTPS Telyaki (MI)	67.64	Радио Витебск	54.883333	26.800000	https://stream2.datacenter.by/vtvby	OIRT
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	67.76	Радио Гродно	53.700000	23.816667	http://live.alpha.by:7000/tuner_grodno	OIRT
+Gomel/RTPS (ul. Pushkina, 6) (GO)	67.76	Первый национальный канал	52.433333	31.000000	https://stream2.datacenter.by/1kanal	OIRT
+Orsha/RTPS Obukhovo (VI)	67.85	Первый национальный канал	54.600000	30.400000	https://stream2.datacenter.by/1kanal	OIRT
+Pinsk/RTPS Posenichi (BR)	67.88	Сталіца	52.166667	26.050000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Smorgon'/RTPS (HR)	67.97	Первый национальный канал	54.466667	26.400000	https://stream2.datacenter.by/1kanal	OIRT
+Smetanichi/RTPS (GO)	68.00	Культура	52.216667	28.500000	https://stream2.datacenter.by/kultura	OIRT
+Kostiukovichi (Kastsiukovičy)/RTPS (MA)	68.03	Культура	53.333333	32.016667	https://stream2.datacenter.by/kultura	OIRT
+Slonim/RTPS Novaja Strazha (HR)	68.12	Радио Гродно	53.050000	25.466667	http://live.alpha.by:7000/tuner_grodno	OIRT
+Ushachy/RTPS Astravenec (VI)	68.30	Радио Витебск	55.233333	28.633333	https://stream2.datacenter.by/vtvby	OIRT
+Bragin/RTPS (GO)	68.30	Культура	51.783333	30.250000	https://stream2.datacenter.by/kultura	OIRT
+Geranyony/RTPS (HR)	68.39	Культура	54.116667	25.550000	https://stream2.datacenter.by/kultura	OIRT
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	68.45	Гомель FM	52.900000	30.033333	http://s1.radioheart.ru:8001/radiogomelfm	OIRT
+Mosty (Masty)/ARTPS (HR)	68.48	Радио Гродно	53.416667	24.600000	http://live.alpha.by:7000/tuner_grodno	OIRT
+Soligorsk/RTPS Dubei (MI)	68.57	Сталіца	52.766667	27.450000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Myadzel/RTPS Telyaki (MI)	68.69	Первый национальный канал	54.883333	26.800000	https://stream2.datacenter.by/1kanal	OIRT
+Svisloch (Śvisłač)/RTPS (HR)	68.72	Сталіца	53.033333	24.100000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	68.90	Сталіца	53.700000	23.816667	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Bobruysk/RTPS Yasny Les (MA)	68.96	Культура	53.183333	29.350000	https://stream2.datacenter.by/kultura	OIRT
+Braslaw/RTPS (VI)	69.08	Первый национальный канал	55.633333	26.983333	https://stream2.datacenter.by/1kanal	OIRT
+Pinsk/RTPS Posenichi (BR)	69.08	Радио Брест	52.166667	26.050000	https://stream2.datacenter.by/trkbrest	OIRT
+Bragin/RTPS (GO)	69.11	Сталіца	51.783333	30.250000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Geranyony/RTPS (HR)	69.26	Сталіца	54.116667	25.550000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Gomel/RTPS (ul. Pushkina, 6) (GO)	69.26	Культура	52.433333	31.000000	https://stream2.datacenter.by/kultura	OIRT
+Kostiukovichi (Kastsiukovičy)/RTPS (MA)	69.38	Сталіца	53.333333	32.016667	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Slonim/RTPS Novaja Strazha (HR)	69.44	Радио Брест	53.050000	25.466667	https://stream2.datacenter.by/trkbrest	OIRT
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	69.68	Первый национальный канал	52.900000	30.033333	https://stream2.datacenter.by/1kanal	OIRT
+Brest/RTPS Rakitnitsa (BR)	69.68	Радио Брест	52.133333	23.966667	https://stream2.datacenter.by/trkbrest	OIRT
+Drogichin (Drahichyn)/RTPS Sirenevka (BR)	69.80	Сталіца	52.216667	25.150000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Vitebsk/RTPS Jurjeva Gorka (VI)	69.92	Культура	55.183333	30.150000	https://stream2.datacenter.by/kultura	OIRT
+Bragin/RTPS (GO)	69.92	Гомель FM	51.783333	30.250000	http://s1.radioheart.ru:8001/radiogomelfm	OIRT
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	70.10	Радио Могилёв	53.983333	30.316667	https://stream2.datacenter.by/tvrmogilev	OIRT
+Smorgon'/RTPS (HR)	70.13	Культура	54.466667	26.400000	https://stream2.datacenter.by/kultura	OIRT
+Soligorsk/RTPS Dubei (MI)	70.22	Первый национальный канал	52.766667	27.450000	https://stream2.datacenter.by/1kanal	OIRT
+Smetanichi/RTPS (GO)	70.28	Сталіца	52.216667	28.500000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Myadzel/RTPS Telyaki (MI)	70.31	Культура	54.883333	26.800000	https://stream2.datacenter.by/kultura	OIRT
+Krichev (Krychaw)/ARTPS (MA)	70.34	Первый национальный канал	53.700000	31.683333	https://stream2.datacenter.by/1kanal	OIRT
+Minsk/RTPS Kolodischi (MI)	70.43	Культура	53.950000	27.783333	https://stream2.datacenter.by/kultura	OIRT
+Vitebsk/RTPS Jurjeva Gorka (VI)	70.67	Первый национальный канал	55.183333	30.150000	https://stream2.datacenter.by/1kanal	OIRT
+Trokeniki/ARTPS (HR)	70.76	Культура	54.750000	25.883333	https://stream2.datacenter.by/kultura	OIRT
+Mosty (Masty)/ARTPS (HR)	70.76	Сталіца	53.416667	24.600000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Berezino (Berazino)/ARTPS (MI)	70.79	Первый национальный канал	53.816667	28.950000	https://stream2.datacenter.by/1kanal	OIRT
+Lyubcha/ARTPS (HR)	70.85	Сталіца	53.750000	26.016667	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Osipovichi/RTPS (MA)	70.91	Радио Могилёв	53.316667	28.683333	https://stream2.datacenter.by/tvrmogilev	OIRT
+Brest/RTPS Rakitnitsa (BR)	70.91	Первый национальный канал	52.133333	23.966667	https://stream2.datacenter.by/1kanal	OIRT
+Ushachy/RTPS Astravenec (VI)	70.94	Сталіца	55.233333	28.633333	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Kopyl' (Kapyl')/ARTPS (MI)	70.97	Культура	53.133333	27.066667	https://stream2.datacenter.by/kultura	OIRT
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	71.03	Культура	52.900000	30.033333	https://stream2.datacenter.by/kultura	OIRT
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	71.18	Сталіца	53.983333	30.316667	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Baranovichi/RTPS (Komsomolskaya, 65) (BR)	71.18	Сталіца	53.116667	25.983333	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Minsk/RTPS Kolodischi (MI)	71.33	Первый национальный канал	53.950000	27.783333	https://stream2.datacenter.by/1kanal	OIRT
+Bobruysk/RTPS Yasny Les (MA)	71.45	Первый национальный канал	53.183333	29.350000	https://stream2.datacenter.by/1kanal	OIRT
+Vitebsk/RTPS Jurjeva Gorka (VI)	71.48	Радио Витебск	55.183333	30.150000	https://stream2.datacenter.by/vtvby	OIRT
+Geranyony/RTPS (HR)	71.54	Радио Гродно	54.116667	25.550000	http://live.alpha.by:7000/tuner_grodno	OIRT
+Osipovichi/RTPS (MA)	71.69	Культура	53.316667	28.683333	https://stream2.datacenter.by/kultura	OIRT
+Brest/RTPS Rakitnitsa (BR)	71.69	Культура	52.133333	23.966667	https://stream2.datacenter.by/kultura	OIRT
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	71.81	Сталіца	52.900000	30.033333	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	71.96	Культура	53.983333	30.316667	https://stream2.datacenter.by/kultura	OIRT
+Braslaw/RTPS (VI)	71.99	Культура	55.633333	26.983333	https://stream2.datacenter.by/kultura	OIRT
+Minsk/RTPS Kolodischi (MI)	72.11	Радиус FM	53.950000	27.783333	https://stream2.datacenter.by/radiusfm_main	OIRT
+Drogichin (Drahichyn)/RTPS Sirenevka (BR)	72.14	Первый национальный канал	52.216667	25.150000	https://stream2.datacenter.by/1kanal	OIRT
+Soligorsk/RTPS Dubei (MI)	72.23	Культура	52.766667	27.450000	https://stream2.datacenter.by/kultura	OIRT
+Vitebsk/RTPS Jurjeva Gorka (VI)	72.26	Сталіца	55.183333	30.150000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Geranyony/RTPS (HR)	72.32	Первый национальный канал	54.116667	25.550000	https://stream2.datacenter.by/1kanal	OIRT
+Osipovichi/RTPS (MA)	72.47	Сталіца	53.316667	28.683333	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Brest/RTPS Rakitnitsa (BR)	72.47	Сталіца	52.133333	23.966667	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Ushachy/RTPS Astravenec (VI)	72.65	Первый национальный канал	55.233333	28.633333	https://stream2.datacenter.by/1kanal	OIRT
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	72.74	Первый национальный канал	53.983333	30.316667	https://stream2.datacenter.by/1kanal	OIRT
+Trokeniki/ARTPS (HR)	72.80	Радио Гродно	54.750000	25.883333	http://live.alpha.by:7000/tuner_grodno	OIRT
+Minsk/RTPS Kolodischi (MI)	72.89	Сталіца	53.950000	27.783333	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Braslaw/RTPS (VI)	72.98	Радио Витебск	55.633333	26.983333	https://stream2.datacenter.by/vtvby	OIRT
+Bobruysk/RTPS Yasny Les (MA)	73.01	Сталіца	53.183333	29.350000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Vasilevichi/RTPS Zashchebye (GO)	73.19	Сталіца	52.150000	29.900000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Kopyl' (Kapyl')/ARTPS (MI)	73.22	Сталіца	53.133333	27.066667	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Braslaw/RTPS (VI)	73.49	Сталіца	55.633333	26.983333	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Mstislavl/RTPS (MA)	73.73	Сталіца	54.000000	31.683333	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Stolin/RTPS (BR)	73.79	Культура	51.883333	26.783333	https://stream2.datacenter.by/kultura	OIRT
+Orsha/RTPS Obukhovo (VI)	73.82	Сталіца	54.600000	30.400000	https://media2.datacenter.by/stream/stalica/stream	OIRT
+Minsk/RTPS Kolodischi (MI)	87.50	Relax	53.950000	27.783333	http://live.humorfm.by:8000/radiorelax	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	87.50	Народное радио	53.700000	23.816667	https://live.novoeradio.by:444/live/narodnoeradio_aac128/icecast.audio	FM
+Brest/RTPS Rakitnitsa (BR)	87.50	Юмор FM	52.133333	23.966667	http://live.humorfm.by:8000/veseloeradio	FM
+Kopyl' (Kapyl')/ARTPS (MI)	87.70	Новое радио	53.133333	27.066667	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Minsk/RTPS Kolodischi (MI)	87.90	Народное радио	53.950000	27.783333	https://live.novoeradio.by:444/live/narodnoeradio_aac128/icecast.audio	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	88.00	Народное радио	53.983333	30.316667	https://live.novoeradio.by:444/live/narodnoeradio_aac128/icecast.audio	FM
+Smetanichi/RTPS (GO)	88.10	Правда радио	52.216667	28.500000	http://79.98.49.5:8132/pravda	FM
+Pruzhany/ARTPS Kuplin (BR)	88.10	Мир	52.566667	24.516667	https://stream2.datacenter.by/radiomir	FM
+Ushachy/RTPS Astravenec (VI)	88.20	Авторадио	55.233333	28.633333	https://live.humorfm.by:8443/avtoradio	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	88.20	Душевное радио	53.700000	23.816667	https://stream2.datacenter.by/dushevnoe	FM
+Soligorsk/RTPS Dubei (MI)	88.40	Сталіца	52.766667	27.450000	https://media2.datacenter.by/stream/stalica/stream	FM
+Slonim/RTPS Novaja Strazha (HR)	88.40	Альфа радио	53.050000	25.466667	https://stream.sb.by/alpha	FM
+Brest/RTPS Rakitnitsa (BR)	88.50	Культура	52.133333	23.966667	https://stream2.datacenter.by/kultura	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	88.50	Легенды FM	55.183333	30.150000	http://live.legendy.by:8000/legendyfm	FM
+Smetanichi/RTPS (GO)	88.60	Сталіца	52.216667	28.500000	https://media2.datacenter.by/stream/stalica/stream	FM
+Berezino (Berazino)/ARTPS (MI)	88.70	Мир	53.816667	28.950000	https://stream2.datacenter.by/radiomir	FM
+Baranovichi/RTPS (Komsomolskaya, 65) (BR)	88.90	Unistar	53.116667	25.983333	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	88.90	Energy FM	53.700000	23.816667	https://stream2.datacenter.by/energy	FM
+Soligorsk/RTPS Dubei (MI)	89.00	Новое радио	52.766667	27.450000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Orsha/RTPS Obukhovo (VI)	89.10	Новое радио	54.600000	30.400000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Molodechno/ARTPS Hozhevo (MI)	89.20	Молодечно FM	54.233333	26.816667	http://82.209.204.146:8000/MolodechnoFM	FM
+Berezino (Berazino)/ARTPS (MI)	89.40	Новое радио	53.816667	28.950000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Drogichin (Drahichyn)/RTPS Sirenevka (BR)	89.50	Юмор FM	52.216667	25.150000	http://live.humorfm.by:8000/veseloeradio	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	89.60	Сталіца	53.983333	30.316667	https://media2.datacenter.by/stream/stalica/stream	FM
+Braslaw/RTPS (VI)	89.70	Мир	55.633333	26.983333	https://stream2.datacenter.by/radiomir	FM
+Pruzhany/ARTPS Kuplin (BR)	89.70	Радиус FM	52.566667	24.516667	https://stream2.datacenter.by/radiusfm_main	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	89.70	Авторадио	52.433333	31.000000	https://live.humorfm.by:8443/avtoradio	FM
+Osipovichi/RTPS (MA)	89.90	Мир	53.316667	28.683333	https://stream2.datacenter.by/radiomir	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	89.90	Юмор FM	53.700000	23.816667	http://live.humorfm.by:8000/veseloeradio	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	90.00	Unistar	53.983333	30.316667	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Ushachy/RTPS Astravenec (VI)	90.10	Юмор FM	55.233333	28.633333	http://live.humorfm.by:8000/veseloeradio	FM
+Bobruysk/RTPS Yasny Les (MA)	90.20	Unistar	53.183333	29.350000	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Slonim/RTPS Novaja Strazha (HR)	90.20	Relax	53.050000	25.466667	http://live.humorfm.by:8000/radiorelax	FM
+Soligorsk/RTPS Dubei (MI)	90.30	Радио Рокс	52.766667	27.450000	http://stream.hoster.by/radioroks/roks_hd/icecast.audio	FM
+Pruzhany/ARTPS Kuplin (BR)	90.30	Сталіца	52.566667	24.516667	https://media2.datacenter.by/stream/stalica/stream	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	90.40	Сталіца	52.900000	30.033333	https://media2.datacenter.by/stream/stalica/stream	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	90.40	Центр FM	53.700000	23.816667	https://stream2.datacenter.by/stream	FM
+Borisov/ARTPS (MI)	90.50	Первый национальный канал	54.200000	28.483333	https://stream2.datacenter.by/1kanal	FM
+Myadzel/RTPS Telyaki (MI)	90.50	Новое радио	54.883333	26.800000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Smetanichi/RTPS (GO)	90.50	Unistar	52.216667	28.500000	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	90.50	Центр FM	52.433333	31.000000	https://stream2.datacenter.by/stream	FM
+Luki/ARTPS (HR)	90.60	Первый национальный канал	53.450000	26.216667	https://stream2.datacenter.by/1kanal	FM
+Orsha/RTPS Obukhovo (VI)	90.60	Мир	54.600000	30.400000	https://stream2.datacenter.by/radiomir	FM
+Bobruysk/RTPS Yasny Les (MA)	90.70	Юмор FM	53.183333	29.350000	http://live.humorfm.by:8000/veseloeradio	FM
+Ushachy/RTPS Astravenec (VI)	90.80	Новое радио	55.233333	28.633333	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Minsk/RTPS Kolodischi (MI)	90.90	Шансон	53.950000	27.783333	http://stream2.datacenter.by:8010/shanson	FM
+Osipovichi/RTPS (MA)	91.00	Первый национальный канал	53.316667	28.683333	https://stream2.datacenter.by/1kanal	FM
+Smorgon'/RTPS (HR)	91.00	Юмор FM	54.466667	26.400000	http://live.humorfm.by:8000/veseloeradio	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	91.00	Супер FM	52.433333	31.000000	https://stream2.datacenter.by/sfm	FM
+Braslaw/RTPS (VI)	91.10	Сталіца	55.633333	26.983333	https://media2.datacenter.by/stream/stalica/stream	FM
+Slonim/RTPS Novaja Strazha (HR)	91.20	Юмор FM	53.050000	25.466667	http://live.humorfm.by:8000/veseloeradio	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	91.20	Радио Витебск	55.183333	30.150000	https://stream2.datacenter.by/vtvby	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	91.50	Культура	52.433333	31.000000	https://stream2.datacenter.by/kultura	FM
+Orsha/RTPS Obukhovo (VI)	91.50	Юмор FM	54.600000	30.400000	http://live.humorfm.by:8000/veseloeradio	FM
+Brest/RTPS Rakitnitsa (BR)	91.50	Центр FM	52.133333	23.966667	https://stream2.datacenter.by/stream	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	91.70	Шансон	55.183333	30.150000	http://stream2.datacenter.by:8010/shanson	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	91.80	Альфа радио	52.900000	30.033333	https://stream.sb.by/alpha	FM
+Soligorsk/RTPS Dubei (MI)	91.90	Юмор FM	52.766667	27.450000	http://live.humorfm.by:8000/veseloeradio	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	91.90	Юмор FM	53.983333	30.316667	http://live.humorfm.by:8000/veseloeradio	FM
+Ushachy/RTPS Astravenec (VI)	92.00	Сталіца	55.233333	28.633333	https://media2.datacenter.by/stream/stalica/stream	FM
+Smorgon'/RTPS (HR)	92.10	Новое радио	54.466667	26.400000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	92.10	Юмор FM	52.433333	31.000000	http://live.humorfm.by:8000/veseloeradio	FM
+Pinsk/RTPS Posenichi (BR)	92.20	Новое радио	52.166667	26.050000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	92.20	Пилот FM	55.183333	30.150000	https://stream.hoster.by/pilotfm/pilot/icecast.audio	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	92.30	Юмор FM	52.900000	30.033333	http://live.humorfm.by:8000/veseloeradio	FM
+Minsk/RTPS Kolodischi (MI)	92.40	Радио Минск	53.950000	27.783333	https://radio.mk.by:8443/radiominsk	FM
+Geranyony/RTPS (HR)	92.50	Сталіца	54.116667	25.550000	https://media2.datacenter.by/stream/stalica/stream	FM
+Slonim/RTPS Novaja Strazha (HR)	92.70	Авторадио	53.050000	25.466667	https://live.humorfm.by:8443/avtoradio	FM
+Minsk/RTPS Kolodischi (MI)	92.80	Европа Плюс	53.950000	27.783333	http://81.91.190.73:8000/europa	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	92.80	Мир	52.900000	30.033333	https://stream2.datacenter.by/radiomir	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	92.80	Душевное радио	55.183333	30.150000	https://stream2.datacenter.by/dushevnoe	FM
+Brest/DK Profsoyuzov (BR)	92.80	Новое радио	52.083333	23.766667	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Pinsk/RTPS Posenichi (BR)	92.90	Легенды FM	52.166667	26.050000	http://live.legendy.by:8000/legendyfm	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	92.90	Новое радио	53.700000	23.816667	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Osipovichi/RTPS (MA)	93.00	Альфа радио	53.316667	28.683333	https://stream.sb.by/alpha	FM
+Baranovichi/RTPS (Komsomolskaya, 65) (BR)	93.20	Сталіца	53.116667	25.983333	https://media2.datacenter.by/stream/stalica/stream	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	93.20	Пилот FM	53.983333	30.316667	https://stream.hoster.by/pilotfm/pilot/icecast.audio	FM
+Molodechno/ARTPS Hozhevo (MI)	93.30	Мир	54.233333	26.816667	https://stream2.datacenter.by/radiomir	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	93.30	Центр FM	55.183333	30.150000	https://stream2.datacenter.by/stream	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	93.30	Сталіца	53.700000	23.816667	https://media2.datacenter.by/stream/stalica/stream	FM
+Pinsk/RTPS Posenichi (BR)	93.60	Юмор FM	52.166667	26.050000	http://live.humorfm.by:8000/veseloeradio	FM
+Minsk/RTPS Kolodischi (MI)	93.70	Юмор FM	53.950000	27.783333	http://live.humorfm.by:8000/veseloeradio	FM
+Slonim/RTPS Novaja Strazha (HR)	93.80	Сталіца	53.050000	25.466667	https://media2.datacenter.by/stream/stalica/stream	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	93.80	Energy FM	53.983333	30.316667	https://stream2.datacenter.by/energy	FM
+Gorodok (Haradok)/Beltelecom (VI)	93.80	Первый национальный канал	55.450000	29.966667	https://stream2.datacenter.by/1kanal	FM
+Minsk/RTPS Kolodischi (MI)	94.10	Легенды FM	53.950000	27.783333	http://live.legendy.by:8000/legendyfm	FM
+Pinsk/RTPS Posenichi (BR)	94.10	Сталіца	52.166667	26.050000	https://media2.datacenter.by/stream/stalica/stream	FM
+Svisloch (Śvisłač)/RTPS (HR)	94.20	Сталіца	53.033333	24.100000	https://media2.datacenter.by/stream/stalica/stream	FM
+Lida/TRK Lider (HR)	94.30	Лидер FM	53.883333	25.300000	https://icecast.lider-fm.by/liderfm	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	94.30	Центр FM	53.983333	30.316667	https://stream2.datacenter.by/stream	FM
+Bragin/RTPS (GO)	94.30	Правда радио	51.783333	30.250000	http://79.98.49.5:8132/pravda	FM
+Smorgon'/RTPS (HR)	94.40	Сталіца	54.466667	26.400000	https://media2.datacenter.by/stream/stalica/stream	FM
+Pinsk/RTPS Posenichi (BR)	94.60	Радио Брест	52.166667	26.050000	https://stream2.datacenter.by/trkbrest	FM
+Berezino (Berazino)/ARTPS (MI)	94.70	Первый национальный канал	53.816667	28.950000	https://stream2.datacenter.by/1kanal	FM
+Luki/ARTPS (HR)	94.70	Культура	53.450000	26.216667	https://stream2.datacenter.by/kultura	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	94.70	Легенды FM	52.433333	31.000000	http://live.legendy.by:8000/legendyfm	FM
+Myadzel/RTPS Telyaki (MI)	94.80	Unistar	54.883333	26.800000	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	94.80	Компас FM	53.983333	30.316667	https://radio.mil.by/live	FM
+Slonim/RTPS Novaja Strazha (HR)	94.90	Радио Брест	53.050000	25.466667	https://stream2.datacenter.by/trkbrest	FM
+Brest/Kuibysheva, 62 (BR)	94.90	Душевное радио	52.083333	23.683333	https://stream2.datacenter.by/dushevnoe	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	95.00	Культура	53.700000	23.816667	https://stream2.datacenter.by/kultura	FM
+Drogichin (Drahichyn)/RTPS Sirenevka (BR)	95.00	Первый национальный канал	52.216667	25.150000	https://stream2.datacenter.by/1kanal	FM
+Osipovichi/RTPS (MA)	95.10	Unistar	53.316667	28.683333	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Krichev (Krychaw)/ARTPS (MA)	95.10	Первый национальный канал	53.700000	31.683333	https://stream2.datacenter.by/1kanal	FM
+Bobruysk/RTPS Yasny Les (MA)	95.40	Зефир FM	53.183333	29.350000	https://stream2.datacenter.by/zefirfm	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	95.40	Компас FM	55.183333	30.150000	https://radio.mil.by/live	FM
+Soligorsk/RTPS Dubei (MI)	95.70	Альфа радио	52.766667	27.450000	https://stream.sb.by/alpha	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	95.70	Радио Беларусь	53.700000	23.816667	https://media2.datacenter.by/stream/belarusru/stream	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	95.70	Новое радио	53.983333	30.316667	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Braslaw/RTPS (VI)	95.70	Альфа радио	55.633333	26.983333	https://stream.sb.by/alpha	FM
+Stolin/RTPS (BR)	95.90	Мир	51.883333	26.783333	https://stream2.datacenter.by/radiomir	FM
+Minsk/RTPS Kolodischi (MI)	96.20	Победа	53.950000	27.783333	https://stream.sb.by/den_pobedy	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	96.20	Юмор FM	55.183333	30.150000	http://live.humorfm.by:8000/veseloeradio	FM
+Slonim/RTPS Novaja Strazha (HR)	96.30	Новое радио	53.050000	25.466667	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	96.40	Радио Могилёв	53.983333	30.316667	https://stream2.datacenter.by/tvrmogilev	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	96.40	Альфа радио	52.433333	31.000000	https://stream.sb.by/alpha	FM
+Brest/Kuibysheva, 62 (BR)	96.40	Супер FM	52.083333	23.683333	https://stream2.datacenter.by/sfm	FM
+Molodechno/ARTPS Hozhevo (MI)	96.60	Первый национальный канал	54.233333	26.816667	https://stream2.datacenter.by/1kanal	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	96.70	Сталіца	55.183333	30.150000	https://media2.datacenter.by/stream/stalica/stream	FM
+Svisloch (Śvisłač)/RTPS (HR)	96.70	Радиус FM	53.033333	24.100000	https://stream2.datacenter.by/radiusfm_main	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	96.80	Легенды FM	52.900000	30.033333	http://live.legendy.by:8000/legendyfm	FM
+Minsk/RTPS Kolodischi (MI)	96.90	Ретро	53.950000	27.783333	https://air.sammit.tv:8443/retro	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	96.90	Супер FM	53.700000	23.816667	https://stream2.datacenter.by/sfm	FM
+Brest/Kuibysheva, 62 (BR)	96.90	Сталіца	52.083333	23.683333	https://media2.datacenter.by/stream/stalica/stream	FM
+Baranovichi/RTPS (Komsomolskaya, 65) (BR)	97.00	Relax	53.116667	25.983333	http://live.humorfm.by:8000/radiorelax	FM
+Molodechno/ARTPS Hozhevo (MI)	97.10	Легенды FM	54.233333	26.816667	http://live.legendy.by:8000/legendyfm	FM
+Bobruysk/RTPS Yasny Les (MA)	97.10	Супер FM	53.183333	29.350000	https://stream2.datacenter.by/sfm	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	97.20	Альфа радио	53.983333	30.316667	https://stream.sb.by/alpha	FM
+Slonim/RTPS Novaja Strazha (HR)	97.30	Культура	53.050000	25.466667	https://stream2.datacenter.by/kultura	FM
+Minsk/RTPS Kolodischi (MI)	97.40	Минская волна	53.950000	27.783333	https://stream2.datacenter.by/mvradio	FM
+Braslaw/RTPS (VI)	97.40	Energy FM	55.633333	26.983333	https://stream2.datacenter.by/energy	FM
+Osipovichi/RTPS (MA)	97.70	Сталіца	53.316667	28.683333	https://media2.datacenter.by/stream/stalica/stream	FM
+Brest/Kuibysheva, 62 (BR)	97.70	Город FM	52.083333	23.683333	https://stream2.datacenter.by/GorodFM	FM
+Geranyony/RTPS (HR)	97.80	Мир	54.116667	25.550000	https://stream2.datacenter.by/radiomir	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	97.80	Европа Плюс Витебск	55.183333	30.150000		FM
+Minsk/RTPS Kolodischi (MI)	98.00	Авторадио	53.950000	27.783333	https://live.humorfm.by:8443/avtoradio	FM
+Bobruysk/RTPS Yasny Les (MA)	98.00	Русское радио Могилёв	53.183333	29.350000		FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	98.10	Радио Минск	53.983333	30.316667	https://radio.mk.by:8443/radiominsk	FM
+Novopolotsk/JSC Naftan (VI)	98.10	Радио Нафтан	55.516667	28.550000		FM
+Soligorsk/RTPS Dubei (MI)	98.30	Легенды FM	52.766667	27.450000	http://live.legendy.by:8000/legendyfm	FM
+Pruzhany/ARTPS Kuplin (BR)	98.30	Первый национальный канал	52.566667	24.516667	https://stream2.datacenter.by/1kanal	FM
+Minsk/RTPS Kolodischi (MI)	98.40	Новое радио	53.950000	27.783333	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Baranovichi/RTPS (Komsomolskaya, 65) (BR)	98.40	Мир	53.116667	25.983333	https://stream2.datacenter.by/radiomir	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	98.40	Альфа радио	53.700000	23.816667	https://stream.sb.by/alpha	FM
+Myadzel/RTPS Telyaki (MI)	98.50	Сталіца	54.883333	26.800000	https://media2.datacenter.by/stream/stalica/stream	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	98.50	Relax	52.433333	31.000000	http://live.humorfm.by:8000/radiorelax	FM
+Mogilev (Mahilyow)/MMZ (MA)	98.60	Русское радио Могилёв	53.900000	30.350000		FM
+Brest/RTPS Rakitnitsa (BR)	98.60	Легенды FM	52.133333	23.966667	http://live.legendy.by:8000/legendyfm	FM
+Geranyony/RTPS (HR)	98.70	Легенды FM	54.116667	25.550000	http://live.legendy.by:8000/legendyfm	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	98.70	Новое радио	55.183333	30.150000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Bobruysk/RTPS Yasny Les (MA)	98.80	Новое радио	53.183333	29.350000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Gantsevichi (Hantsavichy)/RTPS (BR)	98.80	Первый национальный канал	52.766667	26.466667	https://stream2.datacenter.by/1kanal	FM
+Minsk/RTPS Kolodischi (MI)	98.90	Русское радио Минск	53.950000	27.783333	https://stream.rusradio.by:8443/live128	FM
+Svisloch (Śvisłač)/RTPS (HR)	98.90	Культура	53.033333	24.100000	https://stream2.datacenter.by/kultura	FM
+Brest/RTPS Rakitnitsa (BR)	99.00	Народное радио	52.133333	23.966667	https://live.novoeradio.by:444/live/narodnoeradio_aac128/icecast.audio	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	99.00	Правда радио	52.433333	31.000000	http://79.98.49.5:8132/pravda	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	99.10	Культура	53.983333	30.316667	https://stream2.datacenter.by/kultura	FM
+Smorgon'/RTPS (HR)	99.20	Альфа радио	54.466667	26.400000	https://stream.sb.by/alpha	FM
+Soligorsk/RTPS Dubei (MI)	99.20	Unistar	52.766667	27.450000	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	99.30	Правда радио	52.900000	30.033333	http://79.98.49.5:8132/pravda	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	99.30	Культура	55.183333	30.150000	https://stream2.datacenter.by/kultura	FM
+Kostiukovichi (Kastsiukovičy)/RTPS (MA)	99.40	Радио Могилёв	53.333333	32.016667	https://stream2.datacenter.by/tvrmogilev	FM
+Minsk/RTPS Kolodischi (MI)	99.50	Unistar	53.950000	27.783333	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	99.80	Unistar	52.433333	31.000000	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Geranyony/RTPS (HR)	99.90	Радио Беларусь	54.116667	25.550000	https://media2.datacenter.by/stream/belarusru/stream	FM
+Orsha/Elevator (VI)	99.90	Радио Скиф	54.500000	30.400000	http://178.172.150.248:2530/;stream.mp3;nocache=32	FM
+Baranovichi/RTPS (Komsomolskaya, 65) (BR)	100.00	Барановичи FM	53.116667	25.983333	http://radio.100fm.by:8000/100fm128	FM
+Brest/RTPS Rakitnitsa (BR)	100.00	Первый национальный канал	52.133333	23.966667	https://stream2.datacenter.by/1kanal	FM
+Ushachy/RTPS Astravenec (VI)	100.00	Альфа радио	55.233333	28.633333	https://stream.sb.by/alpha	FM
+Krichev (Krychaw)/ARTPS (MA)	100.00	Радио Могилёв	53.700000	31.683333	https://stream2.datacenter.by/tvrmogilev	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	100.10	Радиус FM	52.433333	31.000000	https://stream2.datacenter.by/radiusfm_main	FM
+Orsha/RTPS Obukhovo (VI)	100.20	Радиус FM	54.600000	30.400000	https://stream2.datacenter.by/radiusfm_main	FM
+Soligorsk/RTPS Dubei (MI)	100.30	Первый национальный канал	52.766667	27.450000	https://stream2.datacenter.by/1kanal	FM
+Strel'chiki/ARTPS (HR)	100.30	Культура	54.466667	25.883333	https://stream2.datacenter.by/kultura	FM
+Minsk/RTPS Kolodischi (MI)	100.40	Energy FM	53.950000	27.783333	https://stream2.datacenter.by/energy	FM
+Ivanova Sloboda/ARTPS (GO)	100.40	Сталіца	51.866667	27.933333	https://media2.datacenter.by/stream/stalica/stream	FM
+Mstislavl/RTPS (MA)	100.40	Радио Могилёв	54.000000	31.683333	https://stream2.datacenter.by/tvrmogilev	FM
+Brest/RTPS Rakitnitsa (BR)	100.40	Радио Минск	52.133333	23.966667	https://radio.mk.by:8443/radiominsk	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	100.50	Радиус FM	52.900000	30.033333	https://stream2.datacenter.by/radiusfm_main	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	100.50	Радиус FM	53.700000	23.816667	https://stream2.datacenter.by/radiusfm_main	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	100.50	Первый национальный канал	55.183333	30.150000	https://stream2.datacenter.by/1kanal	FM
+Molodechno/ARTPS Hozhevo (MI)	100.60	Новое радио	54.233333	26.816667	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Staryje Dorogi/ARTPS (MI)	100.60	Первый национальный канал	53.050000	28.250000	https://stream2.datacenter.by/1kanal	FM
+Lida/TRK Lider (HR)	100.60	Твоё радио	53.883333	25.300000	https://icecast.lider-fm.by/tvoe	FM
+Gory/ARTPS (VI)	100.60	Первый национальный канал	55.850000	29.116667	https://stream2.datacenter.by/1kanal	FM
+Berezino (Berazino)/ARTPS (MI)	100.70	Радиус FM	53.816667	28.950000	https://stream2.datacenter.by/radiusfm_main	FM
+Stolbtsi/RRS Staryi Sverzhen' (MI)	100.70	Культура	53.433333	26.666667	https://stream2.datacenter.by/kultura	FM
+Begoml'/RRS Sosnovaya (VI)	100.80	Сталіца	54.766667	27.966667	https://media2.datacenter.by/stream/stalica/stream	FM
+Bragin/RTPS (GO)	100.80	Радиус FM	51.783333	30.250000	https://stream2.datacenter.by/radiusfm_main	FM
+Svisloch (Śvisłač)/RTPS (HR)	100.80	Радио Гродно	53.033333	24.100000	http://live.alpha.by:7000/tuner_grodno	FM
+Brest/RTPS Rakitnitsa (BR)	100.80	Альфа радио	52.133333	23.966667	https://stream.sb.by/alpha	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	100.90	Радиус FM	53.983333	30.316667	https://stream2.datacenter.by/radiusfm_main	FM
+Volozhin/ARTPS (MI)	101.00	Первый национальный канал	54.100000	26.500000	https://stream2.datacenter.by/1kanal	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	101.00	Культура	52.900000	30.033333	https://stream2.datacenter.by/kultura	FM
+Sinkevichi/RTPS (BR)	101.00	Радиус FM	52.216667	27.250000	https://stream2.datacenter.by/radiusfm_main	FM
+Bychikha/RTS (VI)	101.00	Первый национальный канал	55.666667	29.983333	https://stream2.datacenter.by/1kanal	FM
+Baranovichi/RTPS (Komsomolskaya, 65) (BR)	101.10	Радио Брест	53.116667	25.983333	https://stream2.datacenter.by/trkbrest	FM
+Sharkovschina/ARTPS (VI)	101.10	Новое радио	55.366667	27.466667	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Minsk/RTPS Kolodischi (MI)	101.20	Пилот FM	53.950000	27.783333	https://stream.hoster.by/pilotfm/pilot/icecast.audio	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	101.20	Радио Гродно	53.700000	23.816667	http://live.alpha.by:7000/tuner_grodno	FM
+Brest/RTPS Rakitnitsa (BR)	101.20	Радио Рокс	52.133333	23.966667	http://stream.hoster.by/radioroks/roks_hd/icecast.audio	FM
+Mozyr' (Mazyr)/RRS Drozdy (GO)	101.20	Первый национальный канал	52.050000	29.183333	https://stream2.datacenter.by/1kanal	FM
+Gantsevichi (Hantsavichy)/RTPS (BR)	101.30	Радиус FM	52.766667	26.466667	https://stream2.datacenter.by/radiusfm_main	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	101.30	Гомель FM	52.433333	31.000000	http://s1.radioheart.ru:8001/radiogomelfm	FM
+Smorgon'/RTPS (HR)	101.40	Радиус FM	54.466667	26.400000	https://stream2.datacenter.by/radiusfm_main	FM
+Slonim/RTPS Novaja Strazha (HR)	101.50	Компас FM	53.050000	25.466667	https://radio.mil.by/live	FM
+Slavgorod/ARTPS (MA)	101.50	Сталіца	53.466667	31.000000	https://media2.datacenter.by/stream/stalica/stream	FM
+Kopyl' (Kapyl')/ARTPS (MI)	101.60	Культура	53.133333	27.066667	https://stream2.datacenter.by/kultura	FM
+Bobruysk/RTPS Yasny Les (MA)	101.60	Первый национальный канал	53.183333	29.350000	https://stream2.datacenter.by/1kanal	FM
+Senno (Syanno)/ARTPS (VI)	101.60	Первый национальный канал	54.800000	29.666667	https://stream2.datacenter.by/1kanal	FM
+Verbovichi/RTPS (GO)	101.60	Правда радио	51.700000	29.500000	http://79.98.49.5:8132/pravda	FM
+Minsk/RTPS Kolodischi (MI)	101.70	Центр FM	53.950000	27.783333	https://stream2.datacenter.by/stream	FM
+Ushachy/RTPS Astravenec (VI)	101.70	Культура	55.233333	28.633333	https://stream2.datacenter.by/kultura	FM
+Mstislavl/RTPS (MA)	101.70	Культура	54.000000	31.683333	https://stream2.datacenter.by/kultura	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	101.70	Мир	52.433333	31.000000	https://stream2.datacenter.by/radiomir	FM
+Luki/ARTPS (HR)	101.80	Радио Гродно	53.450000	26.216667	http://live.alpha.by:7000/tuner_grodno	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	101.80	Мир	55.183333	30.150000	https://stream2.datacenter.by/radiomir	FM
+Drogichin (Drahichyn)/RTPS Sirenevka (BR)	101.80	Культура	52.216667	25.150000	https://stream2.datacenter.by/kultura	FM
+Bychikha/RTS (VI)	101.80	Культура	55.666667	29.983333	https://stream2.datacenter.by/kultura	FM
+Skersi/ARTPS (HR)	101.90	Первый национальный канал	53.583333	24.950000	https://stream2.datacenter.by/1kanal	FM
+Vornovka/ARTPS (GO)	101.90	Первый национальный канал	53.016667	30.866667	https://stream2.datacenter.by/1kanal	FM
+Myadzel/RTPS Telyaki (MI)	102.00	Радио Беларусь	54.883333	26.800000	https://media2.datacenter.by/stream/belarusru/stream	FM
+Pinsk/RTPS Posenichi (BR)	102.00	Радиус FM	52.166667	26.050000	https://stream2.datacenter.by/radiusfm_main	FM
+Osveya/ARTPS (VI)	102.00	Радио Витебск	56.000000	28.083333	https://stream2.datacenter.by/vtvby	FM
+Vasilevichi/RTPS Zashchebye (GO)	102.00	Первый национальный канал	52.150000	29.900000	https://stream2.datacenter.by/1kanal	FM
+Minsk/RTPS Kolodischi (MI)	102.10	Радио Рокс	53.950000	27.783333	http://stream.hoster.by/radioroks/roks_hd/icecast.audio	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	102.10	Душевное радио	53.983333	30.316667	https://stream2.datacenter.by/dushevnoe	FM
+Polotsk/TRK Summit (ul. Uspenskaya) (VI)	102.10	Европа Плюс Полоцк	55.483333	28.783333		FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	102.10	Пилот FM	53.700000	23.816667	https://stream.hoster.by/pilotfm/pilot/icecast.audio	FM
+Geranyony/RTPS (HR)	102.20	Культура	54.116667	25.550000	https://stream2.datacenter.by/kultura	FM
+Kostiukovichi (Kastsiukovičy)/RTPS (MA)	102.20	Радиус FM	53.333333	32.016667	https://stream2.datacenter.by/radiusfm_main	FM
+Kopyl' (Kapyl')/ARTPS (MI)	102.30	Первый национальный канал	53.133333	27.066667	https://stream2.datacenter.by/1kanal	FM
+Osipovichi/RTPS (MA)	102.30	Радио Могилёв	53.316667	28.683333	https://stream2.datacenter.by/tvrmogilev	FM
+Braslaw/RTPS (VI)	102.30	Радиус FM	55.633333	26.983333	https://stream2.datacenter.by/radiusfm_main	FM
+Yelsk/ARTPS Dobryn' (GO)	102.30	Первый национальный канал	51.750000	29.166667	https://stream2.datacenter.by/1kanal	FM
+Brest/Kuibysheva, 62 (BR)	102.30	Unistar	52.083333	23.683333	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Myadzel/RTPS Telyaki (MI)	102.40	Минская волна	54.883333	26.800000	https://stream2.datacenter.by/mvradio	FM
+Orsha/RTPS Obukhovo (VI)	102.40	Радио Витебск	54.600000	30.400000	https://stream2.datacenter.by/vtvby	FM
+Drogichin (Drahichyn)/RTPS Sirenevka (BR)	102.40	Радиус FM	52.216667	25.150000	https://stream2.datacenter.by/radiusfm_main	FM
+Minsk/RTPS Kolodischi (MI)	102.50	Компас FM	53.950000	27.783333	https://radio.mil.by/live	FM
+Slonim/RTPS Novaja Strazha (HR)	102.50	Радио Гродно	53.050000	25.466667	http://live.alpha.by:7000/tuner_grodno	FM
+Stolin/RTPS (BR)	102.50	Радио Брест	51.883333	26.783333	https://stream2.datacenter.by/trkbrest	FM
+Krupskiy/RRS Krupki (MI)	102.60	Минская волна	54.300000	29.083333	https://stream2.datacenter.by/mvradio	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	102.60	Радио Рокс	52.433333	31.000000	http://stream.hoster.by/radioroks/roks_hd/icecast.audio	FM
+Ushachy/RTPS Astravenec (VI)	102.70	Радиус FM	55.233333	28.633333	https://stream2.datacenter.by/radiusfm_main	FM
+Mosty (Masty)/ARTPS (HR)	102.70	Культура	53.416667	24.600000	https://stream2.datacenter.by/kultura	FM
+Slavgorod/ARTPS (MA)	102.70	Радио Могилёв	53.466667	31.000000	https://stream2.datacenter.by/tvrmogilev	FM
+Mozyr'/Internatsionalnaya 170 (GO)	102.70	Радио Нелли-Инфо	52.016667	29.250000		FM
+Smorgon'/RTPS (HR)	102.80	Радио Гродно	54.466667	26.400000	http://live.alpha.by:7000/tuner_grodno	FM
+Soligorsk/RTPS Dubei (MI)	102.80	Радиус FM	52.766667	27.450000	https://stream2.datacenter.by/radiusfm_main	FM
+Minsk/RTPS Kolodischi (MI)	102.90	Культура	53.950000	27.783333	https://stream2.datacenter.by/kultura	FM
+Mstislavl/RTPS (MA)	102.90	Радиус FM	54.000000	31.683333	https://stream2.datacenter.by/radiusfm_main	FM
+Brest/Kuibysheva, 62 (BR)	102.90	Пилот FM	52.083333	23.683333	https://stream.hoster.by/pilotfm/pilot/icecast.audio	FM
+Krupskiy/RRS Krupki (MI)	103.00	Сталіца	54.300000	29.083333	https://media2.datacenter.by/stream/stalica/stream	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	103.00	Первый национальный канал	53.700000	23.816667	https://stream2.datacenter.by/1kanal	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	103.00	Гомель FM	52.900000	30.033333	http://s1.radioheart.ru:8001/radiogomelfm	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	103.00	Радио Рокс	55.183333	30.150000	http://stream.hoster.by/radioroks/roks_hd/icecast.audio	FM
+Staryje Dorogi/ARTPS (MI)	103.10	Культура	53.050000	28.250000	https://stream2.datacenter.by/kultura	FM
+Slavgorod/ARTPS (MA)	103.10	Первый национальный канал	53.466667	31.000000	https://stream2.datacenter.by/1kanal	FM
+Gory/ARTPS (VI)	103.10	Культура	55.850000	29.116667	https://stream2.datacenter.by/kultura	FM
+Pruzhany/ARTPS Kuplin (BR)	103.10	Культура	52.566667	24.516667	https://stream2.datacenter.by/kultura	FM
+Stolbtsi/RRS Staryi Sverzhen' (MI)	103.20	Первый национальный канал	53.433333	26.666667	https://stream2.datacenter.by/1kanal	FM
+Pinsk/RTPS Posenichi (BR)	103.20	Мир	52.166667	26.050000	https://stream2.datacenter.by/radiomir	FM
+Geranyony/RTPS (HR)	103.30	Радиус FM	54.116667	25.550000	https://stream2.datacenter.by/radiusfm_main	FM
+Bragin/RTPS (GO)	103.30	Первый национальный канал	51.783333	30.250000	https://stream2.datacenter.by/1kanal	FM
+Smetanichi/RTPS (GO)	103.30	Гомель FM	52.216667	28.500000	http://s1.radioheart.ru:8001/radiogomelfm	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	103.40	Радио Рокс	53.983333	30.316667	http://stream.hoster.by/radioroks/roks_hd/icecast.audio	FM
+Kopyl' (Kapyl')/ARTPS (MI)	103.50	Альфа радио	53.133333	27.066667	https://stream.sb.by/alpha	FM
+Osveya/ARTPS (VI)	103.50	Первый национальный канал	56.000000	28.083333	https://stream2.datacenter.by/1kanal	FM
+Mozyr' (Mazyr)/RRS Drozdy (GO)	103.50	Культура	52.050000	29.183333	https://stream2.datacenter.by/kultura	FM
+Beryoza/ARTPS (ex RRS Smolyarka) (BR)	103.50	Новое радио	52.566667	25.050000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Smorgon'/RTPS (HR)	103.60	Первый национальный канал	54.466667	26.400000	https://stream2.datacenter.by/1kanal	FM
+Bobruysk/RTPS Yasny Les (MA)	103.60	Мир	53.183333	29.350000	https://stream2.datacenter.by/radiomir	FM
+Sinkevichi/RTPS (BR)	103.60	Культура	52.216667	27.250000	https://stream2.datacenter.by/kultura	FM
+Minsk/RTPS Kolodischi (MI)	103.70	Радиус FM	53.950000	27.783333	https://stream2.datacenter.by/radiusfm_main	FM
+Brest/RTPS Rakitnitsa (BR)	103.70	Радиус FM	52.133333	23.966667	https://stream2.datacenter.by/radiusfm_main	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	103.70	Гомель Плюс	52.433333	31.000000	http://s1.radioheart.ru:8001/radiogomel	FM
+Krupskiy/RRS Krupki (MI)	103.80	Первый национальный канал	54.300000	29.083333	https://stream2.datacenter.by/1kanal	FM
+Smetanichi/RTPS (GO)	103.80	Радиус FM	52.216667	28.500000	https://stream2.datacenter.by/radiusfm_main	FM
+Kopyl' (Kapyl')/ARTPS (MI)	103.90	Радиус FM	53.133333	27.066667	https://stream2.datacenter.by/radiusfm_main	FM
+Myadzel/RTPS Telyaki (MI)	103.90	Радиус FM	54.883333	26.800000	https://stream2.datacenter.by/radiusfm_main	FM
+Slonim/RTPS Novaja Strazha (HR)	104.00	Радиус FM	53.050000	25.466667	https://stream2.datacenter.by/radiusfm_main	FM
+Rechitsa/ARTPS Soltanovo (GO)	104.00	Радиус FM	52.350000	30.233333	https://stream2.datacenter.by/radiusfm_main	FM
+Bychikha/RTS (VI)	104.00	Радио Витебск	55.666667	29.983333	https://stream2.datacenter.by/vtvby	FM
+Bobruysk/RTPS Yasny Les (MA)	104.10	Радиус FM	53.183333	29.350000	https://stream2.datacenter.by/radiusfm_main	FM
+Stolin/RTPS (BR)	104.10	Первый национальный канал	51.883333	26.783333	https://stream2.datacenter.by/1kanal	FM
+Borisov/Dom byta (Chapaeva, 1) (MI)	104.20	Минская волна	54.216667	28.500000	https://stream2.datacenter.by/mvradio	FM
+Senno (Syanno)/ARTPS (VI)	104.20	Культура	54.800000	29.666667	https://stream2.datacenter.by/kultura	FM
+Drogichin (Drahichyn)/RTPS Sirenevka (BR)	104.20	Радио Брест	52.216667	25.150000	https://stream2.datacenter.by/trkbrest	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	104.20	Мир	53.700000	23.816667	https://stream2.datacenter.by/radiomir	FM
+Luki/ARTPS (HR)	104.30	Радиус FM	53.450000	26.216667	https://stream2.datacenter.by/radiusfm_main	FM
+Soligorsk/RTPS Dubei (MI)	104.30	Мир	52.766667	27.450000	https://stream2.datacenter.by/radiomir	FM
+Gory/ARTPS (VI)	104.30	Сталіца	55.850000	29.116667	https://media2.datacenter.by/stream/stalica/stream	FM
+Begoml'/RRS Sosnovaya (VI)	104.40	Первый национальный канал	54.766667	27.966667	https://stream2.datacenter.by/1kanal	FM
+Svisloch (Śvisłač)/RTPS (HR)	104.40	Радио Беларусь	53.033333	24.100000	https://media2.datacenter.by/stream/belarusru/stream	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	104.40	Пилот FM	52.433333	31.000000	https://stream.hoster.by/pilotfm/pilot/icecast.audio	FM
+Pinsk/RTPS Posenichi (BR)	104.50	Первый национальный канал	52.166667	26.050000	https://stream2.datacenter.by/1kanal	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	104.50	Супер FM	53.983333	30.316667	https://stream2.datacenter.by/sfm	FM
+Trokeniki/ARTPS (HR)	104.50	Первый национальный канал	54.750000	25.883333	https://stream2.datacenter.by/1kanal	FM
+Minsk/RTPS Kolodischi (MI)	104.60	Супер FM	53.950000	27.783333	https://stream2.datacenter.by/sfm	FM
+Smetanichi/RTPS (GO)	104.60	Культура	52.216667	28.500000	https://stream2.datacenter.by/kultura	FM
+Braslaw/RTPS (VI)	104.60	Радио Витебск	55.633333	26.983333	https://stream2.datacenter.by/vtvby	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	104.60	Супер FM	55.183333	30.150000	https://stream2.datacenter.by/sfm	FM
+Kostiukovichi (Kastsiukovičy)/RTPS (MA)	104.70	Первый национальный канал	53.333333	32.016667	https://stream2.datacenter.by/1kanal	FM
+Polotsk/TRK Summit (ul. Uspenskaya) (VI)	104.70	Ретро	55.483333	28.783333	https://air.sammit.tv:8443/retro	FM
+Kopyl' (Kapyl')/ARTPS (MI)	104.80	Минская волна	53.133333	27.066667	https://stream2.datacenter.by/mvradio	FM
+Mozyr' (Mazyr)/RRS Drozdy (GO)	104.80	Радиус FM	52.050000	29.183333	https://stream2.datacenter.by/radiusfm_main	FM
+Brest/RTPS Rakitnitsa (BR)	104.80	Радио Брест	52.133333	23.966667	https://stream2.datacenter.by/trkbrest	FM
+Osipovichi/RTPS (MA)	104.90	Радиус FM	53.316667	28.683333	https://stream2.datacenter.by/radiusfm_main	FM
+Myadzel/RTPS Telyaki (MI)	104.90	Культура	54.883333	26.800000	https://stream2.datacenter.by/kultura	FM
+Orsha/RTPS Obukhovo (VI)	105.00	Культура	54.600000	30.400000	https://stream2.datacenter.by/kultura	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	105.00	MFM	53.700000	23.816667	https://radio.105fm.by/radio.105.0mfm	FM
+Minsk/RTS (ul. Kommunisticheskaya, 6b) (MI)	105.10	Сталіца	53.900000	27.566667	https://media2.datacenter.by/stream/stalica/stream	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	105.10	Первый национальный канал	52.433333	31.000000	https://stream2.datacenter.by/1kanal	FM
+Bobruysk/RTPS Yasny Les (MA)	105.20	Сталіца	53.183333	29.350000	https://media2.datacenter.by/stream/stalica/stream	FM
+Baranovichi/RTPS (Komsomolskaya, 65) (BR)	105.20	Культура	53.116667	25.983333	https://stream2.datacenter.by/kultura	FM
+Senno (Syanno)/ARTPS (VI)	105.20	Радио Витебск	54.800000	29.666667	https://stream2.datacenter.by/vtvby	FM
+Soligorsk/RTPS Dubei (MI)	105.30	Минская волна	52.766667	27.450000	https://stream2.datacenter.by/mvradio	FM
+Mosty (Masty)/ARTPS (HR)	105.30	Первый национальный канал	53.416667	24.600000	https://stream2.datacenter.by/1kanal	FM
+Bragin/RTPS (GO)	105.30	Гомель FM	51.783333	30.250000	http://s1.radioheart.ru:8001/radiogomelfm	FM
+Mozyr' (Mazyr)/RRS Drozdy (GO)	105.40	Гомель FM	52.050000	29.183333	http://s1.radioheart.ru:8001/radiogomelfm	FM
+Berezino (Berazino)/ARTPS (MI)	105.50	Минская волна	53.816667	28.950000	https://stream2.datacenter.by/mvradio	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	105.50	Первый национальный канал	52.900000	30.033333	https://stream2.datacenter.by/1kanal	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	105.50	Радиус FM	55.183333	30.150000	https://stream2.datacenter.by/radiusfm_main	FM
+Staryje Dorogi/ARTPS (MI)	105.60	Минская волна	53.050000	28.250000	https://stream2.datacenter.by/mvradio	FM
+Gory/ARTPS (VI)	105.60	Радио Витебск	55.850000	29.116667	https://stream2.datacenter.by/vtvby	FM
+Pruzhany/ARTPS Kuplin (BR)	105.60	Радио Брест	52.566667	24.516667	https://stream2.datacenter.by/trkbrest	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	105.60	Радио Минск	52.433333	31.000000	https://radio.mk.by:8443/radiominsk	FM
+Minsk/RTPS Kolodischi (MI)	105.70	Душевное радио	53.950000	27.783333	https://stream2.datacenter.by/dushevnoe	FM
+Braslaw/RTPS (VI)	105.70	Первый национальный канал	55.633333	26.983333	https://stream2.datacenter.by/1kanal	FM
+Geranyony/RTPS (HR)	105.80	Первый национальный канал	54.116667	25.550000	https://stream2.datacenter.by/1kanal	FM
+Bragin/RTPS (GO)	105.80	Культура	51.783333	30.250000	https://stream2.datacenter.by/kultura	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	105.90	Первый национальный канал	53.983333	30.316667	https://stream2.datacenter.by/1kanal	FM
+Svisloch (Śvisłač)/RTPS (HR)	105.90	Первый национальный канал	53.033333	24.100000	https://stream2.datacenter.by/1kanal	FM
+Sinkevichi/RTPS (BR)	105.90	Первый национальный канал	52.216667	27.250000	https://stream2.datacenter.by/1kanal	FM
+Begoml'/RRS Sosnovaya (VI)	106.00	Радиус FM	54.766667	27.966667	https://stream2.datacenter.by/radiusfm_main	FM
+Bobruysk/RTPS Yasny Les (MA)	106.00	Культура	53.183333	29.350000	https://stream2.datacenter.by/kultura	FM
+Osveya/ARTPS (VI)	106.00	Культура	56.000000	28.083333	https://stream2.datacenter.by/kultura	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	106.00	Душевное радио	52.433333	31.000000	https://stream2.datacenter.by/dushevnoe	FM
+Pinsk/TRK Varyag (ul. Rokossovskogo, 15a) (BR)	106.10	Своё радио	52.116667	26.100000	https://live.svoyoradio.by:8443/svoyoradio	FM
+Minsk/RTPS Kolodischi (MI)	106.20	Первый национальный канал	53.950000	27.783333	https://stream2.datacenter.by/1kanal	FM
+Brest/RTPS Rakitnitsa (BR)	106.20	Радио Беларусь	52.133333	23.966667	https://media2.datacenter.by/stream/belarusru/stream	FM
+Ushachy/RTPS Astravenec (VI)	106.20	Мир	55.233333	28.633333	https://stream2.datacenter.by/radiomir	FM
+Krupskiy/RRS Krupki (MI)	106.30	Культура	54.300000	29.083333	https://stream2.datacenter.by/kultura	FM
+Smetanichi/RTPS (GO)	106.30	Первый национальный канал	52.216667	28.500000	https://stream2.datacenter.by/1kanal	FM
+Myadzel/RTPS Telyaki (MI)	106.40	Первый национальный канал	54.883333	26.800000	https://stream2.datacenter.by/1kanal	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	106.40	Радио Минск	55.183333	30.150000	https://radio.mk.by:8443/radiominsk	FM
+Slonim/RTPS Novaja Strazha (HR)	106.50	Первый национальный канал	53.050000	25.466667	https://stream2.datacenter.by/1kanal	FM
+Vasilevichi/RTPS Zashchebye (GO)	106.50	Культура	52.150000	29.900000	https://stream2.datacenter.by/kultura	FM
+Bobruysk/RTPS Yasny Les (MA)	106.60	Радио Могилёв	53.183333	29.350000	https://stream2.datacenter.by/tvrmogilev	FM
+Braslaw/RTPS (VI)	106.60	Культура	55.633333	26.983333	https://stream2.datacenter.by/kultura	FM
+Brest/RTPS Rakitnitsa (BR)	106.60	Мир	52.133333	23.966667	https://stream2.datacenter.by/radiomir	FM
+Soligorsk/RTPS Dubei (MI)	106.70	Культура	52.766667	27.450000	https://stream2.datacenter.by/kultura	FM
+Ushachy/RTPS Astravenec (VI)	106.70	Первый национальный канал	55.233333	28.633333	https://stream2.datacenter.by/1kanal	FM
+Mstislavl/RTPS (MA)	106.70	Первый национальный канал	54.000000	31.683333	https://stream2.datacenter.by/1kanal	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	106.70	Новое радио	52.433333	31.000000	https://live.novoeradio.by:444/live/novoeradio_aac128/icecast.audio	FM
+Ivenec/ARTPS Prudy (MI)	106.80	Первый национальный канал	53.783333	26.516667	https://stream2.datacenter.by/1kanal	FM
+Pinsk/RTPS Posenichi (BR)	106.80	Культура	52.166667	26.050000	https://stream2.datacenter.by/kultura	FM
+Tekhtin/RTPS (MA)	106.80	Радио Могилёв	53.850000	29.716667	https://stream2.datacenter.by/tvrmogilev	FM
+Myadzel/RTPS Telyaki (MI)	106.90	Мир	54.883333	26.800000	https://stream2.datacenter.by/radiomir	FM
+Grodno (Hrodna)/RTPS (ul. Gorkogo, 85) (HR)	106.90	Радио Рокс	53.700000	23.816667	http://stream.hoster.by/radioroks/roks_hd/icecast.audio	FM
+Vornovka/ARTPS (GO)	106.90	Сталіца	53.016667	30.866667	https://media2.datacenter.by/stream/stalica/stream	FM
+Strel'chiki/ARTPS (HR)	107.00	Первый национальный канал	54.466667	25.883333	https://stream2.datacenter.by/1kanal	FM
+Orsha/RTPS Obukhovo (VI)	107.00	Первый национальный канал	54.600000	30.400000	https://stream2.datacenter.by/1kanal	FM
+Beryoza/ARTPS (ex RRS Smolyarka) (BR)	107.00	Unistar	52.566667	25.050000	https://edge2.usp.unistar.by/hls/unistar_main/96k.m3u8	FM
+Novopolotsk/Izmeritel Plant (VI)	107.00	Центр FM (Вектор FM)	55.500000	28.666667		FM
+Minsk/RTPS Kolodischi (MI)	107.10	Мир	53.950000	27.783333	https://stream2.datacenter.by/radiomir	FM
+Rechitsa/ARTPS Soltanovo (GO)	107.10	Правда радио	52.350000	30.233333	http://79.98.49.5:8132/pravda	FM
+Zhitkovichi/RTPS (GO)	107.20	Сталіца	52.216667	27.833333	https://media2.datacenter.by/stream/stalica/stream	FM
+Kostiukovichi (Kastsiukovičy)/RTPS (MA)	107.20	Культура	53.333333	32.016667	https://stream2.datacenter.by/kultura	FM
+Kopyl' (Kapyl')/ARTPS (MI)	107.30	Сталіца	53.133333	27.066667	https://media2.datacenter.by/stream/stalica/stream	FM
+Guta/ARTPS (BR)	107.30	Радио Брест	51.683333	23.733333	https://stream2.datacenter.by/trkbrest	FM
+Molodechno/ARTPS Hozhevo (MI)	107.40	Минская волна	54.233333	26.816667	https://stream2.datacenter.by/mvradio	FM
+Berezino (Berazino)/ARTPS (MI)	107.40	Культура	53.816667	28.950000	https://stream2.datacenter.by/kultura	FM
+Gomel/RTPS (ul. Pushkina, 6) (GO)	107.40	Гомельское городское радио 107.4 FM	52.433333	31.000000	http://gomeltv.by:2015/gomelradio	FM
+Zhlobin/RTPS (ul. Marksa 1a) (GO)	107.60	Гомельское городское радио 107.4 FM	52.900000	30.033333	http://gomeltv.by:2015/gomelradio	FM
+Vitebsk/RTPS Jurjeva Gorka (VI)	107.60	Альфа радио	55.183333	30.150000	https://stream.sb.by/alpha	FM
+Osipovichi/RTPS (MA)	107.70	Культура	53.316667	28.683333	https://stream2.datacenter.by/kultura	FM
+Braslaw/RTPS (VI)	107.70	Радио Беларусь	55.633333	26.983333	https://media2.datacenter.by/stream/belarusru/stream	FM
+Geranyony/RTPS (HR)	107.80	Радио Гродно	54.116667	25.550000	http://live.alpha.by:7000/tuner_grodno	FM
+Ushachy/RTPS Astravenec (VI)	107.80	Радио Витебск	55.233333	28.633333	https://stream2.datacenter.by/vtvby	FM
+Mogilev (Mahilyow)/RTPS Polykovichi (MA)	107.80	Мир	53.983333	30.316667	https://stream2.datacenter.by/radiomir	FM
+Vasilevichi/RTPS Zashchebye (GO)	107.80	Гомель FM	52.150000	29.900000	http://s1.radioheart.ru:8001/radiogomelfm	FM
+Sinkevichi/RTPS (BR)	107.80	Сталіца	52.216667	27.250000	https://media2.datacenter.by/stream/stalica/stream	FM
+Minsk/RTPS Kolodischi (MI)	107.90	Альфа радио	53.950000	27.783333	https://stream.sb.by/alpha	FM
+Krichev (Krychaw)/ARTPS (MA)	107.90	Сталіца	53.700000	31.683333	https://media2.datacenter.by/stream/stalica/stream	FM

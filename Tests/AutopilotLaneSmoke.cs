@@ -178,7 +178,7 @@ static class AutopilotLaneSmoke {
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckDriverCreationTabOrder();
-        CheckRadioCoverage();
+        CheckRadioCoverage(Path.GetDirectoryName(args[0]));
         CheckAudioArchive(Path.GetDirectoryName(args[0]));
         CheckOrderPools();
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
@@ -610,7 +610,7 @@ static class AutopilotLaneSmoke {
         }
     }
 
-    static void CheckRadioCoverage() {
+    static void CheckRadioCoverage(string game) {
         using(var receiver=new RadioReceiver(AppDomain.CurrentDomain.BaseDirectory)) {
             Check(receiver.Available().Length==0,"no FM stations without a geographical position");
             receiver.Position(55.75204,37.61781);
@@ -629,10 +629,38 @@ static class AutopilotLaneSmoke {
             Check(receiver.Available().Length==37 && receiver.Available().All(s=>s.City=="Нижний Новгород" && s.Url!=""),"Nizhny Novgorod FM catalogue");
             receiver.Position(54.74306,55.96779);
             Check(receiver.Available().Length==29 && receiver.Available().All(s=>s.City=="Уфа" && s.Url!=""),"Ufa FM catalogue");
+            receiver.Position(53.95,27.783333);
+            var minsk=receiver.Available();
+            Check(minsk.Any(s=>s.Band==RadioBand.Oirt && s.Frequency==70.43 && s.City.Contains("Kolodischi")) &&
+                minsk.Any(s=>s.Band==RadioBand.Fm && s.Frequency==87.5 && s.City.Contains("Kolodischi")),"Minsk actual transmitter and OIRT frequencies");
+            Check(minsk.First().Band==RadioBand.Oirt && minsk.Last().Band==RadioBand.Fm,"ordered frequency bands");
+            receiver.Position(55.5,28.666667);
+            var noStream=receiver.Available().Single(s=>s.Frequency==98.1 && s.Name=="Радио Нафтан");
+            Check(noStream.Url=="" && noStream.ToString().Contains("Поток недоступен") && receiver.Tune(noStream)=="Поток недоступен" && receiver.TakeNotice()==null,
+                "unavailable stream remains on the dial and does not attempt a connection");
             receiver.ResetPosition();
             Check(receiver.Available().Length==0 && receiver.Status=="Радио выключено","training map cannot reuse previous geographic position");
         }
-        Console.WriteLine("PASS embedded radio catalogue, city coverage, range and trip reset.");
+        using(var reader=new StreamReader(typeof(RadioReceiver).Assembly.GetManifestResourceStream("RadioStations.tsv"))) {
+            var entries=reader.ReadToEnd().Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Where(line=>line[0]!='#').Select(line=>line.Split('\t')).ToArray();
+            var belarus=entries.Where(row=>row.Length==7).Select(row=>new RadioStation(row)).ToArray();
+            Check(belarus.Length==486 && belarus.Count(s=>s.Band==RadioBand.Oirt)==100 && belarus.Count(s=>s.Band==RadioBand.Fm)==386 &&
+                belarus.Select(s=>s.City).Distinct().Count()==76 && !entries.Any(row=>new[]{"Минск","Брест","Могилёв"}.Contains(row[0])),"full Belarus dataset replaces city-center records");
+        }
+        var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
+        Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");
+        using(var receiver=new RadioReceiver(game)) {
+            receiver.Position(0,0);
+            var broken=new RadioStation(new[]{"Test","88.0","Test","0","0","http://127.0.0.1:1/unavailable"});
+            receiver.Tune(broken);
+            string notice=null;
+            var deadline=DateTime.UtcNow.AddSeconds(17);
+            while(notice==null && DateTime.UtcNow<deadline) { Thread.Sleep(40); notice=receiver.TakeNotice(); }
+            Check(notice=="Не удалось подключиться к потоку" && receiver.Status.Contains(notice) && receiver.TakeNotice()==null,"failed decoder connection reports once");
+            receiver.Stop();
+            Check(receiver.TakeNotice()==null && receiver.Status=="Радио выключено","stopping clears outstanding notice");
+        }
+        Console.WriteLine("PASS radio catalogue, all Belarus transmitters, frequency bands, range, missing streams and failed connection.");
     }
 
     static void CheckAudioArchive(string game) {

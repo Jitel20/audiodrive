@@ -8,19 +8,26 @@ using System.Threading;
 using System.Windows.Forms;
 
 namespace AudioDrive {
+    enum RadioBand { Oirt, Japan, Fm }
     sealed class RadioStation {
         internal readonly string Name,City,Url;
         internal readonly double Frequency,Latitude,Longitude;
+        internal readonly RadioBand Band;
         internal RadioStation(string[] row) {
             City=row[0]; Frequency=double.Parse(row[1],CultureInfo.InvariantCulture); Name=row[2];
-            Latitude=double.Parse(row[3],CultureInfo.InvariantCulture); Longitude=double.Parse(row[4],CultureInfo.InvariantCulture); Url=row[5];
+            Latitude=double.Parse(row[3],CultureInfo.InvariantCulture); Longitude=double.Parse(row[4],CultureInfo.InvariantCulture); Url=row[5].Trim();
+            Band=Frequency<74.1 ? RadioBand.Oirt : Frequency<87.5 ? RadioBand.Japan : RadioBand.Fm;
+            RadioBand explicitBand;
+            if(row.Length>6 && Enum.TryParse(row[6],true,out explicitBand)) Band=explicitBand;
         }
         internal double Distance(double latitude,double longitude) {
             double a=Latitude*Math.PI/180,b=latitude*Math.PI/180;
             double x=Math.Sin((b-a)/2),y=Math.Sin((longitude-Longitude)*Math.PI/360);
             return 12742*Math.Asin(Math.Sqrt(Math.Min(1,x*x+Math.Cos(a)*Math.Cos(b)*y*y)));
         }
-        public override string ToString() { return Frequency.ToString("0.0",CultureInfo.GetCultureInfo("ru-RU"))+" FM — "+Name+", "+City+(Url=="" ? ". Поток отсутствует" : ""); }
+        internal string BandName { get { return Band==RadioBand.Oirt ? "УКВ" : Band==RadioBand.Japan ? "FM Япония" : "FM"; } }
+        internal string Description { get { return Frequency.ToString(Band==RadioBand.Oirt ? "0.00#" : "0.0##",CultureInfo.GetCultureInfo("ru-RU"))+" "+BandName+" — "+Name+", "+City; } }
+        public override string ToString() { return Description+(Url=="" ? ". Поток недоступен" : ""); }
     }
     sealed class RadioReceiver : IDisposable {
         readonly object sync=new object();
@@ -32,8 +39,8 @@ namespace AudioDrive {
         int staticIndex,tuneIndex;
         Process process;
         RadioStation selected;
-        bool enabled, disposed, connecting, positioned;
-        DateTime retryAfter;
+        bool enabled, disposed, connecting, positioned, connectionFailed, failureReported, failureNotice;
+        DateTime retryAfter, connectionDeadline;
         int generation;
         double lat,lon,distance=100,noiseRemaining,noiseInterval,left,right,bassLeft,bassRight,radioGain;
         internal volatile float Volume=.35f;
@@ -60,7 +67,8 @@ namespace AudioDrive {
         }
         internal RadioStation[] Available() {
             lock(sync) return stations.Where(s=>positioned && s.Distance(lat,lon)<100)
-                .GroupBy(s=>s.Frequency).Select(g=>g.OrderBy(s=>s.Distance(lat,lon)).First()).OrderBy(s=>s.Frequency).ToArray();
+                .GroupBy(s=>Tuple.Create(s.Band,s.Frequency)).Select(g=>g.OrderBy(s=>s.Distance(lat,lon)).First())
+                .OrderBy(s=>s.Band).ThenBy(s=>s.Frequency).ToArray();
         }
         internal void Position(double latitude,double longitude) {
             lock(sync) {
@@ -77,7 +85,8 @@ namespace AudioDrive {
             get {
                 lock(sync) {
                     if(!enabled || selected==null) return "Радио выключено";
-                    return selected+"; "+(distance>=100 ? "сигнал потерян" : samples.Count>0 ? (distance<=50 ? "уверенный сигнал" : distance<=75 ? "слабый сигнал" : "неустойчивый сигнал") : connecting ? "подключение" : "поток недоступен");
+                    if(selected.Url=="") return selected.ToString();
+                    return selected.Description+"; "+(distance>=100 ? "сигнал потерян" : connecting ? "подключение" : connectionFailed ? "Не удалось подключиться к потоку" : distance<=50 ? "уверенный сигнал" : distance<=75 ? "слабый сигнал" : "неустойчивый сигнал");
                 }
             }
         }
@@ -85,7 +94,9 @@ namespace AudioDrive {
             lock(sync) {
                 if(!positioned) return "В этой точке нет известных FM-станций.";
                 StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=station; distance=station.Distance(lat,lon); enabled=true; retryAfter=DateTime.MinValue;
+                if(station.Url=="") return "Поток недоступен";
                 if(distance<100) Start();
+                if(connectionFailed) { failureNotice=false; return "Не удалось подключиться к потоку"; }
                 return Status;
             }
         }
@@ -108,11 +119,28 @@ namespace AudioDrive {
         internal void Stop() { lock(sync) { enabled=false; StopProcess(); } }
         void StopProcess() {
             generation++; connecting=false; samples.Clear(); left=right=bassLeft=bassRight=radioGain=0;
+            connectionFailed=failureReported=failureNotice=false;
             if(process!=null) { try { process.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {} process=null; }
         }
+        void FailConnection() {
+            connecting=false; connectionFailed=true; retryAfter=DateTime.UtcNow.AddSeconds(15);
+            if(!failureReported) { failureReported=true; failureNotice=true; }
+        }
+        internal string TakeNotice() {
+            lock(sync) {
+                if(connecting && DateTime.UtcNow>=connectionDeadline) {
+                    bool reported=failureReported;
+                    StopProcess(); failureReported=reported; FailConnection();
+                }
+                if(!failureNotice) return null;
+                failureNotice=false;
+                return "Не удалось подключиться к потоку";
+            }
+        }
         void Start() {
-            if(disposed || selected==null || selected.Url=="" || !File.Exists(decoder)) return;
-            int id=++generation; string url=selected.Url; connecting=true;
+            if(disposed || selected==null || selected.Url=="") return;
+            if(!File.Exists(decoder)) { FailConnection(); return; }
+            int id=++generation; string url=selected.Url; connecting=true; connectionDeadline=DateTime.UtcNow.AddSeconds(15);
             new Thread(()=>Decode(id,url)) { IsBackground=true }.Start();
         }
         void Decode(int id,string url) {
@@ -139,13 +167,14 @@ namespace AudioDrive {
                             if(samples.Count>=88200) { samples.Dequeue(); samples.Dequeue(); }
                             samples.Enqueue((short)(buffer[i]|buffer[i+1]<<8)); samples.Enqueue((short)(buffer[i+2]|buffer[i+3]<<8));
                         }
+                        if(samples.Count>=2) { connecting=connectionFailed=failureReported=failureNotice=false; }
                         carry=count%4;
                         if(carry>0) Buffer.BlockCopy(buffer,count-carry,buffer,0,carry);
                     }
                 }
             } catch(IOException) {} catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {}
             finally {
-                lock(sync) if(id==generation) { process=null; connecting=false; retryAfter=DateTime.UtcNow.AddSeconds(15); }
+                lock(sync) if(id==generation) { process=null; FailConnection(); }
                 if(current!=null) { try { if(!current.HasExited) current.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {} current.Dispose(); }
             }
         }
@@ -159,7 +188,12 @@ namespace AudioDrive {
                     if(samples.Count>=2) { l=samples.Dequeue(); r=samples.Dequeue(); }
                     if(distance>50 && (l!=0 || r!=0 || samples.Count>0)) {
                         if(--noiseInterval<=0) { noiseRemaining=22050*(distance<=75 ? .13 : .4); noiseInterval=22050*(distance<=75 ? 9+random.NextDouble()*18 : 1+random.NextDouble()*4); }
-                        if(noiseRemaining-->0) { double noise=staticSound!=null && staticSound.Length>0 ? staticSound[(staticIndex++ & int.MaxValue)%staticSound.Length] : (random.NextDouble()-.5)*14000; l=l*.4+noise; r=r*.4+noise; }
+                        if(noiseRemaining-->0) {
+                            double duration=22050*(distance<=75 ? .13 : .4);
+                            double blend=Math.Min(1,Math.Max(0,Math.Min(duration-noiseRemaining,noiseRemaining)/220));
+                            double noise=staticSound!=null && staticSound.Length>0 ? staticSound[(staticIndex++ & int.MaxValue)%staticSound.Length] : (random.NextDouble()-.5)*14000;
+                            l=l*(1-.65*blend)+noise*blend; r=r*(1-.65*blend)+noise*blend;
+                        }
                     }
                     if(tuneSound!=null && tuneIndex<tuneSound.Length) { double tune=tuneSound[tuneIndex++]; l=l*.4+tune; r=r*.4+tune; }
                     left+=(l*.88+r*.12-left)*.68; right+=(r*.88+l*.12-right)*.68;

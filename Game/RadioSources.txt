@@ -1,7 +1,7 @@
 FM frequencies: https://radiomap.eu/ru/moskva, https://radiomap.eu/ru/sankt-peterburg, https://radiomap.eu/ru/perm, https://radiomap.eu/ru/samara, https://radiomap.eu/ru/novosibirsk, https://radiomap.eu/by/mogilev
-Belarus: https://ru.wikipedia.org/wiki/Радиостанции_Минска ; https://www.lifemusic.su/gorod/brest.html
+Belarus: FMScan / FMLIST https://fmscan.org/ (retrieved 2026-12-23 with permission), 486 records including 100 OIRT; actual transmitter-site coordinates to the nearest arcminute.
 Stream discovery: https://www.radio-browser.info/ and station-provided URLs. Streams are subject to broadcaster availability.
-All transmitters use the geographical reference points of their respective city centers: https://www.geodatos.net/en/coordinates/russia and https://www.geonames.org/BY/largest-cities-in-belarus.html
+Russian transmitters use city-center geographical reference points: https://www.geodatos.net/en/coordinates/russia. Belarus uses FMScan transmitter coordinates.
 Decoder: FFmpeg n8.1.4-43-gfc652537fd, LGPL version 3 shared build.
 Source: https://github.com/FFmpeg/FFmpeg/tree/fc652537fd
 Build scripts: https://github.com/FFmpeg-Builds/FFmpeg-Builds
@@ -10,3 +10,5 @@ Original binary: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases
 Kursk: https://radiomap.eu/ru/kursk ; Ufa: https://xn--80aaaoum1amgu.xn--p1acf/ru/ufa ; national network feeds used where no regional feed is available.
 
 Nizhny Novgorod: https://xn--80aaaoum1amgu.xn--p1acf/ru/nizhny-novgorod ; https://www.rosradio-online.ru/detail_00050.htm
+
+Belarus stream additions: https://www.radio-browser.info/ ; https://github.com/iptvru/iptvby/blob/main/by.m3u ; https://tingfm.com/radio/101459 ; https://electronicradioglobal.com/tvoe-radio-5107/ ; https://www.labkit.ru/ (published stream directory). Regional feeds without a verified URL are left blank. Stream availability may change.
