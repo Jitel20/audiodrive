@@ -3,7 +3,7 @@ using System;
 namespace AudioDrive {
     sealed partial class Drive {
         readonly LaneSignals laneSignals=new LaneSignals();
-        Road lastSignalRoad,lastTwoPlusWay;
+        Road lastSignalRoad;
         LaneSignal lastSignal;
         bool sharedPreviously;
         Road gateRoad;
@@ -19,7 +19,7 @@ namespace AudioDrive {
             get { return CurrentFlow==LaneFlow.Shared && Lane.Features!=null && Lane.Features.SharedTurnOnly; }
         }
         void ResetSpecialLanes() {
-            lastSignalRoad=lastTwoPlusWay=gateRoad=null;
+            lastSignalRoad=gateRoad=null;
             sharedPreviously=SpecialStop=false;
             LaneSituation=null;
         }
@@ -88,7 +88,6 @@ namespace AudioDrive {
             double distance=Lane.Length-Offset;
             Road signalRoad=SpecialRoad.Reversible(road) ? road : null;
             double signalDistance=0;
-            bool observedTwoPlus=false;
             for(int i=0;i<65 && distance<145;i++) {
                 var next=Choose(road,Choices(road,turns));
                 if(next==null) break;
@@ -96,22 +95,9 @@ namespace AudioDrive {
                 if(gateDistance==double.PositiveInfinity && WholeWayBlocked(road,next)) {
                     gateRoad=next; gateDistance=distance;
                 }
-                bool changed=SpecialRoad.TwoPlusOne(next) &&
-                    (!SpecialRoad.TwoPlusOne(road) || next.Rules.Toward!=road.Rules.Toward);
-                if(!observedTwoPlus && changed) {
-                    observedTwoPlus=true;
-                    if(lastTwoPlusWay!=next) {
-                        lastTwoPlusWay=next;
-                        if(next.Rules.Toward==2)
-                            SpecialMessage("Через "+Math.Round(distance)+" метров появится дополнительная попутная полоса.");
-                        else if(!SpecialRoad.TwoPlusOne(road))
-                            SpecialMessage("Через "+Math.Round(distance)+" метров дорога два плюс один. По ходу одна полоса.");
-                    }
-                }
                 turns=turns.Advance(road,next);
                 distance+=next.Length; road=next;
             }
-            if(!observedTwoPlus && !SpecialRoad.TwoPlusOne(Lane)) lastTwoPlusWay=null;
             if(signalRoad!=null) ObserveSignal(signalRoad,signalDistance);
             else lastSignalRoad=null;
         }

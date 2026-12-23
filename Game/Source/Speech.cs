@@ -44,7 +44,7 @@ namespace AudioDrive {
     enum SpeechChannel { Sapi, Nvda, Silent }
     enum SpeechResult { Sapi, Nvda, Silent, Unavailable }
 
-    enum WarningKind { TrafficLights, PedestrianCrossings, Speeding, SpeedLimit, Junctions, Narrowing }
+    enum WarningKind { TrafficLights, PedestrianCrossings, Speeding, SpeedLimit, Junctions, Narrowing, Expansion }
     enum WarningMode { Signal, Voice, Both, Off }
 
     sealed class SpeechSettings {

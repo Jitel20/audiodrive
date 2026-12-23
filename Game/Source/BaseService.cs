@@ -1,18 +1,28 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
+using System.Numerics;
 using System.Threading.Tasks;
 
 namespace AudioDrive {
     sealed partial class GameWindow {
+        Spot permanentBaseApproach;
+        bool baseApproachResolved;
         bool BaseNearby() { return PermanentBaseNearby() || NearbyRentals().Length>0 || reclaimRental && storageRental!=null; }
         bool PermanentBaseNearby() {
             var driver=tripProfiles==null ? null : tripProfiles.Active;
             if(driver==null || driver.Base==null || world.Location==null) return false;
             var point=world.Location.Point(driver.Base.Latitude,driver.Base.Longitude);
-            return MapLocation.Distance(point,car.X,car.Y)<=PointInteraction.Radius;
+            if(MapLocation.Distance(point,car.X,car.Y)<=PointInteraction.Radius) return true;
+            if(!baseApproachResolved) {
+                var address=DriverProfiles.FindBase(world,driver);
+                permanentBaseApproach=address==null ? null : DriverProfiles.BaseApproach(world,address,driver);
+                baseApproachResolved=true;
+            }
+            return permanentBaseApproach!=null && MapLocation.Distance(permanentBaseApproach,car.X,car.Y)<=PointInteraction.Radius;
         }
-        string UseBase(RentalBase rental=null) {
-            if((rental==null ? !PermanentBaseNearby() : !NearbyRentals().Contains(rental)) || car.Speed>0.1) return "Чтобы воспользоваться базой, остановитесь рядом.";
+        string UseBase(RentalBase rental=null,bool initialEntry=false) {
+            if(!initialEntry && ((rental==null ? !PermanentBaseNearby() : !NearbyRentals().Contains(rental)) || car.Speed>0.1)) return "Чтобы воспользоваться базой, остановитесь рядом.";
             while(true) {
                 int area=ChoiceScreen.Choose(ActiveScreen,rental==null ? "Постоянная база" : rental.Label(tripTime.Now),rental==null ? new[]{"Жильё","Гараж","Покинуть базу"} : new[]{"Жильё","Покинуть базу"});
                 if(area==0) {
@@ -105,8 +115,15 @@ namespace AudioDrive {
                 try {
                     transfer=await LoadWithStatus("Рассчитываю поездку до базы.",_=>Task.Run(()=>{
                         var address=rental==null ? DriverProfiles.FindBase(map,driver) : rental.Resolve(map);
+                        if(rental==null && address!=null) {
+                            var approach=DriverProfiles.BaseApproach(map,address,driver);
+                            if(approach!=null && MapLocation.Distance(approach,address.X,address.Y)>PointInteraction.Radius) address=approach;
+                        }
                         return address==null ? new BaseTransfer {Error="Адрес базы недоступен на включённых картах."} :
-                            BaseTransfer.Plan(map,origin,address);
+                            BaseTransfer.Plan(map,origin,address,(toll,point)=>{
+                                string currency; BigInteger amount;
+                                return TryTollPrice(toll,point,out currency,out amount) ? Tuple.Create(currency,amount) : null;
+                            });
                     }),"Возврат на базу");
                 } catch(Exception error) {
                     transfer=new BaseTransfer {Error="Не удалось рассчитать поездку. "+error.Message};
@@ -115,8 +132,13 @@ namespace AudioDrive {
                 if(transfer.Error!=null) { SpeakStatus(transfer.Error,SpeechGroup.Requested); return; }
                 if(rental!=null && !rental.Active(tripTime.Now.AddSeconds(transfer.Seconds))) { SpeakStatus("В момент прибытия аренда не будет действовать.",SpeechGroup.Requested); return; }
                 var previousNeeds=driver.CurrentNeeds;
+                if(money==null) money=GameCurrencies.Load(root);
+                string fees=string.Join(", ",transfer.Fees.Select(f=>money.DescribeAmount(f.Key,f.Value)));
+                if(transfer.Fees.Any(f=>money.Balance(driver,f.Key)<f.Value)) { SpeakStatus("Недостаточно средств для оплаты проезда. "+fees,SpeechGroup.Requested); return; }
+                if(transfer.Fees.Count>0 && ChoiceScreen.Choose(ActiveScreen,"Плата за проезд: "+fees+".","Оплатить и вернуться","Отмена")!=0) return;
+                foreach(var fee in transfer.Fees) money.Debit(driver,fee.Key,fee.Value);
                 try { CommitParkedTime(tripTime.Now.AddSeconds(transfer.Seconds),transfer.Arrival); }
-                catch(Exception error) { SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
+                catch(Exception error) { foreach(var fee in transfer.Fees) money.Credit(driver,fee.Key,fee.Value); SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
                 if(car.SeatBeltFastened) transfer.Arrival.ToggleSeatBelt();
                 car=transfer.Arrival;
                 CheckAlarm();
@@ -206,12 +228,19 @@ namespace AudioDrive {
         internal Drive Arrival;
         internal double Seconds,Liters,Meters;
         internal string Error;
-        internal static BaseTransfer Plan(World world,Drive origin,Spot address) {
+        internal readonly Dictionary<string,BigInteger> Fees=new Dictionary<string,BigInteger>();
+        void AddFee(string currency,BigInteger amount) {
+            BigInteger total; Fees.TryGetValue(currency,out total); Fees[currency]=total+amount;
+        }
+        internal static BaseTransfer Plan(World world,Drive origin,Spot address,Func<RoadToll,Spot,Tuple<string,BigInteger>> price=null) {
             if(origin.RidingFerry!=null) return new BaseTransfer {Error="Дождитесь окончания паромной переправы."};
-            if(origin.TollJourney!=null) return new BaseTransfer {Error="Для мгновенного возврата сначала завершите проезд по платной дороге."};
+            var result=new BaseTransfer();
             var car=new Drive(world,engineRunning:true,vehicle:origin.Vehicle);
             car.RestoreParked(origin.Lane,origin.Offset,origin.Lateral,origin.FuelLiters);
             car.CopyTransferContext(origin);
+            car.PaidTollKey=origin.PaidTollKey;
+            car.TollJourney=origin.TollJourney==null ? null : origin.TollJourney.Copy();
+            car.SettleToll=journey=>{result.AddFee(journey.Currency,journey.Balance); return true;};
             car.EnableBorders(world);
             car.RestoreAppearance(origin.Appearance);
             car.Accessories.AddRange(origin.Accessories);
@@ -219,7 +248,8 @@ namespace AudioDrive {
                 RoadLinks.Level(origin.Lane)==address.Level;
             if(alreadyThere) return new BaseTransfer {Error="Автомобиль уже находится у базы."};
             var route=RoutePlan.Build(world,car.Lane,car.Offset,address,car.Turns,car.PhysicalLane,avoidTolls:true,avoidFerries:true);
-            if(route==null) return new BaseTransfer {Error="До базы нет доступного бесплатного маршрута. Постройте маршрут в навигаторе, чтобы оплатить проезд в поездке."};
+            if(route==null && price!=null) route=RoutePlan.Build(world,car.Lane,car.Offset,address,car.Turns,car.PhysicalLane,avoidFerries:true);
+            if(route==null) return new BaseTransfer {Error="До базы нет доступного маршрута без парома."};
             if(car.OutOfFuel) return new BaseTransfer {Error="Недостаточно топлива, чтобы вернуться на базу."};
             car.SetRoute(route);
             string error=car.EnableAutopilot();
@@ -231,12 +261,21 @@ namespace AudioDrive {
                 car.Tick(step,false,false,false);
                 if(car.FerryOptions().Length>0 && car.Route!=null && car.Route.Roads.Any(r=>r.Ferry!=null)) return new BaseTransfer {Error="Для возвращения на базу необходимо пройти паромную переправу в обычной поездке."};
                 if(car.AtBorder) return new BaseTransfer {Error="Для возвращения на базу необходимо пройти пограничный контроль в обычной поездке."};
-                if(car.AtToll) return new BaseTransfer {Error="Для проезда до базы требуется оплатить дорогу в обычной поездке."};
+                if(car.AtToll) {
+                    var fee=price==null ? null : price(car.UpcomingToll,car.TollApproach.To);
+                    if(fee==null) return new BaseTransfer {Error="Не удалось определить стоимость платной дороги."};
+                    result.AddFee(fee.Item1,fee.Item2);
+                    car.AcceptToll(fee.Item1,fee.Item2);
+                }
                 elapsed+=step;
             }
             if(!car.Arrived) return new BaseTransfer {Error=car.OutOfFuel ?
                 "Недостаточно топлива, чтобы вернуться на базу." : "Не удалось завершить поездку до базы. "+(car.AutopilotNotice??"")};
-            var result=new BaseTransfer {Arrival=car,Seconds=elapsed,Liters=origin.FuelLiters-car.FuelLiters,Meters=car.Travel};
+            if(car.TollJourney!=null && car.TollJourney.Balance>0) {
+                result.AddFee(car.TollJourney.Currency,car.TollJourney.Balance);
+                car.TollJourney.MarkSettled();
+            }
+            result.Arrival=car; result.Seconds=elapsed; result.Liters=origin.FuelLiters-car.FuelLiters; result.Meters=car.Travel;
             car.ParkAfterTransfer(origin);
             return result;
         }

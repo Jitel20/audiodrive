@@ -412,7 +412,7 @@ static class AutopilotLaneSmoke {
         BigInteger fallback;
         Check(virtualEntry.Price(money,"RUB",out local,out fallback,"RU") && local=="RUB" &&
             fallback==money.Price("RU","RUB",EconomyCategory.Toll,10),"an unpriced toll uses national factor in local currency");
-        var virtualWorld=new World {Start=new Spot(),HasTolls=true};
+        var virtualWorld=new World {Start=new Spot(),HasTolls=true,Location=new MapLocation(0,0,111195)};
         var entry=new Spot {Y=90};
         var boundary=new Spot {Y=150};
         var approach=Edge(virtualWorld,virtualWorld.Start,entry,801,1);
@@ -421,6 +421,16 @@ static class AutopilotLaneSmoke {
         var extension=Edge(virtualWorld,boundary,exit,803,1);
         var afterExit=Edge(virtualWorld,exit,new Spot {Y=2800},804,1);
         section.Toll=extension.Toll=virtualEntry;
+        var previewOrigin=new Drive(virtualWorld);
+        var preview=BaseTransfer.Plan(virtualWorld,previewOrigin,afterExit.To,(toll,point)=>Tuple.Create(local,fallback));
+        Check(preview.Error==null && preview.Fees[local]==fallback+(fallback*3+1)/2 && preview.Arrival.TollJourney==null &&
+            previewOrigin.Travel==0 && previewOrigin.TollJourney==null,"instant return calculates actual toll distance without mutating origin");
+        var midway=BaseTransfer.Plan(virtualWorld,previewOrigin,new Spot {Y=2090},(toll,point)=>Tuple.Create(local,fallback));
+        Check(midway.Error==null && midway.Fees[local]==fallback*2 && midway.Arrival.TollJourney!=null && midway.Arrival.TollJourney.Balance==0,
+            "return to a base on a paid section settles distance at arrival");
+        var remaining=BaseTransfer.Plan(virtualWorld,midway.Arrival,afterExit.To,(toll,point)=>Tuple.Create(local,fallback));
+        Check(remaining.Error==null && remaining.Fees[local]==(fallback+1)/2 && remaining.Arrival.TollJourney==null,
+            "next return pays only the remaining paid section distance");
         var manual=new Drive(virtualWorld);
         for(int i=0;i<1800 && !manual.AtToll;i++) manual.Tick(0.03,true,false,false);
         Check(manual.AtToll && manual.Lane==approach,"manual acceleration cannot bypass an unmapped toll plaza");

@@ -107,9 +107,17 @@ namespace AudioDrive {
                 if(moving && !Directory.EnumerateFileSystemEntries(source).Any()) Directory.Delete(source);
             }
         }
+        internal static IEnumerable<string> CatalogLines(string root,string name) {
+            using(var resource=typeof(MapManager).Assembly.GetManifestResourceStream(name)) {
+                if(resource!=null) using(var reader=new StreamReader(resource)) {
+                    string line;
+                    while((line=reader.ReadLine())!=null) yield return line;
+                }
+                else if(File.Exists(Path.Combine(root,name))) foreach(var line in File.ReadLines(Path.Combine(root,name))) yield return line;
+            }
+        }
         static IEnumerable<string[]> Read(string root,string name,int fields) {
-            string path=Path.Combine(root,name);
-            return File.Exists(path) ? File.ReadLines(path).Select(line=>line.Split('\t')).Where(line=>line.Length>=fields) : Enumerable.Empty<string[]>();
+            return CatalogLines(root,name).Select(line=>line.Split('\t')).Where(line=>line.Length>=fields);
         }
         static bool IsMap(string path) {
             return path.EndsWith(".osm",StringComparison.OrdinalIgnoreCase) || path.EndsWith(".pbf",StringComparison.OrdinalIgnoreCase);

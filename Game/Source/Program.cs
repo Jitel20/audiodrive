@@ -130,7 +130,7 @@ namespace AudioDrive {
         void UpdateHome() {
             int index=Math.Max(0,home.SelectedIndex);
             home.Items.Clear();
-            home.Items.AddRange(new object[] {"Начать поездку","Справка и обучение","Управление картами","Настройки","Журнал изменений","Персонажи","Выход"});
+            home.Items.AddRange(new object[] {"Начать поездку","Справка и обучение","Управление картами","Настройки","Журнал изменений","Персонажи","Связаться с разработчиком","Выход"});
             home.SelectedIndex=index;
         }
         bool IMessageFilter.PreFilterMessage(ref Message message) {
@@ -159,7 +159,15 @@ namespace AudioDrive {
                 case 3: ShowSettings(); break;
                 case 4: ShowChangeLog(); break;
                 case 5: await ShowDrivers(); break;
-                case 6: Close(); break;
+                case 6: ContactDeveloper(); break;
+                case 7: Close(); break;
+            }
+        }
+        void ContactDeveloper() {
+            int choice;
+            while((choice=ChoiceScreen.Choose(this,"Связаться с разработчиком","Написать письмо на электронную почту","Telegram разработчика @Jitel20","Назад"))>=0 && choice<2) {
+                try { Process.Start(new ProcessStartInfo(choice==0 ? "mailto:jjitel20@gmail.com" : "https://t.me/Jitel20") {UseShellExecute=true}); }
+                catch(Exception error) { SpeakStatus("Не удалось открыть ссылку. "+error.Message,SpeechGroup.Requested); }
             }
         }
         bool checkingUpdates;
@@ -246,7 +254,7 @@ namespace AudioDrive {
         async Task ShowDrivers() {
             try {
                 var profiles=ReadDriverProfiles();
-                var countries=File.ReadLines(Path.Combine(root,"Countries.tsv")).Select(line=>line.Split('\t'))
+                var countries=MapManager.CatalogLines(root,"Countries.tsv").Select(line=>line.Split('\t'))
                     .Where(row=>row.Length>=2).ToDictionary(row=>row[0],row=>row[1],StringComparer.OrdinalIgnoreCase);
                 var ordered=countries.OrderBy(country=>country.Value).ToArray();
                 while(!IsDisposed) {
@@ -259,7 +267,8 @@ namespace AudioDrive {
                         if(created==null) continue;
                         money.GrantStartingMoney(created);
                         profiles.Save(root);
-                        await StartInstalledTrip(profiles,true);
+                        await StartInstalledTrip(profiles);
+                        if(trip!=null) return;
                         continue;
                     }
                     var driver=profiles.Drivers[choice-1];
@@ -450,11 +459,9 @@ namespace AudioDrive {
                 if(ChoiceScreen.Choose(this,"Адрес базы недоступен во включённых картах","Управление картами","Назад")==0) ManageMaps();
                 return;
             }
-            OpenTrip(true,baseStart:road,profiles:profiles,beforeStart:()=>{
-                if(!driver.Started) { driver.Started=true; profiles.Save(root); }
-            });
+            OpenTrip(true,baseStart:road,profiles:profiles);
         }
-        bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,Action beforeStart=null,DriverProfiles profiles=null,Drive resumed=null) {
+        bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,DriverProfiles profiles=null,Drive resumed=null) {
             if(busy || trip!=null || IsDisposed || world==null) return false;
             var next=resumed??new Drive(world,engineRunning:false);
             if(training) {
@@ -479,9 +486,9 @@ namespace AudioDrive {
                 SpeakStatus("Для старта в этой стране нужно получить гостевой статус в дипломатическом учреждении.");
                 return false;
             }
-            bool openBase=baseStart!=null && profiles!=null && !profiles.Active.Started;
-            if(beforeStart!=null) beforeStart();
+            bool openBase=profiles!=null && !profiles.Active.Started;
             tripProfiles=profiles; tripCountry=country; countryClock=0;
+            permanentBaseApproach=null; baseApproachResolved=false;
             workNavigation=null;
             sessionWallet=null;
             tripTime=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
@@ -515,7 +522,11 @@ namespace AudioDrive {
                 if(!openBase) { Resume(); return; }
                 Pause();
                 screen.BeginInvoke(new Action(()=>{
-                    try { UseBase(); }
+                    try {
+                        UseBase(initialEntry:true);
+                        profiles.Active.Started=true;
+                        SaveTripTime();
+                    }
                     catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
                     finally { if(trip==screen) Resume(); }
                 }));
@@ -712,7 +723,7 @@ namespace AudioDrive {
             }
         }
         async void CheckUpdatesFromSettings() { await CheckUpdates(true); }
-        static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки","Сужение дороги"};
+        static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки","Сужение дороги","Расширение дороги"};
         static readonly string[] warningModes={"Сигнал","Голос","Сигнал и голос","Выключено"};
         bool WarningAudioAvailable { get { return audio.Checked && speechSettings.EffectsVolume>0; } }
         void ShowWarningSettings(IWin32Window owner) {
@@ -740,6 +751,7 @@ namespace AudioDrive {
         }
         bool AlertWithVoice(WarningKind kind) {
             var mode=speechSettings.Warning(kind);
+            if(kind==WarningKind.Narrowing || kind==WarningKind.Expansion) return mode==WarningMode.Voice || mode==WarningMode.Both;
             return mode!=WarningMode.Off && (!WarningAudioAvailable || mode!=WarningMode.Signal);
         }
         static readonly string[] speechGroupLabels={
@@ -817,11 +829,14 @@ namespace AudioDrive {
             Pause();
             DetailScreen.Show(ActiveScreen,"Справка",new[]{
                 "Начало поездки",
-                "Скачайте нужный регион в разделе «Управление картами». Выберите «Начать поездку» и укажите адрес или место. Для персонажа первая поездка начинается с базы в стране его гражданства. Для знакомства с управлением есть учебная карта.",
+                "Скачайте нужный регион в разделе «Управление картами». В разделе «Персонажи» можно создать водителя и выбрать адрес постоянной базы в стране первичного гражданства. Игра за нового персонажа начинается на базе. В свободной поездке выберите любой доступный адрес или место. Учебная карта доступна в разделе «Справка и обучение».",
                 "", "Управление", HelpText.Replace(" Tab открывает","\r\n\r\nTab открывает")
                     .Replace(" F2 —","\r\n\r\nF2 —").Replace(" T — игровое","\r\n\r\nT — игровое"),
                 "", "Ориентиры, маршрут и взаимодействие",
-                "Откройте навигатор, чтобы выбрать адрес или место назначения. Меню ориентиров позволяет искать места по карте, смотреть их теги и строить маршрут. Для взаимодействия остановитесь в радиусе 50 метров от точки, отстегните ремень клавишей B и нажмите F11."
+                "Откройте навигатор, чтобы выбрать адрес или место назначения. Меню ориентиров позволяет искать места по карте, смотреть их теги и строить маршрут. Для взаимодействия остановитесь в радиусе 50 метров от точки, отстегните ремень клавишей B и нажмите F11.",
+                "", "Персонаж и телефон",
+                "В приложениях телефона можно принимать заказы, зарабатывать деньги, опыт и репутацию. Голод, жажда и бодрость меняются с игровым временем. На базе можно спать, пользоваться хранилищем и обслуживать автомобиль. Возврат на базу расходует время, топливо и при необходимости оплачивает платный проезд. Настройки речи, звука и предупреждений доступны из меню.",
+                "", "Радио", "Ctrl+R открывает приёмник. Ctrl+Page Up и Ctrl+Page Down переключают частоту, Ctrl+H включает или выключает радио. Для слушания станции нужен интернет."
             });
         }
         void ShowChangeLog() {
@@ -1264,7 +1279,7 @@ namespace AudioDrive {
                     car.MedianFor(next.Item1,r)!=null ? "разворот через разделительный проезд" : r.Name).Distinct()));
             var intended=car.IntendedBranch(next.Item1);
             return special+"Развилка через "+Math.Round(next.Item2)+" метров. "+(restricted ? "Разрешённые манёвры. " : "")+string.Join(". ",options)+". "+
-                (intended==null ? "Сместитесь в сторону нужного поворота." : "При текущем положении: "+intended.Name+".");
+                (intended==null ? "Выберите нужный поворот из крайней полосы клавишей A или D." : "Выбранное направление: "+intended.Name+".");
         }
         void ShowLandmarkSettings(IWin32Window owner) {
             Func<string[]> items=()=>new[]{
@@ -1802,8 +1817,13 @@ namespace AudioDrive {
                 sound.Play(Cue.LaneChange,car.LaneCrossed*0.72f);
                 if(car.DirectionLaneNumber>0) Say("Полоса "+car.DirectionLaneNumber+".",false,SpeechGroup.Maneuvers);
             }
-            if(car.LaneAdded==2) sound.Play(Cue.LaneAddedBoth);
-            else if(car.LaneAdded!=0) sound.Play(Cue.LaneAdded,car.LaneAdded);
+            if(car.LaneAdded!=0) {
+                if(AlertWithSignal(WarningKind.Expansion)) {
+                    if(car.LaneAdded==2) sound.Play(Cue.LaneAddedBoth);
+                    else sound.Play(Cue.LaneAdded,car.LaneAdded);
+                }
+                if(AlertWithVoice(WarningKind.Expansion)) Say("Дополнительная полоса "+(car.LaneAdded==2 ? "с обеих сторон" : car.LaneAdded<0 ? "слева" : "справа")+".",false,SpeechGroup.Warning);
+            }
             if(car.AdvisorySignal) sound.Play(Cue.Curve);
             if(car.SteeringRejected!=0) sound.Play(Cue.SteeringRejected,car.SteeringRejected*0.84f);
 

@@ -951,7 +951,9 @@ namespace AudioDrive {
         }
         void Xml(string file,int pass) {
             bool readWays=pass==0;
-            using(var reader=XmlReader.Create(file,new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit })) {
+            using(var input=string.Equals(file,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"junction-course.osm"),StringComparison.OrdinalIgnoreCase) ?
+                typeof(MapImport).Assembly.GetManifestResourceStream("junction-course.osm")??File.OpenRead(file) : File.OpenRead(file))
+            using(var reader=XmlReader.Create(input,new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit })) {
                 while(reader.Read()) {
                     if(reader.NodeType!=XmlNodeType.Element) continue;
                     bool relation=reader.Name=="relation";

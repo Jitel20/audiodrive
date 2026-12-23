@@ -14,11 +14,10 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.127";
+        public const string VersionText="0.128";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
-        static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt",
-            "README.txt","Countries.tsv","Regions.tsv","demo.osm","junction-course.osm"};
+        static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt","README.txt"};
         static readonly string[] DecoderLibraries={"avcodec","avdevice","avfilter","avformat","avutil","swresample","swscale"};
         const string DecoderLibraryPattern=@"\ARadioDecoder/(?:avcodec|avdevice|avfilter|avformat|avutil|swresample|swscale)-[0-9]+\.dll\z";
         public sealed class Release {
@@ -37,8 +36,8 @@ namespace AudioDrive {
             // Keep the development checkout intact.
             if(Directory.Exists(Path.Combine(root,"Source")) &&
                 Directory.Exists(Path.Combine(root,"..",".git"))) return;
-            foreach(string name in new[]{RepositoryFile,"RadioStations.tsv","CountryAccess.tsv","Currencies.tsv","Economy.tsv","FuelPrices.tsv"}) {
-                if(name!=RepositoryFile && typeof(Updates).Assembly.GetManifestResourceInfo(name)==null) continue;
+            foreach(string name in new[]{RepositoryFile,"RadioStations.tsv","CountryAccess.tsv","Currencies.tsv","Economy.tsv","FuelPrices.tsv","Countries.tsv","Regions.tsv","junction-course.osm","demo.osm","RadioSources.txt"}) {
+                if(name!=RepositoryFile && name!="demo.osm" && name!="RadioSources.txt" && typeof(Updates).Assembly.GetManifestResourceInfo(name)==null) continue;
                 try { File.Delete(Path.Combine(root,name)); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
             string source=Path.Combine(root,"Source");
@@ -148,7 +147,7 @@ namespace AudioDrive {
                 entry.ExtractToFile(target);
             }
             if(AppFiles.Any(file=>!files.Contains(file)) || !files.Contains("RadioDecoder/ffmpeg.exe") || !files.Contains("RadioDecoder/LICENSE.txt") ||
-                DecoderLibraries.Any(library=>!files.Any(file=>file.StartsWith("RadioDecoder/"+library+"-",StringComparison.OrdinalIgnoreCase))) || !files.Contains("Audio/engine-idle.wav"))
+                DecoderLibraries.Any(library=>!files.Any(file=>file.StartsWith("RadioDecoder/"+library+"-",StringComparison.OrdinalIgnoreCase))))
                 throw new InvalidDataException("Обновление не содержит все обязательные файлы игры.");
         }
         public static void StartWorker(string root,string stage) {

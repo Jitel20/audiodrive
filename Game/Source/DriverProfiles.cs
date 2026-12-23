@@ -166,6 +166,13 @@ namespace AudioDrive {
         internal static Tuple<Road,double> BaseRoad(World world,Spot address,DriverProfile profile) {
             return RoutePlan.StartAt(world,address,(x,y)=>AreaMatches(world,x,y,profile.Country)??true);
         }
+        internal static Spot BaseApproach(World world,Spot address,DriverProfile profile) {
+            var road=BaseRoad(world,address,profile);
+            if(road==null) return null;
+            var start=road.Item1.Back.To;
+            return new Spot {X=start.X+Math.Sin(road.Item1.Angle)*road.Item2,Y=start.Y+Math.Cos(road.Item1.Angle)*road.Item2,
+                Level=RoadLinks.Level(road.Item1),HasLevel=true,Name=address.Name,Address=address.Address};
+        }
         internal static Spot FindBase(World world,DriverProfile profile) {
             var point=world.Location.Point(profile.Base.Latitude,profile.Base.Longitude);
             return world.Around(point.X,point.Y,5,false).FirstOrDefault(p=>

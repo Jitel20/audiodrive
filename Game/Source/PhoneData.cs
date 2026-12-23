@@ -74,7 +74,7 @@ namespace AudioDrive {
         }
         internal static Dictionary<string,TaxiAccount> Apps(DriverProfile driver,bool food) { return food ? driver.FoodApps : driver.TaxiApps; }
         internal static KeyValuePair<string,string>[] Countries(string root) {
-            return File.ReadLines(Path.Combine(root,"Countries.tsv")).Select(line=>line.Split('\t'))
+            return MapManager.CatalogLines(root,"Countries.tsv").Select(line=>line.Split('\t'))
                 .Where(row=>row.Length>=2).Select(row=>new KeyValuePair<string,string>(row[0],row[1]))
                 .OrderBy(country=>country.Value).ToArray();
         }

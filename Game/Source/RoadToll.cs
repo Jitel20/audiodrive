@@ -73,13 +73,21 @@ namespace AudioDrive {
         public string Currency {get;set;}
         public string Rate {get;set;}
         public double Meters {get;set;}
+        public string SettledBalance {get;set;}
         internal BigInteger PerKilometer { get { return BigInteger.Parse(Rate,System.Globalization.CultureInfo.InvariantCulture); } }
         internal BigInteger BalanceAt(double meters) {
             long extraMillimeters=(long)Math.Round(Math.Max(0,meters-1000)*1000);
-            return (PerKilometer*extraMillimeters+500000)/1000000;
+            BigInteger settled;
+            BigInteger.TryParse(SettledBalance,out settled);
+            return BigInteger.Max(BigInteger.Zero,(PerKilometer*extraMillimeters+500000)/1000000-settled);
         }
         internal BigInteger Balance { get { return BalanceAt(Meters); } }
-        internal TollJourney Copy() { return new TollJourney {Currency=Currency,Rate=Rate,Meters=Meters}; }
+        internal void MarkSettled() {
+            BigInteger settled;
+            BigInteger.TryParse(SettledBalance,out settled);
+            SettledBalance=(settled+Balance).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        internal TollJourney Copy() { return new TollJourney {Currency=Currency,Rate=Rate,Meters=Meters,SettledBalance=SettledBalance}; }
     }
 
     sealed partial class Drive {
@@ -101,9 +109,7 @@ namespace AudioDrive {
             if(!AtToll || !money.Debit(driver,currency,amount)) return false;
             string previous=PaidTollKey;
             var previousJourney=TollJourney;
-            PaidTollKey=UpcomingTollKey;
-            if(tollStartsSection) TollJourney=new TollJourney {Currency=currency,
-                Rate=amount.ToString(System.Globalization.CultureInfo.InvariantCulture)};
+            AcceptToll(currency,amount);
             try { save(); }
             catch {
                 PaidTollKey=previous;
@@ -112,6 +118,11 @@ namespace AudioDrive {
                 throw;
             }
             return true;
+        }
+        internal void AcceptToll(string currency,BigInteger amount) {
+            PaidTollKey=UpcomingTollKey;
+            if(tollStartsSection) TollJourney=new TollJourney {Currency=currency,
+                Rate=amount.ToString(System.Globalization.CultureInfo.InvariantCulture)};
         }
         internal bool FinishToll(Road next=null) {
             if(TollJourney==null) return true;

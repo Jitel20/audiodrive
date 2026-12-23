@@ -27,7 +27,7 @@ namespace AudioDrive {
                 if(stream==null) throw new InvalidDataException("Таблица валют отсутствует.");
                 using(var reader=new StreamReader(stream)) result.Read(reader);
             }
-            var expected=new HashSet<string>(File.ReadLines(Path.Combine(root,"Countries.tsv"))
+            var expected=new HashSet<string>(MapManager.CatalogLines(root,"Countries.tsv")
                 .Where(line=>line.Contains("\t")).Select(line=>line.Split('\t')[0]),StringComparer.OrdinalIgnoreCase);
             if(expected.Count!=196 || !expected.SetEquals(result.byCountry.Keys))
                 throw new InvalidDataException("Таблица валют не соответствует списку 196 стран.");
