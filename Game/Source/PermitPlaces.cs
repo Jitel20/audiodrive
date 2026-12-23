@@ -45,7 +45,7 @@ namespace AudioDrive {
             if(requirement!=null) return requirement;
             var price=status>=CountryStatus.Residence ? System.Numerics.BigInteger.Zero : status==CountryStatus.Work ? money.AdministrationFee(country,200) : money.Price(country,currency,EconomyCategory.Administration,diplomatic ? 2500 : 5000);
             price=Skills.Discount(price,5*Skills.Level(driver,SkillKind.Bureaucracy));
-            string label=CountryAccess.Label(status)+". "+countries.First(c=>c.Key==target).Value+". Стоимость "+money.DescribeAmount(currency,price)+".";
+            string label=CountryAccess.Label(status)+". "+countries.First(c=>c.Key==target).Value+(price.IsZero ? ". Бесплатно." : ". Стоимость "+money.DescribeAmount(currency,price)+".");
             if(ChoiceScreen.Choose(ActiveScreen,label,"Оформить","Назад")!=0) return null;
             CountryRecord previous=null;
             if(driver.Countries!=null) driver.Countries.TryGetValue(target,out previous);

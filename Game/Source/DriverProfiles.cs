@@ -21,6 +21,7 @@ namespace AudioDrive {
         public List<LearningRecord> LearningHistory {get;set;}
         public Dictionary<string,DiscountVisit> DiscountVisits {get;set;}
         public DriverBase Base {get;set;}
+        public List<RentalBase> Rentals {get;set;}
         public bool Started {get;set;}
         public Dictionary<string,CountryRecord> Countries {get;set;}
         public bool StartingMoneyGranted {get;set;}
@@ -47,7 +48,7 @@ namespace AudioDrive {
         public ParkedVehicle VehiclePosition {get;set;}
         public DriverProfile() {
             InventoryCapacity=StorageCapacity=10;
-            Inventory=new List<InventoryItem>(); Storage=new List<InventoryItem>();
+            Inventory=new List<InventoryItem>(); Storage=new List<InventoryItem>(); Rentals=new List<RentalBase>();
             TaxiApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
             BrandApps=new Dictionary<string,TaxiAccount>(StringComparer.Ordinal);
             FoodApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
@@ -84,6 +85,8 @@ namespace AudioDrive {
                 if(driver.StorageCapacity<=0) driver.StorageCapacity=10;
                 if(driver.Inventory==null) driver.Inventory=new List<InventoryItem>();
                 if(driver.Storage==null) driver.Storage=new List<InventoryItem>();
+                if(driver.Rentals==null) driver.Rentals=new List<RentalBase>();
+                foreach(var rental in driver.Rentals) if(rental.Storage==null) rental.Storage=new List<InventoryItem>();
                 PhoneData.Migrate(driver);
                 if(Government.Initialize(driver)) data.PrimaryMigrationPending=true;
                 if(string.IsNullOrEmpty(driver.PrimaryCitizenship)) { driver.PrimaryCitizenship=driver.Country; data.PrimaryMigrationPending=true; }

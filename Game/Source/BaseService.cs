@@ -4,32 +4,35 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     sealed partial class GameWindow {
-        bool BaseNearby() {
+        bool BaseNearby() { return PermanentBaseNearby() || NearbyRentals().Length>0 || reclaimRental && storageRental!=null; }
+        bool PermanentBaseNearby() {
             var driver=tripProfiles==null ? null : tripProfiles.Active;
             if(driver==null || driver.Base==null || world.Location==null) return false;
             var point=world.Location.Point(driver.Base.Latitude,driver.Base.Longitude);
             return MapLocation.Distance(point,car.X,car.Y)<=PointInteraction.Radius;
         }
-        string UseBase() {
-            if(!BaseNearby() || car.Speed>0.1) return "Чтобы воспользоваться базой, остановитесь рядом.";
+        string UseBase(RentalBase rental=null) {
+            if((rental==null ? !PermanentBaseNearby() : !NearbyRentals().Contains(rental)) || car.Speed>0.1) return "Чтобы воспользоваться базой, остановитесь рядом.";
             while(true) {
-                int area=ChoiceScreen.Choose(ActiveScreen,"База","Жильё","Гараж","Покинуть базу");
+                int area=ChoiceScreen.Choose(ActiveScreen,rental==null ? "Постоянная база" : rental.Label(tripTime.Now),rental==null ? new[]{"Жильё","Гараж","Покинуть базу"} : new[]{"Жильё","Покинуть базу"});
                 if(area==0) {
                     sound.Play(Cue.HomeDoor);
-                    sound.Indoor=IndoorSound.Home;
+                    sound.Indoor=IndoorSound.Home; storageRental=rental;
                     try {
                         while(true) {
                             int home=ChoiceScreen.Choose(ActiveScreen,"Жильё","Спать 8 часов","Хранилище","Назад");
                             if(home==1) { ShowBaseStorage(); continue; }
                             if(home!=0) break;
+                            if(rental!=null && tripTime.Now.AddHours(8)>rental.Expires) { ShowResult("До окончания аренды осталось меньше восьми часов."); continue; }
                             string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
                             sound.Play(Cue.Yawn);
                             ShowResult(("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
+                            if(rental!=null && !rental.Active(tripTime.Now)) return "Срок аренды завершён.";
                         }
-                    } finally { sound.Indoor=IndoorSound.None; }
+                    } finally { sound.Indoor=IndoorSound.None; storageRental=null; }
                     continue;
                 }
-                if(area==1) {
+                if(area==1 && rental==null) {
                     sound.Play(Cue.GarageDoor);
                     sound.Indoor=IndoorSound.Garage;
                     try {
@@ -46,7 +49,7 @@ namespace AudioDrive {
                                 if(result!=null) ShowResult(result,"Гараж");
                             } else break;
                         }
-                    } finally { sound.Indoor=IndoorSound.None; }
+                    } finally { sound.Indoor=IndoorSound.None; storageRental=null; }
                     continue;
                 }
                 sound.Play(Cue.CarDoorOpen); sound.Play(Cue.CarDoorClose,delayMs:1400);
@@ -87,7 +90,12 @@ namespace AudioDrive {
         async Task ReturnToBase() {
             if(tripProfiles==null || trip==null) return;
             var driver=tripProfiles.Active;
-            if(driver.Base==null) { SpeakStatus("Сначала выберите адрес базы."); return; }
+            var rented=driver.Rentals.Where(r=>r.Reserved(tripTime.Now)).ToArray();
+            var labels=(driver.Base==null ? new string[0] : new[]{"Постоянная база. "+driver.Base.Address}).Concat(rented.Select(r=>r.Label(tripTime.Now))).ToArray();
+            if(labels.Length==0) { SpeakStatus("Нет доступных баз."); return; }
+            int selected=labels.Length==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,"Выберите базу",labels.Concat(new[]{"Назад"}).ToArray());
+            if(selected<0 || selected>=labels.Length) return;
+            var rental=driver.Base!=null && selected==0 ? null : rented[selected-(driver.Base==null ? 0 : 1)];
             if(ChoiceScreen.Choose(ActiveScreen,"Вернуться на базу? Будут израсходованы топливо и игровое время.",
                 "Отмена","Вернуться на базу")==1) {
                 var map=world;
@@ -96,7 +104,7 @@ namespace AudioDrive {
                 SetBusy(true);
                 try {
                     transfer=await LoadWithStatus("Рассчитываю поездку до базы.",_=>Task.Run(()=>{
-                        var address=DriverProfiles.FindBase(map,driver);
+                        var address=rental==null ? DriverProfiles.FindBase(map,driver) : rental.Resolve(map);
                         return address==null ? new BaseTransfer {Error="Адрес базы недоступен на включённых картах."} :
                             BaseTransfer.Plan(map,origin,address);
                     }),"Возврат на базу");
@@ -105,6 +113,7 @@ namespace AudioDrive {
                 } finally { if(!IsDisposed) SetBusy(false); }
                 if(IsDisposed || trip==null) return;
                 if(transfer.Error!=null) { SpeakStatus(transfer.Error,SpeechGroup.Requested); return; }
+                if(rental!=null && !rental.Active(tripTime.Now.AddSeconds(transfer.Seconds))) { SpeakStatus("В момент прибытия аренда не будет действовать.",SpeechGroup.Requested); return; }
                 var previousNeeds=driver.CurrentNeeds;
                 try { CommitParkedTime(tripTime.Now.AddSeconds(transfer.Seconds),transfer.Arrival); }
                 catch(Exception error) { SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
@@ -123,7 +132,7 @@ namespace AudioDrive {
                 ShowResult(("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
                     Math.Round(transfer.Seconds)+" секунд. Израсходовано "+transfer.Liters.ToString("0.00")+" л. "+
                     driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd(),"Возврат на базу");
-                try { UseBase(); }
+                try { UseBase(rental); }
                 catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
                 finally { if(trip!=null) trip.SetMenu(false); }
             }

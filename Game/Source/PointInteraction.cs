@@ -84,6 +84,7 @@ namespace AudioDrive {
             var types=new List<string>();
             string amenity=MapLocation.Tag(point.Tags,"amenity");
             if(FuelStation(point)) types.Add("АЗС");
+            if(Lodging.Matches(point)) types.Add("Жильё для аренды");
             if(amenity=="ferry_terminal") types.Add("Паромный терминал");
             if(ExchangePoint(point)) types.Add(amenity=="atm" ? "Банкомат" : amenity=="bank" ? "Банк" : "Обмен валют");
             if(MealVenue(point)) {
@@ -152,7 +153,7 @@ namespace AudioDrive {
             return 0;
         }
         internal static OpeningState Availability(Spot point,DateTimeOffset now,out string hours) {
-            if(RoadRest.Label(point.Tags)!="" && MapLocation.Tag(point.Tags,"opening_hours")=="") {
+            if((RoadRest.Label(point.Tags)!="" || Lodging.Matches(point)) && MapLocation.Tag(point.Tags,"opening_hours")=="") {
                 hours="круглосуточно";
                 return OpeningState.Open;
             }
@@ -183,6 +184,7 @@ namespace AudioDrive {
         }
         internal static readonly Service[] Services={
             new Service("Где поесть",MealVenue),
+            new Service("Гостиницы и жильё",Lodging.Matches),
             new Service("Заправки",FuelStation),
             new Service("Паромные терминалы",point=>MapLocation.Tag(point.Tags,"amenity")=="ferry_terminal"),
             new Service("Магазины",Shop),

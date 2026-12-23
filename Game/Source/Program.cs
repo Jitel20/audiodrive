@@ -276,8 +276,8 @@ namespace AudioDrive {
                         string country;
                         if(!countries.TryGetValue(driver.PrimaryCitizenship??driver.Country,out country)) country=driver.PrimaryCitizenship??driver.Country;
                         DetailScreen.Show(this,"Карточка персонажа",new[]{driver.FullName,"Пол: "+driver.Gender,"Первичное гражданство: "+country,
-                            "База: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),driver.CurrentNeeds.Describe(),
-                            "Игровое время. "+FormatTime(DriverTime(driver)),"Опыт: "+driver.Experience,"Кошелёк."}.Concat(money.DescribeWallet(driver)));
+                            "Постоянная база: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),driver.CurrentNeeds.Describe(),
+                            "Игровое время. "+FormatTime(DriverTime(driver)),"Опыт: "+driver.Experience,"Кошелёк."}.Concat(money.DescribeWallet(driver)).Concat(new[]{"Временные базы."}).Concat(driver.Rentals.Where(r=>r.Reserved(DriverTime(driver)) || r.Storage.Count>0).Select(r=>r.Label(DriverTime(driver)))));
                     }
                     if(action==2) {
                         string name=DriverProfiles.AskName(this,driver.Name);
@@ -1344,9 +1344,10 @@ namespace AudioDrive {
             var delivery=driver==null ? null : driver.FoodOrder;
             var foodStop=FoodService.Interaction(world,car,delivery);
             var registrations=NearbyBrandRegistrations(driver);
-            bool homeNearby=BaseNearby();
+            bool homeNearby=PermanentBaseNearby();
+            var nearbyRentals=NearbyRentals();
             var points=PointInteraction.Nearby(world,car.X,car.Y).Where(point=>point.Level==RoadLinks.Level(car.Lane)).ToArray();
-            if(points.Length==0 && passenger==null && foodStop==null && !homeNearby && registrations.Length==0) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
+            if(points.Length==0 && passenger==null && foodStop==null && !homeNearby && nearbyRentals.Length==0 && registrations.Length==0) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
             var open=points;
             if(car.Speed>0.1) { Say("Остановитесь, чтобы взаимодействовать с точкой.",true,SpeechGroup.Requested); return; }
             screen.SetMenu(true);
@@ -1361,6 +1362,8 @@ namespace AudioDrive {
                 if(foodStop!=null) options.Add(delivery.Action+". "+delivery.Current.Label);
                 int homeIndex=options.Count;
                 if(homeNearby) options.Add("База. "+tripProfiles.Active.Base.Address);
+                int rentalIndex=options.Count;
+                options.AddRange(nearbyRentals.Select(r=>r.Label(tripTime.Now)));
                 int registrationIndex=options.Count;
                 options.AddRange(registrations.Select(brand=>"Продолжить регистрацию. "+brand.Name));
                 int selected=ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
@@ -1370,6 +1373,7 @@ namespace AudioDrive {
                     feedback=PointCard(point);
                 }
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
+                else if(selected>=rentalIndex && selected<registrationIndex) feedback=UseBase(nearbyRentals[selected-rentalIndex]);
                 else if(selected>=registrationIndex && selected<registrationIndex+registrations.Length)
                     feedback=FinishBrandRegistration(driver,registrations[selected-registrationIndex],out newMail);
                 else if(foodStop!=null && selected==foodIndex) {

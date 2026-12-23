@@ -207,6 +207,7 @@ static class AutopilotLaneSmoke {
         CheckSeatBelt(); CheckInventory(Path.GetDirectoryName(args[0]));
         CheckDataCleanup();
         CheckBaseAndParking();
+        CheckRentalBases(Path.GetDirectoryName(args[0]));
         RoadWarningAudioSmoke.Run(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(args[0]),"Audio"));
         Console.WriteLine("PASS split approaches, lane continuity, left and right merges, forbidden lane changes, 2+1, reserved and unmarked lanes.");
     }
@@ -966,6 +967,38 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS country hierarchy, agreements, applications, multiple passports, persistence and border guidance.");
     }
 
+    static void CheckRentalBases(string game) {
+        var bank=GameCurrencies.Load(game);
+        var profiles=new DriverProfiles();
+        var driver=profiles.Add("Алекс","Мужской","US");
+        bank.GrantStartingMoney(driver);
+        var point=new Spot {Name="Hotel",OsmType="node",OsmId=123,Tags=new Dictionary<string,string>{{"tourism","hotel"}}};
+        var world=new World {Start=new Spot(),Location=new MapLocation(40,-75,80000)};
+        world.Places.Add(point); world.Index();
+        var location=TaxiPoint.From(world,point);
+        Check(Lodging.DailyUsd(point)==160 && PointInteraction.Nearby(world,0,0).Contains(point),"hotel is an interactive lodging");
+        Check(!Lodging.Matches(new Spot {Tags=new Dictionary<string,string>{{"tourism","camp_site"}}}),"ordinary campsite does not supply a room");
+        var now=new DateTimeOffset(2026,1,1,15,0,0,TimeSpan.Zero);
+        var start=Lodging.Midnight(now); var last=start.AddDays(2);
+        var initial=bank.Balance(driver,"USD");
+        var daily=bank.Price("US","USD",EconomyCategory.Restaurant,16000);
+        var rental=Lodging.Book(driver,location,bank,"USD",daily,start,last,()=>{});
+        Check(rental!=null && rental.Active(now) && rental.Active(last.AddHours(23)) && !rental.Active(last.AddDays(1)),"inclusive calendar date and midnight expiry");
+        Check(bank.Balance(driver,"USD")==initial-3*daily && Lodging.Refund(rental,now)==daily*2*70/100,"three calendar days and only unused days refunded");
+        Check(Lodging.Book(driver,location,bank,"USD",daily,start,last,()=>{})==null,"overlapping booking rejected");
+        rental.Storage.Add(new InventoryItem {Kind=ItemKind.HotDog});
+        Check(driver.Storage.Count==0 && rental.Storage.Count==1,"independent storages");
+        var balance=bank.Balance(driver,"USD");
+        try { Lodging.Cancel(driver,rental,bank,now,()=>{throw new IOException();}); } catch(IOException) {}
+        Check(!rental.Cancelled && bank.Balance(driver,"USD")==balance,"failed cancellation rolls back");
+        Check(Lodging.Cancel(driver,rental,bank,now,()=>{}) && !Lodging.Cancel(driver,rental,bank,now,()=>{}) && rental.Storage.Count==1,"cancel once and retain belongings");
+        var tomorrow=start.AddDays(1); var later=Lodging.Book(driver,location,bank,"USD",daily,tomorrow,tomorrow,()=>{});
+        Check(later!=null && !later.Active(now) && later.Active(tomorrow) && Lodging.Refund(later,now)==daily*70/100,"future booking and full unused refund");
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"rental-base")).FullName;
+        profiles.Save(root); var loaded=DriverProfiles.Load(root).Active;
+        Check(loaded.Rentals.Count==2 && loaded.Rentals[0].Cancelled && loaded.Rentals[0].Storage.Count==1 && loaded.Rentals[1].Resolve(world)==point,"bookings and stored belongings persist");
+        Console.WriteLine("PASS accommodation tags, calendar rental, future booking, cancellation, refund, storage and persistence.");
+    }
     static void CheckBaseAndParking() {
         var map=new World {Location=new MapLocation(50,30,70000)};
         var start=new Spot();

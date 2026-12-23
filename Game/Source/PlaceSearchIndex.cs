@@ -7,7 +7,7 @@ namespace AudioDrive {
     // A compact secondary index contains only coordinates and record offsets. The actual
     // tags stay in the shared place file and are read only for matching points.
     sealed class PlaceSearchIndex {
-        internal const string Suffix=".types-v7.bin";
+        internal const string Suffix=".types-v8.bin";
         const int Magic=0x41545031, EntrySize=24;
         readonly string path;
         readonly AddressStore places;

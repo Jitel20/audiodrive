@@ -53,6 +53,7 @@ PrepareRadioDecoder.ps1
 Program.cs
 Radar.cs
 Radio.cs
+RentalBase.cs
 RoadAccess.cs
 RoadExtras.cs
 RoadExtrasUi.cs

@@ -44,8 +44,11 @@ namespace AudioDrive {
             var driver=TaxiDriver;
             if(driver==null) { ShowResult("Инвентарь доступен в поездке за персонажа."); return; }
             if(storage && (!BaseNearby() || car.Speed>0.1)) { ShowResult("Хранилище доступно на базе."); return; }
-            var items=storage ? driver.Storage : driver.Inventory;
-            int capacity=storage ? driver.StorageCapacity : driver.InventoryCapacity;
+            var rental=LocalStorageRental();
+            var localStorage=rental==null ? driver.Storage : rental.Storage;
+            int storageCapacity=rental==null ? driver.StorageCapacity : 10;
+            var items=storage ? localStorage : driver.Inventory;
+            int capacity=storage ? storageCapacity : driver.InventoryCapacity;
             int selected=0;
             while(true) {
                 string title=(storage ? "Хранилище" : "Инвентарь")+". Занято "+items.Count+" из "+capacity+" ячеек.";
@@ -77,14 +80,14 @@ namespace AudioDrive {
                     !storage && (InventoryRules.Accessory(item.Kind) || item.Kind==ItemKind.FuelCan);
                 if(canUse) actions.Add(InventoryRules.Accessory(item.Kind) ? "Установить в автомобиль" :
                     item.Kind==ItemKind.FuelCan ? "Долить топливо в бак" : "Употребить");
-                bool canMove=storage || BaseNearby() && car.Speed<=0.1;
+                bool canMove=storage || !reclaimRental && BaseNearby() && car.Speed<=0.1;
                 if(canMove) actions.Add(storage ? "Забрать в инвентарь" : "Переложить в хранилище");
                 actions.Add("Назад");
                 int choice=ChoiceScreen.Choose(ActiveScreen,item.Label+". "+InventoryRules.Description(item.Kind),actions.ToArray());
                 if(choice<0 || choice==actions.Count-1) continue;
                 if(canUse && choice==0) { UseInventoryItem(driver,items,item,storage); continue; }
-                var destination=storage ? driver.Inventory : driver.Storage;
-                if(!InventoryRules.Transfer(items,destination,storage ? driver.InventoryCapacity : driver.StorageCapacity,item,SaveTripTime))
+                var destination=storage ? driver.Inventory : localStorage;
+                if(!InventoryRules.Transfer(items,destination,storage ? driver.InventoryCapacity : storageCapacity,item,SaveTripTime))
                     ShowResult("Нет свободной ячейки.");
                 else { sound.Play(Cue.ItemMove); ShowResult("Предмет перемещён."); }
             }
@@ -192,6 +195,7 @@ namespace AudioDrive {
             var scenes=new List<IndoorSound>();
             Action<string,Func<string>,IndoorSound> add=(label,action,scene)=>{ labels.Add(label); actions.Add(action); scenes.Add(scene); };
             if(RoadRest.Label(point.Tags)!="") add("Отдохнуть",()=>RestAt(point),IndoorSound.None);
+            if(Lodging.Matches(point)) add("Аренда и жильё",()=>RentalAt(point),IndoorSound.None);
             if(PointInteraction.ExchangePoint(point)) add("Обмен валют",()=>ExchangeAt(point),IndoorSound.Bank);
             if(PointInteraction.FuelStation(point)) {
                 add("Заправить бак",()=>RefuelAt(point),IndoorSound.None);
