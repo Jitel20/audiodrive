@@ -30,6 +30,7 @@ namespace AudioDrive {
         public override string ToString() { return Description+(Url=="" ? ". Поток недоступен" : ""); }
     }
     sealed class RadioReceiver : IDisposable {
+        const double ClearRange=50, ScanRange=75, ReceptionRange=100;
         readonly object sync=new object();
         readonly RadioStation[] stations;
         readonly string decoder;
@@ -39,7 +40,7 @@ namespace AudioDrive {
         int staticIndex,tuneIndex;
         Process process;
         RadioStation selected;
-        bool enabled, disposed, connecting, positioned, connectionFailed, failureReported, failureNotice;
+        bool enabled, disposed, connecting, positioned, connectionFailed, failureReported, failureNotice, receptionLost;
         DateTime retryAfter, connectionDeadline;
         int generation;
         double lat,lon,distance=100,noiseRemaining,noiseInterval,left,right,bassLeft,bassRight,radioGain;
@@ -66,18 +67,32 @@ namespace AudioDrive {
                 .Where(line=>line[0]!='#').Select(line=>new RadioStation(line.Split('\t'))).ToArray();
         }
         internal RadioStation[] Available() {
-            lock(sync) return stations.Where(s=>positioned && s.Distance(lat,lon)<100)
+            lock(sync) return stations.Where(s=>positioned && s.Distance(lat,lon)<=ScanRange)
                 .GroupBy(s=>Tuple.Create(s.Band,s.Frequency)).Select(g=>g.OrderBy(s=>s.Distance(lat,lon)).First())
-                .OrderBy(s=>s.Band).ThenBy(s=>s.Frequency).ToArray();
+                .OrderBy(s=>s.Frequency).ThenBy(s=>s.Band).ToArray();
+        }
+        internal string ListLabel(RadioStation station) {
+            lock(sync) {
+                double range=station.Distance(lat,lon);
+                return station.ToString()+(positioned && range>ClearRange && range<=ScanRange ? ". Слабый сигнал" : "");
+            }
         }
         internal void Position(double latitude,double longitude) {
             lock(sync) {
                 if(double.IsNaN(latitude) || double.IsNaN(longitude) || Math.Abs(latitude)>90 || Math.Abs(longitude)>180) { ResetPosition(); return; }
                 positioned=true; lat=latitude; lon=longitude;
                 if(selected==null) return;
-                double before=distance; distance=selected.Distance(lat,lon);
-                if(enabled && before<100 && distance>=100) StopProcess();
-                else if(enabled && distance<100 && (before>=100 || process==null && !connecting && DateTime.UtcNow>=retryAfter)) Start();
+                distance=selected.Distance(lat,lon);
+                if(!enabled) return;
+                if(distance>=ReceptionRange) {
+                    if(!receptionLost) { StopProcess(); receptionLost=true; }
+                    return;
+                }
+                if(receptionLost) {
+                    if(distance>ScanRange) return;
+                    receptionLost=false; retryAfter=DateTime.MinValue;
+                }
+                if(process==null && !connecting && DateTime.UtcNow>=retryAfter) Start();
             }
         }
         internal void ResetPosition() { lock(sync) { positioned=false; selected=null; distance=100; Stop(); } }
@@ -86,16 +101,18 @@ namespace AudioDrive {
                 lock(sync) {
                     if(!enabled || selected==null) return "Радио выключено";
                     if(selected.Url=="") return selected.ToString();
-                    return selected.Description+"; "+(distance>=100 ? "сигнал потерян" : connecting ? "подключение" : connectionFailed ? "Не удалось подключиться к потоку" : distance<=50 ? "уверенный сигнал" : distance<=75 ? "слабый сигнал" : "неустойчивый сигнал");
+                    return selected.Description+"; "+(receptionLost || distance>=ReceptionRange ? "сигнал потерян" : connecting ? "подключение" : connectionFailed ? "Не удалось подключиться к потоку" : distance<=ClearRange ? "уверенный сигнал" : distance<=ScanRange ? "слабый сигнал" : "неустойчивый сигнал");
                 }
             }
         }
         internal string Tune(RadioStation station) {
             lock(sync) {
                 if(!positioned) return "В этой точке нет известных FM-станций.";
-                StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=station; distance=station.Distance(lat,lon); enabled=true; retryAfter=DateTime.MinValue;
+                double candidateDistance=station.Distance(lat,lon);
+                if(candidateDistance>ScanRange) return "Станция вне зоны настройки.";
+                StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=station; distance=candidateDistance; enabled=true; receptionLost=false; retryAfter=DateTime.MinValue;
                 if(station.Url=="") return "Поток недоступен";
-                if(distance<100) Start();
+                Start();
                 if(connectionFailed) { failureNotice=false; return "Не удалось подключиться к потоку"; }
                 return Status;
             }
@@ -104,15 +121,19 @@ namespace AudioDrive {
             lock(sync) {
                 var list=Available();
                 if(list.Length==0) return "В этой точке нет известных FM-станций.";
-                int index=Array.IndexOf(list,selected);
-                if(index<0) index=direction>0 ? -1 : 0;
-                return Tune(list[(index+direction+list.Length)%list.Length]);
+                if(selected==null) return Tune(direction>0 ? list[0] : list[list.Length-1]);
+                var next=direction>0 ? list.FirstOrDefault(s=>CompareFrequency(s,selected)>0) : list.LastOrDefault(s=>CompareFrequency(s,selected)<0);
+                return Tune(next??(direction>0 ? list[0] : list[list.Length-1]));
             }
+        }
+        static int CompareFrequency(RadioStation a,RadioStation b) {
+            int frequency=a.Frequency.CompareTo(b.Frequency);
+            return frequency!=0 ? frequency : a.Band.CompareTo(b.Band);
         }
         internal string Toggle() {
             lock(sync) {
                 if(enabled) { Stop(); return Status; }
-                if(selected!=null && selected.Distance(lat,lon)<100) return Tune(selected);
+                if(selected!=null && selected.Distance(lat,lon)<=ScanRange) return Tune(selected);
                 return Step(1);
             }
         }
@@ -180,16 +201,16 @@ namespace AudioDrive {
         }
         internal void Mix(short[] output,bool speaking,bool muted,bool paused=false) {
             lock(sync) {
-                if(!enabled || disposed || distance>=100) return;
+                if(!enabled || disposed || receptionLost || distance>=ReceptionRange) return;
                 Monitor.PulseAll(sync);
                 double gain=muted ? 0 : Volume*(speaking ? .22 : .65)*(paused ? .5 : 1);
                 for(int i=0;i+1<output.Length;i+=2) {
                     double l=0,r=0;
                     if(samples.Count>=2) { l=samples.Dequeue(); r=samples.Dequeue(); }
-                    if(distance>50 && (l!=0 || r!=0 || samples.Count>0)) {
-                        if(--noiseInterval<=0) { noiseRemaining=22050*(distance<=75 ? .13 : .4); noiseInterval=22050*(distance<=75 ? 9+random.NextDouble()*18 : 1+random.NextDouble()*4); }
+                    if(distance>ClearRange && (l!=0 || r!=0 || samples.Count>0)) {
+                        if(--noiseInterval<=0) { noiseRemaining=22050*(distance<=ScanRange ? .13 : .4); noiseInterval=22050*(distance<=ScanRange ? 9+random.NextDouble()*18 : 1+random.NextDouble()*4); }
                         if(noiseRemaining-->0) {
-                            double duration=22050*(distance<=75 ? .13 : .4);
+                            double duration=22050*(distance<=ScanRange ? .13 : .4);
                             double blend=Math.Min(1,Math.Max(0,Math.Min(duration-noiseRemaining,noiseRemaining)/220));
                             double noise=staticSound!=null && staticSound.Length>0 ? staticSound[(staticIndex++ & int.MaxValue)%staticSound.Length] : (random.NextDouble()-.5)*14000;
                             l=l*(1-.65*blend)+noise*blend; r=r*(1-.65*blend)+noise*blend;
@@ -216,7 +237,7 @@ namespace AudioDrive {
             RadioPosition();
             while(trip!=null) {
                 var stations=sound.Radio.Available();
-                var rows=new object[]{sound.Radio.Status,"Включить или выключить радио"}.Concat(stations.Cast<object>()).Concat(new object[]{"Назад"}).ToArray();
+                var rows=new object[]{sound.Radio.Status,"Включить или выключить радио"}.Concat(stations.Select(s=>(object)sound.Radio.ListLabel(s))).Concat(new object[]{"Назад"}).ToArray();
                 int choice=ChoiceScreen.Choose(trip,"Радиоприёмник",rows);
                 if(choice<0 || choice==rows.Length-1) return;
                 if(choice==1) Say(sound.Radio.Toggle(),true,SpeechGroup.Requested);

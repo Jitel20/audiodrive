@@ -179,6 +179,7 @@ static class AutopilotLaneSmoke {
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckDriverCreationTabOrder();
         CheckRadioCoverage(Path.GetDirectoryName(args[0]));
+        CheckRadioReceptionRules();
         CheckAudioArchive(Path.GetDirectoryName(args[0]));
         CheckOrderPools();
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
@@ -617,7 +618,7 @@ static class AutopilotLaneSmoke {
             var moscow=receiver.Available();
             Check(moscow.Any(s=>s.Frequency==87.5 && s.City=="Moskva/Ostankino (MV)") &&
                 moscow.Any(s=>s.Frequency==72.92 && s.Band==RadioBand.Oirt && s.Name=="Радио Радонеж") &&
-                moscow.All(s=>s.Distance(55.75204,37.61781)<100),"Moscow actual transmitter coverage and OIRT");
+                moscow.All(s=>s.Distance(55.75204,37.61781)<=75),"Moscow actual transmitter coverage and OIRT");
             var ostankino=moscow.First(s=>s.City=="Moskva/Ostankino (MV)");
             Check(ostankino.Distance(55.75204,37.61781)>1,"transmitter coordinates replace city center coordinates");
             receiver.Position(0,0);
@@ -626,14 +627,20 @@ static class AutopilotLaneSmoke {
             Check(receiver.Available().Any(s=>s.Frequency==69.47 && s.Band==RadioBand.Oirt && s.City.Contains("Olgino")) &&
                 receiver.Available().Any(s=>s.Frequency==87.5 && s.City.Contains("LRTPC")),"Saint Petersburg actual transmitter coverage");
             receiver.Position(51.73733,36.18735);
-            Check(receiver.Available().Length==0,"legacy Kursk list removed until the region is added");
+            Check(receiver.Available().Any(s=>s.Frequency==106.2 && s.City=="Kursk/ORTPC (KU)"),"Kursk actual transmitter coverage");
+            receiver.Position(55.0084,82.9357);
+            Check(receiver.Available().Any(s=>s.Frequency==101.4 && s.City=="Novosibirsk/ORTPC (NS)"),"Novosibirsk actual transmitter coverage");
+            receiver.Position(58.0105,56.2502);
+            Check(receiver.Available().Any(s=>s.Frequency==102 && s.City=="Perm/RTPS (PR)"),"Perm actual transmitter coverage");
             receiver.Position(56.32867,44.00205);
             Check(receiver.Available().Any(s=>s.Frequency==88.4 && s.City.Contains("Nizhniy Novgorod/ORTPC")) &&
                 receiver.Available().Any(s=>s.Frequency==105.4 && s.Name=="Дорожное радио"),"Nizhny Novgorod actual transmitter coverage");
             receiver.Position(53.1959,50.1002);
             Check(receiver.Available().Any(s=>s.Frequency==97.3 && s.City.Contains("Samara/PC7")),"Samara transmitter coverage");
             receiver.Position(54.74306,55.96779);
-            Check(receiver.Available().Length==0,"legacy Ufa list removed until the region is added");
+            Check(receiver.Available().Any(s=>s.Frequency==105.5 && s.City.Contains("Ufa/")),"Ufa actual transmitter coverage");
+            receiver.Position(56.8527,53.2115);
+            Check(receiver.Available().Any(s=>s.Frequency==104.5 && s.City.Contains("Izhevsk/")),"Izhevsk actual transmitter coverage");
             receiver.Position(53.95,27.783333);
             var minsk=receiver.Available();
             Check(minsk.Any(s=>s.Band==RadioBand.Oirt && s.Frequency==70.43 && s.City.Contains("Kolodischi")) &&
@@ -664,11 +671,11 @@ static class AutopilotLaneSmoke {
                 latvia.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==276,"complete Latvian frequency allocation and transmitter catalogue");
             var russianRows=entries.Where(row=>row.Length==9 && row[7]=="RU").ToArray();
             var russian=russianRows.Select(row=>new RadioStation(row)).ToArray();
-            var expected=new Dictionary<string,int>{{"SP",45},{"LE",104},{"NO",46},{"TV",144},{"MV",54},{"MO",204},{"NN",150},{"SA",156}};
-            Check(russianRows.Length==903 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
-                russian.Count(s=>s.Band==RadioBand.Oirt)==21 && russian.Count(s=>s.Band==RadioBand.Vhf)==1 && russian.Count(s=>s.Band==RadioBand.Fm)==881 &&
-                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==903 && russian.Count(s=>s.Url!="")==897 &&
-                entries.Length==1665 && entries.All(row=>row.Length>=7),"eight complete Russian regions, no legacy entries or duplicated stations");
+            var expected=new Dictionary<string,int>{{"SP",45},{"LE",104},{"NO",46},{"TV",144},{"MV",54},{"MO",204},{"NN",150},{"SA",156},{"NS",116},{"KU",55},{"PR",207},{"BA",289},{"UD",171}};
+            Check(russianRows.Length==1741 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
+                russian.Count(s=>s.Band==RadioBand.Oirt)==26 && russian.Count(s=>s.Band==RadioBand.Vhf)==7 && russian.Count(s=>s.Band==RadioBand.Fm)==1708 &&
+                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==1741 && russian.Count(s=>s.Url!="")==1723 &&
+                entries.Length==2503 && entries.All(row=>row.Length>=7),"thirteen complete Russian regions, no legacy entries or duplicated stations");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
         Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");
@@ -684,6 +691,39 @@ static class AutopilotLaneSmoke {
             Check(receiver.TakeNotice()==null && receiver.Status=="Радио выключено","stopping clears outstanding notice");
         }
         Console.WriteLine("PASS radio catalogue, all Belarus transmitters, frequency bands, range, missing streams and failed connection.");
+    }
+
+    static void CheckRadioReceptionRules() {
+        using(var receiver=new RadioReceiver(Path.Combine(Path.GetTempPath(),"AudioDrive-radio-test-no-decoder"))) {
+            receiver.Position(55.75204,37.61781);
+            var station=receiver.Available().First(s=>s.Frequency==72.92 && s.Name=="Радио Радонеж");
+            receiver.Position(station.Latitude+49.9/111.195,station.Longitude);
+            Check(!receiver.ListLabel(station).Contains("Слабый сигнал"),"clear signal label below 50 km");
+            receiver.Position(station.Latitude+50.1/111.195,station.Longitude);
+            Check(receiver.ListLabel(station).Contains("Слабый сигнал"),"weak signal label above 50 km");
+            receiver.Position(station.Latitude+74.9/111.195,station.Longitude);
+            Check(receiver.Available().Contains(station) && receiver.ListLabel(station).Contains("Слабый сигнал"),"weak station remains on the dial within 75 km");
+            receiver.Position(station.Latitude+75.1/111.195,station.Longitude);
+            Check(!receiver.Available().Contains(station) && receiver.Tune(station)=="Станция вне зоны настройки.","unavailable for new tuning beyond 75 km");
+            var selected=new RadioStation(new[]{"Test","95.05","Test station","0","0","http://127.0.0.1:1/unavailable"});
+            receiver.Position(0,0);
+            receiver.Tune(selected);
+            receiver.Position(90/111.195,0);
+            Check(receiver.Status.Contains(selected.Description) && !receiver.Status.Contains("сигнал потерян"),"selected reception continues beyond scan range");
+            receiver.Position(101/111.195,0);
+            Check(receiver.Status.Contains("сигнал потерян"),"reception lost at 100 km");
+            receiver.Position(90/111.195,0);
+            Check(receiver.Status.Contains("сигнал потерян"),"lost signal does not reacquire outside scan range");
+            receiver.Position(74/111.195,0);
+            Check(!receiver.Status.Contains("сигнал потерян"),"selected station can reacquire within scan range");
+            var hidden=new RadioStation(new[]{"Test","95.05","Hidden station","55.03258","37.61781","http://127.0.0.1:1/unavailable"});
+            receiver.Position(hidden.Latitude,hidden.Longitude); receiver.Tune(hidden);
+            receiver.Position(55.75204,37.61781);
+            var next=receiver.Available().First(s=>s.Band==RadioBand.Fm && s.Frequency>hidden.Frequency);
+            receiver.Step(1);
+            Check(receiver.Status.Contains(next.Description),"stepping from hidden station selects next frequency in the dial");
+        }
+        Console.WriteLine("PASS radio scan range, weak signal labels, continuing reception, signal loss and tuning.");
     }
 
     static void CheckAudioArchive(string game) {
