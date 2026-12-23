@@ -213,15 +213,15 @@ namespace AudioDrive {
         static readonly string[] Genders={"Мужской","Женский"};
         readonly TextBox givenName=new TextBox {MaxLength=80};
         readonly TextBox surname=new TextBox {MaxLength=80};
-        readonly ComboBox gender=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
-        readonly ComboBox country=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
-        readonly ComboBox activity=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList};
+        readonly ListBox gender=new MenuListBox {IntegralHeight=false,Height=48};
+        readonly ListBox country=new MenuListBox {IntegralHeight=false,Height=112};
+        readonly ListBox activity=new MenuListBox {IntegralHeight=false,Height=150};
 
         internal DriverCreationScreen(string[] countries) {
             Text="Аудиодороги";
-            ClientSize=new Size(620,430);
+            ClientSize=new Size(760,470);
             StartPosition=FormStartPosition.CenterParent;
-            var fields=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=2,RowCount=8};
+            var fields=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=2,RowCount=6};
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             gender.Items.AddRange(Genders);
@@ -230,24 +230,15 @@ namespace AudioDrive {
             AddField(fields,"Фамилия",surname,1);
             AddField(fields,"Пол",gender,2);
             AddField(fields,"Гражданство",country,3);
-            activity.Items.AddRange(StartingActivity.All);
+            activity.Items.AddRange(StartingActivity.All.Select(item=>item.Name+". "+item.Description+" Стартовые преимущества. "+item.Benefits).ToArray());
             AddField(fields,"Вид деятельности",activity,4);
-            var description=new TextBox {ReadOnly=true,Multiline=true,Height=92,ScrollBars=ScrollBars.Vertical};
-            var benefits=new TextBox {ReadOnly=true,Multiline=true,Height=58};
-            AddField(fields,"Описание",description,5);
-            AddField(fields,"Стартовые преимущества",benefits,6);
-            activity.SelectedIndexChanged+=(s,e)=>{
-                var selected=activity.SelectedItem as StartingActivity;
-                description.Text=selected==null ? "" : selected.Description;
-                benefits.Text=selected==null ? "" : selected.Benefits;
-            };
             var create=MapManager.ButtonFor("Создать персонажа");
             var cancel=MapManager.ButtonFor("Отмена");
             create.TabIndex=0; cancel.TabIndex=1;
             cancel.DialogResult=DialogResult.Cancel;
             var buttons=MapManager.Buttons(create,cancel);
-            buttons.TabIndex=7;
-            fields.Controls.Add(buttons,0,7);
+            buttons.TabIndex=5;
+            fields.Controls.Add(buttons,0,5);
             fields.SetColumnSpan(buttons,2);
             Controls.Add(fields);
             AcceptButton=create; CancelButton=cancel;
@@ -279,7 +270,7 @@ namespace AudioDrive {
                 if(dialog.ShowDialog(owner)!=DialogResult.OK) return null;
                 var driver=profiles.Add(dialog.givenName.Text.Trim(),Genders[dialog.gender.SelectedIndex],
                     countries[dialog.country.SelectedIndex].Key,dialog.surname.Text.Trim());
-                ((StartingActivity)dialog.activity.SelectedItem).Grant(driver,money);
+                StartingActivity.All[dialog.activity.SelectedIndex].Grant(driver,money);
                 return driver;
             }
         }

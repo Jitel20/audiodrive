@@ -47,4 +47,4 @@
 - [Электронная почта](mailto:jjitel20@gmail.com)
 - [Telegram @Jitel20](https://t.me/Jitel20)
 
-Все материалы игры используются в соответствии с правилами их распространения. Данные карт © участники OpenStreetMap, [ODbL](https://www.openstreetmap.org/copyright). Игра использует FFmpeg (LGPL 3, [исходный код](https://github.com/FFmpeg/FFmpeg/tree/fc652537fd), [сборка](https://github.com/FFmpeg-Builds/FFmpeg-Builds)) и NVDA Controller Client (LGPL 2.1, [NV Access](https://github.com/nvaccess/nvda)). Обязательные уведомления о лицензиях прилагаются к игре.
+Сведения о распространении материалов находятся в файле Support/Leg.txt.

@@ -14,14 +14,17 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.128";
+        public const string VersionText="0.1";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
-        static readonly string[] AppFiles={"AudioDrive.exe","nvdaControllerClient.dll","NVDA-LICENSE.txt","README.txt"};
+        const string SupportDirectory="Support";
+        static readonly string[] AppFiles={"AudioDrive.exe","README.txt","Support/nvdaControllerClient.dll","Support/Leg.txt","Support/ffmpeg.exe"};
         static readonly string[] DecoderLibraries={"avcodec","avdevice","avfilter","avformat","avutil","swresample","swscale"};
-        const string DecoderLibraryPattern=@"\ARadioDecoder/(?:avcodec|avdevice|avfilter|avformat|avutil|swresample|swscale)-[0-9]+\.dll\z";
+        const string DecoderLibraryPattern=@"\ASupport/(?:avcodec|avdevice|avfilter|avformat|avutil|swresample|swscale)-[0-9]+\.dll\z";
+        static readonly DateTimeOffset LastDevelopmentRelease=new DateTimeOffset(2026,12,23,17,14,47,TimeSpan.Zero);
         public sealed class Release {
             public string tag_name { get; set; }
+            public string published_at { get; set; }
             public string body { get; set; }
             public Asset[] assets { get; set; }
         }
@@ -32,6 +35,14 @@ namespace AudioDrive {
             public string browser_download_url { get; set; }
         }
         public static string Repository(string root) { return DefaultRepository; }
+        internal static string DecoderPath(string root) {
+            string path=Path.Combine(root,SupportDirectory,"ffmpeg.exe");
+            return File.Exists(path) ? path : Path.Combine(root,"RadioDecoder","ffmpeg.exe");
+        }
+        internal static string NvdaPath(string root) {
+            string path=Path.Combine(root,SupportDirectory,"nvdaControllerClient.dll");
+            return File.Exists(path) ? path : Path.Combine(root,"nvdaControllerClient.dll");
+        }
         internal static void CleanLegacyFiles(string root) {
             // Keep the development checkout intact.
             if(Directory.Exists(Path.Combine(root,"Source")) &&
@@ -40,6 +51,7 @@ namespace AudioDrive {
                 if(name!=RepositoryFile && name!="demo.osm" && name!="RadioSources.txt" && typeof(Updates).Assembly.GetManifestResourceInfo(name)==null) continue;
                 try { File.Delete(Path.Combine(root,name)); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
+            CleanOldSupport(root);
             string source=Path.Combine(root,"Source");
             using(var manifest=typeof(Updates).Assembly.GetManifestResourceStream("LegacySourceFiles.txt")) {
                 if(manifest!=null && Directory.Exists(source) && (File.GetAttributes(source)&FileAttributes.ReparsePoint)==0) {
@@ -63,6 +75,30 @@ namespace AudioDrive {
             try { if(!Directory.EnumerateFileSystemEntries(updates).Any()) Directory.Delete(updates); }
             catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
+        static void CleanOldSupport(string root) {
+            var support=Path.Combine(root,SupportDirectory);
+            if(!File.Exists(Path.Combine(support,"Leg.txt")) || !File.Exists(Path.Combine(support,"nvdaControllerClient.dll")) ||
+                !File.Exists(Path.Combine(support,"ffmpeg.exe"))) return;
+            var libraries=Directory.GetFiles(support).Select(Path.GetFileName).ToArray();
+            if(DecoderLibraries.Any(library=>!libraries.Any(file=>file.StartsWith(library+"-",StringComparison.OrdinalIgnoreCase) &&
+                Regex.IsMatch(SupportDirectory+"/"+file,DecoderLibraryPattern,RegexOptions.IgnoreCase)))) return;
+            foreach(var name in new[]{"nvdaControllerClient.dll","NVDA-LICENSE.txt"}) {
+                try { File.Delete(Path.Combine(root,name)); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+            foreach(var directory in new[]{"RadioDecoder","Audio"}) {
+                string path=Path.Combine(root,directory);
+                if(!Directory.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) continue;
+                foreach(string file in Directory.GetFiles(path)) {
+                    string name=Path.GetFileName(file);
+                    bool obsolete=directory=="Audio" ? name=="SOURCES.txt" : name=="LICENSE.txt" || name=="ffmpeg.exe" ||
+                        Regex.IsMatch(SupportDirectory+"/"+name,DecoderLibraryPattern,RegexOptions.IgnoreCase);
+                    if(!obsolete) continue;
+                    try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                }
+                try { if(!Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path); }
+                catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+        }
         static HttpWebRequest Request(string url,string accept) {
             var uri=new Uri(url);
             if(uri.Scheme!="https" || (uri.Host!="api.github.com" && uri.Host!="github.com"))
@@ -80,10 +116,16 @@ namespace AudioDrive {
             using(var response=Request("https://api.github.com/repos/"+repository+"/releases/latest","application/vnd.github+json").GetResponse())
             using(var input=new StreamReader(response.GetResponseStream())) {
                 var release=new JavaScriptSerializer().Deserialize<Release>(input.ReadToEnd());
-                Version candidate;
-                return release!=null && Version.TryParse(release.tag_name==null ? "" : release.tag_name.TrimStart('v'),out candidate)
-                    && candidate>new Version(VersionText) ? release : null;
+                return IsNewPublicRelease(release) ? release : null;
             }
+        }
+        internal static bool IsNewPublicRelease(Release release) {
+            Version candidate;
+            DateTimeOffset published;
+            return release!=null && DateTimeOffset.TryParse(release.published_at,System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal,out published) && published>LastDevelopmentRelease &&
+                Version.TryParse(release.tag_name==null ? "" : release.tag_name.TrimStart('v'),out candidate) &&
+                candidate>new Version(VersionText);
         }
         public static string Download(string root,Release release,Action<long,long> progress) {
             var asset=(release.assets??new Asset[0]).SingleOrDefault(a=>a.name=="AudioDrive-"+release.tag_name.TrimStart('v')+"-Windows-x64.zip");
@@ -123,13 +165,7 @@ namespace AudioDrive {
             }
         }
         static bool Managed(string name) {
-            if(AppFiles.Contains(name,StringComparer.OrdinalIgnoreCase)) return true;
-            if(string.Equals(name,"CountryAccess.tsv",StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(name,"Currencies.tsv",StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(name,"FuelPrices.tsv",StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(name,"Economy.tsv",StringComparison.OrdinalIgnoreCase)) return true;
-            if(name=="RadioStations.tsv" || name=="RadioSources.txt" || string.Equals(name,"RadioDecoder/ffmpeg.exe",StringComparison.OrdinalIgnoreCase) || string.Equals(name,"RadioDecoder/LICENSE.txt",StringComparison.OrdinalIgnoreCase) || Regex.IsMatch(name,DecoderLibraryPattern,RegexOptions.IgnoreCase)) return true;
-            return Regex.IsMatch(name,@"\AAudio/(?:[A-Za-z0-9_-]+\.wav|SOURCES\.txt)\z",RegexOptions.IgnoreCase);
+            return AppFiles.Contains(name,StringComparer.OrdinalIgnoreCase) || Regex.IsMatch(name,DecoderLibraryPattern,RegexOptions.IgnoreCase);
         }
         internal static void Extract(string archive,string payload) {
             var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -146,8 +182,8 @@ namespace AudioDrive {
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
                 entry.ExtractToFile(target);
             }
-            if(AppFiles.Any(file=>!files.Contains(file)) || !files.Contains("RadioDecoder/ffmpeg.exe") || !files.Contains("RadioDecoder/LICENSE.txt") ||
-                DecoderLibraries.Any(library=>!files.Any(file=>file.StartsWith("RadioDecoder/"+library+"-",StringComparison.OrdinalIgnoreCase))))
+            if(AppFiles.Any(file=>!files.Contains(file)) ||
+                DecoderLibraries.Any(library=>!files.Any(file=>file.StartsWith("Support/"+library+"-",StringComparison.OrdinalIgnoreCase))))
                 throw new InvalidDataException("Обновление не содержит все обязательные файлы игры.");
         }
         public static void StartWorker(string root,string stage) {

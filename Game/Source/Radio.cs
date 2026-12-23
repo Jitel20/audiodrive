@@ -49,7 +49,7 @@ namespace AudioDrive {
             staticSound=AudioMix.ReadWave(Path.Combine(root,"Audio"),"radio-static");
             tuneSound=AudioMix.ReadWave(Path.Combine(root,"Audio"),"radio-tune");
             tuneIndex=tuneSound==null ? 0 : tuneSound.Length;
-            decoder=Path.Combine(root,"RadioDecoder","ffmpeg.exe");
+            decoder=Updates.DecoderPath(root);
             string file=Path.Combine(root,"RadioStations.tsv");
             stations=LoadStations(file);
         }

@@ -80,7 +80,7 @@ namespace AudioDrive {
             lock(sync) {
                 AudioArchive result;
                 if(caches.TryGetValue(root,out result)) return result;
-                string decoder=Path.Combine(root,"RadioDecoder","ffmpeg.exe");
+                string decoder=Updates.DecoderPath(root);
                 if(!File.Exists(decoder)) return null;
                 using(var resource=typeof(AudioArchive).Assembly.GetManifestResourceStream("Audio.dat")) {
                     if(resource==null) return null;
@@ -107,6 +107,8 @@ namespace AudioDrive {
                 try { File.Delete(Path.Combine(folder,name+".wav")); }
                 catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
+            try { if(!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder); }
+            catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
     }
 }

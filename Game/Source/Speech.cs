@@ -125,6 +125,7 @@ namespace AudioDrive {
     }
 
     sealed class Speech : IDisposable {
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr LoadLibrary(string file);
         [DllImport("nvdaControllerClient.dll", CallingConvention=CallingConvention.StdCall)] static extern int nvdaController_testIfRunning();
         [DllImport("nvdaControllerClient.dll", CallingConvention=CallingConvention.StdCall)] static extern int nvdaController_cancelSpeech();
         [DllImport("nvdaControllerClient.dll", CharSet=CharSet.Unicode, CallingConvention=CallingConvention.StdCall)] static extern int nvdaController_speakText(string text);
@@ -134,7 +135,11 @@ namespace AudioDrive {
         string selectedVoice;
         bool missingLibrary;
 
-        public Speech(SpeechSettings settings) { this.settings=settings; }
+        public Speech(SpeechSettings settings) {
+            this.settings=settings;
+            string library=Updates.NvdaPath(AppDomain.CurrentDomain.BaseDirectory);
+            missingLibrary=!File.Exists(library) || LoadLibrary(library)==IntPtr.Zero;
+        }
 
         public SpeechResult Say(SpeechGroup group,string text,bool interrupt) {
             switch(settings[group]) {

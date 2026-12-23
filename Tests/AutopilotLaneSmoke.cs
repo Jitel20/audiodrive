@@ -187,9 +187,8 @@ static class AutopilotLaneSmoke {
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
-        Check(changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes.Any(entry=>entry[0].TrimEnd()=="Версия 0.65") &&
-            changes.Any(entry=>entry[0].TrimEnd()=="Версия 0.29"),"embedded changelog includes the installed version and earlier releases");
+        Check(changes.Length==1 && changes[0][0].TrimEnd()=="Версия 0.1" &&
+            changes[0][1].Trim()=="Первая общедоступная версия игры","public release changelog contains only the requested entry");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
         CheckGameTime();
@@ -610,14 +609,22 @@ static class AutopilotLaneSmoke {
     static void CheckDriverCreationTabOrder() {
         using(var screen=new DriverCreationScreen(new[]{"Беларусь","Россия"})) {
             screen.Show();
-            var expected=new[]{"Имя","Фамилия","Пол","Гражданство","Вид деятельности","Описание","Стартовые преимущества"};
+            var expected=new[]{"Имя","Фамилия","Пол","Гражданство","Вид деятельности"};
             foreach(string field in expected) {
                 Check(screen.ActiveControl.AccessibleName==field,"creation tab reaches "+field);
+                if(field=="Пол" || field=="Гражданство" || field=="Вид деятельности")
+                    Check(screen.ActiveControl is System.Windows.Forms.ListBox,"creation choice is a native list: "+field);
+                if(field=="Вид деятельности") {
+                    var list=(System.Windows.Forms.ListBox)screen.ActiveControl;
+                    Check(list.Items.Count==StartingActivity.All.Length,"all activities are available");
+                    for(int i=0;i<list.Items.Count;i++) Check(list.Items[i].ToString().Contains(StartingActivity.All[i].Description) &&
+                        list.Items[i].ToString().Contains(StartingActivity.All[i].Benefits),"activity item includes description and benefits");
+                }
                 Check(screen.SelectNextControl(screen.ActiveControl,true,true,true,true),"creation tab advances from "+field);
             }
             Check(screen.ActiveControl==screen.AcceptButton,"creation tab advances to submit");
             Check(screen.SelectNextControl(screen.ActiveControl,false,true,true,true) &&
-                screen.ActiveControl.AccessibleName=="Стартовые преимущества","shift tab returns to benefits");
+                screen.ActiveControl.AccessibleName=="Вид деятельности","shift tab returns to activity list");
         }
     }
 
