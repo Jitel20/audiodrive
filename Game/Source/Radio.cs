@@ -45,6 +45,7 @@ namespace AudioDrive {
         int generation;
         double lat,lon,distance=100,noiseRemaining,noiseInterval,left,right,bassLeft,bassRight,radioGain;
         internal volatile float Volume=.35f;
+        internal volatile bool HideWeakStations;
         internal RadioReceiver(string root) {
             staticSound=AudioMix.ReadWave(Path.Combine(root,"Audio"),"radio-static");
             tuneSound=AudioMix.ReadWave(Path.Combine(root,"Audio"),"radio-tune");
@@ -67,7 +68,7 @@ namespace AudioDrive {
                 .Where(line=>line[0]!='#').Select(line=>new RadioStation(line.Split('\t'))).ToArray();
         }
         internal RadioStation[] Available() {
-            lock(sync) return stations.Where(s=>positioned && s.Distance(lat,lon)<=ScanRange)
+            lock(sync) return stations.Where(s=>positioned && s.Distance(lat,lon)<=(HideWeakStations ? ClearRange : ScanRange))
                 .GroupBy(s=>Tuple.Create(s.Band,s.Frequency)).Select(g=>g.OrderBy(s=>s.Distance(lat,lon)).First())
                 .OrderBy(s=>s.Frequency).ThenBy(s=>s.Band).ToArray();
         }
@@ -235,13 +236,20 @@ namespace AudioDrive {
         }
         void RadioMenu() {
             RadioPosition();
+            int selected=0;
             while(trip!=null) {
                 var stations=sound.Radio.Available();
-                var rows=new object[]{sound.Radio.Status,"Включить или выключить радио"}.Concat(stations.Select(s=>(object)sound.Radio.ListLabel(s))).Concat(new object[]{"Назад"}).ToArray();
-                int choice=ChoiceScreen.Choose(trip,"Радиоприёмник",rows);
+                var rows=new object[]{sound.Radio.Status,"Включить или выключить радио",sound.Radio.HideWeakStations ?
+                    "Показать станции со слабым сигналом" : "Убрать станции со слабым сигналом"}.Concat(stations.Select(s=>(object)sound.Radio.ListLabel(s))).Concat(new object[]{"Назад"}).ToArray();
+                int choice=ChoiceScreen.ChooseAt(trip,"Радиоприёмник",selected,rows);
                 if(choice<0 || choice==rows.Length-1) return;
+                selected=choice;
                 if(choice==1) Say(sound.Radio.Toggle(),true,SpeechGroup.Requested);
-                else if(choice>=2) Say(sound.Radio.Tune(stations[choice-2]),true,SpeechGroup.Requested);
+                else if(choice==2) {
+                    sound.Radio.HideWeakStations=speechSettings.HideWeakRadioStations=!sound.Radio.HideWeakStations;
+                    SaveSpeechSettings();
+                }
+                else if(choice>=3) Say(sound.Radio.Tune(stations[choice-3]),true,SpeechGroup.Requested);
             }
         }
     }

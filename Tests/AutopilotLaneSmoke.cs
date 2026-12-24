@@ -178,6 +178,7 @@ static class AutopilotLaneSmoke {
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         CheckDriverCreationTabOrder();
+        CheckTripMenuGroups();
         CheckSpeechMenuSlider();
         CheckRadioCoverage(Path.GetDirectoryName(args[0]));
         CheckRadioReceptionRules();
@@ -188,8 +189,8 @@ static class AutopilotLaneSmoke {
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==2 && changes[0][0].TrimEnd()=="Версия 0.1.1" &&
-            changes[1][0].TrimEnd()=="Версия 0.1" && changes[1][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==3 && changes[0][0].TrimEnd()=="Версия 0.1.2" && changes[1][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[2][0].TrimEnd()=="Версия 0.1" && changes[2][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
@@ -656,6 +657,17 @@ static class AutopilotLaneSmoke {
         }
     }
 
+    static void CheckTripMenuGroups() {
+        foreach(bool character in new[]{false,true}) using(var screen=new TripScreen(new DriveField(),character:character)) {
+            var menu=(System.Windows.Forms.ListBox)typeof(TripScreen).GetField("menu",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(screen);
+            var labels=menu.Items.Cast<string>().ToArray();
+            Check(labels.Contains("Автомобиль") && labels.Contains("Персонаж")==character &&
+                labels.Contains("Завершить поездку") && !labels.Contains("Статус автомобиля") && !labels.Contains("Телефон") &&
+                !labels.Contains("Инвентарь") && !labels.Contains("Аксессуары автомобиля") && !labels.Contains("Вернуться на базу"),
+                "trip menu groups character and vehicle options without exposing character options in free driving");
+        }
+    }
+
     static void CheckRadioCoverage(string game) {
         using(var receiver=new RadioReceiver(AppDomain.CurrentDomain.BaseDirectory)) {
             Check(receiver.Available().Length==0,"no FM stations without a geographical position");
@@ -748,11 +760,19 @@ static class AutopilotLaneSmoke {
             Check(receiver.ListLabel(station).Contains("Слабый сигнал"),"weak signal label above 50 km");
             receiver.Position(station.Latitude+74.9/111.195,station.Longitude);
             Check(receiver.Available().Contains(station) && receiver.ListLabel(station).Contains("Слабый сигнал"),"weak station remains on the dial within 75 km");
+            receiver.HideWeakStations=true;
+            Check(!receiver.Available().Contains(station) && receiver.Available().All(s=>!receiver.ListLabel(s).Contains("Слабый сигнал")),
+                "radio filter hides weak stations and leaves clear stations");
+            receiver.HideWeakStations=false;
+            Check(receiver.Available().Contains(station),"disabled filter restores weak stations");
             receiver.Position(station.Latitude+75.1/111.195,station.Longitude);
             Check(!receiver.Available().Contains(station) && receiver.Tune(station)=="Станция вне зоны настройки.","unavailable for new tuning beyond 75 km");
             var selected=new RadioStation(new[]{"Test","95.05","Test station","0","0","http://127.0.0.1:1/unavailable"});
             receiver.Position(0,0);
             receiver.Tune(selected);
+            receiver.HideWeakStations=true;
+            receiver.Position(60/111.195,0);
+            Check(receiver.Status.Contains(selected.Description) && !receiver.Status.Contains("сигнал потерян"),"filter does not turn off current weak reception");
             receiver.Position(90/111.195,0);
             Check(receiver.Status.Contains(selected.Description) && !receiver.Status.Contains("сигнал потерян"),"selected reception continues beyond scan range");
             receiver.Position(101/111.195,0);
@@ -1478,9 +1498,20 @@ static class AutopilotLaneSmoke {
         Check(!FoodService.IsOpen(closed,now),"closed venues do not receive offers");
         Func<FoodCategory,bool,FoodOrder[]> search=(category,admin)=>FoodService.Generate(world,car,driver,money,_=>"RU",
             new Random(12),"RU",category,now,admin,CancellationToken.None);
+        venues[0].Tags["opening_hours"]="09:00-13:15";
+        Check(search(FoodCategory.Grocery,false).Length==0,"venue closing before arrival plus fifteen minutes receives no offers");
+        venues[0].Tags["opening_hours"]="09:00-13:05,13:10-23:00";
+        Check(search(FoodCategory.Grocery,false).Length==0,"temporary closure within pickup window excludes venue");
+        venues[0].Tags["opening_hours"]="09:00-13:30";
         Check(search(FoodCategory.Restaurant,false).Length==0 && search(FoodCategory.Restaurant,true).Length==1,
             "category unlocks apply and admin can bypass rank");
         var order=search(FoodCategory.Grocery,false).Single();
+        Check(order.PickupTravelSeconds.HasValue && FoodService.CanOffer(world,order,now) &&
+            !FoodService.CanOffer(world,order,now.AddMinutes(16)),"cached order becomes unavailable as closing time approaches");
+        var estimate=order.PickupTravelSeconds;
+        order.PickupTravelSeconds=null;
+        Check(FoodService.CanOffer(world,order,now),"old saved offers are checked using a fallback travel estimate");
+        order.PickupTravelSeconds=estimate;
         Check(order.Pickup.OsmId==10 && order.Dropoff.OsmId==20 && order.PickupMeters==300 && order.DeliveryMeters==3900 &&
             order.Payment==FoodService.Quote(money,FoodCategory.Grocery,300,3900,"RUB","RU"),"the order has viable local routes and a quoted fare");
         driver.TaxiOrder=new TaxiOrder();
@@ -1497,7 +1528,10 @@ static class AutopilotLaneSmoke {
         car.ToggleSeatBelt();
         Check(!FoodService.Advance(world,car,driver,money,now,()=>{},out mail),"pickup requires an unfastened seat belt");
         car.ToggleSeatBelt();
-        Check(FoodService.Advance(world,car,driver,money,now,()=>profiles.Save(root),out mail) && !mail,"pickup saves progress");
+        Check(!FoodService.IsOpen(venues[0],now.AddMinutes(31)) &&
+            FoodService.Advance(world,car,driver,money,now.AddMinutes(31),()=>profiles.Save(root),out mail) && !mail,
+            "accepted order can be collected after the venue closes");
+        venues[0].Tags["opening_hours"]="24/7";
         profiles=DriverProfiles.Load(root); driver=profiles.Active;
         Check(driver.FoodOrder.Collected,"pickup survives restart");
         car.SetStart(road,4200);
@@ -1837,6 +1871,9 @@ static class AutopilotLaneSmoke {
         Check(speech.RatePercent>300 && speech.NativeRate==10,"legacy SAPI rate migration");
         speech.RatePercent=600; speech.Save(settings);
         Check(SpeechSettings.Load(settings).RatePercent==600 && speech.ExtraRate>1.8,"accelerated SAPI settings persist");
+        Check(!SpeechSettings.Load(settings).HideWeakRadioStations,"old settings show weak radio stations by default");
+        speech.HideWeakRadioStations=true; speech.Save(settings);
+        Check(SpeechSettings.Load(settings).HideWeakRadioStations,"radio signal filter persists");
         var input=Enumerable.Range(0,22050).Select(n=>(short)(Math.Sin(n*2*Math.PI*180/22050)*10000)).ToArray();
         var compressed=FastSapiSpeech.Compress(input,2);
         Check(compressed.Length==11025 && compressed.Any(x=>x!=0),"fast SAPI audio time compression");

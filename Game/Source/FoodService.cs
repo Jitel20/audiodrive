@@ -43,6 +43,7 @@ namespace AudioDrive {
         public string Currency {get;set;}
         public FoodCategory Category {get;set;}
         public int PickupMeters {get;set;}
+        public double? PickupTravelSeconds {get;set;}
         public int DeliveryMeters {get;set;}
         public string Fare {get;set;}
         public int? PickupExperience {get;set;}
@@ -88,9 +89,20 @@ namespace AudioDrive {
             }
         }
         internal static bool IsOpen(Spot point,DateTimeOffset now) {
+            if(point==null) return false;
             if(OpeningHours.Evaluate(OpeningHours.Schedule(point),now)!=OpeningState.Open) return false;
             string kitchen=Tag(point,"opening_hours:kitchen");
             return kitchen=="" || OpeningHours.Evaluate(kitchen,now)==OpeningState.Open;
+        }
+        internal static bool OpenThroughPickup(Spot point,DateTimeOffset now,double travelSeconds) {
+            if(point==null || double.IsNaN(travelSeconds) || double.IsInfinity(travelSeconds) || travelSeconds<0) return false;
+            var until=now.AddSeconds(travelSeconds+15*60);
+            for(var time=now;time<until;time=time.AddMinutes(1)) if(!IsOpen(point,time)) return false;
+            return IsOpen(point,until);
+        }
+        internal static bool CanOffer(World world,FoodOrder order,DateTimeOffset now) {
+            if(order==null || order.Pickup==null) return false;
+            return OpenThroughPickup(order.Pickup.Resolve(world),now,order.PickupTravelSeconds??Math.Max(0,order.PickupMeters)*0.12);
         }
         internal static BigInteger Quote(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency,string country="US") {
             var cents=Math.Max(400,300+(delivery*80+500)/1000)*FoodRank.For(category).Rate;
@@ -135,6 +147,7 @@ namespace AudioDrive {
                         approaches(venue),RouteMode.Shortest,maxCost:pickupLimit,cancel:cancel);
                 }
                 if(toVenue==null || brand!=null && toVenue.Meters>pickupLimit || !TaxiService.StaysInCountry(world,toVenue,country,car.Lane,car.Offset)) continue;
+                if(!OpenThroughPickup(venue,now,toVenue.EstimatedSeconds)) continue;
                 if(toVenue.Meters>standardPickup && offers.Any(order=>order.PickupMeters>standardPickup)) continue;
                 var from=toVenue.Roads.Last();
                 double offset=toVenue.DestinationOffset;
@@ -146,7 +159,7 @@ namespace AudioDrive {
                         !TaxiService.StaysInCountry(world,route,country,from,offset)) continue;
                     int pickupMeters=(int)Math.Round(toVenue.Meters),deliveryMeters=(int)Math.Round(route.Meters);
                     offers.Add(new FoodOrder {Pickup=TaxiPoint.From(world,venue,door),Dropoff=TaxiPoint.From(world,destination),
-                        Country=country,BrandAppKey=brand==null ? null : brand.Key,Currency=currency,Category=category,PickupMeters=pickupMeters,DeliveryMeters=deliveryMeters,
+                        Country=country,BrandAppKey=brand==null ? null : brand.Key,Currency=currency,Category=category,PickupMeters=pickupMeters,PickupTravelSeconds=toVenue.EstimatedSeconds,DeliveryMeters=deliveryMeters,
                         Fare=DeliveryPayment(money,category,pickupMeters,deliveryMeters,currency,brand!=null,country).ToString(CultureInfo.InvariantCulture)});
                     origins.Add(venue);
                     destinations.Add(destination);
@@ -188,7 +201,7 @@ namespace AudioDrive {
             var account=order.IsGovernment ? Government.Account(driver,order.Country) : order.BrandAppKey==null ? PhoneData.Account(driver,order.Country,true) : brand==null ? null : brand.Account(driver);
             if(account==null || !account.Registered || CountryAccess.Effective(driver,order.Country).Status<(order.IsGovernment ? CountryStatus.Guest : CountryStatus.Work)) return false;
             if(!order.Collected) {
-                if(!order.IsGovernment && !IsOpen(order.Pickup.Resolve(world),now)) return false;
+                // A confirmed order is already reserved for the courier, regardless of later closing hours.
                 decimal remainder;
                 var previousPickupRemainder=order.PickupExperienceRemainder;
                 order.PickupExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder);

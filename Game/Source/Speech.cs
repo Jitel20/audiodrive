@@ -61,6 +61,7 @@ namespace AudioDrive {
         public int Volume=100;
         public int MenuMusicVolume=15;
         public int RadioVolume=35;
+        public bool HideWeakRadioStations;
         public int EffectsVolume=70;
         public bool TwelveHourClock,ClockSeconds,NumericDate;
         public bool SlowTimeForControls=true;
@@ -99,6 +100,7 @@ namespace AudioDrive {
                     else if(key=="EffectsVolume" && int.TryParse(value,out number) && number>=0 && number<=100)
                         settings.EffectsVolume=number;
                     else if(key=="RadioVolume" && int.TryParse(value,out number) && number>=0 && number<=100) settings.RadioVolume=number;
+                    else if(key=="HideWeakRadioStations" && bool.TryParse(value,out speakUnnamed)) settings.HideWeakRadioStations=speakUnnamed;
                     else if(key=="MenuMusicVolume" && int.TryParse(value,out number) && number>=0 && number<=100)
                         settings.MenuMusicVolume=number;
                     else if(key=="Volume" && int.TryParse(value,out number) && number>=0 && number<=100) settings.Volume=number;
@@ -110,7 +112,7 @@ namespace AudioDrive {
         }
         public void Save(string path) {
             var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"RatePercent="+RatePercent.ToString(CultureInfo.InvariantCulture),
-                "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume,"RadioVolume="+RadioVolume,"EffectsVolume="+EffectsVolume,
+                "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume,"RadioVolume="+RadioVolume,"HideWeakRadioStations="+HideWeakRadioStations,"EffectsVolume="+EffectsVolume,
                 "TwelveHourClock="+TwelveHourClock,"ClockSeconds="+ClockSeconds,"NumericDate="+NumericDate,"SlowTimeForControls="+SlowTimeForControls,
                 "AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"LocalMapNames="+LocalMapNames};
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";

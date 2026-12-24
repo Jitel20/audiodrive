@@ -89,6 +89,7 @@ namespace AudioDrive {
                     OrderPool.Store(account,poolKey,pool,SaveTripTime);
                 }
                 if(!FoodRank.For(kind).Available(account.Reputation,administratorMode)) continue;
+                offers=offers.Where(item=>FoodService.CanOffer(world,item,tripTime.Now)).ToArray();
                 if(offers.Length==0) {
                     ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. "+OrderPool.Next(tripTime.Now),name);
                     continue;
@@ -99,8 +100,12 @@ namespace AudioDrive {
                 if(offer<0 || offer>=offers.Length ||
                     PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
                 if(!offers[offer].Rank.Available(account.Reputation,administratorMode)) continue;
+                if(!FoodService.CanOffer(world,offers[offer],tripTime.Now)) {
+                    ShowResult("Заведение уже закрыто или закроется до предполагаемого получения заказа.",name);
+                    continue;
+                }
                 driver.FoodOrder=offers[offer];
-                try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Food=offers.Where(item=>item!=offers[offer]).ToArray()},SaveTripTime); } catch { driver.FoodOrder=null; throw; }
+                try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Food=pool.Food.Where(item=>item!=offers[offer]).ToArray()},SaveTripTime); } catch { driver.FoodOrder=null; throw; }
                 sound.Play(Cue.OrderAccept);
             }
             return false;

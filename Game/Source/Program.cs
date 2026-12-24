@@ -90,6 +90,7 @@ namespace AudioDrive {
             MapNames.LocalNames=speechSettings.LocalMapNames;
             sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
             sound.Radio.Volume=speechSettings.RadioVolume/100f;
+            sound.Radio.HideWeakStations=speechSettings.HideWeakRadioStations;
             sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
             sapiInterruption=new SapiInterruption(speech.Quiet);
@@ -553,19 +554,31 @@ namespace AudioDrive {
                 case 3: ShowHelp(); break;
                 case 4: await ShowLandmarks(); break;
                 case 5: ShowMapLocation(); break;
-                case 6: ShowVehicleStatus(); break;
+                case 6: ShowVehicleMenu(); break;
                 case 7: trip.Close(); break;
                 case 8:
                     int rate=ChoiceScreen.ChooseAt(ActiveScreen,"Скорость игрового времени",tripTime.RateIndex,"×1","×2","×3","×5","×10","Назад");
                     if(rate>=0 && rate<5) SetTimeRate(rate);
                     break;
-                case 9: await ShowPhone(); break;
-                case 10: await ReturnToBase(); break;
-                case 11: SpeakStatus(NeedsStatus(),SpeechGroup.Requested); break;
-                case 12: ShowInventory(false); break;
-                case 13: ShowAccessories(); break;
-                case 14: ShowSkills(TaxiDriver,ActiveScreen); break;
+                case 9: if(TaxiDriver!=null) await ShowCharacterMenu(); break;
             }
+        }
+        async Task ShowCharacterMenu() {
+            switch(ChoiceScreen.Choose(ActiveScreen,"Персонаж","Состояние персонажа","Инвентарь","Навыки","Телефон","Вернуться на базу","Назад")) {
+                case 0: SpeakStatus(NeedsStatus(),SpeechGroup.Requested); break;
+                case 1: ShowInventory(false); break;
+                case 2: ShowSkills(TaxiDriver,ActiveScreen); break;
+                case 3: await ShowPhone(); break;
+                case 4: await ReturnToBase(); break;
+            }
+        }
+        void ShowVehicleMenu() {
+            var options=TaxiDriver==null ? new[]{"Статус автомобиля","Радиоприёмник","Назад"} :
+                new[]{"Статус автомобиля","Радиоприёмник","Аксессуары автомобиля","Назад"};
+            int choice=ChoiceScreen.Choose(ActiveScreen,"Автомобиль",options);
+            if(choice==0) ShowVehicleStatus();
+            else if(choice==1) RadioMenu();
+            else if(choice==2 && TaxiDriver!=null) ShowAccessories();
         }
         async Task Navigator() {
             var options=new List<string> {"Построить маршрут к адресу или месту","Подсказка маршрута",
@@ -1390,9 +1403,7 @@ namespace AudioDrive {
                     var brand=delivery.BrandAppKey==null ? null : GroceryBrand.Find(delivery.BrandAppKey);
                     var account=delivery.IsGovernment ? Government.Account(driver,delivery.Country) : brand==null ? PhoneData.Account(driver,delivery.Country,true) : brand.Account(driver);
                     int reward=delivery.IsGovernment ? Government.Reputation(delivery.DeliveryMeters) : Skills.Reputation(driver,delivery.Rank.Reputation,car.Appearance,true,account);
-                    if(!delivery.IsGovernment && !delivering && !FoodService.IsOpen(foodStop,tripTime.Now))
-                        feedback="Заведение закрыто. Заказ сохранён. Часы работы: "+OpeningHours.Schedule(foodStop)+".";
-                    else if(FoodService.Advance(world,car,driver,money,tripTime.Now,SaveTripTime,out newMail)) {
+                    if(FoodService.Advance(world,car,driver,money,tripTime.Now,SaveTripTime,out newMail)) {
                         ClearWorkNavigation();
                         if(delivery.GovernmentPassenger) { sound.Play(Cue.CarDoorOpen); sound.Play(Cue.CarDoorClose,delayMs:1500); }
                         else { sound.Play(Cue.Boot); sound.Play(Cue.ItemMove,delayMs:1500); sound.Play(Cue.BootClose,delayMs:2350); }

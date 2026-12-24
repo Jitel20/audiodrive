@@ -237,8 +237,8 @@ namespace AudioDrive {
             Size=new Size(650,350); KeyPreview=true;
             driving=surface; Controls.Add(driving); Controls.Add(menu);
             menuSound=sound;
-            menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры","Местоположение","Статус автомобиля","Завершить поездку","Скорость игрового времени","Телефон"});
-            if(character) menu.Items.AddRange(new object[]{"Вернуться на базу","Состояние персонажа","Инвентарь","Аксессуары автомобиля","Навыки"});
+            menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры","Местоположение","Автомобиль","Завершить поездку","Скорость игрового времени"});
+            if(character) menu.Items.Add("Персонаж");
             menu.SelectedIndex=0;
             MenuFeedback.Bind(menu,this);
             menu.DoubleClick+=(s,e)=>SelectMenu();
