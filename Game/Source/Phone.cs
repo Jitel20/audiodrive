@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -37,13 +37,12 @@ namespace AudioDrive {
             while(trip!=null) {
                 int unread=driver.Mailbox.Count(letter=>!letter.Read && !letter.Deleted);
                 int item=PhoneChoose("Телефон",unread==0 ? "Почта" : "Почта. Непрочитанных: "+unread,
-                    "Будильник","Контакты","Установленные приложения","Магазин приложений","Профиль телефона","Назад");
+                    "Будильник","Контакты","Установленные приложения","Магазин приложений","Назад");
                 if(item==0) ShowMail(driver);
                 else if(item==1) ShowAlarm(driver);
                 else if(item==2) { if(await ShowContacts()) return; }
                 else if(item==3) { if(await ShowInstalledApps(driver,countries)) return; }
                 else if(item==4) { if(await ShowAppStore(driver,countries)) return; }
-                else if(item==5) DetailScreen.Show(ActiveScreen,"Профиль телефона",new[]{Identity(driver)});
                 else return;
             }
         }
@@ -275,6 +274,7 @@ namespace AudioDrive {
                     int menu=ChoosePhoneMenu(ref intro,name,TaxiDescription(country),2,"Найти заказы","Ранг и репутация","О приложении","Назад");
                     if(menu==1) { ShowTaxiRank(name,account); continue; }
                     if(menu!=0) return false;
+                    if(car.RidingFerry!=null) { ShowResult("Поиск заказов доступен после прибытия парома.",name); continue; }
                     if(order!=null) {
                         ShowResult("Сначала завершите или отмените заказ в приложении "+PhoneData.TaxiName(order.Country)+".",name);
                         continue;

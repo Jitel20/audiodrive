@@ -178,6 +178,7 @@ namespace AudioDrive {
                     var laneSpeeds=oneWay>0 ? withSpeeds : againstSpeeds;
                     total=explicitCount>0 ? explicitCount : laneSpeeds!=null ? laneSpeeds.Length : oneWay>0 ? forwardMarkings : backwardMarkings;
                 }
+                if(total<=0) total=1;
                 with=oneWay>0 ? total : 0;
                 against=oneWay<0 ? total : 0;
                 shared=0;
@@ -192,6 +193,11 @@ namespace AudioDrive {
                 if(total>0 && against>=0 && with<0 && total>against+middle) with=total-against-middle;
                 if(total>0 && with<0 && against<0 && total>middle && (total-middle)%2==0) with=against=(total-middle)/2;
                 if(total==1 && with<0 && against<0) shared=1;
+                if(total<=0) {
+                    if(with<0) with=1;
+                    if(against<0) against=1;
+                    total=with+against+shared+reversible;
+                }
                 if(total>MaxLanes) total=-1;
             }
             int firstForward=0,firstBackward=0;

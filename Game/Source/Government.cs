@@ -94,9 +94,9 @@ namespace AudioDrive {
             return result.OrderBy(p=>random.Next());
         }
         internal static FoodOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,FuelPrices fuel,Func<string,string> sourceCountry,
-            Random random,string country,CancellationToken cancel) {
+            Random random,string country,DateTimeOffset now,CancellationToken cancel) {
             var account=Account(driver,country);
-            if(world.Location==null || account==null || !account.Registered || driver.TaxiOrder!=null || driver.FoodOrder!=null || CountryAccess.Effective(driver,country).Status<CountryStatus.Guest) return new FoodOrder[0];
+            if(world.Location==null || car.RidingFerry!=null || account==null || !account.Registered || driver.TaxiOrder!=null || driver.FoodOrder!=null || CountryAccess.Effective(driver,country).Status<CountryStatus.Guest) return new FoodOrder[0];
             if(CountryAccess.At(world,car.X,car.Y)!=country) return new FoodOrder[0];
             Func<Spot,bool> local=p=>TaxiService.Country(world,p,sourceCountry)==country;
             var facilities=Sample(world.Around(car.X,car.Y,10000).Where(p=>Tasks(p).Length>0 && local(p)),32,random,cancel).ToArray();
@@ -121,18 +121,28 @@ namespace AudioDrive {
                         pickupRoutes[pickup]=first;
                     }
                     if(first==null || !TaxiService.StaysInCountry(world,first,country,car.Lane,car.Offset)) continue;
+                    if(Tasks(pickup).Length>0 && !FoodService.OpenThroughPickup(pickup,now,first.EstimatedSeconds)) continue;
                     var road=first.Roads.Last(); double offset=first.DestinationOffset;
                     var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxCost:50000,cancel:cancel);
                     if(route==null || route.Meters<400 || !TaxiService.StaysInCountry(world,route,country,road,offset)) continue;
+                    if(Tasks(drop).Length>0 && !FoodService.OpenThroughPickup(drop,now.AddSeconds(first.EstimatedSeconds+route.EstimatedSeconds),0)) continue;
                     int meters=(int)Math.Round(route.Meters);
                     offers.Add(new FoodOrder {GovernmentTask=task,GovernmentPassenger=passenger,Country=country,Currency=money.CurrencyFor(country),
-                        Pickup=TaxiPoint.From(world,pickup),Dropoff=TaxiPoint.From(world,drop),PickupMeters=(int)Math.Round(first.Meters),DeliveryMeters=meters,
+                        Pickup=TaxiPoint.From(world,pickup),Dropoff=TaxiPoint.From(world,drop),PickupMeters=(int)Math.Round(first.Meters),PickupTravelSeconds=first.EstimatedSeconds,DeliveryTravelSeconds=route.EstimatedSeconds,DeliveryMeters=meters,
                         Fare=Compensation(money,fuel,car.Vehicle,country,meters).ToString(CultureInfo.InvariantCulture)});
                     break;
                 }
                 if(offers.Count>=limit) break;
             }
             return offers.ToArray();
+        }
+        internal static bool CanOffer(World world,FoodOrder order,DateTimeOffset now) {
+            var pickup=order.Pickup.Resolve(world); var drop=order.Dropoff.Resolve(world);
+            if(pickup==null || drop==null) return false;
+            double first=order.PickupTravelSeconds??Math.Max(0,order.PickupMeters)*0.12;
+            double second=order.DeliveryTravelSeconds??Math.Max(0,order.DeliveryMeters)*0.12;
+            return (Tasks(pickup).Length==0 || FoodService.OpenThroughPickup(pickup,now,first)) &&
+                (Tasks(drop).Length==0 || FoodService.OpenThroughPickup(drop,now.AddSeconds(first+second),0));
         }
     }
 }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -191,7 +191,7 @@ namespace AudioDrive {
             Keys key=keyData&Keys.KeyCode;
             return MovementKey(key) || key==Keys.Space || key==Keys.PageUp || key==Keys.PageDown || base.IsInputKey(keyData);
         }
-        internal static bool MovementKey(Keys key) { return key==Keys.W || key==Keys.A || key==Keys.S || key==Keys.D; }
+        internal static bool MovementKey(Keys key) { return key==Keys.W || key==Keys.A || key==Keys.S || key==Keys.D || key==Keys.Left || key==Keys.Right; }
         public void Report(string text,bool notify) {
             AccessibleDescription=text;
             if(notify && Focused) AccessibilityNotifyClients(AccessibleEvents.DescriptionChange,-1);

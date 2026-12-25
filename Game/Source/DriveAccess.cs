@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 
 namespace AudioDrive {
@@ -28,7 +28,18 @@ namespace AudioDrive {
                 return side*Math.Max(0,Math.Min(1,(Math.Abs(Lateral)-Lane.HalfWidth+0.34)/Math.Min(0.82,info.Width)));
             }
         }
-        ShoulderSpec RoadShoulder(int side) { return Lane.Access==null || side==0 ? null : Lane.Access.Shoulder(side); }
+        public bool OnShoulder { get { return Math.Abs(ShoulderMix)>0.56; } }
+        static readonly ShoulderSpec InferredShoulder=new ShoulderSpec {Width=1.4,Surface="gravel"};
+        ShoulderSpec RoadShoulder(int side) {
+            if(side==0) return null;
+            var access=Lane.Access;
+            if(access!=null) {
+                if(access.Edge(side)!=LaneUse.General || (side<0 ? access.NoLeftShoulder : access.NoRightShoulder)) return null;
+                var mapped=access.Shoulder(side);
+                if(mapped!=null) return mapped;
+            }
+            return (Lane.Context&(RoadContext.Bridge|RoadContext.Viaduct|RoadContext.Tunnel|RoadContext.Ford|RoadContext.ParkingStructure))!=0 ? null : InferredShoulder;
+        }
         bool ShoulderOpen(int side) {
             var info=RoadShoulder(side);
             if(info==null) return false;
@@ -37,6 +48,7 @@ namespace AudioDrive {
         bool AskForShoulder(int side) {
             var info=RoadShoulder(side);
             if(info==null || Reverse) return false;
+            if(Speed*3.6>20.001) { SteeringRejected=side; return true; }
             if(!ShoulderOpen(side)) {
                 SpecialMessage("Высокий бордюр. Съезд в этом месте закрыт.");
                 BarrierContact=true; LaneLimit=side; return true;
@@ -46,7 +58,7 @@ namespace AudioDrive {
                 SpecialMessage("Съезд перекрыт ограждением.");
                 BarrierContact=true; LaneLimit=side; return true;
             }
-            requestedLane=0; shoulderTarget=side;
+            requestedLane=0; shoulderTarget=side; branchApproach=branchExit=null; branchSide=0; manualExitSeries=null;
             return true;
         }
         bool ShoulderSteering(double dt,int pressed,bool handbrake) {
@@ -59,7 +71,7 @@ namespace AudioDrive {
                     SpecialMessage("Бордюр. Вернитесь через понижение.");
                     return true;
                 }
-                shoulderTarget=0; wheel=0; return false;
+                shoulderTarget=0; alignmentPending=2.6; wheel=0; return false;
             }
             double target=side*(Lane.HalfWidth+Math.Min(info.Soft ? 0.85 : 0.60,info.Width*0.57));
             if(Speed>0.30 && !handbrake) {
@@ -80,7 +92,7 @@ namespace AudioDrive {
             bool occupied=Math.Abs(ShoulderMix)>0.47;
             if(occupied && !shoulderWasOccupied) {
                 var info=RoadShoulder(Math.Sign(Lateral));
-                if(info!=null) SpecialMessage(info.Label+". Снизьте скорость и вернитесь в полосу.");
+                if(info!=null) SpecialMessage(info.Label+". Вы можете остановиться и отдохнуть.");
             } else if(!occupied && shoulderWasOccupied && streetTime>shoulderCueAt) {
                 SpecialMessage("Вы вернулись на дорожное полотно.");
                 shoulderCueAt=streetTime+1.7;

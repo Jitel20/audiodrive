@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -52,6 +52,13 @@ namespace AudioDrive {
                         "Расстояние по прямой: "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+" м."}.Concat(LandmarkCatalog.Tags(point)));
                 }
             }
+        }
+        string RestOnShoulder() {
+            int[] minutes={15,30,60,120};
+            int selected=ChoiceScreen.Choose(ActiveScreen,"Обочина дороги",minutes.Select(m=>"Отдохнуть "+m+" минут").Concat(new[]{"Назад"}).ToArray());
+            if(selected<0 || selected>=minutes.Length) return null;
+            string warning=AdvanceAtBase(TimeSpan.FromMinutes(minutes[selected]),NeedsActivity.Resting);
+            return ("Прошло "+minutes[selected]+" минут. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd();
         }
         string RestAt(Spot point) {
             if(tripProfiles==null) return "Место остановки доступно. Отдых с восстановлением бодрости доступен в поездке за персонажа.";

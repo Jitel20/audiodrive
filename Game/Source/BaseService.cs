@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Numerics;
@@ -303,6 +303,7 @@ namespace AudioDrive {
             Lateral=Math.Max(-road.HalfWidth-4,Math.Min(road.HalfWidth+4,lateral));
             selectedLane=road.Rules.LaneAt(Lateral,road.HalfWidth);
             KeepOwnSide(road);
+            shoulderTarget=OnShoulder ? Math.Sign(Lateral) : 0; shoulderWasOccupied=OnShoulder;
             fuelLiters=Math.Max(0,Math.Min(Vehicle.TankLiters,fuel));
         }
         internal void CopyTransferContext(Drive source) {

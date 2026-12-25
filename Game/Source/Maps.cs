@@ -930,6 +930,7 @@ namespace AudioDrive {
             prefix.RemoveAt(prefix.Count-1);
         }
         static readonly WayTraffic TrainingRoadRules=TrafficRules.Read(null,"residential",0);
+        static readonly WayTraffic TrainingForwardRules=TrafficRules.Read(null,"residential",1),TrainingBackwardRules=TrafficRules.Read(null,"residential",-1);
         internal static void Connect(Spot a,Spot b,string name,string surface,int direction,double halfWidth=3.25,long way=0,
             RoadContext context=RoadContext.Open,RoadImpact? atA=null,RoadImpact? atB=null,bool motorway=false,bool residentialStreet=false,
             WayTraffic traffic=null,RoadFeatures forwardFeatures=null,RoadFeatures backwardFeatures=null,int trafficSide=0,int layer=0) {
@@ -937,7 +938,7 @@ namespace AudioDrive {
             if(length<0.05) return;
             var forward=new Road { To=b,Name=name,Surface=surface,Length=length,Angle=Math.Atan2(dx,dy),Allowed=direction>=0,HalfWidth=halfWidth,WayId=way,Context=context,Motorway=motorway,ResidentialStreet=residentialStreet };
             var back=new Road { To=a,Name=name,Surface=surface,Length=length,Angle=Math.Atan2(-dx,-dy),Allowed=direction<=0,Back=forward,HalfWidth=halfWidth,WayId=way,Context=context,Motorway=motorway,ResidentialStreet=residentialStreet };
-            var rules=traffic??TrainingRoadRules;
+            var rules=traffic??(direction>0 ? TrainingForwardRules : direction<0 ? TrainingBackwardRules : TrainingRoadRules);
             forward.MappedForward=true;
             forward.AtWayStart=forward.WayEnd=back.AtWayStart=back.WayEnd=true;
             forward.Rules=rules.Forward; back.Rules=rules.Backward;

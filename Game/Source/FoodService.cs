@@ -44,6 +44,7 @@ namespace AudioDrive {
         public FoodCategory Category {get;set;}
         public int PickupMeters {get;set;}
         public double? PickupTravelSeconds {get;set;}
+        public double? DeliveryTravelSeconds {get;set;}
         public int DeliveryMeters {get;set;}
         public string Fare {get;set;}
         public int? PickupExperience {get;set;}
@@ -114,7 +115,7 @@ namespace AudioDrive {
             cancel.ThrowIfCancellationRequested();
             var account=brand==null ? PhoneData.Account(driver,country,true) : brand.Account(driver);
             string current=CountryAccess.At(world,car.X,car.Y),currency;
-            if(world.Location==null || driver.TaxiOrder!=null || driver.FoodOrder!=null || account==null || !account.Registered ||
+            if(world.Location==null || car.RidingFerry!=null || driver.TaxiOrder!=null || driver.FoodOrder!=null || account==null || !account.Registered ||
                 !FoodRank.For(category).Available(account.Reputation,administrator) ||
                 CountryAccess.Effective(driver,country).Status<CountryStatus.Work ||
                 current!=null && !string.Equals(current,country,StringComparison.OrdinalIgnoreCase) ||

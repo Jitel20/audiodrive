@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -60,6 +60,7 @@ namespace AudioDrive {
                     }
                 } else {
                     if(order!=null || driver.TaxiOrder!=null) { ShowResult("Сначала завершите или отмените текущий заказ.",name); continue; }
+                    if(car.RidingFerry!=null) { ShowResult("Поиск заказов доступен после прибытия парома.",name); continue; }
                     if(CountryAccess.At(world,car.X,car.Y)!=code || CountryAccess.Effective(driver,code).Status<CountryStatus.Guest) { ShowResult("Заказы доступны на территории страны приложения.",name); continue; }
                     const string key="gov";
                     var pool=OrderPool.Find(account,key,tripTime.Now);
@@ -67,21 +68,25 @@ namespace AudioDrive {
                     if(offers==null) {
                         SetBusy(true); sound.Play(Cue.PhoneSearch);
                         try {
-                            var maps=new MapManager(root); var fuel=FuelMarket;
-                            using(var cancel=new CancellationTokenSource()) offers=await LoadWithStatus("Ищу государственные заказы. Escape отменяет поиск.",_=>Task.Run(()=>Government.Generate(world,car,driver,money,fuel,maps.CountryBySource,taxiRandom,code,cancel.Token)),name,cancel);
+                            var maps=new MapManager(root); var fuel=FuelMarket; var now=tripTime.Now;
+                            using(var cancel=new CancellationTokenSource()) offers=await LoadWithStatus("Ищу государственные заказы. Escape отменяет поиск.",_=>Task.Run(()=>Government.Generate(world,car,driver,money,fuel,maps.CountryBySource,taxiRandom,code,now,cancel.Token)),name,cancel);
                         } catch(OperationCanceledException) { continue; }
                         finally { if(!IsDisposed) SetBusy(false); }
                         if(trip==null || IsDisposed) return false;
                         pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Food=offers}; OrderPool.Store(account,key,pool,SaveTripTime);
                     }
+                    offers=offers.Where(o=>Government.CanOffer(world,o,tripTime.Now)).ToArray();
                     if(offers.Length==0) { ShowResult("Подходящих заказов нет. "+OrderPool.Next(tripTime.Now),name); continue; }
                     sound.Play(Cue.OrderFound);
                     int choice=PhoneChoose("Государственные заказы. "+OrderPool.Next(tripTime.Now),offers.Select(o=>o.Describe(money,driver.CurrentNeeds,car.Appearance,driver)).Concat(new[]{"Назад"}).ToArray());
                     if(choice<0 || choice>=offers.Length || PhoneChoose(offers[choice].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
+                    if(!Government.CanOffer(world,offers[choice],tripTime.Now)) { ShowResult("Заведение закрыто или закроется до прибытия.",name); continue; }
                     driver.FoodOrder=offers[choice];
-                    try { OrderPool.Store(account,key,new OrderPool {Slot=pool.Slot,Food=offers.Where(o=>o!=offers[choice]).ToArray()},SaveTripTime); }
+                    try { OrderPool.Store(account,key,new OrderPool {Slot=pool.Slot,Food=pool.Food.Where(o=>o!=offers[choice]).ToArray()},SaveTripTime); }
                     catch { driver.FoodOrder=null; throw; }
                     sound.Play(Cue.OrderAccept);
+                    if(PhoneChoose("Заказ принят.","Построить маршрут к текущей точке","Вернуться к поездке")!=0) return false;
+                    if(await RouteToWorkPoint(driver.FoodOrder.Current,code,name)) return true;
                 }
             }
             return false;

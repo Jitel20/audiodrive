@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
@@ -16,7 +16,7 @@ static class UpdaterSmoke {
         Check(!Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1",published_at="2026-12-24T00:00:00Z"}) &&
             !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.1",published_at="2026-12-24T00:00:00Z"}) &&
             !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.2",published_at="2026-12-24T00:00:00Z"}) &&
-            Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.3",published_at="2026-12-24T00:00:00Z"}) &&
+            !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.3",published_at="2026-12-24T00:00:00Z"}) &&
             Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.2",published_at="2026-12-24T00:00:00Z"}),"only newer public versions are offered");
         string announced=null;
         var instance=BindingFlags.NonPublic|BindingFlags.Instance;

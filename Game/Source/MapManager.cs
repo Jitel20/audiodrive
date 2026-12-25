@@ -248,7 +248,26 @@ namespace AudioDrive {
                 return;
             }
             var entry=regions[region];
-            Install(owner,entry.Id,entry.Name,entry.Source,announce);
+            var alternative=RussianSource(entry.Country,entry.Id);
+            Uri source=entry.Source;
+            if(alternative!=null && !File.Exists(Path.Combine(folder,entry.Id+".pbf"))) {
+                int selected=ChoiceScreen.Choose(owner,"Источник карты","По умолчанию","OSMLab. Рекомендуется для игроков в России без VPN","Назад");
+                if(selected<0 || selected>1) return;
+                if(selected==1) source=alternative;
+            }
+            Install(owner,entry.Id,entry.Name,source,announce);
+        }
+        internal static Uri RussianSource(string country,string region) {
+            if(country!="RU" || region=="RU") return null;
+            switch(region) {
+                case "UA-09": region="RU-LNR"; break;
+                case "UA-14": region="RU-DNR"; break;
+                case "UA-23": region="RU-ZAP"; break;
+                case "UA-40": region="RU-SEV"; break;
+                case "UA-43": region="RU-CR"; break;
+                case "UA-65": region="RU-KHE"; break;
+            }
+            return region.StartsWith("RU-",StringComparison.Ordinal) && RegionId.IsMatch(region) ? new Uri("https://dl.osmlab.ru/regions/"+region+".pbf") : null;
         }
         void Install(IWin32Window owner,string id,string name,Uri source,Action<string> announce) {
             string path=Path.Combine(folder,id+".pbf");

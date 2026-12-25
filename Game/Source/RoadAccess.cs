@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -25,7 +25,7 @@ namespace AudioDrive {
         public ShoulderSpec Left,Right;
         public LaneUse[] Lanes;
         public LaneUse OutsideLeft,OutsideRight;
-        public bool Service,Local;
+        public bool Service,Local,NoLeftShoulder,NoRightShoulder;
         static string Value(Dictionary<string,string> tags,string key) { return RoadFeatures.Get(tags,key); }
         public static string Access(Dictionary<string,string> tags) {
             foreach(string key in new[] {"motorcar","motor_vehicle","vehicle","access"}) {
@@ -84,11 +84,18 @@ namespace AudioDrive {
             if(kerb=="") kerb=Value(tags,"kerb");
             return new ShoulderSpec {Width=meters,Surface=surface,Kerb=kerb=="raised" || kerb=="high" || kerb=="yes"};
         }
+        static bool ShoulderForbidden(Dictionary<string,string> tags,string side) {
+            string value=SideTag(tags,"shoulder",side);
+            if(value!="") return value=="no" || value=="none";
+            string global=Value(tags,"shoulder");
+            return global=="no" || global=="none" || (global=="left" || global=="right") && global!=side;
+        }
         public static RoadAccess Read(Dictionary<string,string> tags,int direction,bool forward,LaneRule rules,string countrySide) {
             string heading=forward ? "forward" : "backward";
             string left=forward ? "left" : "right",right=forward ? "right" : "left";
             bool same=direction!=0 && (direction>0)==forward;
             var index=new RoadAccess {Left=Shoulder(tags,left),Right=Shoulder(tags,right),
+                NoLeftShoulder=ShoulderForbidden(tags,left),NoRightShoulder=ShoulderForbidden(tags,right),
                 Service=Value(tags,"highway")=="service" || Value(tags,"service")=="driveway",
                 Local=Access(tags)=="destination" || Value(tags,"highway")=="emergency_bay",
                 OutsideLeft=EdgeUse(tags,left),OutsideRight=EdgeUse(tags,right)};
@@ -121,7 +128,7 @@ namespace AudioDrive {
                 if(own=="left") index.OutsideLeft=kind;
                 else if(rules.FirstLane>1 || own=="right") index.OutsideRight=kind;
             }
-            return index.Left!=null || index.Right!=null || index.Lanes!=null || index.Service || index.Local ||
+            return index.NoLeftShoulder || index.NoRightShoulder || index.Left!=null || index.Right!=null || index.Lanes!=null || index.Service || index.Local ||
                 index.OutsideLeft!=LaneUse.General || index.OutsideRight!=LaneUse.General ? index : null;
         }
         static LaneUse EdgeUse(Dictionary<string,string> tags,string side) {

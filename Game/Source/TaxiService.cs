@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -281,7 +281,7 @@ namespace AudioDrive {
             CancellationToken cancel=default(CancellationToken)) {
             cancel.ThrowIfCancellationRequested();
             var account=PhoneData.Account(driver,appCountry);
-            if(world.Location==null || account==null || !account.Registered || driver.TaxiOrder!=null || driver.FoodOrder!=null ||
+            if(car.RidingFerry!=null || world.Location==null || account==null || !account.Registered || driver.TaxiOrder!=null || driver.FoodOrder!=null ||
                 CountryAccess.Effective(driver,appCountry).Status<CountryStatus.Work) return new TaxiOrder[0];
             string currentCountry=CountryAccess.At(world,car.X,car.Y);
             if(currentCountry!=null && !string.Equals(currentCountry,appCountry,StringComparison.OrdinalIgnoreCase)) return new TaxiOrder[0];

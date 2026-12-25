@@ -241,7 +241,15 @@ namespace AudioDrive {
                 var stations=sound.Radio.Available();
                 var rows=new object[]{sound.Radio.Status,"Включить или выключить радио",sound.Radio.HideWeakStations ?
                     "Показать станции со слабым сигналом" : "Убрать станции со слабым сигналом"}.Concat(stations.Select(s=>(object)sound.Radio.ListLabel(s))).Concat(new object[]{"Назад"}).ToArray();
-                int choice=ChoiceScreen.ChooseAt(trip,"Радиоприёмник",selected,rows);
+                int choice;
+                using(var dialog=new ChoiceScreen("Радиоприёмник",rows,selected,trip,shortcut:(index,key)=>{
+                    if(!administratorMode || key!=(Keys.Control|Keys.S) || index<3 || index>=stations.Length+3) return false;
+                    var url=stations[index-3].Url;
+                    if(url=="") SpeakStatus("Поток недоступен",SpeechGroup.Requested);
+                    else try { Clipboard.SetText(url); SpeakStatus("Ссылка на поток скопирована.",SpeechGroup.Requested); }
+                    catch(System.Runtime.InteropServices.ExternalException) { SpeakStatus(url,SpeechGroup.Requested); }
+                    return true;
+                })) choice=dialog.ShowDialog(trip)==DialogResult.OK ? dialog.Choice : -1;
                 if(choice<0 || choice==rows.Length-1) return;
                 selected=choice;
                 if(choice==1) Say(sound.Radio.Toggle(),true,SpeechGroup.Requested);

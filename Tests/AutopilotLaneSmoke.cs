@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -189,8 +189,8 @@ static class AutopilotLaneSmoke {
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==3 && changes[0][0].TrimEnd()=="Версия 0.1.2" && changes[1][0].TrimEnd()=="Версия 0.1.1" &&
-            changes[2][0].TrimEnd()=="Версия 0.1" && changes[2][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==4 && changes[0][0].TrimEnd()=="Версия 0.1.3" && changes[1][0].TrimEnd()=="Версия 0.1.2" && changes[2][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[3][0].TrimEnd()=="Версия 0.1" && changes[3][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
@@ -502,10 +502,33 @@ static class AutopilotLaneSmoke {
             Check(drive.BranchSelected==0,"a single command cannot repeatedly change lanes or select a turn");
         }
         Check(crosses==1 && drive.PhysicalLane==main.Rules.LastLane,"one key press shifts by exactly one lane");
-        drive.Tick(0.03,false,false,false,steerPressed:1);
+        drive.Tick(0.03,false,false,false,turnPressed:1);
         Check(drive.BranchSelected==1 && drive.IntendedBranch(main)==exit && drive.ExitNotice!=null,
             "a new press toward the exit selects it from the outside lane");
 
+        var shoulderMap=new World {Start=new Spot()};
+        var longRoad=Edge(shoulderMap,shoulderMap.Start,new Spot {Y=1000},733,1);
+        var shoulderDrive=new Drive(shoulderMap);
+        shoulderDrive.SetStart(longRoad,0);
+        shoulderDrive.Speed=8;
+        shoulderDrive.Tick(0.03,false,false,false,steerPressed:1);
+        Check(shoulderDrive.SteeringRejected==1 && !shoulderDrive.OnShoulder,"shoulder entry above 20 km/h is rejected");
+        for(int i=0;i<100;i++) {
+            shoulderDrive.Speed=3;
+            shoulderDrive.Tick(0.03,false,false,false,steerPressed:i==0 ? 1 : 0);
+        }
+        Check(shoulderDrive.OnShoulder && shoulderDrive.PhysicalLane==0,"slow edge command enters shoulder");
+        var parked=new Drive(shoulderMap);
+        parked.RestoreParked(longRoad,shoulderDrive.Offset,shoulderDrive.Lateral,30);
+        Check(parked.OnShoulder,"parked shoulder position is restored");
+        for(int i=0;i<100;i++) {
+            parked.Speed=3;
+            parked.Tick(0.03,false,false,false,steerPressed:i==0 ? -1 : 0);
+        }
+        Check(!parked.OnShoulder && parked.PhysicalLane==1,"opposite command returns from shoulder");
+        var defaultRules=TrafficRules.Read(new Dictionary<string,string>(),"primary",0,drivingSide:"right");
+        Check(defaultRules.Forward.Total==2 && defaultRules.Forward.Toward==1,"missing lane count defaults to one each way");
+        Check(MapManager.RussianSource("RU","RU-SPE")!=null && MapManager.RussianSource("BY","BY-HM")==null,"manual download alternate is region-specific");
         var mergeMap=new World {Start=new Spot()};
         var merge=new Spot {Y=60};
         var wide=Edge(mergeMap,mergeMap.Start,merge,740,2);
@@ -1426,12 +1449,12 @@ static class AutopilotLaneSmoke {
         world.Administration.Add(new AdministrativeArea("Россия",2,new[]{new GeoPoint[]{
             new Spot {X=-100,Y=-100},new Spot {X=100,Y=-100},new Spot {X=100,Y=6100},new Spot {X=-100,Y=6100},new Spot {X=-100,Y=-100}
         }},new GeoPoint[0][],"RU"));
-        world.Places.Add(new Spot {Y=300,Name="Школа",OsmType="node",OsmId=10,Tags=new Dictionary<string,string>{{"amenity","school"}}});
+        world.Places.Add(new Spot {Y=300,Name="Школа",OsmType="node",OsmId=10,Tags=new Dictionary<string,string>{{"amenity","school"},{"opening_hours","24/7"}}});
         world.Addresses.Add(new Spot {Y=4200,Address="Улица 5",OsmType="node",OsmId=20});
         world.Index();
         var car=new Drive(world);
         car.SetStart(road,0);
-        var offers=Government.Generate(world,car,driver,bank,fuel,_=>"RU",new Random(12),"RU",CancellationToken.None);
+        var offers=Government.Generate(world,car,driver,bank,fuel,_=>"RU",new Random(12),"RU",now,CancellationToken.None);
         Check(offers.Length==1 && offers[0].IsGovernment,"government route generation uses school and address");
         var order=offers[0];
         Check(order.Payment==fuel.Cost(bank,"RU","RUB",car.Vehicle.RequiredFuel,order.DeliveryMeters*car.Vehicle.CombinedConsumption/100000.0),"only shortest delivery distance is compensated");

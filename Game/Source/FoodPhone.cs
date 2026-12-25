@@ -46,6 +46,7 @@ namespace AudioDrive {
                 int selected=ChoosePhoneMenu(ref intro,name,description,2,"Найти заказы","Уровень и репутация","О приложении","Назад");
                 if(selected==1) { DetailScreen.Show(ActiveScreen,"Уровень и репутация",new[]{progress()}); continue; }
                 if(selected!=0) return false;
+                if(car.RidingFerry!=null) { ShowResult("Поиск заказов доступен после прибытия парома.",name); continue; }
                 if(order!=null || driver.TaxiOrder!=null) {
                     string active=order==null ? PhoneData.TaxiName(driver.TaxiOrder.Country) : order.AppName;
                     ShowResult("Сначала завершите или отмените заказ в приложении "+active+".",name);
