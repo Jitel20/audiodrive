@@ -196,8 +196,8 @@ static class AutopilotLaneSmoke {
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==5 && changes[0][0].TrimEnd()=="Версия 0.1.3.1" && changes[1][0].TrimEnd()=="Версия 0.1.3" && changes[2][0].TrimEnd()=="Версия 0.1.2" && changes[3][0].TrimEnd()=="Версия 0.1.1" &&
-            changes[4][0].TrimEnd()=="Версия 0.1" && changes[4][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==6 && changes[0][0].TrimEnd()=="Версия 0.1.3.2" && changes[1][0].TrimEnd()=="Версия 0.1.3.1" && changes[2][0].TrimEnd()=="Версия 0.1.3" && changes[3][0].TrimEnd()=="Версия 0.1.2" && changes[4][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[5][0].TrimEnd()=="Версия 0.1" && changes[5][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));

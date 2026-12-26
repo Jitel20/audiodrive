@@ -134,18 +134,19 @@ namespace AudioDrive {
         public void Run(IWin32Window owner,Action<string> announce=null) {
             while(true) {
                 int mode=ChoiceScreen.Choose(owner,"Управление картами","Скачать карту по стране и региону",
-                    "Добавить файлы с диска","Установленные карты ("+local.Count+", включено "+Files.Length+")","Антарктида и территории вне списка стран","Источник карт. "+(alternate ? "Альтернативный" : "По умолчанию"),"Назад");
+                    "Добавить файлы с диска","Установленные карты ("+local.Count+", включено "+Files.Length+")","Антарктида и территории вне списка стран","Назад");
                 switch(mode) {
                     case 0: SelectDownload(owner,announce); break;
                     case 1: AddLocal(owner); break;
                     case 2: ManageInstalled(owner); break;
                     case 3: SelectRegion(owner,"ZZ","Антарктида и территории вне списка стран",announce); break;
-                    case 4: SelectSource(owner); break;
+
                     default: return;
                 }
             }
         }
-        void SelectSource(IWin32Window owner) {
+        internal string SourceLabel { get { return alternate ? "Альтернативный" : "По умолчанию"; } }
+        internal void SelectSource(IWin32Window owner) {
             int selected=ChoiceScreen.ChooseAt(owner,"Источник карт",alternate ? 1 : 0,"По умолчанию",
                 "Альтернативный (OSMLab и Geofabrik). Рекомендуется для игроков в России без VPN","Назад");
             if(selected<0 || selected>1) return;
@@ -167,7 +168,7 @@ namespace AudioDrive {
             if(alternate && !File.Exists(Path.Combine(folder,id+".pbf"))) {
                 source=Alternative(country,id);
                 if(source==null) {
-                    MessageBox.Show(owner,"Для этой территории альтернативная карта пока отсутствует. Вы можете вручную изменить источник в управлении картами или добавить файл карты с диска.","Аудиодороги");
+                    MessageBox.Show(owner,"Для этой территории альтернативная карта пока отсутствует. Вы можете вручную изменить источник в настройках игры или добавить файл карты с диска.","Аудиодороги");
                     return;
                 }
             }
