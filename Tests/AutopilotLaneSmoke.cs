@@ -215,9 +215,9 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==11 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText && changes[1][0].TrimEnd()=="Версия 0.2.1" &&
-            changes[2][0].TrimEnd()=="Версия 0.2" && changes[10][0].TrimEnd()=="Версия 0.1" &&
-            changes[10][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==12 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText && changes[1][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[2][0].TrimEnd()=="Версия 0.2.1" && changes[3][0].TrimEnd()=="Версия 0.2" && changes[11][0].TrimEnd()=="Версия 0.1" &&
+            changes[11][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -776,6 +776,10 @@ static class AutopilotLaneSmoke {
             Check(latvia.Length==276 && latvia.All(s=>s.Band==RadioBand.Fm && s.Frequency>=87.5 && s.Frequency<=108) &&
                 latvia.Select(s=>s.City).Distinct().Count()==92 && latvia.Select(s=>s.Name).Distinct().Count()==41 && latvia.Count(s=>s.Url!="")==275 &&
                 latvia.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==276,"complete Latvian frequency allocation and transmitter catalogue");
+            Check(belarus.Count(s=>s.Name=="Первый национальный канал" && s.Url=="https://media2.datacenter.by/stream/1kanal/stream")==79 &&
+                belarus.Count(s=>s.Name=="Культура" && s.Url=="https://media2.datacenter.by/stream/kultura/stream")==64 &&
+                !belarus.Any(s=>s.Url=="https://stream2.datacenter.by/1kanal" || s.Url=="https://stream2.datacenter.by/kultura"),
+                "all Belarusian assignments for the First National Channel and Kultura use their replacement streams");
             var russianRows=entries.Where(row=>row.Length==9 && row[7]=="RU").ToArray();
             var russian=russianRows.Select(row=>new RadioStation(row)).ToArray();
             var expected=new Dictionary<string,int>{{"SP",45},{"LE",104},{"NO",46},{"TV",144},{"MV",54},{"MO",204},{"NN",150},{"SA",156},{"NS",116},{"KU",55},{"PR",207},{"BA",289},{"UD",171},
@@ -783,7 +787,7 @@ static class AutopilotLaneSmoke {
                 {"RY",86},{"MD",40},{"PZ",68},{"UL",78},{"BR",64},{"ME",49},{"KY",259},{"YN",159}};
             Check(russianRows.Length==3758 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
                 russian.Count(s=>s.Band==RadioBand.Oirt)==57 && russian.Count(s=>s.Band==RadioBand.Vhf)==9 && russian.Count(s=>s.Band==RadioBand.Fm)==3692 &&
-                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==3758 && russian.Count(s=>s.Url!="")==3570 &&
+                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==3758 && russian.Count(s=>s.Url!="")==3617 &&
                 entries.Length==4520 && entries.All(row=>row.Length>=7),"all 31 Russian regions are present without duplicated stations");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
