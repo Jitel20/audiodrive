@@ -29,6 +29,8 @@ static class UpdaterSmoke {
         var legacy=new Updates.Asset {name="AudioDrive-0.2.1-Windows-x64.zip"};
         var release=new Updates.Release {tag_name="v0.2.1",assets=new[]{legacy,stable}};
         Check(Updates.FindArchive(release)==stable,"stable archive is selected when both aliases are present");
+        release.assets=new[]{stable};
+        Check(Updates.FindArchive(release)==stable,"single stable release archive is supported");
         release.assets=new[]{legacy};
         Check(Updates.FindArchive(release)==legacy,"older versioned archive remains supported");
         release.assets=new Updates.Asset[0];
