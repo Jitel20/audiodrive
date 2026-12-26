@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.IO.Compression;
+using System.Web.Script.Serialization;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -18,7 +20,7 @@ namespace AudioDrive {
         static readonly Regex ManagedName=new Regex(@"\A[A-Za-z0-9_.-]+\z");
         static readonly Regex RegionId=new Regex(@"\A[A-Za-z0-9_-]+\z");
         sealed class Entry {
-            public string Country,Id,Name,TrafficCountry;
+            public string Country,Id,Name,TrafficCountry,DownloadId,DownloadName;
             public Uri Source;
             public override string ToString() { return Name; }
         }
@@ -26,9 +28,8 @@ namespace AudioDrive {
             public string Code,Name;
             public override string ToString() { return Name; }
         }
-        readonly string folder,registry,disabledRegistry,sourceRegistry;
-        readonly Dictionary<string,Uri> alternativeSources;
-        bool alternate;
+        readonly string folder,registry,disabledRegistry;
+        readonly Entry[] downloads;
         readonly Country[] countries;
         readonly Entry[] entries;
         readonly List<string> local;
@@ -40,7 +41,7 @@ namespace AudioDrive {
             if(string.IsNullOrEmpty(label)) return null;
             var codes=entries.Where(entry=>string.Equals(entry.Name,label,StringComparison.OrdinalIgnoreCase))
                 .Select(entry=>entry.Country).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            return codes.Length==1 ? codes[0] : null;
+            return codes.Length==1 && !string.IsNullOrEmpty(codes[0]) ? codes[0] : null;
         }
         public Dictionary<string,string> DrivingSides() {
             var left=new HashSet<string>(("AG AI AU BD BB BM BN BS BT BW CK CY DA DM FK FJ GB GD GG GY HK ID IE IM IN JE JM JP KE KI KN KY LC LK LS MO MS MT MU MV MW MY MZ NA NF NP NR NU NZ PG PK PN SB SC SG SH SR SZ TC TH TL TO TT TV TZ UG VC VG VI WS ZA ZM ZW").Split(' '));
@@ -48,7 +49,7 @@ namespace AudioDrive {
             var result=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             foreach(string file in Files) {
                 string country;
-                if(catalog.TryGetValue(MapId(file),out country))
+                if(catalog.TryGetValue(MapId(file),out country) && !string.IsNullOrEmpty(country))
                     result[Path.GetFullPath(file)]=left.Contains(country) ? "left" : "right";
             }
             return result;
@@ -59,9 +60,7 @@ namespace AudioDrive {
             folder=Path.GetFullPath(Path.Combine(root,MapsDirectory));
             registry=Path.Combine(folder,ExternalRegistry);
             disabledRegistry=Path.Combine(folder,DisabledRegistry);
-            sourceRegistry=Path.Combine(folder,"MapSource.txt");
-            alternate=File.Exists(sourceRegistry) && File.ReadAllText(sourceRegistry).Trim()=="alternate";
-            alternativeSources=Read(root,"AlternativeMaps.tsv",2).ToDictionary(row=>row[0],row=>new Uri(row[1]),StringComparer.OrdinalIgnoreCase);
+
             disabled=new HashSet<string>(File.Exists(disabledRegistry) ? File.ReadAllLines(disabledRegistry) : new string[0],
                 StringComparer.OrdinalIgnoreCase);
             local=Directory.Exists(folder) ? Directory.EnumerateFiles(folder).Where(IsMap).OrderBy(Path.GetFileName).ToList() : new List<string>();
@@ -81,7 +80,13 @@ namespace AudioDrive {
                 catalog.Add(new Entry { Country=row[0],Id=row[1],Name=row[2],Source=source,
                     TrafficCountry=row.Length>4 ? row[4] : row[0] });
             }
-            entries=catalog.ToArray();
+            downloads=Read(root,"GeofabrikMaps.tsv",7).Select(row=>new Entry {
+                Country=row[0],Id=row[1],Name=row[2],DownloadId=row[3],DownloadName=row[4],
+                Source=new Uri(row[5]),TrafficCountry=row[6]
+            }).ToArray();
+            entries=catalog.Concat(downloads.Select(entry=>new Entry {
+                Country=entry.TrafficCountry,Id=entry.DownloadId,Name=entry.DownloadName,Source=entry.Source,TrafficCountry=entry.TrafficCountry
+            })).GroupBy(entry=>entry.Id,StringComparer.OrdinalIgnoreCase).Select(group=>group.First()).ToArray();
         }
         internal static void Migrate(string root) {
             string legacy=Path.Combine(root,"Карты");
@@ -145,34 +150,64 @@ namespace AudioDrive {
                 }
             }
         }
-        internal string SourceLabel { get { return alternate ? "Альтернативный" : "По умолчанию"; } }
-        internal void SelectSource(IWin32Window owner) {
-            int selected=ChoiceScreen.ChooseAt(owner,"Источник карт",alternate ? 1 : 0,"По умолчанию",
-                "Альтернативный (OSMLab и Geofabrik). Рекомендуется для игроков в России без VPN","Назад");
-            if(selected<0 || selected>1) return;
-            Directory.CreateDirectory(folder);
-            SaveRegistry(sourceRegistry,new[]{selected==1 ? "alternate" : "default"});
-            alternate=selected==1;
-        }
         internal string[] OrderedRegionIds(string country) {
             return OrderedRegions(country).Select(entry=>entry.Id).ToArray();
         }
-        Entry[] OrderedRegions(string country) { return entries.Where(e=>e.Country==country).OrderBy(e=>e.Id==country ? 0 : 1).ThenBy(e=>e.Name).ToArray(); }
-        internal Uri Alternative(string country,string region) {
-            Uri source=RussianSource(country,region);
-            if(source!=null) return source;
-            alternativeSources.TryGetValue(region,out source);
-            return source;
+        Entry[] OrderedRegions(string country) { return downloads.Where(e=>e.Country==country).OrderBy(e=>e.Id==country ? 0 : 1).ThenBy(e=>e.Name).ToArray(); }
+        internal Uri DownloadSource(string country,string region) {
+            var entry=downloads.FirstOrDefault(e=>e.Country==country && e.Id==region);
+            return entry==null ? null : entry.Source;
         }
-        void DownloadSelected(IWin32Window owner,string country,string id,string label,Uri source,Action<string> announce) {
-            if(alternate && !File.Exists(Path.Combine(folder,id+".pbf"))) {
-                source=Alternative(country,id);
-                if(source==null) {
-                    MessageBox.Show(owner,"Для этой территории альтернативная карта пока отсутствует. Вы можете вручную изменить источник в настройках игры или добавить файл карты с диска.","Аудиодороги");
-                    return;
+        internal string DownloadMapId(string country,string region) {
+            var entry=downloads.FirstOrDefault(e=>e.Country==country && e.Id==region);
+            return entry==null ? null : entry.DownloadId;
+        }
+        void DownloadSelected(IWin32Window owner,Entry entry,Action<string> announce) {
+            if(File.Exists(Path.Combine(folder,entry.Id+".pbf"))) { Install(owner,entry.Id,entry.Name,entry.Source,announce); return; }
+            if(entry.Id!=entry.DownloadId && ChoiceScreen.Choose(owner,
+                "Geofabrik предоставляет эту территорию в составе карты «"+entry.DownloadName+"».",
+                "Скачать карту "+entry.DownloadName,"Назад")!=0) return;
+            Install(owner,entry.DownloadId,entry.DownloadName,entry.Source,announce);
+        }
+        sealed class GeoExtract {
+            public string id { get; set; }
+            public string label { get; set; }
+            public string url { get; set; }
+            public double[][][][] polygons { get; set; }
+        }
+        static bool Inside(double[][] ring,double x,double y) {
+            bool inside=false;
+            for(int i=0,j=ring.Length-1;i<ring.Length;j=i++) {
+                double[] a=ring[i],b=ring[j];
+                if((a[1]>y)!=(b[1]>y) && x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) inside=!inside;
+            }
+            return inside;
+        }
+        static double PolygonArea(double[][] ring) {
+            double area=0;
+            for(int i=0,j=ring.Length-1;i<ring.Length;j=i++) area+=ring[j][0]*ring[i][1]-ring[i][0]*ring[j][1];
+            return Math.Abs(area)*0.5;
+        }
+        internal static string CoordinateDownloadId(double lat,double lon) {
+            var extract=CoordinateExtract(lat,lon==180 ? -180 : lon);
+            return extract==null ? null : extract.id;
+        }
+        static GeoExtract CoordinateExtract(double lat,double lon) {
+            using(var resource=typeof(MapManager).Assembly.GetManifestResourceStream("GeofabrikAreas.json.gz")) {
+                if(resource==null) return null;
+                using(var unzip=new GZipStream(resource,CompressionMode.Decompress))
+                using(var reader=new StreamReader(unzip)) {
+                    var serializer=new JavaScriptSerializer {MaxJsonLength=int.MaxValue,RecursionLimit=32};
+                    var all=serializer.Deserialize<GeoExtract[]>(reader.ReadToEnd());
+                    GeoExtract best=null; double bestArea=double.PositiveInfinity;
+                    foreach(var extract in all) {
+                        if(!extract.polygons.Any(p=>p.Length>0 && Inside(p[0],lon,lat) && !p.Skip(1).Any(r=>Inside(r,lon,lat)))) continue;
+                        double area=extract.polygons.Sum(p=>p.Length==0 ? 0 : PolygonArea(p[0]));
+                        if(area<bestArea) { best=extract; bestArea=area; }
+                    }
+                    return best;
                 }
             }
-            Install(owner,id,label,source,announce);
         }
         void ManageInstalled(IWin32Window owner) {
             int selected=0;
@@ -270,33 +305,20 @@ namespace AudioDrive {
         }
         void SelectRegion(IWin32Window owner,string code,string name,Action<string> announce) {
             var regions=OrderedRegions(code);
-            var options=regions.Cast<object>().Concat(new object[] {"Скачать участок по координатам","Добавить другой регион из файла","Назад"}).ToArray();
+            var options=regions.Select(entry=>(object)(entry.Name+(entry.Id!=entry.DownloadId ? ". Карта: "+entry.DownloadName : ""))).Concat(new object[] {"Скачать участок по координатам","Добавить другой регион из файла","Назад"}).ToArray();
             int region=ChoiceScreen.Choose(owner,"Регион: "+name,options);
             if(region<0 || region>=regions.Length+2) return;
             if(region==regions.Length+1) { AddLocal(owner); return; }
             if(region==regions.Length) {
                 double lat=double.NaN,lon=0;
                 if(!SpawnPosition.Ask(owner,ref lat,ref lon,true)) return;
-                int y=Math.Min(89,(int)Math.Floor(lat)),x=lon>=180 ? -180 : (int)Math.Floor(lon);
-                string id=(y>=0 ? "N" : "S")+Math.Abs(y).ToString("D2")+(x>=0 ? "E" : "W")+Math.Abs(x).ToString("D3");
-                DownloadSelected(owner,code,id,"Участок "+id,new Uri("https://osm.download.movisda.io/grid/"+id+"-latest.osm.pbf"),announce);
+                var extract=CoordinateExtract(lat,lon==180 ? -180 : lon);
+                if(extract==null) { MessageBox.Show(owner,"Geofabrik не предоставляет карту для этой точки.","Аудиодороги"); return; }
+                if(ChoiceScreen.Choose(owner,"Доступная карта Geofabrik: "+extract.label,"Скачать","Назад")==0)
+                    Install(owner,extract.id,extract.label,new Uri(extract.url),announce);
                 return;
             }
-            var entry=regions[region];
-            DownloadSelected(owner,entry.Country,entry.Id,entry.Name,entry.Source,announce);
-        }
-        internal static Uri RussianSource(string country,string region) {
-            if(country!="RU" || region=="RU") return null;
-            switch(region) {
-                case "UA-09": region="RU-LNR"; break;
-                case "UA-14": region="RU-DNR"; break;
-                case "UA-23": region="RU-ZAP"; break;
-                case "UA-40": region="RU-SEV"; break;
-                case "UA-43": region="RU-CR"; break;
-                case "UA-65": region="RU-KHE"; break;
-            }
-            string host=region=="RU-LEN" || region=="RU-MOS" || region=="RU-MOW" || region=="RU-SVE" ? "dl.osmlab.ru" : "www.osmlab.ru";
-            return region.StartsWith("RU-",StringComparison.Ordinal) && RegionId.IsMatch(region) ? new Uri("https://"+host+"/regions/"+region+".pbf") : null;
+            DownloadSelected(owner,regions[region],announce);
         }
         void Install(IWin32Window owner,string id,string name,Uri source,Action<string> announce) {
             string path=Path.Combine(folder,id+".pbf");

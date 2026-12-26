@@ -182,8 +182,15 @@ static class AutopilotLaneSmoke {
             string countryCode=countryRow.Split('\t')[0];
             Check(mapCatalog.OrderedRegionIds(countryCode).FirstOrDefault()==countryCode,"whole country is first: "+countryCode);
         }
-        Check(mapCatalog.Alternative("BY","BY")!=null && mapCatalog.Alternative("US","US-CA")!=null &&
-            mapCatalog.Alternative("RU","RU-SPE").Host=="www.osmlab.ru" && mapCatalog.Alternative("RU","RU-LEN").Host=="dl.osmlab.ru","alternative sources use published regions");
+        Check(mapCatalog.DownloadSource("BY","BY").Host=="download.geofabrik.de" &&
+            mapCatalog.DownloadSource("US","US-CA").Host=="download.geofabrik.de" &&
+            mapCatalog.DownloadMapId("RU","RU-SPE")==mapCatalog.DownloadMapId("RU","RU-LEN") &&
+            mapCatalog.DownloadSource("RU","RU-SPE").AbsoluteUri.Contains("northwestern-fed-district"),"Geofabrik mapping and shared district");
+        Check(MapManager.CoordinateDownloadId(59.9343,30.3351)==mapCatalog.DownloadMapId("RU","RU-SPE"),"coordinate lookup uses the smallest published extract");
+        foreach(var row in MapManager.CatalogLines(Path.GetDirectoryName(args[0]),"Regions.tsv")) {
+            var fields=row.Split('\t');
+            Check(mapCatalog.DownloadSource(fields[0],fields[1]).Host=="download.geofabrik.de","every existing region uses Geofabrik: "+fields[1]);
+        }
         CheckDriverCreationTabOrder();
         CheckTripMenuGroups();
         CheckSpeechMenuSlider();
@@ -196,8 +203,8 @@ static class AutopilotLaneSmoke {
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==6 && changes[0][0].TrimEnd()=="Версия 0.1.3.2" && changes[1][0].TrimEnd()=="Версия 0.1.3.1" && changes[2][0].TrimEnd()=="Версия 0.1.3" && changes[3][0].TrimEnd()=="Версия 0.1.2" && changes[4][0].TrimEnd()=="Версия 0.1.1" &&
-            changes[5][0].TrimEnd()=="Версия 0.1" && changes[5][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==7 && changes[0][0].TrimEnd()=="Версия 0.1.3.3" && changes[1][0].TrimEnd()=="Версия 0.1.3.2" && changes[2][0].TrimEnd()=="Версия 0.1.3.1" && changes[3][0].TrimEnd()=="Версия 0.1.3" && changes[4][0].TrimEnd()=="Версия 0.1.2" && changes[5][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[6][0].TrimEnd()=="Версия 0.1" && changes[6][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
@@ -535,7 +542,6 @@ static class AutopilotLaneSmoke {
         Check(!parked.OnShoulder && parked.PhysicalLane==1,"opposite command returns from shoulder");
         var defaultRules=TrafficRules.Read(new Dictionary<string,string>(),"primary",0,drivingSide:"right");
         Check(defaultRules.Forward.Total==2 && defaultRules.Forward.Toward==1,"missing lane count defaults to one each way");
-        Check(MapManager.RussianSource("RU","RU-SPE")!=null && MapManager.RussianSource("BY","BY-HM")==null,"manual download alternate is region-specific");
         var mergeMap=new World {Start=new Spot()};
         var merge=new Spot {Y=60};
         var wide=Edge(mergeMap,mergeMap.Start,merge,740,2);

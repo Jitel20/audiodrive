@@ -1,7 +1,6 @@
 AccessKey.cs
 AddressDialog.cs
 AddressStore.cs
-AlternativeMaps.tsv
 AmbientAudio.cs
 Audio.cs
 AudioArchive.cs
@@ -26,6 +25,8 @@ FuelPrices.cs
 GameClock.cs
 GameCurrencies.cs
 GameData.cs
+GeofabrikAreas.json.gz
+GeofabrikMaps.tsv
 Government.cs
 GovernmentPhone.cs
 GroceryBrand.cs

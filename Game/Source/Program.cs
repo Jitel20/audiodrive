@@ -624,10 +624,10 @@ namespace AudioDrive {
             Pause();
             const string hints="Автоматические подсказки: ";
             bool checkUpdates=false;
-            var mapManager=new MapManager(root);
+
             ChoiceScreen.Interact(ActiveScreen,"Настройки",new object[]{
                 hints+Toggle(guides.Checked),"Настройки громкости","Озвучивание","Ориентиры",
-                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Источник карт. "+mapManager.SourceLabel,"Назад"
+                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Назад"
             },(screen,selected)=>{
                 switch(selected) {
                     case 0: guides.Checked=!guides.Checked; screen.UpdateItem(0,hints+Toggle(guides.Checked)); break;
@@ -639,7 +639,6 @@ namespace AudioDrive {
                     case 6: ShowTimeSettings(screen); break;
                     case 7: return !ShowDataCleanup(screen);
                     case 8: ShowMapNameSettings(screen); break;
-                    case 9: mapManager.SelectSource(screen); screen.UpdateItem(9,"Источник карт. "+mapManager.SourceLabel); break;
                     default: return false;
                 }
                 return true;
