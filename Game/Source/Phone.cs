@@ -308,6 +308,7 @@ namespace AudioDrive {
                     if(offered==null) {
                         SetBusy(true);
                         sound.Play(Cue.PhoneSearch);
+                        bool avoidTolls=speechSettings.AvoidTolls,avoidFerries=speechSettings.AvoidFerries;
                         try {
                             var maps=new MapManager(root);
                             var currencies=money;
@@ -315,15 +316,21 @@ namespace AudioDrive {
                             using(var cancel=new CancellationTokenSource())
                                 offered=await LoadWithStatus("Ищу заказы такси. Escape отменяет поиск.",_=>Task.Run(()=>
                                     TaxiService.Generate(world,car,driver,currencies,maps.CountryBySource,taxiRandom,code,
-                                        (TaxiCategory)category,unlockRanks,cancel.Token)),name,cancel);
+                                        (TaxiCategory)category,unlockRanks,cancel.Token,avoidTolls,avoidFerries)),name,cancel);
                         } catch(OperationCanceledException) {
                             continue;
                         } finally { if(!IsDisposed) SetBusy(false); }
                         if(trip==null || IsDisposed) return false;
-                        pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Taxi=offered};
+                        pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Taxi=offered,AvoidTolls=avoidTolls,AvoidFerries=avoidFerries};
+                        pool.SetPosition(world,car);
                         OrderPool.Store(account,poolKey,pool,SaveTripTime);
                     }
-                    offered=offered.Where(item=>item.Terms.Available(account.Reputation,administratorMode)).ToArray();
+                    try { offered=await RefreshTaxiOffers(account,poolKey,pool); }
+                    catch(OperationCanceledException) { continue; }
+                    pool=OrderPool.Find(account,poolKey,tripTime.Now)??pool;
+                    offered=offered.Where(item=>item.Terms.Available(account.Reputation,administratorMode) &&
+                        car.Appearance>=item.Terms.MinimumAppearance && (item.Tariff!=TaxiTariff.Child || InventoryRules.HasChildSeat(driver,car)) &&
+                        OrderPool.PointsAvailable(world,item.Pickup,item.Dropoff)).ToArray();
                     if(offered.Length==0) {
                         ShowResult("На включённых картах нет подходящих заказов выбранного вида. "+OrderPool.Next(tripTime.Now),name);
                         continue;
@@ -347,8 +354,10 @@ namespace AudioDrive {
                         ShowResult("Для заказа с детьми необходимо детское кресло.","Такси"); continue;
                     }
                     driver.TaxiOrder=proposal;
-                    try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Taxi=pool.Taxi.Where(item=>item!=proposal).ToArray()},SaveTripTime); } catch { driver.TaxiOrder=null; throw; }
+                    try { OrderPool.Store(account,poolKey,RemainingPool(pool,pool.Taxi.Where(item=>item!=proposal).ToArray(),null),SaveTripTime); } catch { driver.TaxiOrder=null; throw; }
                     sound.Play(Cue.OrderAccept);
+                    if(PhoneChoose("Заказ принят.","Построить маршрут к текущей точке","Вернуться к поездке")!=0) return true;
+                    if(await RouteToTaxiPoint(proposal)) return true;
                     continue;
                 }
                 int action=ChoosePhoneMenu(ref intro,name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),TaxiDescription(country),4,
@@ -381,6 +390,34 @@ namespace AudioDrive {
         }
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
             return await RouteToWorkPoint(order.Current,order.Country,"Такси");
+        }
+        OrderPool RemainingPool(OrderPool pool,TaxiOrder[] taxi,FoodOrder[] food) {
+            return new OrderPool {Slot=pool.Slot,Taxi=taxi,Food=food,Latitude=pool.Latitude,Longitude=pool.Longitude,
+                AvoidTolls=pool.AvoidTolls,AvoidFerries=pool.AvoidFerries,ValidatedWorld=pool.ValidatedWorld,
+                ValidatedRoad=pool.ValidatedRoad,ValidatedLane=pool.ValidatedLane};
+        }
+        async Task<TaxiOrder[]> RefreshTaxiOffers(TaxiAccount account,string key,OrderPool pool) {
+            bool tolls=speechSettings.AvoidTolls,ferries=speechSettings.AvoidFerries;
+            if(pool.Taxi.Length==0 || pool.AtPosition(world,car,tolls,ferries)) return pool.Taxi;
+            TaxiOrder[] refreshed;
+            using(var cancel=new CancellationTokenSource())
+                refreshed=await LoadWithStatus("Проверяю маршруты заказов. Escape отменяет проверку.",_=>Task.Run(()=>pool.Taxi
+                    .Select(item=>item.Refresh(world,car,money,cancel.Token,tolls,ferries)).Where(item=>item!=null).ToArray()),"Такси",cancel);
+            var updated=new OrderPool {Slot=pool.Slot,Taxi=refreshed,AvoidTolls=tolls,AvoidFerries=ferries};
+            updated.SetPosition(world,car); OrderPool.Store(account,key,updated,SaveTripTime);
+            return refreshed;
+        }
+        async Task<FoodOrder[]> RefreshFoodOffers(TaxiAccount account,string key,OrderPool pool,string title) {
+            bool tolls=speechSettings.AvoidTolls,ferries=speechSettings.AvoidFerries;
+            if(pool.Food.Length==0 || pool.AtPosition(world,car,tolls,ferries)) return pool.Food;
+            var fuel=FuelMarket;
+            FoodOrder[] refreshed;
+            using(var cancel=new CancellationTokenSource())
+                refreshed=await LoadWithStatus("Проверяю маршруты заказов. Escape отменяет проверку.",_=>Task.Run(()=>pool.Food
+                    .Select(item=>item.Refresh(world,car,money,fuel,cancel.Token,tolls,ferries)).Where(item=>item!=null).ToArray()),title,cancel);
+            var updated=new OrderPool {Slot=pool.Slot,Food=refreshed,AvoidTolls=tolls,AvoidFerries=ferries};
+            updated.SetPosition(world,car); OrderPool.Store(account,key,updated,SaveTripTime);
+            return refreshed;
         }
         async Task<bool> RouteToWorkPoint(TaxiPoint target,string country,string title) {
             var point=target.Resolve(world);

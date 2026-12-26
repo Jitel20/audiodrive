@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace AudioDrive {
     sealed class TaxiAccount {
@@ -15,6 +16,44 @@ namespace AudioDrive {
         public long Slot {get;set;}
         public TaxiOrder[] Taxi {get;set;}
         public FoodOrder[] Food {get;set;}
+        public double? Latitude {get;set;}
+        public double? Longitude {get;set;}
+        public bool AvoidTolls {get;set;}
+        public bool AvoidFerries {get;set;}
+        internal WeakReference ValidatedWorld;
+        internal WeakReference ValidatedRoad;
+        internal int ValidatedLane;
+        internal void SetPosition(World world,Drive car) {
+            ValidatedWorld=new WeakReference(world);
+            ValidatedRoad=new WeakReference(car.Lane); ValidatedLane=car.PhysicalLane;
+            var position=world.Location.Geographic(car.X,car.Y);
+            Latitude=position.Item1; Longitude=position.Item2;
+        }
+        internal bool AtPosition(World world,Drive car,bool avoidTolls,bool avoidFerries) {
+            if(ValidatedWorld==null || ValidatedWorld.Target!=world || ValidatedRoad==null || ValidatedRoad.Target!=car.Lane ||
+                ValidatedLane!=car.PhysicalLane || AvoidTolls!=avoidTolls || AvoidFerries!=avoidFerries) return false;
+            if(!Latitude.HasValue || !Longitude.HasValue) return false;
+            var point=world.Location.Point(Latitude.Value,Longitude.Value);
+            return MapLocation.Distance(point,car.X,car.Y)<1;
+        }
+        internal static RoutePlan Route(World world,Drive car,TaxiPoint target,string country,int limit,CancellationToken cancel,bool avoidTolls=false,bool avoidFerries=false) {
+            var point=target==null ? null : target.Resolve(world);
+            if(point==null) return null;
+            var route=RoutePlan.Build(world,car.Lane,car.Offset,point,car.Turns,car.PhysicalLane,
+                mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:limit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
+            return route!=null && TaxiService.StaysInCountry(world,route,country,car.Lane,car.Offset) ? route : null;
+        }
+        internal static bool PointsAvailable(World world,TaxiPoint pickup,TaxiPoint dropoff) {
+            return pickup!=null && dropoff!=null && pickup.Resolve(world)!=null && dropoff.Resolve(world)!=null;
+        }
+        internal static RoutePlan DeliveryRoute(World world,Drive car,RoutePlan pickup,TaxiPoint target,string country,int limit,CancellationToken cancel,bool avoidTolls,bool avoidFerries) {
+            var point=target.Resolve(world);
+            if(point==null) return null;
+            var road=pickup.Roads.Last(); double offset=pickup.DestinationOffset;
+            var route=RoutePlan.Build(world,road,offset,point,pickup.ArrivalTurns,mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,
+                maxCost:limit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
+            return route!=null && TaxiService.StaysInCountry(world,route,country,road,offset) ? route : null;
+        }
         internal static long Period(DateTimeOffset now) { return now.Ticks/TimeSpan.FromMinutes(5).Ticks; }
         internal static OrderPool Find(TaxiAccount account,string category,DateTimeOffset now) {
             OrderPool pool;

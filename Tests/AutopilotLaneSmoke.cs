@@ -215,8 +215,8 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==9 && changes[0][0].TrimEnd()=="Версия 0.2" && changes[1][0].TrimEnd()=="Версия 0.1.3.4" && changes[2][0].TrimEnd()=="Версия 0.1.3.3" && changes[3][0].TrimEnd()=="Версия 0.1.3.2" && changes[4][0].TrimEnd()=="Версия 0.1.3.1" && changes[5][0].TrimEnd()=="Версия 0.1.3" && changes[6][0].TrimEnd()=="Версия 0.1.2" && changes[7][0].TrimEnd()=="Версия 0.1.1" &&
-            changes[8][0].TrimEnd()=="Версия 0.1" && changes[8][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==10 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText && changes[1][0].TrimEnd()=="Версия 0.2" && changes[2][0].TrimEnd()=="Версия 0.1.3.4" && changes[3][0].TrimEnd()=="Версия 0.1.3.3" && changes[4][0].TrimEnd()=="Версия 0.1.3.2" && changes[5][0].TrimEnd()=="Версия 0.1.3.1" && changes[6][0].TrimEnd()=="Версия 0.1.3" && changes[7][0].TrimEnd()=="Версия 0.1.2" && changes[8][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[9][0].TrimEnd()=="Версия 0.1" && changes[9][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -1679,6 +1679,17 @@ static class AutopilotLaneSmoke {
         order.PickupTravelSeconds=estimate;
         Check(order.Pickup.OsmId==10 && order.Dropoff.OsmId==20 && order.PickupMeters==300 && order.DeliveryMeters==3900 &&
             order.Payment==FoodService.Quote(money,FoodCategory.Grocery,300,3900,"RUB","RU"),"the order has viable local routes and a quoted fare");
+        var pool=new OrderPool {Slot=OrderPool.Period(now),Food=new[]{order}};
+        pool.SetPosition(world,car);
+        Check(pool.AtPosition(world,car,false,false) && !pool.AtPosition(world,car,true,false),"saved offers track navigation preferences");
+        car.SetStart(road,100);
+        var refreshed=order.Refresh(world,car,money,null,CancellationToken.None,false,false);
+        Check(!pool.AtPosition(world,car,false,false) && refreshed!=null && refreshed.PickupMeters==200 &&
+            refreshed.DeliveryMeters==3900 && order.PickupMeters==300,"moving revalidates the order without changing its original quote");
+        var missing=order.Dropoff; order.Dropoff=new TaxiPoint {OsmId=99999,OsmType="node"};
+        Check(!FoodService.CanOffer(world,order,now) && order.Refresh(world,car,money,null,CancellationToken.None,false,false)==null,"missing destination invalidates a saved offer");
+        order.Dropoff=missing;
+        car.SetStart(road,0);
         driver.TaxiOrder=new TaxiOrder();
         Check(search(FoodCategory.Grocery,false).Length==0,"a taxi order blocks delivery search");
         driver.TaxiOrder=null;

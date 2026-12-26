@@ -24,8 +24,7 @@ jobs:
           ./Tests/Run.ps1
           ./Game/Source/Build.ps1
           New-Item -ItemType Directory -Force dist/AudioDrive | Out-Null
-          ./Game/Source/Package.ps1 -Destination dist/AudioDrive
-          Compress-Archive -LiteralPath dist/AudioDrive -DestinationPath "dist/AudioDrive-$version-Windows-x64.zip"
+          ./Game/Source/Package.ps1 -Destination dist/AudioDrive -ArchiveDirectory dist
       - name: Publish tagged release
         if: github.ref_type == 'tag'
         shell: pwsh

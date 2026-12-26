@@ -62,7 +62,8 @@ namespace AudioDrive {
             {"doctors",new[]{"Перевозка пациента"}}, {"pharmacy",new[]{"Перевозка пожилого человека","Доставка лекарств"}},
             {"social_facility",new[]{"Перевозка социального работника","Доставка продуктов","Доставка одежды"}},
             {"place_of_worship",new[]{"Перевозка посетителя религиозного учреждения","Перевозка священнослужителя"}},
-            {"townhall",new[]{"Перевозка гражданина в государственное учреждение","Перевозка государственного служащего","Доставка государственных документов","Доставка корреспонденции между учреждениями","Доставка материалов в избирательный участок","Перевозка коммунального служащего"}},
+            {"townhall",new[]{"Перевозка гражданина в государственное учреждение","Перевозка государственного служащего","Доставка государственных документов","Доставка корреспонденции между учреждениями","Перевозка коммунального служащего"}},
+            {"polling_station",new[]{"Доставка материалов на избирательный участок"}},
             {"courthouse",new[]{"Перевозка посетителя суда","Доставка документов"}},
             {"embassy",new[]{"Перевозка сотрудника дипломатического учреждения"}},
             {"theatre",new[]{"Перевозка посетителя театра","Перевозка сотрудника культуры"}},
@@ -95,42 +96,50 @@ namespace AudioDrive {
             return result.OrderBy(p=>random.Next());
         }
         internal static FoodOrder[] Generate(World world,Drive car,DriverProfile driver,GameCurrencies money,FuelPrices fuel,Func<string,string> sourceCountry,
-            Random random,string country,DateTimeOffset now,CancellationToken cancel) {
+            Random random,string country,DateTimeOffset now,CancellationToken cancel,bool avoidTolls=false,bool avoidFerries=false) {
             var account=Account(driver,country);
             if(world.Location==null || car.RidingFerry!=null || account==null || !account.Registered || driver.TaxiOrder!=null || driver.FoodOrder!=null || CountryAccess.Effective(driver,country).Status<CountryStatus.Guest) return new FoodOrder[0];
             if(CountryAccess.At(world,car.X,car.Y)!=country) return new FoodOrder[0];
             Func<Spot,bool> local=p=>TaxiService.Country(world,p,sourceCountry)==country;
             var facilities=Sample(world.Around(car.X,car.Y,10000).Where(p=>Tasks(p).Length>0 && local(p)),32,random,cancel).ToArray();
-            var addresses=Sample(world.Around(car.X,car.Y,10000,false).Where(p=>p.Address!="" && p.Level==0 && local(p)),48,random,cancel).ToArray();
+            var addressSource=world.DiskAddresses==null ? world.Around(car.X,car.Y,10000,false) : world.DiskAddresses.RandomAddresses(random,car.X,car.Y,10000);
+            var addressCandidates=addressSource.Where(p=>{
+                cancel.ThrowIfCancellationRequested();
+                return p.Address!="" && p.Level==0 && MapLocation.Distance(p,car.X,car.Y)<=10000 && local(p);
+            });
+            var addresses=Sample(world.DiskAddresses==null ? addressCandidates : addressCandidates.Take(192),48,random,cancel).ToArray();
             var offers=new List<FoodOrder>(); int limit=random.Next(1,6);
+            var usedPickups=new List<Spot>(); var usedDropoffs=new List<Spot>();
             var pickupRoutes=new Dictionary<Spot,RoutePlan>();
             foreach(var facility in facilities) {
                 cancel.ThrowIfCancellationRequested();
                 var labels=Tasks(facility); string task=labels[random.Next(labels.Length)];
                 bool passenger=task.StartsWith("Перевозка",StringComparison.Ordinal);
                 bool fromFacility=random.Next(2)==0;
-                if(task.Contains(" в ") || task.Contains(" на экзамен")) fromFacility=false;
+                if(task.Contains(" в ") || task.Contains(" на экзамен") || task.Contains(" на обследование") || task.Contains("на избирательный участок")) fromFacility=false;
                 if(task.Contains("водителю") || task.Contains("на дом")) fromFacility=true;
                 IEnumerable<Spot> targets=task.Contains("между библиотеками") ? facilities.Where(p=>MapLocation.Tag(p.Tags,"amenity")=="library" && p!=facility) :
                     task.Contains("между учреждениями") ? facilities.Where(p=>PermitPlaces.Government(p) && p!=facility) : addresses;
                 foreach(var address in targets.OrderBy(p=>random.Next()).Take(12)) {
                     var pickup=fromFacility ? facility : address; var drop=fromFacility ? address : facility;
-                    if(MapLocation.Distance(pickup,car.X,car.Y)>10000 || MapLocation.Distance(pickup,drop.X,drop.Y)<400 || offers.Any(o=>o.Dropoff.Label==TaxiPoint.From(world,drop).Label)) continue;
+                    if(MapLocation.Distance(pickup,car.X,car.Y)>10000 || MapLocation.Distance(pickup,drop.X,drop.Y)<400 ||
+                        usedPickups.Any(p=>TaxiService.SameStop(p,pickup)) || usedDropoffs.Any(p=>TaxiService.SameStop(p,drop))) continue;
                     RoutePlan first;
                     if(!pickupRoutes.TryGetValue(pickup,out first)) {
-                        first=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approachNodes:world.RoadsNear(pickup.X,pickup.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxCost:10000,cancel:cancel);
+                        first=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approachNodes:world.RoadsNear(pickup.X,pickup.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:10000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
                         pickupRoutes[pickup]=first;
                     }
                     if(first==null || !TaxiService.StaysInCountry(world,first,country,car.Lane,car.Offset)) continue;
                     if(Tasks(pickup).Length>0 && !FoodService.OpenThroughPickup(pickup,now,first.EstimatedSeconds)) continue;
                     var road=first.Roads.Last(); double offset=first.DestinationOffset;
-                    var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxCost:50000,cancel:cancel);
+                    var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:50000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
                     if(route==null || route.Meters<400 || !TaxiService.StaysInCountry(world,route,country,road,offset)) continue;
                     if(Tasks(drop).Length>0 && !FoodService.OpenThroughPickup(drop,now.AddSeconds(first.EstimatedSeconds+route.EstimatedSeconds),0)) continue;
                     int meters=(int)Math.Round(route.Meters);
                     offers.Add(new FoodOrder {GovernmentTask=task,GovernmentPassenger=passenger,Country=country,Currency=money.CurrencyFor(country),
                         Pickup=TaxiPoint.From(world,pickup),Dropoff=TaxiPoint.From(world,drop),PickupMeters=(int)Math.Round(first.Meters),PickupTravelSeconds=first.EstimatedSeconds,DeliveryTravelSeconds=route.EstimatedSeconds,DeliveryMeters=meters,
                         Fare=Compensation(money,fuel,car.Vehicle,country,meters).ToString(CultureInfo.InvariantCulture)});
+                    usedPickups.Add(pickup); usedDropoffs.Add(drop);
                     break;
                 }
                 if(offers.Count>=limit) break;

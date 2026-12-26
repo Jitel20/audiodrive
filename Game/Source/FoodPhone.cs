@@ -75,6 +75,7 @@ namespace AudioDrive {
                 if(offers==null) {
                     SetBusy(true);
                     sound.Play(Cue.PhoneSearch);
+                    bool avoidTolls=speechSettings.AvoidTolls,avoidFerries=speechSettings.AvoidFerries;
                     try {
                         var maps=new MapManager(root);
                         var now=tripTime.Now;
@@ -82,14 +83,18 @@ namespace AudioDrive {
                         using(var cancellation=new CancellationTokenSource())
                             offers=await LoadWithStatus("Ищу заказы на доставку. Escape отменяет поиск.",_=>Task.Run(()=>
                                 FoodService.Generate(world,car,driver,money,maps.CountryBySource,taxiRandom,code,kind,now,
-                                    administrator,cancellation.Token,brand)),name,cancellation);
+                                    administrator,cancellation.Token,brand,avoidTolls,avoidFerries)),name,cancellation);
                     } catch(OperationCanceledException) { continue; }
                     finally { if(!IsDisposed) SetBusy(false); }
                     if(trip==null || IsDisposed) return false;
-                    pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Food=offers};
+                    pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Food=offers,AvoidTolls=avoidTolls,AvoidFerries=avoidFerries};
+                    pool.SetPosition(world,car);
                     OrderPool.Store(account,poolKey,pool,SaveTripTime);
                 }
                 if(!FoodRank.For(kind).Available(account.Reputation,administratorMode)) continue;
+                try { offers=await RefreshFoodOffers(account,poolKey,pool,name); }
+                catch(OperationCanceledException) { continue; }
+                pool=OrderPool.Find(account,poolKey,tripTime.Now)??pool;
                 offers=offers.Where(item=>FoodService.CanOffer(world,item,tripTime.Now)).ToArray();
                 if(offers.Length==0) {
                     ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. "+OrderPool.Next(tripTime.Now),name);
@@ -106,8 +111,10 @@ namespace AudioDrive {
                     continue;
                 }
                 driver.FoodOrder=offers[offer];
-                try { OrderPool.Store(account,poolKey,new OrderPool {Slot=pool.Slot,Food=pool.Food.Where(item=>item!=offers[offer]).ToArray()},SaveTripTime); } catch { driver.FoodOrder=null; throw; }
+                try { OrderPool.Store(account,poolKey,RemainingPool(pool,null,pool.Food.Where(item=>item!=offers[offer]).ToArray()),SaveTripTime); } catch { driver.FoodOrder=null; throw; }
                 sound.Play(Cue.OrderAccept);
+                if(PhoneChoose("Заказ принят.","Построить маршрут к текущей точке","Вернуться к поездке")!=0) return true;
+                if(await RouteToWorkPoint(driver.FoodOrder.Current,code,name)) return true;
             }
             return false;
         }
