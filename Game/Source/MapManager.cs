@@ -28,8 +28,9 @@ namespace AudioDrive {
             public string Code,Name;
             public override string ToString() { return Name; }
         }
-        readonly string folder,registry,disabledRegistry;
-        readonly Entry[] downloads;
+        readonly string folder,registry,disabledRegistry,sourceRegistry;
+        bool alternate;
+        readonly Entry[] downloads,defaultDownloads;
         readonly Country[] countries;
         readonly Entry[] entries;
         readonly List<string> local;
@@ -60,6 +61,8 @@ namespace AudioDrive {
             folder=Path.GetFullPath(Path.Combine(root,MapsDirectory));
             registry=Path.Combine(folder,ExternalRegistry);
             disabledRegistry=Path.Combine(folder,DisabledRegistry);
+            sourceRegistry=Path.Combine(folder,"MapSource.txt");
+            alternate=File.Exists(sourceRegistry) && File.ReadAllText(sourceRegistry).Trim()=="alternate";
 
             disabled=new HashSet<string>(File.Exists(disabledRegistry) ? File.ReadAllLines(disabledRegistry) : new string[0],
                 StringComparer.OrdinalIgnoreCase);
@@ -78,8 +81,9 @@ namespace AudioDrive {
                 if(!RegionId.IsMatch(row[1]) ||
                     !Uri.TryCreate(row[3],UriKind.Absolute,out source) || source.Scheme!=Uri.UriSchemeHttps || !ids.Add(row[1])) continue;
                 catalog.Add(new Entry { Country=row[0],Id=row[1],Name=row[2],Source=source,
-                    TrafficCountry=row.Length>4 ? row[4] : row[0] });
+                    TrafficCountry=row.Length>4 ? row[4] : row[0],DownloadId=row[1],DownloadName=row[2] });
             }
+            defaultDownloads=catalog.ToArray();
             downloads=Read(root,"GeofabrikMaps.tsv",7).Select(row=>new Entry {
                 Country=row[0],Id=row[1],Name=row[2],DownloadId=row[3],DownloadName=row[4],
                 Source=new Uri(row[5]),TrafficCountry=row[6]
@@ -150,16 +154,28 @@ namespace AudioDrive {
                 }
             }
         }
+        internal string SourceLabel { get { return alternate ? "Geofabrik" : "По умолчанию"; } }
+        internal void SetSource(bool useGeofabrik) {
+            Directory.CreateDirectory(folder);
+            SaveRegistry(sourceRegistry,new[]{useGeofabrik ? "alternate" : "default"});
+            alternate=useGeofabrik;
+        }
+        internal void SelectSource(IWin32Window owner) {
+            int selected=ChoiceScreen.ChooseAt(owner,"Источник карт",alternate ? 1 : 0,"По умолчанию",
+                "Geofabrik. Работает в России без VPN, но требует загрузки карт федеральных округов РФ","Назад");
+            if(selected==0 || selected==1) SetSource(selected==1);
+        }
+        Entry[] SelectedCatalog { get { return alternate ? downloads : defaultDownloads; } }
         internal string[] OrderedRegionIds(string country) {
             return OrderedRegions(country).Select(entry=>entry.Id).ToArray();
         }
-        Entry[] OrderedRegions(string country) { return downloads.Where(e=>e.Country==country).OrderBy(e=>e.Id==country ? 0 : 1).ThenBy(e=>e.Name).ToArray(); }
+        Entry[] OrderedRegions(string country) { return SelectedCatalog.Where(e=>e.Country==country).OrderBy(e=>e.Id==country ? 0 : 1).ThenBy(e=>e.Name).ToArray(); }
         internal Uri DownloadSource(string country,string region) {
-            var entry=downloads.FirstOrDefault(e=>e.Country==country && e.Id==region);
+            var entry=SelectedCatalog.FirstOrDefault(e=>e.Country==country && e.Id==region);
             return entry==null ? null : entry.Source;
         }
         internal string DownloadMapId(string country,string region) {
-            var entry=downloads.FirstOrDefault(e=>e.Country==country && e.Id==region);
+            var entry=SelectedCatalog.FirstOrDefault(e=>e.Country==country && e.Id==region);
             return entry==null ? null : entry.DownloadId;
         }
         void DownloadSelected(IWin32Window owner,Entry entry,Action<string> announce) {
@@ -188,6 +204,11 @@ namespace AudioDrive {
             for(int i=0,j=ring.Length-1;i<ring.Length;j=i++) area+=ring[j][0]*ring[i][1]-ring[i][0]*ring[j][1];
             return Math.Abs(area)*0.5;
         }
+        internal static string GridId(double lat,double lon) {
+            int y=Math.Min(89,(int)Math.Floor(lat)),x=lon>=180 ? -180 : (int)Math.Floor(lon);
+            return (y>=0 ? "N" : "S")+Math.Abs(y).ToString("D2")+(x>=0 ? "E" : "W")+Math.Abs(x).ToString("D3");
+        }
+        internal static Uri GridSource(string id) { return new Uri("https://osm.download.movisda.io/grid/"+id+"-latest.osm.pbf"); }
         internal static string CoordinateDownloadId(double lat,double lon) {
             var extract=CoordinateExtract(lat,lon==180 ? -180 : lon);
             return extract==null ? null : extract.id;
@@ -312,6 +333,11 @@ namespace AudioDrive {
             if(region==regions.Length) {
                 double lat=double.NaN,lon=0;
                 if(!SpawnPosition.Ask(owner,ref lat,ref lon,true)) return;
+                if(!alternate) {
+                    string id=GridId(lat,lon);
+                    Install(owner,id,"Участок "+id,GridSource(id),announce);
+                    return;
+                }
                 var extract=CoordinateExtract(lat,lon==180 ? -180 : lon);
                 if(extract==null) { MessageBox.Show(owner,"Geofabrik не предоставляет карту для этой точки.","Аудиодороги"); return; }
                 if(ChoiceScreen.Choose(owner,"Доступная карта Geofabrik: "+extract.label,"Скачать","Назад")==0)

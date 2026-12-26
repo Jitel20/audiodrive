@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.1.3.3";
+        public const string VersionText="0.1.3.4";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
         const string SupportDirectory="Support";

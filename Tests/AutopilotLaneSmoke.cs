@@ -182,6 +182,16 @@ static class AutopilotLaneSmoke {
             string countryCode=countryRow.Split('\t')[0];
             Check(mapCatalog.OrderedRegionIds(countryCode).FirstOrDefault()==countryCode,"whole country is first: "+countryCode);
         }
+        Check(mapCatalog.SourceLabel=="По умолчанию" && mapCatalog.DownloadSource("BY","BY").Host=="osm.download.movisda.io" &&
+            mapCatalog.DownloadMapId("RU","RU-SPE")=="RU-SPE","default maps use original exact region");
+        Check(MapManager.GridSource(MapManager.GridId(59.9343,30.3351)).AbsoluteUri=="https://osm.download.movisda.io/grid/N59E030-latest.osm.pbf","default coordinate tiles");
+        string mapSourceTest=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"map-source");
+        Directory.CreateDirectory(mapSourceTest);
+        File.Copy(Path.Combine(Path.GetDirectoryName(args[0]),"Regions.tsv"),Path.Combine(mapSourceTest,"Regions.tsv"),true);
+        var sourceTest=new MapManager(mapSourceTest);
+        sourceTest.SetSource(true);
+        mapCatalog=new MapManager(mapSourceTest);
+        Check(mapCatalog.SourceLabel=="Geofabrik","alternative choice persists");
         Check(mapCatalog.DownloadSource("BY","BY").Host=="download.geofabrik.de" &&
             mapCatalog.DownloadSource("US","US-CA").Host=="download.geofabrik.de" &&
             mapCatalog.DownloadMapId("RU","RU-SPE")==mapCatalog.DownloadMapId("RU","RU-LEN") &&
@@ -202,9 +212,11 @@ static class AutopilotLaneSmoke {
         PhoneData.Migrate(legacyPhone);
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
+        mapCatalog.SetSource(false);
+        Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==7 && changes[0][0].TrimEnd()=="Версия 0.1.3.3" && changes[1][0].TrimEnd()=="Версия 0.1.3.2" && changes[2][0].TrimEnd()=="Версия 0.1.3.1" && changes[3][0].TrimEnd()=="Версия 0.1.3" && changes[4][0].TrimEnd()=="Версия 0.1.2" && changes[5][0].TrimEnd()=="Версия 0.1.1" &&
-            changes[6][0].TrimEnd()=="Версия 0.1" && changes[6][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==8 && changes[0][0].TrimEnd()=="Версия 0.1.3.4" && changes[1][0].TrimEnd()=="Версия 0.1.3.3" && changes[2][0].TrimEnd()=="Версия 0.1.3.2" && changes[3][0].TrimEnd()=="Версия 0.1.3.1" && changes[4][0].TrimEnd()=="Версия 0.1.3" && changes[5][0].TrimEnd()=="Версия 0.1.2" && changes[6][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[7][0].TrimEnd()=="Версия 0.1" && changes[7][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
