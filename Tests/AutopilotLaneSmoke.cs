@@ -215,10 +215,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==8 && changes[0][0].TrimEnd()=="Версия 0.1.3.4" && changes[1][0].TrimEnd()=="Версия 0.1.3.3" && changes[2][0].TrimEnd()=="Версия 0.1.3.2" && changes[3][0].TrimEnd()=="Версия 0.1.3.1" && changes[4][0].TrimEnd()=="Версия 0.1.3" && changes[5][0].TrimEnd()=="Версия 0.1.2" && changes[6][0].TrimEnd()=="Версия 0.1.1" &&
-            changes[7][0].TrimEnd()=="Версия 0.1" && changes[7][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==9 && changes[0][0].TrimEnd()=="Версия 0.2" && changes[1][0].TrimEnd()=="Версия 0.1.3.4" && changes[2][0].TrimEnd()=="Версия 0.1.3.3" && changes[3][0].TrimEnd()=="Версия 0.1.3.2" && changes[4][0].TrimEnd()=="Версия 0.1.3.1" && changes[5][0].TrimEnd()=="Версия 0.1.3" && changes[6][0].TrimEnd()=="Версия 0.1.2" && changes[7][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[8][0].TrimEnd()=="Версия 0.1" && changes[8][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
+        CheckCitizenship(Path.GetDirectoryName(args[0]));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
         CheckGameTime();
         CheckDriverNeeds();
@@ -1104,6 +1105,115 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS driver persistence, independent bases, citizenship and missing map.");
     }
 
+    static int? FinishCitizenship(DriverProfile driver,string country,CitizenshipBank bank,int correct,DateTimeOffset now,Action save) {
+        int? result=null;
+        var active=CitizenshipExam.Record(driver,country).Active;
+        for(int i=active.Answers.Length;i<CitizenshipBank.QuestionCount;i++) {
+            var question=bank.Question(active,i);
+            int chosen=i<correct ? question.Correct : (question.Correct+1)%4;
+            int displayed=Array.IndexOf(active.OptionOrders[i],chosen);
+            result=CitizenshipExam.Answer(driver,country,bank,i,displayed,now,save);
+            if(i<9) Check(!result.HasValue,"no score is given before the last question");
+        }
+        return result;
+    }
+    static void CheckCitizenship(string game) {
+        var bank=CitizenshipBank.Load(game);
+        var money=GameCurrencies.Load(game);
+        var countries=PhoneData.Countries(game);
+        Check(countries.Length==196 && countries.All(country=>bank.Questions(country.Key).Length==10 &&
+            bank.Questions(country.Key).All(q=>q.Options.Length==4 && q.Options.Distinct().Count()==4 && q.Correct>=0 && q.Correct<4)), "complete bank for 196 countries");
+        using(var screen=new ChoiceScreen("Вопрос 1 из 10. Тест?",new object[]{"Первый","Второй","Третий","Четвёртый"})) {
+            var list=(System.Windows.Forms.ListBox)typeof(ChoiceScreen).GetField("options",
+                System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(screen);
+            Check(list.Items.Count==5 && list.SelectedIndex==0 && list.Items[0].ToString().StartsWith("Вопрос 1"),"question is initial accessible list item");
+            list.SelectedIndex=2;
+            screen.UpdateQuestion("Вопрос 2 из 10. Следующий?",new object[]{"А","Б","В","Г"});
+            Check(list.Items.Count==5 && list.SelectedIndex==0 && list.Items[0].ToString().StartsWith("Вопрос 2") &&
+                list.Items[4].ToString()=="Г","next question refreshes in the same native list");
+        }
+        Check(bank.Questions("IT").SequenceEqual(bank.Questions("VA")) &&
+            bank.Questions("IT").Count(q=>q.Text.Contains("Ватикан"))>=3,"shared Italian and Vatican exam");
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"citizenship")).FullName;
+        var profiles=new DriverProfiles();
+        var driver=profiles.Add("Анна","Женский","US");
+        var now=new DateTimeOffset(2026,12,26,12,0,0,TimeSpan.Zero);
+        Action save=()=>profiles.Save(root);
+        driver.GovApps["IT"]=new TaxiAccount {Registered=true,Reputation=20000};
+        Check(CitizenshipExam.Start(driver,"IT",bank,money,new Random(4),save)!=null,"residence required before first attempt");
+        Check(CountryAccess.Effective(driver,"IT").Status==CountryStatus.Guest && CountryAccess.Apply(driver,"IT",CountryStatus.Work) &&
+            CountryAccess.Apply(driver,"IT",CountryStatus.Residence),"status hierarchy");
+        driver.GovApps["IT"].Reputation=2999;
+        Check(CitizenshipExam.Start(driver,"VA",bank,money,new Random(4),save)!=null && CitizenshipExam.Record(driver,"IT")==null,
+            "rank six applies to both Italy and Vatican");
+        driver.GovApps["IT"].Reputation=20000;
+        driver.SkillLevels[SkillKind.Bureaucracy.ToString()]=5;
+        money.Credit(driver,"EUR",money.RequiredMinor(80000,"EUR","USD"));
+        var initial=money.Balance(driver,"EUR");
+        Check(CitizenshipExam.Fee(driver,"VA",money)==0,"first exam is free");
+        Check(CitizenshipExam.Start(driver,"VA",bank,money,new Random(4),save)==null,"start shared exam");
+        var first=CitizenshipExam.Record(driver,"IT").Active;
+        Check(bank.Valid("IT",first) && first.QuestionIds.Distinct().Count()==10 &&
+            first.OptionOrders.All(order=>order.Distinct().Count()==4) && money.Balance(driver,"EUR")==initial,"randomized first attempt without payment");
+        Check(!CountryAccess.GrantCitizenship(driver,"IT",bank),"partial exam cannot grant citizenship");
+        int firstAnswer=Array.IndexOf(first.OptionOrders[0],bank.Question(first,0).Correct);
+        try {
+            CitizenshipExam.Answer(driver,"IT",bank,0,firstAnswer,now,()=>{throw new IOException("test");});
+            throw new Exception("answer save error was swallowed");
+        } catch(IOException) {}
+        Check(CitizenshipExam.Record(driver,"IT").Active.Answers.Length==0,"answer rollback");
+        Check(!CitizenshipExam.Answer(driver,"IT",bank,0,firstAnswer,now,save).HasValue,"first answer saved");
+        profiles=DriverProfiles.Load(root); driver=profiles.Active;
+        var restored=CitizenshipExam.Record(driver,"VA");
+        Check(restored.Active.Answers.Length==1 && restored.Active.QuestionIds.SequenceEqual(first.QuestionIds) &&
+            restored.Active.OptionOrders.SelectMany(x=>x).SequenceEqual(first.OptionOrders.SelectMany(x=>x)),"restart preserves exact exam and answer order");
+        Check(CitizenshipExam.Start(driver,"IT",bank,money,new Random(999),save)==null && CitizenshipExam.Record(driver,"IT").Attempts==1 &&
+            money.Balance(driver,"EUR")==initial,"resume cannot reroll or charge twice");
+        Check(FinishCitizenship(driver,"IT",bank,6,now,save)==6 && CountryAccess.Effective(driver,"IT").Status==CountryStatus.Residence &&
+            CitizenshipExam.Record(driver,"IT").Active==null && CitizenshipExam.Record(driver,"IT").LastScore==6,"six answers fail without granting status");
+        var fee=money.RequiredMinor(40000,"EUR","USD");
+        Check(CitizenshipExam.Fee(driver,"VA",money)==fee,"repeat fee is fixed USD equivalent without skills or country multiplier");
+        var balance=money.Balance(driver,"EUR");
+        Check(money.Debit(driver,"EUR",balance),"empty wallet for insufficient-funds regression");
+        Check(CitizenshipExam.Start(driver,"IT",bank,money,new Random(5),save)!=null && CitizenshipExam.Record(driver,"IT").Attempts==1,
+            "insufficient funds do not start or consume an attempt");
+        money.Credit(driver,"EUR",balance);
+        try {
+            CitizenshipExam.Start(driver,"IT",bank,money,new Random(5),()=>{throw new IOException("test");});
+            throw new Exception("payment save error was swallowed");
+        } catch(IOException) {}
+        Check(money.Balance(driver,"EUR")==balance && CitizenshipExam.Record(driver,"IT").Attempts==1,"failed save refunds fee and restores attempt");
+        Check(CitizenshipExam.Start(driver,"IT",bank,money,new Random(5),save)==null &&
+            CitizenshipExam.Record(driver,"VA").Attempts==2 && money.Balance(driver,"EUR")==balance-fee,"second attempt charges once");
+        Check(!CitizenshipExam.Record(driver,"IT").Active.QuestionIds.SequenceEqual(first.QuestionIds),"new attempt independently randomizes");
+        for(int i=0;i<9;i++) {
+            var active=CitizenshipExam.Record(driver,"IT").Active;
+            var question=bank.Question(active,i);
+            Check(!CitizenshipExam.Answer(driver,"IT",bank,i,Array.IndexOf(active.OptionOrders[i],i<7 ? question.Correct : (question.Correct+1)%4),now,save).HasValue,"answer saved");
+        }
+        var final=CitizenshipExam.Record(driver,"IT").Active;
+        int lastAnswer=Array.IndexOf(final.OptionOrders[9],(bank.Question(final,9).Correct+1)%4);
+        int mailCount=driver.Mailbox.Count;
+        try {
+            CitizenshipExam.Answer(driver,"IT",bank,9,lastAnswer,now,()=>{throw new IOException("test");});
+            throw new Exception("completion save error was swallowed");
+        } catch(IOException) {}
+        Check(CountryAccess.Effective(driver,"VA").Status==CountryStatus.Residence && CitizenshipExam.Record(driver,"IT").Active.Answers.Length==9 &&
+            driver.Mailbox.Count==mailCount,"failed final save rolls back status, result and letter");
+        Check(CitizenshipExam.Answer(driver,"VA",bank,9,lastAnswer,now,save)==7,"exact threshold succeeds");
+        profiles=DriverProfiles.Load(root); driver=profiles.Active;
+        Check(CountryAccess.Effective(driver,"VA").Status==CountryStatus.Citizen &&
+            CountryAccess.Effective(driver,"IT").Status==CountryStatus.Citizen &&
+            driver.PrimaryCitizenship=="US" && driver.Country=="US" && Government.Level(driver,"VA")==10 &&
+            CitizenshipExam.Record(driver,"IT").LastScore==7 && CitizenshipExam.Record(driver,"IT").Active==null &&
+            driver.Mailbox.Count==mailCount+1,"successful grant, result and mail persist; primary citizenship stays fixed");
+        Check(CitizenshipExam.Start(driver,"IT",bank,money,new Random(6),save)!=null &&
+            money.Balance(driver,"EUR")==balance-fee,"citizens cannot be charged again");
+        Check(CitizenshipExam.Record(driver,"FR")==null && CitizenshipExam.Fee(driver,"FR",money)==0,"attempts are independent across countries");
+        var other=profiles.Add("Олег","Мужской","US");
+        Check(CitizenshipExam.Record(other,"IT")==null && CitizenshipExam.Fee(other,"IT",money)==0,"attempts are independent for each character");
+        Console.WriteLine("PASS 196 citizenship exams, shared Italy/Vatican, eligibility, persistence, payments, rollback, threshold and citizenship grant.");
+    }
     static void CheckCountryAccess(string table) {
         CountryAccess.Load(table);
         string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"country-access")).FullName;
@@ -1121,7 +1231,14 @@ static class AutopilotLaneSmoke {
         Check(!CountryAccess.Apply(driver,"BY",CountryStatus.Citizen),"citizenship requires rank six");
         driver.GovApps["BY"].Reputation=20000;
         Check(Government.Level(driver,"BY")==6,"non-citizen rank capped");
-        Check(CountryAccess.Apply(driver,"BY",CountryStatus.Citizen),"citizenship qualification");
+        Check(!CountryAccess.Apply(driver,"BY",CountryStatus.Citizen) &&
+            !CountryAccess.GrantPermit(driver,"BY",CountryStatus.Citizen,"Непосредственное заявление"),"citizenship requires passed exam");
+        var citizenship=CitizenshipBank.Load(Path.GetDirectoryName(table));
+        var bank=GameCurrencies.Load(Path.GetDirectoryName(table));
+        Check(CitizenshipExam.Start(driver,"BY",citizenship,bank,new Random(1),()=>profiles.Save(root))==null,"first exam starts free");
+        var now=new DateTimeOffset(2026,12,26,12,0,0,TimeSpan.Zero);
+        Check(FinishCitizenship(driver,"BY",citizenship,7,now,()=>profiles.Save(root))==7 &&
+            Government.Level(driver,"BY")==10,"passing exam grants citizenship and uncaps accumulated reputation");
         profiles.Save(root);
         driver=DriverProfiles.Load(root).Active;
         Check(driver.Country=="PL" && CountryAccess.Effective(driver,"BY").Status==CountryStatus.Citizen &&

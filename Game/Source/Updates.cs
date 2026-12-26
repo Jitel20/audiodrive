@@ -14,7 +14,8 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.1.3.4";
+        public const string VersionText="0.2";
+        internal const string ArchiveName="AudioDrive-Windows-x64.zip";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
         const string SupportDirectory="Support";
@@ -127,8 +128,16 @@ namespace AudioDrive {
                 Version.TryParse(release.tag_name==null ? "" : release.tag_name.TrimStart('v'),out candidate) &&
                 candidate>new Version(VersionText);
         }
+        internal static Asset FindArchive(Release release) {
+            if(release==null) return null;
+            var assets=release.assets??new Asset[0];
+            var stable=assets.SingleOrDefault(asset=>asset.name==ArchiveName);
+            // Keep accepting the versioned alias used by older public releases.
+            if(stable!=null || string.IsNullOrEmpty(release.tag_name)) return stable;
+            return assets.SingleOrDefault(asset=>asset.name=="AudioDrive-"+release.tag_name.TrimStart('v')+"-Windows-x64.zip");
+        }
         public static string Download(string root,Release release,Action<long,long> progress) {
-            var asset=(release.assets??new Asset[0]).SingleOrDefault(a=>a.name=="AudioDrive-"+release.tag_name.TrimStart('v')+"-Windows-x64.zip");
+            var asset=FindArchive(release);
             if(asset==null || !Regex.IsMatch(asset.digest??"",@"\Asha256:[0-9a-fA-F]{64}\z"))
                 throw new InvalidDataException("У релиза нет архива Windows x64 с контрольной суммой.");
             string stage=Path.Combine(root,".updates",Guid.NewGuid().ToString("N").Substring(0,12));

@@ -9,6 +9,8 @@ BaseService.cs
 Border.cs
 Build.ps1
 ChangeLog.txt
+Citizenship.cs
+CitizenshipQuestions.tsv
 CountryAccess.cs
 DriveAccess.cs
 DriveLaneSituations.cs

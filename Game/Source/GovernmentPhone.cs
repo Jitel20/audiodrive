@@ -25,7 +25,8 @@ namespace AudioDrive {
             var status=CountryAccess.Effective(driver,code);
             string primary=PhoneData.Countries(root).FirstOrDefault(c=>c.Key==driver.PrimaryCitizenship).Value??driver.PrimaryCitizenship;
             DetailScreen.Show(ActiveScreen,Government.Name(code),new[]{driver.FullName,"Пол: "+driver.Gender,"Первичное гражданство: "+primary,
-                "Страна: "+country.Value,"Статус: "+CountryAccess.Describe(status),Government.Progress(driver,code)});
+                "Страна: "+country.Value,"Статус: "+CountryAccess.Describe(status),Government.Progress(driver,code),
+                status.Status==CountryStatus.Citizen ? "Гражданство оформлено." : CitizenshipExam.Progress(driver,code)});
         }
         async Task<bool> ShowGovernment(DriverProfile driver,KeyValuePair<string,string> country) {
             string code=country.Key,name=Government.Name(code),description=GovernmentDescription(country.Value);
@@ -48,7 +49,8 @@ namespace AudioDrive {
                 if(selected==0) GovernmentProfile(driver,country);
                 else if(selected==1) ShowResult(Government.Progress(driver,code),name);
                 else if(selected==2) DetailScreen.Show(ActiveScreen,"Государственные статусы",new[]{CountryAccess.Describe(CountryAccess.Effective(driver,code)),
-                    "Разрешение на работу: уровень 1 или действующее международное соглашение.","Вид на жительство: уровень 4.","Гражданство: уровень 6.","Оформление в государственных учреждениях."});
+                    "Разрешение на работу: уровень 1 или действующее международное соглашение.","Вид на жительство: уровень 4.","Гражданство: уровень 6, вид на жительство и экзамен (7 из 10). Первая попытка бесплатная, следующие — эквивалент 400 долларов США.",
+                    CitizenshipExam.Progress(driver,code),"Оформление в государственных учреждениях."});
                 else if(selected!=3) return false;
                 else if(active) {
                     int option=PhoneChoose(order.Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Построить маршрут к текущей точке","Отменить заказ","Назад");

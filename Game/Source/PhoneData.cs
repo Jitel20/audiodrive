@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -96,7 +96,7 @@ namespace AudioDrive {
             if(driver.BrandApps==null) driver.BrandApps=new Dictionary<string,TaxiAccount>(StringComparer.Ordinal);
             if(driver.Mailbox==null) driver.Mailbox=new List<PhoneLetter>();
             GroceryBrand.Migrate(driver);
-            MergeItaly(driver.TaxiApps); MergeItaly(driver.FoodApps);
+            MergeItaly(driver.TaxiApps); MergeItaly(driver.FoodApps); MergeItaly(driver.GovApps);
             if(driver.TaxiOrder!=null) driver.TaxiOrder.Country=CountryAccess.Normalize(driver.TaxiOrder.Country);
             if(driver.FoodOrder!=null) driver.FoodOrder.Country=CountryAccess.Normalize(driver.FoodOrder.Country);
             CountryRecord vatican,italy;

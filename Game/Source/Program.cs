@@ -1397,7 +1397,9 @@ namespace AudioDrive {
                     options.Concat(new[]{"Назад"}).ToArray());
                 if(selected>=0 && selected<open.Length) {
                     var point=open[selected];
+                    int letters=driver==null || driver.Mailbox==null ? 0 : driver.Mailbox.Count;
                     feedback=PointCard(point);
+                    newMail=driver!=null && driver.Mailbox!=null && driver.Mailbox.Count>letters;
                 }
                 else if(shoulder && selected==shoulderIndex) feedback=RestOnShoulder();
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();

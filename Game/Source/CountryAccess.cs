@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -46,9 +46,20 @@ namespace AudioDrive {
         }
         internal static bool GrantPermit(DriverProfile driver,string country,CountryStatus status,string basis) {
             country=Normalize(country);
-            if(Requirement(driver,country,status)!=null) return false;
+            if(status==CountryStatus.Citizen || Requirement(driver,country,status)!=null) return false;
             var record=GetRecord(driver,country);
             record.Status=status; record.Basis=basis;
+            return true;
+        }
+        internal static bool GrantCitizenship(DriverProfile driver,string country,CitizenshipBank bank) {
+            country=Normalize(country);
+            var record=CitizenshipExam.Record(driver,country);
+            if(Requirement(driver,country,CountryStatus.Citizen)!=null || record==null ||
+                !bank.Valid(country,record.Active) || record.Active.Answers.Length!=CitizenshipBank.QuestionCount ||
+                bank.Score(country,record.Active)<CitizenshipBank.PassMark) return false;
+            driver.Countries=driver.Countries==null ? new Dictionary<string,CountryRecord>(StringComparer.OrdinalIgnoreCase) :
+                new Dictionary<string,CountryRecord>(driver.Countries,StringComparer.OrdinalIgnoreCase);
+            driver.Countries[country]=new CountryRecord {Status=CountryStatus.Citizen,Basis="Экзамен на гражданство"};
             return true;
         }
         internal static string Label(CountryStatus status) {
@@ -77,15 +88,18 @@ namespace AudioDrive {
             return Label(record.Status)+(string.IsNullOrEmpty(record.Basis) ? "" : ". Основание: "+record.Basis);
         }
         internal static string Requirement(DriverProfile driver,string country,CountryStatus requested) {
+            country=Normalize(country);
             var current=Effective(driver,country);
-            if(requested<=current.Status || (int)requested!=(int)current.Status+1) return "Сначала получите предыдущий статус.";
+            if(requested<=current.Status || (int)requested!=(int)current.Status+1)
+                return requested==CountryStatus.Citizen && current.Status<CountryStatus.Residence ? "Сначала получите вид на жительство." : "Сначала получите предыдущий статус.";
             if(requested==CountryStatus.Guest) return null;
             int level=requested==CountryStatus.Work ? 1 : requested==CountryStatus.Residence ? 4 : 6;
             if(Government.Level(driver,country)<level) return "Требуется государственная репутация уровня "+level+".";
             return null;
         }
         internal static bool Apply(DriverProfile driver,string country,CountryStatus requested) {
-            if(Requirement(driver,country,requested)!=null) return false;
+            country=Normalize(country);
+            if(requested==CountryStatus.Citizen || Requirement(driver,country,requested)!=null) return false;
             var record=GetRecord(driver,country);
             var rule=FindRule(driver,country,true);
             record.Status=requested;

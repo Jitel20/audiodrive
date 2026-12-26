@@ -21,8 +21,17 @@ static class UpdaterSmoke {
             !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.3.2",published_at="2026-12-24T00:00:00Z"}) &&
             !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.3.3",published_at="2026-12-24T00:00:00Z"}) &&
             !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.3.4",published_at="2026-12-24T00:00:00Z"}) &&
-            Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.3.5",published_at="2026-12-24T00:00:00Z"}) &&
-            Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.2",published_at="2026-12-24T00:00:00Z"}),"only newer public versions are offered");
+            !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.1.3.5",published_at="2026-12-24T00:00:00Z"}) &&
+            !Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.2",published_at="2026-12-24T00:00:00Z"}) &&
+            Updates.IsNewPublicRelease(new Updates.Release {tag_name="v0.2.1",published_at="2026-12-24T00:00:00Z"}),"only newer public versions are offered");
+        var stable=new Updates.Asset {name="AudioDrive-Windows-x64.zip"};
+        var legacy=new Updates.Asset {name="AudioDrive-0.2.1-Windows-x64.zip"};
+        var release=new Updates.Release {tag_name="v0.2.1",assets=new[]{legacy,stable}};
+        Check(Updates.FindArchive(release)==stable,"stable archive is selected when both aliases are present");
+        release.assets=new[]{legacy};
+        Check(Updates.FindArchive(release)==legacy,"older versioned archive remains supported");
+        release.assets=new Updates.Asset[0];
+        Check(Updates.FindArchive(release)==null,"missing archive is rejected");
         string announced=null;
         var instance=BindingFlags.NonPublic|BindingFlags.Instance;
         using(var offer=(UpdateOffer)Activator.CreateInstance(typeof(UpdateOffer),instance,null,

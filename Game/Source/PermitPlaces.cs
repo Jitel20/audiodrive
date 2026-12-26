@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -43,6 +43,7 @@ namespace AudioDrive {
             if(CountryAccess.Effective(driver,target).Status>=status) return "У персонажа уже есть этот или более высокий статус.";
             string requirement=CountryAccess.Requirement(driver,target,status);
             if(requirement!=null) return requirement;
+            if(status==CountryStatus.Citizen) return CitizenshipAt(driver,target,countries.First(c=>c.Key==target).Value);
             var price=status>=CountryStatus.Residence ? System.Numerics.BigInteger.Zero : status==CountryStatus.Work ? money.AdministrationFee(country,200) : money.Price(country,currency,EconomyCategory.Administration,diplomatic ? 2500 : 5000);
             price=Skills.Discount(price,5*Skills.Level(driver,SkillKind.Bureaucracy));
             string label=CountryAccess.Label(status)+". "+countries.First(c=>c.Key==target).Value+(price.IsZero ? ". Бесплатно." : ". Стоимость "+money.DescribeAmount(currency,price)+".");

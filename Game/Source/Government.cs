@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -10,7 +10,7 @@ namespace AudioDrive {
     static class Government {
         static readonly string[] ranks={"Незнакомец","Знакомое лицо","Надёжный человек","Доверенное лицо","Уважаемый житель","Добропорядочный гражданин","Заслуженный гражданин","Почётный гражданин","Особо уважаемый гражданин","Национальное достояние"};
         static readonly int[] thresholds={0,100,300,700,1500,3000,5000,7500,10000,20000};
-        internal static string Name(string country) { return "Gov."+(country=="GB" ? "uk" : country.ToLowerInvariant()); }
+        internal static string Name(string country) { country=CountryAccess.Normalize(country); return "Gov."+(country=="GB" ? "uk" : country.ToLowerInvariant()); }
         internal static bool Initialize(DriverProfile driver) {
             if(driver.GovApps!=null) return false;
             driver.GovApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
@@ -19,6 +19,7 @@ namespace AudioDrive {
             return true;
         }
         internal static TaxiAccount Account(DriverProfile driver,string country) {
+            country=CountryAccess.Normalize(country);
             TaxiAccount account;
             return driver!=null && driver.GovApps!=null && country!=null && driver.GovApps.TryGetValue(country,out account) ? account : null;
         }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -24,6 +24,7 @@ namespace AudioDrive {
         public List<RentalBase> Rentals {get;set;}
         public bool Started {get;set;}
         public Dictionary<string,CountryRecord> Countries {get;set;}
+        public Dictionary<string,CitizenshipExamRecord> CitizenshipExams {get;set;}
         public bool StartingMoneyGranted {get;set;}
         public Dictionary<string,string> Wallet {get;set;}
         public string GameTime {get;set;}
@@ -48,6 +49,7 @@ namespace AudioDrive {
         public ParkedVehicle VehiclePosition {get;set;}
         public DriverProfile() {
             InventoryCapacity=StorageCapacity=10;
+            CitizenshipExams=new Dictionary<string,CitizenshipExamRecord>(StringComparer.OrdinalIgnoreCase);
             Inventory=new List<InventoryItem>(); Storage=new List<InventoryItem>(); Rentals=new List<RentalBase>();
             TaxiApps=new Dictionary<string,TaxiAccount>(StringComparer.OrdinalIgnoreCase);
             BrandApps=new Dictionary<string,TaxiAccount>(StringComparer.Ordinal);
@@ -90,9 +92,11 @@ namespace AudioDrive {
                 PhoneData.Migrate(driver);
                 if(Government.Initialize(driver)) data.PrimaryMigrationPending=true;
                 if(string.IsNullOrEmpty(driver.PrimaryCitizenship)) { driver.PrimaryCitizenship=driver.Country; data.PrimaryMigrationPending=true; }
+                if(string.Equals(driver.PrimaryCitizenship,"VA",StringComparison.OrdinalIgnoreCase)) { driver.PrimaryCitizenship="IT"; data.PrimaryMigrationPending=true; }
                 if(driver.SkillLevels==null) driver.SkillLevels=new Dictionary<string,int>();
                 if(driver.LearningHistory==null) driver.LearningHistory=new List<LearningRecord>();
                 if(driver.DiscountVisits==null) driver.DiscountVisits=new Dictionary<string,DiscountVisit>();
+                if(driver.CitizenshipExams==null) driver.CitizenshipExams=new Dictionary<string,CitizenshipExamRecord>(StringComparer.OrdinalIgnoreCase);
                 driver.InventoryCapacity=Math.Max(driver.InventoryCapacity,10+2*Skills.Level(driver,SkillKind.Capacity));
             }
             return data;

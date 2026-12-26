@@ -70,6 +70,16 @@ namespace AudioDrive {
             if(Equals(options.Items[index],text)) return;
             options.Items[index]=text;
         }
+        internal void UpdateQuestion(string heading,object[] items) {
+            if(firstOption!=1 || items.Length+1!=options.Items.Count) throw new InvalidOperationException();
+            options.BeginUpdate();
+            try {
+                options.Items.Clear();
+                options.Items.Add(heading);
+                options.Items.AddRange(items);
+                options.SelectedIndex=0;
+            } finally { options.EndUpdate(); }
+        }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(shortcut!=null && options.SelectedIndex>=firstOption && shortcut(options.SelectedIndex-firstOption,key)) return true;
             if(key==Keys.Enter) { SelectChoice(); return true; }
