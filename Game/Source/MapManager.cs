@@ -26,7 +26,9 @@ namespace AudioDrive {
             public string Code,Name;
             public override string ToString() { return Name; }
         }
-        readonly string folder,registry,disabledRegistry;
+        readonly string folder,registry,disabledRegistry,sourceRegistry;
+        readonly Dictionary<string,Uri> alternativeSources;
+        bool alternate;
         readonly Country[] countries;
         readonly Entry[] entries;
         readonly List<string> local;
@@ -57,6 +59,9 @@ namespace AudioDrive {
             folder=Path.GetFullPath(Path.Combine(root,MapsDirectory));
             registry=Path.Combine(folder,ExternalRegistry);
             disabledRegistry=Path.Combine(folder,DisabledRegistry);
+            sourceRegistry=Path.Combine(folder,"MapSource.txt");
+            alternate=File.Exists(sourceRegistry) && File.ReadAllText(sourceRegistry).Trim()=="alternate";
+            alternativeSources=Read(root,"AlternativeMaps.tsv",2).ToDictionary(row=>row[0],row=>new Uri(row[1]),StringComparer.OrdinalIgnoreCase);
             disabled=new HashSet<string>(File.Exists(disabledRegistry) ? File.ReadAllLines(disabledRegistry) : new string[0],
                 StringComparer.OrdinalIgnoreCase);
             local=Directory.Exists(folder) ? Directory.EnumerateFiles(folder).Where(IsMap).OrderBy(Path.GetFileName).ToList() : new List<string>();
@@ -129,15 +134,44 @@ namespace AudioDrive {
         public void Run(IWin32Window owner,Action<string> announce=null) {
             while(true) {
                 int mode=ChoiceScreen.Choose(owner,"Управление картами","Скачать карту по стране и региону",
-                    "Добавить файлы с диска","Установленные карты ("+local.Count+", включено "+Files.Length+")","Антарктида и территории вне списка стран","Назад");
+                    "Добавить файлы с диска","Установленные карты ("+local.Count+", включено "+Files.Length+")","Антарктида и территории вне списка стран","Источник карт. "+(alternate ? "Альтернативный" : "По умолчанию"),"Назад");
                 switch(mode) {
                     case 0: SelectDownload(owner,announce); break;
                     case 1: AddLocal(owner); break;
                     case 2: ManageInstalled(owner); break;
                     case 3: SelectRegion(owner,"ZZ","Антарктида и территории вне списка стран",announce); break;
+                    case 4: SelectSource(owner); break;
                     default: return;
                 }
             }
+        }
+        void SelectSource(IWin32Window owner) {
+            int selected=ChoiceScreen.ChooseAt(owner,"Источник карт",alternate ? 1 : 0,"По умолчанию",
+                "Альтернативный (OSMLab и Geofabrik). Рекомендуется для игроков в России без VPN","Назад");
+            if(selected<0 || selected>1) return;
+            Directory.CreateDirectory(folder);
+            SaveRegistry(sourceRegistry,new[]{selected==1 ? "alternate" : "default"});
+            alternate=selected==1;
+        }
+        internal string[] OrderedRegionIds(string country) {
+            return OrderedRegions(country).Select(entry=>entry.Id).ToArray();
+        }
+        Entry[] OrderedRegions(string country) { return entries.Where(e=>e.Country==country).OrderBy(e=>e.Id==country ? 0 : 1).ThenBy(e=>e.Name).ToArray(); }
+        internal Uri Alternative(string country,string region) {
+            Uri source=RussianSource(country,region);
+            if(source!=null) return source;
+            alternativeSources.TryGetValue(region,out source);
+            return source;
+        }
+        void DownloadSelected(IWin32Window owner,string country,string id,string label,Uri source,Action<string> announce) {
+            if(alternate && !File.Exists(Path.Combine(folder,id+".pbf"))) {
+                source=Alternative(country,id);
+                if(source==null) {
+                    MessageBox.Show(owner,"Для этой территории альтернативная карта пока отсутствует. Вы можете вручную изменить источник в управлении картами или добавить файл карты с диска.","Аудиодороги");
+                    return;
+                }
+            }
+            Install(owner,id,label,source,announce);
         }
         void ManageInstalled(IWin32Window owner) {
             int selected=0;
@@ -234,7 +268,7 @@ namespace AudioDrive {
             SelectRegion(owner,country.Code,country.Name,announce);
         }
         void SelectRegion(IWin32Window owner,string code,string name,Action<string> announce) {
-            var regions=entries.Where(e=>e.Country==code).OrderBy(e=>e.Name).ToArray();
+            var regions=OrderedRegions(code);
             var options=regions.Cast<object>().Concat(new object[] {"Скачать участок по координатам","Добавить другой регион из файла","Назад"}).ToArray();
             int region=ChoiceScreen.Choose(owner,"Регион: "+name,options);
             if(region<0 || region>=regions.Length+2) return;
@@ -244,18 +278,11 @@ namespace AudioDrive {
                 if(!SpawnPosition.Ask(owner,ref lat,ref lon,true)) return;
                 int y=Math.Min(89,(int)Math.Floor(lat)),x=lon>=180 ? -180 : (int)Math.Floor(lon);
                 string id=(y>=0 ? "N" : "S")+Math.Abs(y).ToString("D2")+(x>=0 ? "E" : "W")+Math.Abs(x).ToString("D3");
-                Install(owner,id,"Участок "+id,new Uri("https://osm.download.movisda.io/grid/"+id+"-latest.osm.pbf"),announce);
+                DownloadSelected(owner,code,id,"Участок "+id,new Uri("https://osm.download.movisda.io/grid/"+id+"-latest.osm.pbf"),announce);
                 return;
             }
             var entry=regions[region];
-            var alternative=RussianSource(entry.Country,entry.Id);
-            Uri source=entry.Source;
-            if(alternative!=null && !File.Exists(Path.Combine(folder,entry.Id+".pbf"))) {
-                int selected=ChoiceScreen.Choose(owner,"Источник карты","По умолчанию","OSMLab. Рекомендуется для игроков в России без VPN","Назад");
-                if(selected<0 || selected>1) return;
-                if(selected==1) source=alternative;
-            }
-            Install(owner,entry.Id,entry.Name,source,announce);
+            DownloadSelected(owner,entry.Country,entry.Id,entry.Name,entry.Source,announce);
         }
         internal static Uri RussianSource(string country,string region) {
             if(country!="RU" || region=="RU") return null;
@@ -267,7 +294,8 @@ namespace AudioDrive {
                 case "UA-43": region="RU-CR"; break;
                 case "UA-65": region="RU-KHE"; break;
             }
-            return region.StartsWith("RU-",StringComparison.Ordinal) && RegionId.IsMatch(region) ? new Uri("https://dl.osmlab.ru/regions/"+region+".pbf") : null;
+            string host=region=="RU-LEN" || region=="RU-MOS" || region=="RU-MOW" || region=="RU-SVE" ? "dl.osmlab.ru" : "www.osmlab.ru";
+            return region.StartsWith("RU-",StringComparison.Ordinal) && RegionId.IsMatch(region) ? new Uri("https://"+host+"/regions/"+region+".pbf") : null;
         }
         void Install(IWin32Window owner,string id,string name,Uri source,Action<string> announce) {
             string path=Path.Combine(folder,id+".pbf");

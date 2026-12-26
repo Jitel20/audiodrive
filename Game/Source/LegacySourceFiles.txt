@@ -1,6 +1,7 @@
 AccessKey.cs
 AddressDialog.cs
 AddressStore.cs
+AlternativeMaps.tsv
 AmbientAudio.cs
 Audio.cs
 AudioArchive.cs

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -15,9 +15,11 @@ namespace AudioDrive {
             var errors=new List<string>();
             if((category&DataCategory.Profiles)!=0)
                 ClearFiles(root,name=>Matches(name,"Drivers.json"),errors);
-            if((category&DataCategory.Settings)!=0)
+            if((category&DataCategory.Settings)!=0) {
                 ClearFiles(root,name=>Matches(name,"SpeechSettings.ini") || Matches(name,"LandmarkSettings.ini") ||
                     name.Equals("LandmarkSettings.ini.tmp",StringComparison.OrdinalIgnoreCase),errors);
+                ClearFiles(Path.Combine(root,"Maps"),name=>Matches(name,"MapSource.txt"),errors);
+            }
             if((category&DataCategory.Maps)!=0) {
                 foreach(var folder in new[]{"Maps","Карты"})
                     ClearFiles(Path.Combine(root,folder),name=>{

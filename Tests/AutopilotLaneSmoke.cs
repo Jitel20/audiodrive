@@ -177,6 +177,13 @@ static class AutopilotLaneSmoke {
         CheckDiskAddresses(args[0]);
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
+        var mapCatalog=new MapManager(Path.GetDirectoryName(args[0]));
+        foreach(var countryRow in File.ReadLines(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"))) {
+            string countryCode=countryRow.Split('\t')[0];
+            Check(mapCatalog.OrderedRegionIds(countryCode).FirstOrDefault()==countryCode,"whole country is first: "+countryCode);
+        }
+        Check(mapCatalog.Alternative("BY","BY")!=null && mapCatalog.Alternative("US","US-CA")!=null &&
+            mapCatalog.Alternative("RU","RU-SPE").Host=="www.osmlab.ru" && mapCatalog.Alternative("RU","RU-LEN").Host=="dl.osmlab.ru","alternative sources use published regions");
         CheckDriverCreationTabOrder();
         CheckTripMenuGroups();
         CheckSpeechMenuSlider();
@@ -189,8 +196,8 @@ static class AutopilotLaneSmoke {
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
         CheckStartingActivities(Path.GetDirectoryName(args[0]));
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==4 && changes[0][0].TrimEnd()=="Версия 0.1.3" && changes[1][0].TrimEnd()=="Версия 0.1.2" && changes[2][0].TrimEnd()=="Версия 0.1.1" &&
-            changes[3][0].TrimEnd()=="Версия 0.1" && changes[3][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==5 && changes[0][0].TrimEnd()=="Версия 0.1.3.1" && changes[1][0].TrimEnd()=="Версия 0.1.3" && changes[2][0].TrimEnd()=="Версия 0.1.2" && changes[3][0].TrimEnd()=="Версия 0.1.1" &&
+            changes[4][0].TrimEnd()=="Версия 0.1" && changes[4][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCurrencies(Path.GetDirectoryName(args[0]));
