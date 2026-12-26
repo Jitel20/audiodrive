@@ -40,8 +40,8 @@ namespace AudioDrive {
             var point=target==null ? null : target.Resolve(world);
             if(point==null) return null;
             var route=RoutePlan.Build(world,car.Lane,car.Offset,point,car.Turns,car.PhysicalLane,
-                mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:limit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
-            return route!=null && TaxiService.StaysInCountry(world,route,country,car.Lane,car.Offset) ? route : null;
+                mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:limit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+            return route;
         }
         internal static bool PointsAvailable(World world,TaxiPoint pickup,TaxiPoint dropoff) {
             return pickup!=null && dropoff!=null && pickup.Resolve(world)!=null && dropoff.Resolve(world)!=null;
@@ -51,8 +51,8 @@ namespace AudioDrive {
             if(point==null) return null;
             var road=pickup.Roads.Last(); double offset=pickup.DestinationOffset;
             var route=RoutePlan.Build(world,road,offset,point,pickup.ArrivalTurns,mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,
-                maxCost:limit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
-            return route!=null && TaxiService.StaysInCountry(world,route,country,road,offset) ? route : null;
+                maxCost:limit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+            return route;
         }
         internal static long Period(DateTimeOffset now) { return now.Ticks/TimeSpan.FromMinutes(5).Ticks; }
         internal static OrderPool Find(TaxiAccount account,string category,DateTimeOffset now) {

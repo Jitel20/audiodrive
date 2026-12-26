@@ -160,13 +160,13 @@ namespace AudioDrive {
                 var door=TaxiService.Entrance(venue,world.EntrancesNear(venue.X,venue.Y,120).ToArray());
                 var pickup=door==null ? venue : TaxiPoint.AtEntrance(venue,door);
                 var toVenue=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,
-                    approaches(pickup),RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:pickupLimit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
+                    approaches(pickup),RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:pickupLimit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
                 if(toVenue==null && door!=null) {
                     door=null;
                     toVenue=RoutePlan.Build(world,car.Lane,car.Offset,venue,car.Turns,car.PhysicalLane,
-                        approaches(venue),RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:pickupLimit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
+                        approaches(venue),RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:pickupLimit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
                 }
-                if(toVenue==null || brand!=null && toVenue.Meters>pickupLimit || !TaxiService.StaysInCountry(world,toVenue,country,car.Lane,car.Offset)) continue;
+                if(toVenue==null || brand!=null && toVenue.Meters>pickupLimit) continue;
                 if(!OpenThroughPickup(venue,now,toVenue.EstimatedSeconds)) continue;
                 if(toVenue.Meters>standardPickup && offers.Any(order=>order.PickupMeters>standardPickup)) continue;
                 var from=toVenue.Roads.Last();
@@ -174,9 +174,8 @@ namespace AudioDrive {
                 foreach(var destination in Addresses(world,venue,local,random,cancel,brand==null ? 6500 : deliveryLimit)) {
                     if(destinations.Any(point=>TaxiService.SameStop(point,destination))) continue;
                     var route=RoutePlan.Build(world,from,offset,destination,toVenue.ArrivalTurns,approachNodes:approaches(destination),
-                        mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:deliveryLimit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
-                    if(route==null || route.Meters<400 || brand!=null && route.Meters>deliveryLimit ||
-                        !TaxiService.StaysInCountry(world,route,country,from,offset)) continue;
+                        mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:deliveryLimit,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+                    if(route==null || route.Meters<400 || brand!=null && route.Meters>deliveryLimit) continue;
                     int pickupMeters=(int)Math.Round(toVenue.Meters),deliveryMeters=(int)Math.Round(route.Meters);
                     offers.Add(new FoodOrder {Pickup=TaxiPoint.From(world,venue,door),Dropoff=TaxiPoint.From(world,destination),
                         Country=country,BrandAppKey=brand==null ? null : brand.Key,Currency=currency,Category=category,PickupMeters=pickupMeters,PickupTravelSeconds=toVenue.EstimatedSeconds,DeliveryTravelSeconds=route.EstimatedSeconds,DeliveryMeters=deliveryMeters,

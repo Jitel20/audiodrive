@@ -218,6 +218,7 @@ namespace AudioDrive {
         public readonly Surrounding Background;
         internal int TrafficSides, OppositeSide;
         internal double TrafficGap;
+        internal bool NoTrucks;
         internal void SetTraffic(Road road,int lane,double shoulder) {
             TrafficSides=OppositeSide=0;
             if(road.Ferry!=null || (road.Context&RoadContext.ParkingStructure)!=0) return;
@@ -231,6 +232,7 @@ namespace AudioDrive {
                     if(lane<rules.LastLane) TrafficSides|=2;
                 }
             }
+            NoTrucks=road.ResidentialStreet || road.Access!=null && road.Access.NoTrucks;
             TrafficGap=road.Motorway ? 2.5 : road.ResidentialStreet ? 19 :
                 Background==Surrounding.Urban ? 5 : Background==Surrounding.Residential ||
                 Background==Surrounding.Industrial ? 9 : 16;

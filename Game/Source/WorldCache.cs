@@ -14,8 +14,8 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v11.gz";
-        const int Magic=0x41445740;
+        internal const string Suffix=".world-v12.gz";
+        const int Magic=0x41445741;
         sealed class Identity : IEqualityComparer<object> {
             public new bool Equals(object a,object b) { return ReferenceEquals(a,b); }
             public int GetHashCode(object value) { return RuntimeHelpers.GetHashCode(value); }
@@ -112,6 +112,7 @@ namespace AudioDrive {
         readonly BinaryWriter writer;
         readonly BinaryReader reader;
         readonly Dictionary<object,int> written;
+        readonly Queue<object> pending=new Queue<object>();
         readonly List<object> objects=new List<object>();
         readonly Dictionary<string,int> stringIds=new Dictionary<string,int>(StringComparer.Ordinal);
         readonly List<string> strings=new List<string>();
@@ -128,7 +129,7 @@ namespace AudioDrive {
                     writer.Write(Magic);
                     var codec=new WorldCache(writer);
                     codec.Write(typeof(World),world);
-                    for(int i=0;i<codec.objects.Count;i++) codec.WriteBody(codec.objects[i]);
+                    while(codec.pending.Count!=0) codec.WriteBody(codec.pending.Dequeue());
                     writer.Write(Magic);
                 }
                 if(File.Exists(path)) File.Replace(temporary,path,null); else File.Move(temporary,path);
@@ -180,14 +181,14 @@ namespace AudioDrive {
             if(value==null) { writer.Write(0); return; }
             int id;
             if(written.TryGetValue(value,out id)) { writer.Write(id); return; }
-            id=objects.Count+1;
-            written.Add(value,id); objects.Add(value);
+            id=written.Count+1;
+            written.Add(value,id); pending.Enqueue(value);
             writer.Write(-id);
             int shapeId; if(!ids.TryGetValue(value.GetType(),out shapeId)) throw new InvalidDataException("Unsupported cached object: "+value.GetType());
             writer.Write(shapeId);
             var array=value as Array;
-            if(array!=null) writer.Write(array.Length);
-            else if(value is ICollection) writer.Write(((ICollection)value).Count);
+            if(array!=null) WriteCount(array.Length);
+            else if(value is ICollection) WriteCount(((ICollection)value).Count);
         }
         object Read(Type type) {
             var nullable=Nullable.GetUnderlyingType(type);
@@ -212,15 +213,21 @@ namespace AudioDrive {
                 throw new InvalidDataException("Map cache object");
             var shape=shapes[shapeId];
             object result;
-            if(shape.Type.IsArray) result=Array.CreateInstance(shape.Arguments[0],Count());
+            if(shape.Type.IsArray) {
+                int length=Count();
+                if(length>16000000) throw new InvalidDataException("Map cache array too large");
+                result=Array.CreateInstance(shape.Arguments[0],length);
+            }
             else if(shape.CreateCollection!=null) result=shape.CreateCollection(Count());
             else result=shape.Create();
             objects.Add(result);
             return result;
         }
+        // Validate the length before allocating, even if gzip corruption is detected only at EOF.
+        void WriteCount(int count) { writer.Write(count); writer.Write(~count); }
         int Count() {
             int count=reader.ReadInt32();
-            if(count<0 || count>100000000)
+            if(reader.ReadInt32()!=~count || count<0 || count>100000000)
                 throw new InvalidDataException("Map cache collection length");
             return count;
         }
@@ -233,12 +240,12 @@ namespace AudioDrive {
                 foreach(var item in (Array)value) Write(shape.Arguments[0],item);
             } else if(value is IDictionary) {
                 var dictionary=(IDictionary)value;
-                writer.Write(dictionary.Count);
+                WriteCount(dictionary.Count);
                 foreach(DictionaryEntry item in dictionary) { Write(shape.Arguments[0],item.Key); Write(shape.Arguments[1],item.Value); }
             } else {
                 var list=value as IList;
                 int count=list!=null ? list.Count : (int)shape.Type.GetProperty("Count").GetValue(value,null);
-                writer.Write(count);
+                WriteCount(count);
                 foreach(var item in (IEnumerable)value) Write(shape.Arguments[0],item);
             }
         }

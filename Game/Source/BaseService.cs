@@ -170,6 +170,9 @@ namespace AudioDrive {
         public double Fuel {get;set;}
         public double? Appearance {get;set;}
         public System.Collections.Generic.List<ItemKind> Accessories {get;set;}
+        public string Clearance {get;set;}
+        public double ClearanceLat {get;set;}
+        public double ClearanceLon {get;set;}
         public string PaidTollKey {get;set;}
         public long? FerryWay {get;set;}
         public double FerrySeconds {get;set;}
@@ -184,7 +187,7 @@ namespace AudioDrive {
             var geo=world.Location.Geographic(start.X+(road.To.X-start.X)*fraction,start.Y+(road.To.Y-start.Y)*fraction);
             var ferry=car.RidingFerry;
             var target=ferry==null ? Tuple.Create(0d,0d) : world.Location.Geographic(ferry.To.X,ferry.To.Y);
-            return new ParkedVehicle {FerryWay=ferry==null ? (long?)null : ferry.WayId,FerrySeconds=car.FerryRemaining,FerryTargetLatitude=target.Item1,FerryTargetLongitude=target.Item2,Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
+            return new ParkedVehicle {Clearance=car.Clearance,ClearanceLat=car.ClearanceLat,ClearanceLon=car.ClearanceLon,FerryWay=ferry==null ? (long?)null : ferry.WayId,FerrySeconds=car.FerryRemaining,FerryTargetLatitude=target.Item1,FerryTargetLongitude=target.Item2,Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
                 Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,Appearance=car.Appearance,Accessories=car.Accessories.ToList(),PaidTollKey=car.PaidTollKey,
                 TollJourney=car.TollJourney==null ? null : car.TollJourney.Copy()};
         }
@@ -214,6 +217,7 @@ namespace AudioDrive {
             car.RestoreAppearance(Appearance??100);
             if(Accessories!=null) car.Accessories.AddRange(Accessories.Where(InventoryRules.Accessory).Distinct());
             car.PaidTollKey=PaidTollKey;
+            car.RestoreClearance(Clearance,ClearanceLat,ClearanceLon);
             car.TollJourney=TollJourney==null ? null : TollJourney.Copy();
             if(FerryWay.HasValue && FerrySeconds>0) {
                 var target=world.Location.Point(FerryTargetLatitude,FerryTargetLongitude);

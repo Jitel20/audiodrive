@@ -426,7 +426,7 @@ namespace AudioDrive {
                 return false;
             }
             var previous=car.Route;
-            await BuildRoute(point,(route,road,offset)=>TaxiService.StaysInCountry(world,route,country,road,offset));
+            await BuildRoute(point,country);
             if(trip==null || car.Route==null || car.Route==previous) return false;
             workNavigation=car.Route;
             return true;

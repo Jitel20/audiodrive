@@ -183,15 +183,18 @@ namespace AudioDrive {
         internal static bool StaysInCountry(World world,RoutePlan route,string country,Road current,double offset) {
             for(int i=0;i<route.Roads.Length;i++) {
                 var road=route.Roads[i];
-                var from=road.Back.To;
                 double start=i==0 ? (road==current ? offset : road==current.Back ? road.Length-offset : 0) : 0;
-                double end=i==route.Roads.Length-1 ? route.DestinationOffset : road.Length;
-                int steps=road.Ferry!=null ? 1 : Math.Max(1,(int)Math.Ceiling(Math.Abs(end-start)/250));
-                for(int step=0;step<=steps;step++) {
-                    double t=(start+(end-start)*step/steps)/road.Length;
-                    string at=CountryAccess.At(world,from.X+(road.To.X-from.X)*t,from.Y+(road.To.Y-from.Y)*t);
-                    if(at!=null && !string.Equals(at,country,StringComparison.OrdinalIgnoreCase)) return false;
-                }
+                if(!InCountry(world,road,country,start,i==route.Roads.Length-1 ? route.DestinationOffset : road.Length)) return false;
+            }
+            return true;
+        }
+        internal static bool InCountry(World world,Road road,string country,double start,double end) {
+            var from=road.Back.To;
+            int steps=road.Ferry!=null ? 1 : Math.Max(1,(int)Math.Ceiling(Math.Abs(end-start)/250));
+            for(int step=0;step<=steps;step++) {
+                double t=(start+(end-start)*step/steps)/road.Length;
+                string at=CountryAccess.At(world,from.X+(road.To.X-from.X)*t,from.Y+(road.To.Y-from.Y)*t);
+                if(at!=null && !string.Equals(at,country,StringComparison.OrdinalIgnoreCase)) return false;
             }
             return true;
         }
@@ -434,8 +437,8 @@ namespace AudioDrive {
                     foreach(var candidate in choices.Concat(new Spot[]{null})) {
                         var target=candidate==null ? pickup : TaxiPoint.AtEntrance(pickup,candidate);
                         var route=RoutePlan.Build(world,car.Lane,car.Offset,target,car.Turns,car.PhysicalLane,approaches(target),
-                    mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:pickupRadius,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
-                        if(route==null || !StaysInCountry(world,route,country,car.Lane,car.Offset)) continue;
+                    mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:pickupRadius,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+                        if(route==null) continue;
                         if(plan!=null && plan.Meters<=route.Meters) continue;
                         plan=route;
                         door=candidate;
@@ -486,7 +489,7 @@ namespace AudioDrive {
                         var stop=door==null ? destination : TaxiPoint.AtEntrance(destination,door);
                         if(usedStops.Any(used=>SameStop(used,stop))) continue;
                         route=RoutePlan.Build(world,from,offset,stop,turnState:toPickup.ArrivalTurns,approachNodes:approaches(stop),
-                            mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:intercity ? 200000 : transfers ? 60000 : 15000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
+                            mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:intercity ? 200000 : transfers ? 60000 : 15000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
                         if(route==null) continue;
                         destinationDoor=door;
                         target=stop;
@@ -496,7 +499,7 @@ namespace AudioDrive {
                     double length=Length(route,from,offset);
                     int min=intercity ? 50000 : toMetro ? 1000 : 2000;
                     int max=intercity ? 200000 : transfers ? 60000 : 15000;
-                    if(length<min || length>max || !StaysInCountry(world,route,country,from,offset)) continue;
+                    if(length<min || length>max) continue;
                     int trip=(int)Math.Round(length);
                     var tariff=intercity ? TaxiTariff.Intercity : transfers ? TaxiTariff.Transfer : toMetro ? TaxiTariff.Metro :
                         premium.Length==0 || random.Next(premium.Length+1)==0 ? TaxiTariff.Economy : premium[random.Next(premium.Length)];

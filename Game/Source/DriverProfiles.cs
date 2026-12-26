@@ -77,11 +77,30 @@ namespace AudioDrive {
             Drivers.Add(profile); ActiveId=profile.Id;
             return profile;
         }
+        internal bool Recovered;
+        static JavaScriptSerializer Json() { return new JavaScriptSerializer {MaxJsonLength=int.MaxValue}; }
         internal static DriverProfiles Load(string root) {
             string path=Path.Combine(root,"Drivers.json");
-            if(!File.Exists(path)) return new DriverProfiles();
-            var data=new JavaScriptSerializer().Deserialize<DriverProfiles>(File.ReadAllText(path));
-            if(data==null || data.Version!=1 || data.Drivers==null) throw new InvalidDataException("Не удалось прочитать сохранение персонажей.");
+            Exception failure=null;
+            for(int i=0;i<=3;i++) {
+                string candidate=i==0 ? path : path+".bak"+i;
+                if(!File.Exists(candidate)) continue;
+                try {
+                    var result=Read(candidate);
+                    result.Recovered=i!=0;
+                    return result;
+                } catch(Exception e) {
+                    if(e is OutOfMemoryException || e is NotSupportedException || e is IOException || e is UnauthorizedAccessException) throw;
+                    if(failure==null) failure=e;
+                }
+            }
+            if(failure!=null) throw new InvalidDataException("Повреждено сохранение персонажей и нет исправной резервной копии.",failure);
+            return new DriverProfiles();
+        }
+        static DriverProfiles Read(string path) {
+            var data=Json().Deserialize<DriverProfiles>(File.ReadAllText(path));
+            if(data!=null && data.Version>1) throw new NotSupportedException("Сохранение создано в более новой версии игры.");
+            if(data==null || data.Version!=1 || data.Drivers==null || data.Drivers.Count!=0 && data.Active==null) throw new InvalidDataException("Не удалось прочитать сохранение персонажей.");
             foreach(var driver in data.Drivers) {
                 if(driver.InventoryCapacity<=0) driver.InventoryCapacity=10;
                 if(driver.StorageCapacity<=0) driver.StorageCapacity=10;
@@ -101,14 +120,45 @@ namespace AudioDrive {
             }
             return data;
         }
-        internal void Save(string root) {
-            string path=Path.Combine(root,"Drivers.json");
-            string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try {
-                File.WriteAllText(temp,new JavaScriptSerializer().Serialize(this));
-                if(File.Exists(path)) File.Replace(temp,path,null); else File.Move(temp,path);
-                PrimaryMigrationPending=false;
-            } finally { if(File.Exists(temp)) File.Delete(temp); }
+        internal string Snapshot() {
+            foreach(var driver in Drivers) {
+                DateTimeOffset now;
+                if(!GameClock.TryRead(driver.GameTime,out now)) continue;
+                foreach(var apps in new[]{driver.TaxiApps,driver.FoodApps,driver.BrandApps,driver.GovApps}) {
+                    if(apps==null) continue;
+                    foreach(var app in apps.Values) if(app!=null && app.OfferPools!=null)
+                        foreach(var key in app.OfferPools.Where(p=>p.Value==null || p.Value.Slot<OrderPool.Period(now)).Select(p=>p.Key).ToArray())
+                            app.OfferPools.Remove(key);
+                }
+            }
+            return Json().Serialize(this);
+        }
+        static readonly object disk=new object();
+        long sequence,completed;
+        internal void Save(string root) { Write(root,Snapshot(),System.Threading.Interlocked.Increment(ref sequence)); }
+        internal System.Threading.Tasks.Task AutoSave(string root) {
+            var json=Snapshot();
+            long id=System.Threading.Interlocked.Increment(ref sequence);
+            return System.Threading.Tasks.Task.Run(()=>Write(root,json,id));
+        }
+        void Write(string root,string json,long id) {
+            lock(disk) {
+                if(id<=completed) return;
+                string path=Path.Combine(root,"Drivers.json");
+                string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+                try {
+                    File.WriteAllText(temp,json);
+                    if(File.Exists(path)) {
+                        if(!Recovered) {
+                            for(int i=2;i>=1;i--) if(File.Exists(path+".bak"+i)) File.Copy(path+".bak"+i,path+".bak"+(i+1),true);
+                        }
+                        File.Replace(temp,path,Recovered ? null : path+".bak1");
+                    } else File.Move(temp,path);
+                    completed=id;
+                    Recovered=false;
+                    PrimaryMigrationPending=false;
+                } finally { if(File.Exists(temp)) File.Delete(temp); }
+            }
         }
         internal static string AskName(IWin32Window owner,string previous="") {
             using(var dialog=new Form {Text="Аудиодороги",Width=460,Height=136,StartPosition=FormStartPosition.CenterParent})

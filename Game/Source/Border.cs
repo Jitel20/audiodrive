@@ -10,13 +10,24 @@ namespace AudioDrive {
         internal void EnableBorders(World world) {
             borderWorld=world; borderCountry=CountryAccess.At(world,X,Y);
         }
-        internal void ClearBorder() { if(AtBorder) clearedCountry=BorderDestination; }
+        internal string Clearance { get { return clearedCountry; } }
+        internal double ClearanceLat,ClearanceLon;
+        internal void RestoreClearance(string country,double lat,double lon) {
+            clearedCountry=country; ClearanceLat=lat; ClearanceLon=lon;
+        }
+        internal void ClearBorder() {
+            if(!AtBorder) return;
+            var here=borderWorld.Location==null ? Tuple.Create(X,Y) : borderWorld.Location.Geographic(X,Y);
+            RestoreClearance(BorderDestination,here.Item1,here.Item2);
+        }
         string CountryOn(Road road,double offset) {
             var start=road.Back.To; double t=offset/road.Length;
             return CountryAccess.At(borderWorld,start.X+(road.To.X-start.X)*t,start.Y+(road.To.Y-start.Y)*t);
         }
         void ObserveBorder() {
             if(borderWorld==null) return;
+            if(clearedCountry!=null && (borderWorld.Location==null ? Math.Sqrt(Math.Pow(X-ClearanceLat,2)+Math.Pow(Y-ClearanceLon,2)) : MapLocation.Distance(borderWorld.Location.Point(ClearanceLat,ClearanceLon),X,Y))>50)
+                clearedCountry=null;
             string current=CountryAccess.At(borderWorld,X,Y);
             if(current!=null && current!=borderCountry) {
                 borderCountry=current;
@@ -66,9 +77,10 @@ namespace AudioDrive {
             if(ChoiceScreen.Choose(ActiveScreen,"Пограничный контроль. "+name+". Формальности займут от "+Skills.BorderMinutes(driver,30)+" до "+Skills.BorderMinutes(driver,120)+" минут игрового времени.",
                 "Пройти пограничный контроль","Назад")!=0) return;
             int minutes=Skills.BorderMinutes(driver,new Random().Next(30,121));
-            CommitParkedTime(tripTime.Now.AddMinutes(minutes),car);
-            car.AdvanceParkedTime(minutes*60);
             car.ClearBorder();
+            try { CommitParkedTime(tripTime.Now.AddMinutes(minutes),car); }
+            catch { car.RestoreClearance(null,0,0); throw; }
+            car.AdvanceParkedTime(minutes*60);
             sound.Play(Cue.Stamp);
             ShowResult("Пограничный контроль завершён. Прошло "+minutes+" минут. Можно продолжать поездку.");
         }

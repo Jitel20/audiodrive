@@ -6,6 +6,7 @@ namespace AudioDrive {
     sealed class PassingTraffic {
         readonly short[][] clips=new short[10][];
         readonly Random random;
+        double lastGap;
         int wait,previous=-1,side;
         short[] wave;
         double position,step,level,gain;
@@ -20,13 +21,14 @@ namespace AudioDrive {
                 level=(frame.TrafficSides&side)==0 ? 0 : busy ? 0.23 : 1;
                 return;
             }
+            if(lastGap!=frame.TrafficGap) { wait=0; lastGap=frame.TrafficGap; }
             if(wait<=0) wait=(int)(AudioMix.Rate*frame.TrafficGap*(0.4+random.NextDouble()*1.25));
             wait=Math.Max(1,wait-frames);
             if(wait>1 || busy) return;
             wait=0;
             side=frame.TrafficSides==3 ? random.Next(1,3) : frame.TrafficSides;
             bool opposite=side==frame.OppositeSide;
-            bool heavy=random.NextDouble()<(frame.Background==Surrounding.Industrial ? 0.33 : frame.TrafficGap<4 ? 0.23 : 0.09);
+            bool heavy=!frame.NoTrucks && random.NextDouble()<(frame.Background==Surrounding.Industrial ? 0.33 : frame.TrafficGap<4 ? 0.23 : 0.09);
             int index;
             do index=heavy ? random.Next(6,10) : random.Next(6); while(index==previous);
             previous=index;

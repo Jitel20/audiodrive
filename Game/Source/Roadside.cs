@@ -9,7 +9,7 @@ namespace AudioDrive {
         internal RoutePlan Route;
         internal string Country;
         internal double Meters,Seconds;
-        internal static RoadsidePlan Find(World world,Drive car,string country,bool fuel,Func<string,string> sourceCountry) {
+        internal static RoadsidePlan Find(World world,Drive car,string country,bool fuel,Func<string,string> sourceCountry,DateTimeOffset? now=null,System.Threading.CancellationToken cancel=default(System.Threading.CancellationToken)) {
             var location=new Spot {X=car.X,Y=car.Y,Level=RoadLinks.Level(car.Lane),HasLevel=true};
             RoadsidePlan best=null;
             var checkedStations=new System.Collections.Generic.HashSet<Tuple<double,double,long>>();
@@ -19,25 +19,29 @@ namespace AudioDrive {
                     world.AllPlaces.Where(p=>PointInteraction.FuelStation(p) && MapLocation.Distance(p,location.X,location.Y)<=radius);
                 foreach(var station in points.Where(PointInteraction.FuelStation)
                     .OrderBy(p=>MapLocation.Distance(p,location.X,location.Y))) {
+                    cancel.ThrowIfCancellationRequested();
                     double direct=MapLocation.Distance(station,location.X,location.Y);
                     if(best!=null && direct>best.Meters+RoutePlan.MaxApproachDistance*2) break;
                     if(!checkedStations.Add(Tuple.Create(station.X,station.Y,station.OsmId))) continue;
                     string local=TaxiService.Country(world,station,sourceCountry);
                     if(string.IsNullOrEmpty(local) || country!=null && local!=country) continue;
-                    if(fuel && !FuelPrices.Available(station,local).Contains(car.Vehicle.RequiredFuel)) continue;
+                    if(fuel && now.HasValue && !PointInteraction.IsOpen(station,now.Value)) continue;
+                    if(!FuelPrices.Available(station,local).Contains(car.Vehicle.RequiredFuel)) continue;
                     RoutePlan route;
                     if(fuel) {
                         if(!RoutePlan.HasApproach(world,station,world.RoadsNear(station.X,station.Y,RoutePlan.MaxApproachDistance))) continue;
                         var start=RoutePlan.StartAt(world,station);
                         if(start==null) continue;
-                        route=RoutePlan.Build(world,start.Item1,start.Item2,location,mode:RouteMode.Shortest,avoidFerries:true);
-                        if(route==null || !TaxiService.StaysInCountry(world,route,local,start.Item1,start.Item2)) continue;
+                        route=RoutePlan.Build(world,start.Item1,start.Item2,location,mode:RouteMode.Shortest,avoidFerries:true,maxCost:best==null ? double.PositiveInfinity : best.Meters,cancel:cancel,country:local);
+                        if(route==null) continue;
                     } else {
                         route=RoutePlan.Build(world,car.Lane,car.Offset,station,car.Turns,car.PhysicalLane,
-                            mode:RouteMode.Shortest,avoidFerries:true);
-                        if(route==null || !TaxiService.StaysInCountry(world,route,local,car.Lane,car.Offset)) continue;
+                            mode:RouteMode.Shortest,avoidFerries:true,maxCost:best==null ? double.PositiveInfinity : best.Meters,cancel:cancel,country:local);
+                        if(route==null) continue;
                     }
                     double distance=route.Meters,seconds=route.EstimatedSeconds;
+                    if(!fuel && now.HasValue && !PointInteraction.IsOpen(station,
+                        now.Value.AddMinutes(Math.Max(1,Math.Ceiling(seconds/60))+10))) continue;
                     if(best==null || distance<best.Meters) best=new RoadsidePlan {Station=station,Route=route,Country=local,Meters=distance,Seconds=seconds};
                 }
                 if(best!=null && best.Meters<=radius-100) break;
@@ -77,9 +81,11 @@ namespace AudioDrive {
             var manager=new MapManager(root);
             SetBusy(true);
             try {
-                plan=await LoadWithStatus("Ищу ближайшую доступную заправку.",_=>Task.Run(()=>
-                    RoadsidePlan.Find(map,origin,country,fuel,manager.CountryBySource)));
-            } finally { if(!IsDisposed) SetBusy(false); }
+                var now=tripTime.Now;
+                using(var cancel=new System.Threading.CancellationTokenSource())
+                    plan=await LoadWithStatus("Ищу открытую заправку с подходящим топливом. Escape отменяет поиск.",_=>Task.Run(()=>
+                        RoadsidePlan.Find(map,origin,country,fuel,manager.CountryBySource,now,cancel.Token)),"Помощь на дороге",cancel);
+            } catch(OperationCanceledException) { return false; } finally { if(!IsDisposed) SetBusy(false); }
             if(IsDisposed || trip==null) return false;
             if(plan==null) { ShowResult("Подходящая заправка с доступным автомобильным маршрутом не найдена на включённых картах."); return false; }
             string currency=money.CurrencyFor(plan.Country);

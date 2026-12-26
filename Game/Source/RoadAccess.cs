@@ -25,7 +25,7 @@ namespace AudioDrive {
         public ShoulderSpec Left,Right;
         public LaneUse[] Lanes;
         public LaneUse OutsideLeft,OutsideRight;
-        public bool Service,Local,NoLeftShoulder,NoRightShoulder;
+        public bool NoTrucks,Service,Local,NoLeftShoulder,NoRightShoulder;
         static string Value(Dictionary<string,string> tags,string key) { return RoadFeatures.Get(tags,key); }
         public static string Access(Dictionary<string,string> tags) {
             foreach(string key in new[] {"motorcar","motor_vehicle","vehicle","access"}) {
@@ -94,7 +94,7 @@ namespace AudioDrive {
             string heading=forward ? "forward" : "backward";
             string left=forward ? "left" : "right",right=forward ? "right" : "left";
             bool same=direction!=0 && (direction>0)==forward;
-            var index=new RoadAccess {Left=Shoulder(tags,left),Right=Shoulder(tags,right),
+            var index=new RoadAccess {NoTrucks=Restricted(Directional(tags,"hgv",forward ? "forward" : "backward",true)),Left=Shoulder(tags,left),Right=Shoulder(tags,right),
                 NoLeftShoulder=ShoulderForbidden(tags,left),NoRightShoulder=ShoulderForbidden(tags,right),
                 Service=Value(tags,"highway")=="service" || Value(tags,"service")=="driveway",
                 Local=Access(tags)=="destination" || Value(tags,"highway")=="emergency_bay",

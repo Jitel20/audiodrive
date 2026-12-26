@@ -32,7 +32,7 @@ namespace AudioDrive {
     sealed class RadioReceiver : IDisposable {
         const double ClearRange=50, ScanRange=75, ReceptionRange=100;
         readonly object sync=new object();
-        readonly RadioStation[] stations;
+        readonly Dictionary<int,RadioStation[]> latitudeBands;
         readonly string decoder;
         readonly Queue<short> samples=new Queue<short>();
         readonly Random random=new Random();
@@ -52,7 +52,7 @@ namespace AudioDrive {
             tuneIndex=tuneSound==null ? 0 : tuneSound.Length;
             decoder=Updates.DecoderPath(root);
             string file=Path.Combine(root,"RadioStations.tsv");
-            stations=LoadStations(file);
+            latitudeBands=LoadStations(file).GroupBy(s=>(int)Math.Floor(s.Latitude)).ToDictionary(g=>g.Key,g=>g.ToArray());
         }
         static RadioStation[] LoadStations(string file) {
             // The updater of older releases omitted new top-level files.
@@ -68,8 +68,14 @@ namespace AudioDrive {
                 .Where(line=>line[0]!='#').Select(line=>new RadioStation(line.Split('\t'))).ToArray();
         }
         internal RadioStation[] Available() {
-            lock(sync) return stations.Where(s=>positioned && s.Distance(lat,lon)<=(HideWeakStations ? ClearRange : ScanRange))
-                .GroupBy(s=>Tuple.Create(s.Band,s.Frequency)).Select(g=>g.OrderBy(s=>s.Distance(lat,lon)).First())
+            double x,y;
+            lock(sync) { if(!positioned) return new RadioStation[0]; x=lat; y=lon; }
+            double range=HideWeakStations ? ClearRange : ScanRange;
+            // A 75 km circle spans less than one degree of latitude in either direction.
+            int band=(int)Math.Floor(x);
+            return Enumerable.Range(band-1,3).Where(latitudeBands.ContainsKey).SelectMany(i=>latitudeBands[i])
+                .Select(s=>new {Station=s,Distance=s.Distance(x,y)}).Where(p=>p.Distance<=range)
+                .GroupBy(p=>Tuple.Create(p.Station.Band,p.Station.Frequency)).Select(g=>g.OrderBy(p=>p.Distance).First().Station)
                 .OrderBy(s=>s.Frequency).ThenBy(s=>s.Band).ToArray();
         }
         internal string ListLabel(RadioStation station) {
@@ -119,8 +125,8 @@ namespace AudioDrive {
             }
         }
         internal string Step(int direction) {
+            var list=Available();
             lock(sync) {
-                var list=Available();
                 if(list.Length==0) return "В этой точке нет известных FM-станций.";
                 if(selected==null) return Tune(direction>0 ? list[0] : list[list.Length-1]);
                 var next=direction>0 ? list.FirstOrDefault(s=>CompareFrequency(s,selected)>0) : list.LastOrDefault(s=>CompareFrequency(s,selected)<0);
@@ -135,8 +141,8 @@ namespace AudioDrive {
             lock(sync) {
                 if(enabled) { Stop(); return Status; }
                 if(selected!=null && selected.Distance(lat,lon)<=ScanRange) return Tune(selected);
-                return Step(1);
             }
+            return Step(1);
         }
         internal void Stop() { lock(sync) { enabled=false; StopProcess(); } }
         void StopProcess() {

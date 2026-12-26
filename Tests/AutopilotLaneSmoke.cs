@@ -208,6 +208,7 @@ static class AutopilotLaneSmoke {
         CheckRadioReceptionRules();
         CheckAudioArchive(Path.GetDirectoryName(args[0]));
         CheckOrderPools();
+        CheckRecovery();
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
         PhoneData.Migrate(legacyPhone);
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
@@ -215,9 +216,9 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==13 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText && changes[1][0].TrimEnd()=="Версия 0.2.3" && changes[2][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[3][0].TrimEnd()=="Версия 0.2.1" && changes[4][0].TrimEnd()=="Версия 0.2" && changes[12][0].TrimEnd()=="Версия 0.1" &&
-            changes[12][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==14 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText && changes[1][0].TrimEnd()=="Версия 0.2.4" && changes[2][0].TrimEnd()=="Версия 0.2.3" && changes[3][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[4][0].TrimEnd()=="Версия 0.2.1" && changes[5][0].TrimEnd()=="Версия 0.2" && changes[13][0].TrimEnd()=="Версия 0.1" &&
+            changes[13][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -888,6 +889,42 @@ static class AutopilotLaneSmoke {
         }
         Console.WriteLine("PASS authenticated compressed audio, exact catalogue and stereo decoding.");
     }
+    static void CheckRecovery() {
+        var folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"recovery");
+        Directory.CreateDirectory(folder);
+        var profiles=new DriverProfiles();
+        var driver=profiles.Add("First","М","RU");
+        var account=new TaxiAccount();
+        driver.TaxiApps["RU"]=account;
+        OrderPool.Store(account,"expired",new OrderPool {Slot=1},()=>{});
+        profiles.Save(folder);
+        Check(account.OfferPools.Count==0,"expired offers removed");
+        driver.Name=new string('x',2100000);
+        profiles.Save(folder);
+        Check(DriverProfiles.Load(folder).Active.Name.Length==2100000,"large save");
+        driver.Name="Third"; profiles.Save(folder);
+        driver.Name="Fourth"; profiles.Save(folder);
+        driver.Name="Last"; profiles.Save(folder);
+        string path=Path.Combine(folder,"Drivers.json");
+        Check(Directory.GetFiles(folder,"Drivers.json.bak*").Length==3,"three backups");
+        File.WriteAllText(path,"{broken");
+        File.WriteAllText(path+".bak1","[]");
+        var recovered=DriverProfiles.Load(folder);
+        Check(recovered.Recovered && recovered.Active.Name=="Third","falls back to second backup");
+        recovered.Save(folder);
+        var task=recovered.AutoSave(folder);
+        recovered.Active.Name="Latest"; recovered.Save(folder); task.Wait();
+        Check(DriverProfiles.Load(folder).Active.Name=="Latest","older autosave cannot overwrite new snapshot");
+        GameData.Clear(folder,DataCategory.Profiles);
+        Check(!Directory.GetFiles(folder,"Drivers.json*").Any(),"profile cleanup includes backups");
+        var cache=Directory.CreateDirectory(Path.Combine(folder,"MapCache")).FullName;
+        var old=Path.Combine(cache,"addresses-v8-abc.bin");
+        var current=Path.Combine(cache,"addresses-v8-def.bin");
+        foreach(var name in new[]{old,current}) { File.WriteAllText(name,"test"); File.SetLastWriteTimeUtc(name,DateTime.UtcNow.AddDays(-40)); }
+        GameData.RetireIndexes(current);
+        Check(File.Exists(current) && !File.Exists(old),"only unused expired indexes removed");
+        Console.WriteLine("PASS large saves, ordered background writes, recovery, backup rotation and stale cache cleanup.");
+    }
     static void CheckOrderPools() {
         var account=new TaxiAccount();
         var now=new DateTimeOffset(2026,1,1,12,4,59,TimeSpan.Zero);
@@ -1286,7 +1323,7 @@ static class AutopilotLaneSmoke {
         var bloc=new DriverProfile {Country="PE"};
         Check(CountryAccess.Effective(bloc,"EC").Status==CountryStatus.Work,"agreement grants work automatically");
 
-        var map=new World();
+        var map=new World {Location=new MapLocation(0,0,111195)};
         var start=new Spot {X=0};
         var end=new Spot {X=100};
         MapImport.Connect(start,end,"Border road","asphalt",0);
@@ -1296,6 +1333,11 @@ static class AutopilotLaneSmoke {
         map.Administration.Add(new AdministrativeArea("Бразилия",2,new[]{ring},new GeoPoint[0][],"BR"));
         var edge=start.Roads[0];
         var route=RoutePlan.Build(map,edge,0,end);
+        Check(RoutePlan.Build(map,edge,0,end,country:"IT")==null,"country restriction excludes foreign goal");
+        bool cancelled=false;
+        try { RoutePlan.Alternatives(map,edge,0,end,null,1,180,false,cancel:new CancellationToken(true)); }
+        catch(OperationCanceledException) { cancelled=true; }
+        Check(cancelled,"navigator cancellation");
         Check(route!=null && CountryAccess.RouteWarning(map,route,driver,edge,0).Contains("Бразилия"),"route warns at a border");
         Check(CountryAccess.Apply(driver,"BR",CountryStatus.Guest) &&
             CountryAccess.RouteWarning(map,route,driver,edge,0)=="","guest admission clears route warning");
@@ -1310,6 +1352,8 @@ static class AutopilotLaneSmoke {
         for(int i=0;i<100;i++) car.Tick(0.03,true,false,false);
         Check(car.X<50,"throttle cannot bypass border");
         car.ClearBorder();
+        var cleared=ParkedVehicle.Capture(map,car).Restore(map);
+        Check(cleared!=null && cleared.Clearance=="BR","border clearance survives checkpoint");
         for(int i=0;i<1000 && car.X<60;i++) car.Tick(0.03,true,false,false);
         Check(car.X>=60,"cleared border permits continued driving");
         Check(CountryAccess.Effective(new DriverProfile {Country="VA"},"IT").Status==CountryStatus.Citizen,"Italy and Vatican share citizenship");
@@ -2042,6 +2086,7 @@ static class AutopilotLaneSmoke {
         File.WriteAllText(path,@"<osm version='0.6'>
           <node id='1' lat='0' lon='0'/><node id='2' lat='0' lon='0.01'/>
           <node id='3' lat='0' lon='0.005'><tag k='addr:street' v='Main'/><tag k='addr:housenumber' v='5'/><tag k='addr:city' v='Minneapolis'/><tag k='addr:city:ru' v='Миннеаполис'/><tag k='addr:country' v='US'/></node>
+          <node id='6' lat='0.00001' lon='0.004'><tag k='amenity' v='fuel'/><tag k='name' v='Diesel'/><tag k='opening_hours' v='24/7'/><tag k='addr:country' v='US'/><tag k='fuel:diesel' v='yes'/></node>
           <node id='4' lat='0.00001' lon='0.008'><tag k='amenity' v='fuel'/><tag k='name' v='Station'/><tag k='addr:country' v='US'/><tag k='fuel:octane_92' v='yes'/></node>
           <way id='10'><nd ref='1'/><nd ref='2'/><tag k='highway' v='primary'/><tag k='lanes' v='4'/><tag k='lanes:forward' v='2'/><tag k='lanes:backward' v='2'/><tag k='name' v='Main'/><tag k='custom:test' v='keep'/></way>
         </osm>");
@@ -2072,6 +2117,9 @@ static class AutopilotLaneSmoke {
         var fuelPlan=RoadsidePlan.Find(map,car,"US",true,_=>null);
         var towPlan=RoadsidePlan.Find(map,car,"US",false,_=>null);
         Check(fuelPlan!=null && towPlan!=null && towPlan.Station.Name=="Station","roadside services locate routable fuel station");
+        var midnight=new DateTimeOffset(2026,1,1,0,0,0,TimeSpan.Zero);
+        Check(RoadsidePlan.Find(map,car,"US",false,_=>null,midnight)==null,"no towing to closed station");
+        Check(RoadsidePlan.Find(map,car,"US",false,_=>null,midnight.AddHours(12))!=null,"open fuel station available at arrival");
         var sample=new RoadsidePlan {Country="US",Meters=10000};
         Check(sample.Price(money,market,"USD",FuelKind.AI92,true)==7000+market.Cost(money,"US","USD",FuelKind.AI92,20) &&
             sample.Price(money,market,"USD",FuelKind.AI92,false)==3000,"roadside service prices use fixed distance fees");
@@ -2351,7 +2399,7 @@ static class AutopilotLaneSmoke {
         Check(OpeningHours.Evaluate("Fr 22:00-02:00",time(5,1,59))==OpeningState.Open &&
             OpeningHours.Evaluate("Fr 22:00-02:00",time(5,2,0))==OpeningState.Closed,"overnight schedule follows previous weekday");
         Check(OpeningHours.Evaluate("24/7; Su off",time(6,14,0))==OpeningState.Closed &&
-            OpeningHours.Evaluate("24/7; PH off",time(7,14,0))==OpeningState.Unknown,"explicit closure and unknown holidays");
+            OpeningHours.Evaluate("24/7; PH off",time(7,14,0))==OpeningState.Open,"explicit closure and ordinary simulated days without holidays");
         var map=new World();
         Func<double,long,Spot> station=(x,id)=>new Spot {X=x,OsmId=id,OsmType="node",Name="Заправка",
             Tags=new Dictionary<string,string>{{"amenity","fuel"}}};

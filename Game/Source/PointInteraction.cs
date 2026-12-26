@@ -53,6 +53,8 @@ namespace AudioDrive {
             // The final matching rule wins. Unknown calendar selectors are kept conservative.
             foreach(string section in Comment.Replace(schedule,"").Split(';')) {
                 if(string.IsNullOrWhiteSpace(section)) continue;
+                // No holiday calendar yet. Use normal weekly hours on simulated days.
+                if(Regex.IsMatch(section,@"^\s*(?:PH|SH)\s+(?:off|closed)\s*$") && state!=OpeningState.Unknown) continue;
                 var rule=Rule.Match(section);
                 if(!rule.Success) { state=OpeningState.Unknown; continue; }
                 string mode=rule.Groups["mode"].Value,hours=rule.Groups["hours"].Value;

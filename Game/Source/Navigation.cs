@@ -307,25 +307,43 @@ namespace AudioDrive {
         internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed) {
             return Alternatives(world,current,offset,address,turns,lane,maxSpeed,false);
         }
-        internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed,bool avoidTolls,bool avoidFerries=false) {
+        internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed,bool avoidTolls,bool avoidFerries=false,CancellationToken cancel=default(CancellationToken),string country=null) {
+            cancel.ThrowIfCancellationRequested();
+            var targets=Targets(world,address,MaxApproachDistance);
+            if(targets.Count==0) return new RoutePlan[0];
+            var locked=LockedRoads(current,lane);
             return new[]{RouteMode.Fastest,RouteMode.Shortest}
-                .Select(mode=>Build(world,current,offset,address,turns,lane,mode:mode,maxSpeed:maxSpeed,avoidTolls:avoidTolls,avoidFerries:avoidFerries))
+                .Select(mode=>Prepared(world,current,offset,address,turns,lane,mode,maxSpeed,double.PositiveInfinity,cancel,avoidTolls,avoidFerries,targets,locked,country,true))
                 .Where(plan=>plan!=null).ToArray();
         }
         public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null,int startLane=0,
             IEnumerable<Spot> approachNodes=null,RouteMode mode=RouteMode.Existing,double maxSpeed=180,
-            double maxCost=double.PositiveInfinity,CancellationToken cancel=default(CancellationToken),bool avoidTolls=false,bool avoidFerries=false) {
+            double maxCost=double.PositiveInfinity,CancellationToken cancel=default(CancellationToken),bool avoidTolls=false,bool avoidFerries=false,string country=null) {
             cancel.ThrowIfCancellationRequested();
             var targets=Targets(world,address,MaxApproachDistance,approachNodes:approachNodes);
-            if(targets.Count==0) return null;
-            turnState=turnState??TurnState.Empty;
-            double nearest=Math.Sqrt(targets.Min(target=>target.DistanceSquared));
-            var preferred=targets.Where(target=>target.DistanceSquared<=(nearest+0.05)*(nearest+0.05)).ToList();
+            return Prepared(world,current,offset,address,turnState,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,targets,LockedRoads(current,startLane),country,false);
+        }
+        static HashSet<Road> LockedRoads(Road current,int startLane) {
             var lockedLanes=new HashSet<Road>();
             for(var road=current;road!=null && !Drive.CanLeaveStartingLane(road,startLane) &&
                 lockedLanes.Count<100 && lockedLanes.Add(road);road=Drive.NextLockedLaneRoad(road,startLane)) {}
-            var plan=FindRoute(current,offset,address,turnState,preferred,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries)??
-                (preferred.Count<targets.Count ? FindRoute(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries) : null);
+            return lockedLanes;
+        }
+        static RoutePlan Prepared(World world,Road current,double offset,Spot address,TurnState turnState,int startLane,RouteMode mode,
+            double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,List<Target> targets,HashSet<Road> lockedLanes,string country,bool compareAccess) {
+            cancel.ThrowIfCancellationRequested();
+            if(targets.Count==0) return null;
+            turnState=turnState??TurnState.Empty;
+            double nearest=Math.Sqrt(targets.Min(target=>target.DistanceSquared));
+            var preferred=compareAccess ? targets : targets.Where(target=>target.DistanceSquared<=(nearest+0.05)*(nearest+0.05)).ToList();
+            Func<List<Target>,RoutePlan> search=goals=>{
+                var result=FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,null);
+                if(country==null || result==null || TaxiService.StaysInCountry(world,result,country,current,offset)) return result;
+                // Only pay the per-edge boundary lookup cost after a cross-border result.
+                return FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,
+                    (road,start,end)=>TaxiService.InCountry(world,road,country,start,end));
+            };
+            var plan=search(preferred)??(preferred.Count<targets.Count ? search(targets) : null);
             if(plan!=null) {
                 plan.Mode=mode;
                 bool reverse=plan.Roads[0]==current.Back;
@@ -387,7 +405,7 @@ namespace AudioDrive {
             return seen.Count>=probeLimit;
         }
         static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
-            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries) {
+            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             if(!MayReach(current,reverse,targets)) return null;
             var starts=new HashSet<Road>(); LocalGroup(current,starts);
@@ -399,7 +417,7 @@ namespace AudioDrive {
                 LocalGroup(target.Edge,destinations);
             }
             double heuristicScale=mode==RouteMode.Fastest ? 3.6/Math.Max(1,maxSpeed) : 1;
-            Func<Target,double> endpoint=t=>mode==RouteMode.Existing ? t.Penalty : 0;
+            Func<Target,double> endpoint=t=>mode==RouteMode.Existing ? t.Penalty : compareAccess ? Math.Sqrt(t.DistanceSquared)*(mode==RouteMode.Fastest ? 0.8 : 5) : 0;
             Func<Road,double,double> weight=(edge,meters)=>mode==RouteMode.Fastest ? meters/TravelSpeed(edge,maxSpeed) : edge.Ferry==null ? meters : edge.Ferry.Meters*meters/edge.Length;
             double minimumPenalty=targets.Min(t=>endpoint(t)-Math.Sqrt(t.DistanceSquared)*heuristicScale);
             var queue=new SortedSet<Entry>(Comparer<Entry>.Create((a,b)=>{
@@ -411,6 +429,7 @@ namespace AudioDrive {
             Action<Spot,double,Road,TurnState,Entry,Target,double> visit=(p,cost,edge,turns,previous,target,arrival)=>{
                 double remaining=target!=null ? 0 : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
                 if(cost+remaining>maxCost+0.001) return;
+                if(permitted!=null && !permitted(edge,previous!=null ? 0 : edge==current ? offset : current.Length-offset,target==null ? edge.Length : arrival)) return;
                 var key=Tuple.Create(edge,turns.Key,target!=null);
                 Entry old;
                 if(best.TryGetValue(key,out old)) {

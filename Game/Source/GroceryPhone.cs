@@ -61,7 +61,7 @@ namespace AudioDrive {
                     return false;
                 }
                 var previous=car.Route;
-                await BuildRoute(point,(route,road,offset)=>TaxiService.StaysInCountry(world,route,brand.Country,road,offset));
+                await BuildRoute(point,brand.Country);
                 return trip!=null && car.Route!=null && car.Route!=previous;
             }
             if(next==1 && ConfirmRegistration("Регистрация. "+brand.Name,"Отменить начатую регистрацию?","Отменить")) {

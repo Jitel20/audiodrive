@@ -126,14 +126,14 @@ namespace AudioDrive {
                         usedPickups.Any(p=>TaxiService.SameStop(p,pickup)) || usedDropoffs.Any(p=>TaxiService.SameStop(p,drop))) continue;
                     RoutePlan first;
                     if(!pickupRoutes.TryGetValue(pickup,out first)) {
-                        first=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approachNodes:world.RoadsNear(pickup.X,pickup.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:10000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
+                        first=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approachNodes:world.RoadsNear(pickup.X,pickup.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:10000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
                         pickupRoutes[pickup]=first;
                     }
-                    if(first==null || !TaxiService.StaysInCountry(world,first,country,car.Lane,car.Offset)) continue;
+                    if(first==null) continue;
                     if(Tasks(pickup).Length>0 && !FoodService.OpenThroughPickup(pickup,now,first.EstimatedSeconds)) continue;
                     var road=first.Roads.Last(); double offset=first.DestinationOffset;
-                    var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:50000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries);
-                    if(route==null || route.Meters<400 || !TaxiService.StaysInCountry(world,route,country,road,offset)) continue;
+                    var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:50000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+                    if(route==null || route.Meters<400) continue;
                     if(Tasks(drop).Length>0 && !FoodService.OpenThroughPickup(drop,now.AddSeconds(first.EstimatedSeconds+route.EstimatedSeconds),0)) continue;
                     int meters=(int)Math.Round(route.Meters);
                     offers.Add(new FoodOrder {GovernmentTask=task,GovernmentPassenger=passenger,Country=country,Currency=money.CurrencyFor(country),

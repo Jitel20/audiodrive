@@ -157,9 +157,10 @@ namespace AudioDrive {
             }
         }
         Road announcedFerry;
+        static readonly Road[] NoFerries=new Road[0];
         internal Road[] FerryOptions() {
-            if(RidingFerry!=null || Speed>0.1) return new Road[0];
-            if(!Lane.To.Roads.Any(r=>r.Ferry!=null) && !Lane.Back.To.Roads.Any(r=>r.Ferry!=null)) return new Road[0];
+            if(RidingFerry!=null || Speed>0.1) return NoFerries;
+            if(!Lane.To.Roads.Any(r=>r.Ferry!=null) && !Lane.Back.To.Roads.Any(r=>r.Ferry!=null)) return NoFerries;
             var docks=new[]{Lane.To,Lane.Back.To};
             return docks.Where(d=>MapLocation.Distance(d,X,Y)<=50)
                 .SelectMany(d=>d.Roads).Where(r=>r.Ferry!=null && r.Allowed &&
@@ -221,7 +222,7 @@ namespace AudioDrive {
             money.TryCurrencyFor(country,out currency);
             return data.Price(money,country,currency,out code,out price);
         }
-        bool FerryInteraction() {
+        bool FerryInteraction(bool nested=false) {
             if(car.RidingFerry!=null) {
                 SpeakStatus("На пароме. До прибытия "+Math.Ceiling(car.FerryRemaining/60)+" мин.",SpeechGroup.Requested);
                 return true;
@@ -230,12 +231,12 @@ namespace AudioDrive {
             var options=car.FerryOptions();
             if(options.Length==0) return false;
             var screen=trip;
-            screen.SetMenu(true);
+            if(!nested) screen.SetMenu(true);
             try {
                 int choice=ChoiceScreen.Choose(ActiveScreen,"Паромные переправы",options.Select(f=>"Паромная переправа. "+f.Name+". "+(f.Ferry.Meters/1000).ToString("0.#")+" км. "+Math.Ceiling(f.Ferry.Seconds/60)+" мин.").Concat(new[]{"Назад"}).ToArray());
                 if(choice<0 || choice>=options.Length) return true;
                 var ferry=options[choice]; var data=ferry.Ferry;
-                if(data.Hours!="" && OpeningHours.Evaluate(data.Hours,tripTime.Now)==OpeningState.Closed) {
+                if(data.Hours!="" && OpeningHours.Evaluate(data.Hours,tripTime.Now)!=OpeningState.Open) {
                     ShowResult("Паром сейчас не работает. Часы работы: "+data.Hours+"."); return true;
                 }
                 var driver=TaxiDriver;
@@ -264,7 +265,7 @@ namespace AudioDrive {
                 ShowResult((borderMinutes>0 ? "Пограничный контроль завершён. Прошло "+borderMinutes+" минут. " : "")+"Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.");
                 return true;
             } catch(Exception error) { ShowResult("Не удалось начать переправу. "+error.Message); return true; }
-            finally { if(trip==screen) screen.SetMenu(false); }
+            finally { if(!nested && trip==screen) screen.SetMenu(false); }
         }
     }
 }

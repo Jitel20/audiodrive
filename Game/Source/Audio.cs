@@ -23,7 +23,7 @@ namespace AudioDrive {
             public int Channels=1,DelayFrames;
             public double Position,Step=1,Envelope=1;
             public float Pan, Gain;
-            public bool InMenu,Infrastructure,Releasing,Preview,Repeating,Action;
+            public bool Priority,InMenu,Infrastructure,Releasing,Preview,Repeating,Action;
         }
         readonly short[] grassRoll,ferryEngine,ferryWater;
         double ferryEnginePosition,ferryWaterPosition,ferryLevel;
@@ -215,7 +215,7 @@ namespace AudioDrive {
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : action ? 0.25f : cue==Cue.Gear ? 0.25f : 0.42f;
             effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
-                DelayFrames=Math.Max(0,delayMs)*Rate/1000,Preview=preview,Infrastructure=action,Action=action,
+                Priority=cue!=Cue.Gear && cue!=Cue.Landmark && !action,DelayFrames=Math.Max(0,delayMs)*Rate/1000,Preview=preview,Infrastructure=action,Action=action,
                 InMenu=preview || action || update || phone || cue==Cue.NewMail || cue==Cue.AlarmClock || cue==Cue.Menu || cue==Cue.MenuMove });
         }
         public void ClearActionSounds() {
@@ -288,7 +288,7 @@ namespace AudioDrive {
             if(!cue.HasValue) return;
             short[] samples=clips[cue.Value];
             if(samples.Length==0) return;
-            roadWarning=new Effect { Samples=samples, Gain=0.30f, Repeating=true, Infrastructure=true };
+            roadWarning=new Effect { Samples=samples, Gain=0.30f, Priority=true, Repeating=true, Infrastructure=true };
             effects.Add(roadWarning);
         }
         static double SmoothRamp(double value) {
@@ -314,7 +314,7 @@ namespace AudioDrive {
             UpdateRoadWarning(running && !muted ? warningLoop : null);
             var outside=running && !muted && !ferry ? scene : null;
             ambience.Select(outside);
-            ambience.Traffic.Select(outside,velocity,output.Length/2,effects.Count!=0 || speaking);
+            ambience.Traffic.Select(outside,velocity,output.Length/2,speaking || effects.Exists(e=>e.Priority && !e.Releasing));
             if(muted) effects.Clear();
             else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
             if(suppressMenuMusic) { musicLevel=0; menuMusicVolume=0; }
@@ -546,8 +546,16 @@ namespace AudioDrive {
             Interlocked.Exchange(ref speakingUntil,DateTime.UtcNow.Ticks+milliseconds*TimeSpan.TicksPerMillisecond);
         }
         public void Dispose() { Radio.Dispose(); stop=true; worker.Join(500); }
+        internal volatile bool DeviceReady;
         void Run() {
             var mix = new AudioMix(folder);
+            while(!stop) {
+                try { Output(mix); }
+                finally { DeviceReady=false; }
+                for(int i=0;i<20 && !stop;i++) Thread.Sleep(100);
+            }
+        }
+        void Output(AudioMix mix) {
             const int rate=AudioMix.Rate;
             var fmt=new Format { Type=1, Channels=2, Rate=rate, BytesPerSecond=rate*4, Block=4, Bits=16 };
             IntPtr device;
@@ -561,9 +569,11 @@ namespace AudioDrive {
                     buffer.Prepared=true;
                 }
                 int index=0;
+                var stalled=System.Diagnostics.Stopwatch.StartNew();
                 while(!stop) {
                     var buffer=buffers[index];
                     if(buffer.Submitted && (Marshal.ReadInt32(buffer.Native,flagsOffset)&1)==0) {
+                        if(stalled.ElapsedMilliseconds>2000) return;
                         Thread.Sleep(2);
                         continue;
                     }
@@ -579,7 +589,7 @@ namespace AudioDrive {
                         warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);
                     Radio.Mix(buffer.Samples,speaking,Muted,!Running);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
-                    buffer.Submitted=true;
+                    buffer.Submitted=true; DeviceReady=true; stalled.Restart();
                     index=(index+1)%buffers.Length;
                 }
             } finally {

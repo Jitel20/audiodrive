@@ -17,6 +17,15 @@ namespace AudioDrive {
                 Updates.Worker(parentId,args[2]);
                 return;
             }
+            string location=System.IO.Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).ToUpperInvariant();
+            using(var hash=System.Security.Cryptography.SHA256.Create())
+            using(var instance=new Mutex(false,@"Local\AudioDrive-"+BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(location))))) {
+                try { if(!instance.WaitOne(0)) { MessageBox.Show("Игра уже запущена из этой папки.","Аудиодороги"); return; } }
+                catch(AbandonedMutexException) {}
+                try { RunGame(); } finally { instance.ReleaseMutex(); }
+            }
+        }
+        static void RunGame() {
             Updates.CleanLegacyFiles(AppDomain.CurrentDomain.BaseDirectory);
             AudioArchive.CleanLegacy(AppDomain.CurrentDomain.BaseDirectory);
             Application.EnableVisualStyles();
@@ -32,6 +41,19 @@ namespace AudioDrive {
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
         readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
         readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
+        readonly System.Windows.Forms.Timer audioMonitor=new System.Windows.Forms.Timer {Interval=500};
+        int deviceMisses;
+        void MonitorSound() {
+            if(sound.DeviceReady) {
+                if(deviceMisses>=4) SpeakStatus("Звук восстановлен.",SpeechGroup.Requested);
+                deviceMisses=0;
+            } else if(++deviceMisses==4 && audio.Checked)
+                SpeakStatus("Звуковое устройство недоступно. Важные предупреждения будут передаваться речью.",SpeechGroup.Requested);
+            if(paused && trip!=null) {
+                string notice=sound.Radio.TakeNotice();
+                if(notice!=null) SpeakStatus(notice,SpeechGroup.Requested);
+            }
+        }
         readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=30 };
         readonly Stopwatch clock=new Stopwatch();
         readonly HashSet<Keys> held=new HashSet<Keys>();
@@ -124,7 +146,8 @@ namespace AudioDrive {
             };
             home.DoubleClick+=async (s,e)=>await SelectHome();
             timer.Tick+=(s,e)=>Tick();
-            FormClosed+=(s,e)=>{ Application.RemoveMessageFilter(this); timer.Stop(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
+            audioMonitor.Tick+=(s,e)=>MonitorSound(); audioMonitor.Start();
+            FormClosed+=(s,e)=>{ Application.RemoveMessageFilter(this); timer.Stop(); audioMonitor.Dispose(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
             audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
         }
         public void MenuMoved() { sound.Play(Cue.MenuMove); }
@@ -234,6 +257,7 @@ namespace AudioDrive {
         DriverProfiles ReadDriverProfiles() {
             if(money==null) money=GameCurrencies.Load(root);
             var profiles=DriverProfiles.Load(root);
+            if(profiles.Recovered) ShowResult("Основное сохранение недоступно. Загружена резервная копия. Последние изменения могли не сохраниться.");
             bool changed=profiles.PrimaryMigrationPending;
             foreach(var driver in profiles.Drivers) {
                 changed|=money.GrantStartingMoney(driver);
@@ -353,7 +377,9 @@ namespace AudioDrive {
                                     catch(IOException) {}
                                     catch(UnauthorizedAccessException) {}
                                     if(index!=null) try {
-                                        return MapImport.Load(source,double.NaN,0,progress,sides,labels,index);
+                                        var result=MapImport.Load(source,double.NaN,0,progress,sides,labels,index);
+                                        GameData.RetireIndexes(index);
+                                        return result;
                                     } catch(AddressIndexException) {}
                                       catch(MapFileException) { throw; }
                                       catch(IOException) {}
@@ -374,7 +400,7 @@ namespace AudioDrive {
                         return;
                     }
                     installedWorld=loaded;
-                    installedVersions=skipped.Count==0 ? versions : new string[0];
+                    installedVersions=versions;
                     if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),"Аудиодороги");
                 }
                 world=installedWorld;
@@ -741,7 +767,7 @@ namespace AudioDrive {
         async void CheckUpdatesFromSettings() { await CheckUpdates(true); }
         static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки","Сужение дороги","Расширение дороги"};
         static readonly string[] warningModes={"Сигнал","Голос","Сигнал и голос","Выключено"};
-        bool WarningAudioAvailable { get { return audio.Checked && speechSettings.EffectsVolume>0; } }
+        bool WarningAudioAvailable { get { return sound.DeviceReady && audio.Checked && speechSettings.EffectsVolume>0; } }
         void ShowWarningSettings(IWin32Window owner) {
             Func<object[]> rows=()=>warningLabels.Select((label,i)=>(object)(label+": "+warningModes[(int)speechSettings.Warning((WarningKind)i)]))
                     .Concat(new object[] {"Безымянные дороги в автоматических объявлениях: "+
@@ -1010,7 +1036,7 @@ namespace AudioDrive {
             return name+". "+(route.Meters/1000).ToString("0.##")+" км. Примерно "+
                 Math.Max(1,Math.Round(route.EstimatedSeconds/60))+" мин."+RouteFees(route)+FerrySummary(route);
         }
-        async Task BuildRoute(Spot address,Func<RoutePlan,Road,double,bool> allowed=null) {
+        async Task BuildRoute(Spot address,string routeCountry=null) {
             if(car.RidingFerry!=null) { ShowResult("Дождитесь прибытия парома, чтобы построить новый маршрут."); return; }
             Pause(); SetBusy(true);
 
@@ -1022,32 +1048,32 @@ namespace AudioDrive {
                 var map=world;
                 double maxSpeed=car.Vehicle.MaxSpeedKph;
                 bool avoid=speechSettings.AvoidTolls,avoidFerries=speechSettings.AvoidFerries;
-                var result=await LoadWithStatus("Строю маршрут. "+(address.Address=="" ? address.Name : address.Address)+".",
-                    _=>Task.Run(()=>{
-                        var alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,avoid,avoidFerries);
-                        bool fallback=(avoid || avoidFerries) && alternatives.Length==0;
-                        if(fallback) alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed);
-                        return Tuple.Create(alternatives,fallback);
-                    }),"Навигатор");
-                if(IsDisposed) return;
-                var plans=result.Item1;
-                var options=allowed==null ? plans : plans.Where(plan=>allowed(plan,road,offset)).ToArray();
-                if(plans.Length==0) message="Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки.";
-                else if(options.Length==0) message="Рассчитанные маршруты пересекают границу страны заказа.";
-                else {
-                    int chosen=ChoiceScreen.Choose(ActiveScreen,result.Item2 ? "Маршрут с выбранными исключениями не найден. Выберите маршрут" : "Навигатор. Выберите маршрут",
-                        options.Select(RouteSummary).Concat(new[]{"Назад"}).ToArray());
-                    if(chosen<0 || chosen>=options.Length) return;
-                    var planned=options[chosen];
-                    string warning=driver==null ? "" : await Task.Run(()=>CountryAccess.RouteWarning(map,planned,driver,road,offset));
+                using(var cancel=new CancellationTokenSource()) {
+                    var result=await LoadWithStatus("Строю маршрут. Escape отменяет расчёт. "+(address.Address=="" ? address.Name : address.Address)+".",
+                        _=>Task.Run(()=>{
+                            var alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,avoid,avoidFerries,cancel.Token,routeCountry);
+                            bool fallback=(avoid || avoidFerries) && alternatives.Length==0;
+                            if(fallback) alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,false,false,cancel.Token,routeCountry);
+                            return Tuple.Create(alternatives,fallback);
+                        }),"Навигатор",cancel);
                     if(IsDisposed) return;
-                    bool wasAuto=car.AutopilotActive;
-                    car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
-                    built=true;
-                    string summary=RouteSummary(planned)+" ";
-                    message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+summary+warning+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
-                }
-            } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
+                    var options=result.Item1;
+                    if(options.Length==0) message=routeCountry==null ? "Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки." : "В пределах страны заказа доступный маршрут не найден.";
+                    else {
+                        int chosen=ChoiceScreen.Choose(ActiveScreen,result.Item2 ? "Маршрут с выбранными исключениями не найден. Выберите маршрут" : "Навигатор. Выберите маршрут",
+                            options.Select(RouteSummary).Concat(new[]{"Назад"}).ToArray());
+                        if(chosen<0 || chosen>=options.Length) return;
+                        var planned=options[chosen];
+                        string warning=driver==null ? "" : await Task.Run(()=>CountryAccess.RouteWarning(map,planned,driver,road,offset));
+                        if(IsDisposed) return;
+                        bool wasAuto=car.AutopilotActive;
+                        car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
+                        built=true;
+                        string summary=RouteSummary(planned)+" ";
+                        message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+summary+warning+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
+                    }
+            }
+            } catch(OperationCanceledException) { return; } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
             finally { if(!IsDisposed) SetBusy(false); }
             if(built) Say(message,true,SpeechGroup.Requested);
             else ShowResult(message,"Навигатор");
@@ -1098,6 +1124,17 @@ namespace AudioDrive {
         }
         string FormatTime(DateTimeOffset time) {
             return new GameClock(time).Describe(speechSettings.TwelveHourClock,speechSettings.ClockSeconds,speechSettings.NumericDate);
+        }
+        async void AutoCheckpoint() {
+            clockSaveElapsed=0;
+            var profiles=tripProfiles;
+            try {
+                profiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
+                profiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
+                await profiles.AutoSave(root);
+            } catch(Exception error) {
+                if(!IsDisposed && profiles==tripProfiles) Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status);
+            }
         }
         void SaveTripTime() {
             if(tripProfiles==null || tripTime==null) return;
@@ -1342,7 +1379,7 @@ namespace AudioDrive {
             if(car.RidingFerry!=null && FerryInteraction()) return;
             if(car.AtBorder) {
                 var borderScreen=trip; borderScreen.SetMenu(true);
-                try { ProcessBorder(); } finally { if(trip==borderScreen) borderScreen.SetMenu(false); }
+                try { ProcessBorder(); } catch(Exception error) { ShowResult("Не удалось пройти контроль. "+error.Message); } finally { if(trip==borderScreen) borderScreen.SetMenu(false); }
                 return;
             }
             if(car.AtToll || car.TollExitPending) {
@@ -1356,7 +1393,8 @@ namespace AudioDrive {
                 finally { if(trip==owner) owner.SetMenu(false); }
                 return;
             }
-            if(FerryInteraction()) return;
+            if(car.Speed>0.1) { Say("Остановитесь, чтобы взаимодействовать с точкой.",true,SpeechGroup.Requested); return; }
+            bool ferryAvailable=car.FerryOptions().Length!=0;
             if(car.SeatBeltFastened) {
                 Say("Отстегните ремень клавишей B, чтобы взаимодействовать с точкой.",true,SpeechGroup.Requested);
                 return;
@@ -1372,9 +1410,8 @@ namespace AudioDrive {
             var nearbyRentals=NearbyRentals();
             var points=PointInteraction.Nearby(world,car.X,car.Y).Where(point=>point.Level==RoadLinks.Level(car.Lane)).ToArray();
             bool shoulder=car.OnShoulder;
-            if(!shoulder && points.Length==0 && passenger==null && foodStop==null && !homeNearby && nearbyRentals.Length==0 && registrations.Length==0) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
+            if(!ferryAvailable && !shoulder && points.Length==0 && passenger==null && foodStop==null && !homeNearby && nearbyRentals.Length==0 && registrations.Length==0) { Say("В пределах 50 метров нет точек, с которыми можно взаимодействовать.",true,SpeechGroup.Requested); return; }
             var open=points;
-            if(car.Speed>0.1) { Say("Остановитесь, чтобы взаимодействовать с точкой.",true,SpeechGroup.Requested); return; }
             screen.SetMenu(true);
             string feedback=null;
             bool newMail=false;
@@ -1393,6 +1430,8 @@ namespace AudioDrive {
                 options.AddRange(registrations.Select(brand=>"Продолжить регистрацию. "+brand.Name));
                 int shoulderIndex=options.Count;
                 if(shoulder) options.Add("Обочина дороги");
+                int ferryIndex=options.Count;
+                if(ferryAvailable) options.Add("Паромная переправа");
                 int selected=ChoiceScreen.Choose(ActiveScreen,"Взаимодействие с точкой",
                     options.Concat(new[]{"Назад"}).ToArray());
                 if(selected>=0 && selected<open.Length) {
@@ -1401,6 +1440,7 @@ namespace AudioDrive {
                     feedback=PointCard(point);
                     newMail=driver!=null && driver.Mailbox!=null && driver.Mailbox.Count>letters;
                 }
+                else if(ferryAvailable && selected==ferryIndex) FerryInteraction(true);
                 else if(shoulder && selected==shoulderIndex) feedback=RestOnShoulder();
                 else if(homeNearby && selected==homeIndex) feedback=UseBase();
                 else if(selected>=rentalIndex && selected<registrationIndex) feedback=UseBase(nearbyRentals[selected-rentalIndex]);
@@ -1787,7 +1827,7 @@ namespace AudioDrive {
             RadioPosition();
             CheckAlarm();
             clockSaveElapsed+=real;
-            if(tripProfiles!=null && clockSaveElapsed>=30) CheckpointTime();
+            if(tripProfiles!=null && clockSaveElapsed>=30) AutoCheckpoint();
         }
         void PlayNeedsChange(DriverNeeds before,DriverNeeds after) {
             if((before.Hunger<70 && after.Hunger>=70) || (before.Hunger<90 && after.Hunger>=90)) sound.Play(Cue.Hunger);

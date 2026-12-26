@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace AudioDrive {
@@ -14,7 +15,7 @@ namespace AudioDrive {
         internal static string[] Clear(string root,DataCategory category) {
             var errors=new List<string>();
             if((category&DataCategory.Profiles)!=0)
-                ClearFiles(root,name=>Matches(name,"Drivers.json"),errors);
+                ClearFiles(root,name=>Matches(name,"Drivers.json") || Matches(name,"Drivers.json.bak1") || Matches(name,"Drivers.json.bak2") || Matches(name,"Drivers.json.bak3"),errors);
             if((category&DataCategory.Settings)!=0) {
                 ClearFiles(root,name=>Matches(name,"SpeechSettings.ini") || Matches(name,"LandmarkSettings.ini") ||
                     name.Equals("LandmarkSettings.ini.tmp",StringComparison.OrdinalIgnoreCase),errors);
@@ -32,6 +33,29 @@ namespace AudioDrive {
             if((category&DataCategory.MapCache)!=0)
                 ClearFiles(Path.Combine(root,"MapCache"),name=>CacheFile.IsMatch(Temporary.Replace(name,"")),errors);
             return errors.ToArray();
+        }
+
+        // Only expire whole inactive index families. Regional imports can still be reused.
+        internal static void RetireIndexes(string active) {
+            try {
+                var folder=Path.GetDirectoryName(active);
+                if(!string.Equals(Path.GetFileName(folder),"MapCache",StringComparison.OrdinalIgnoreCase) ||
+                   (File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0) return;
+                var current=Path.GetFileName(active);
+                var sources=Directory.GetFiles(folder,"addresses-*.bin*").Select(p=>new FileInfo(p))
+                    .Where(f=>CacheFile.IsMatch(f.Name)).GroupBy(f=>f.Name.Substring(0,f.Name.IndexOf(".bin",StringComparison.OrdinalIgnoreCase)+4),StringComparer.OrdinalIgnoreCase);
+                var cutoff=DateTime.UtcNow.AddDays(-30);
+                foreach(var group in sources) {
+                    bool same=string.Equals(group.Key,current,StringComparison.OrdinalIgnoreCase);
+                    if(!same && group.Any(f=>f.LastWriteTimeUtc>=cutoff)) continue;
+                    foreach(var file in group) {
+                        if(same && (!file.Name.Contains(".world-v") || file.Name.EndsWith(WorldCache.Suffix,StringComparison.OrdinalIgnoreCase))) continue;
+                        if((file.Attributes&FileAttributes.ReparsePoint)==0) file.Delete();
+                    }
+                }
+                if(File.Exists(active) && File.GetLastWriteTimeUtc(active)<DateTime.UtcNow.AddDays(-1))
+                    File.SetLastWriteTimeUtc(active,DateTime.UtcNow);
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
 
         static bool Matches(string name,string file) {
