@@ -2,7 +2,57 @@ using System;
 using System.Collections.Generic;
 
 namespace AudioDrive {
+    // One pass at a time. Use audio frames so time acceleration never speeds up the recordings.
+    sealed class PassingTraffic {
+        readonly short[][] clips=new short[10][];
+        readonly Random random;
+        int wait,previous=-1,side;
+        short[] wave;
+        double position,step,level,gain;
+        public PassingTraffic(string folder,Random rng) {
+            random=rng;
+            for(int i=0;i<clips.Length;i++) clips[i]=AudioMix.ReadWave(folder,"traffic-"+i);
+        }
+        public void Select(EnvironmentFrame frame,double speed,int frames,bool cue) {
+            if(frame==null || frame.TrafficSides==0) { wait=0; level=0; return; }
+            bool busy=cue || frame.Pass!=null;
+            if(wave!=null) {
+                level=(frame.TrafficSides&side)==0 ? 0 : busy ? 0.23 : 1;
+                return;
+            }
+            if(wait<=0) wait=(int)(AudioMix.Rate*frame.TrafficGap*(0.4+random.NextDouble()*1.25));
+            wait=Math.Max(1,wait-frames);
+            if(wait>1 || busy) return;
+            wait=0;
+            side=frame.TrafficSides==3 ? random.Next(1,3) : frame.TrafficSides;
+            bool opposite=side==frame.OppositeSide;
+            bool heavy=random.NextDouble()<(frame.Background==Surrounding.Industrial ? 0.33 : frame.TrafficGap<4 ? 0.23 : 0.09);
+            int index;
+            do index=heavy ? random.Next(6,10) : random.Next(6); while(index==previous);
+            previous=index;
+            wave=clips[index];
+            position=gain=0;
+            step=0.92+random.NextDouble()*0.09+(opposite ? Math.Min(0.14,speed*0.005) : 0);
+            level=1;
+            strength=0.105+random.NextDouble()*0.055;
+        }
+        double strength;
+        public void Add(ref double left,ref double right,double volume) {
+            if(wave==null) return;
+            int i=(int)position;
+            if(i+1>=wave.Length || level==0 && gain<0.0001) { wave=null; return; }
+            gain+=(level-gain)*0.001;
+            double sample=(wave[i]+(wave[i+1]-wave[i])*(position-i))*gain*volume*strength;
+            double phase=2*position/wave.Length-1;
+            double pan=(side==1 ? -1 : 1)*(0.64-0.46*phase*phase);
+            left+=sample*(1-pan);
+            right+=sample*(1+pan);
+            position+=step;
+        }
+    }
+
     sealed class AmbientAudio {
+        internal readonly PassingTraffic Traffic;
         sealed class Player {
             public readonly short[] Samples;
             public readonly bool Loop;
@@ -23,6 +73,7 @@ namespace AudioDrive {
         int delayIndex;
 
         public AmbientAudio(string folder) {
+            Traffic=new PassingTraffic(folder,new Random());
             tramPass=AudioMix.ReadWave(folder,"tram-pass-by");
             trainPass=AudioMix.ReadWave(folder,"train-pass-by");
             var contexts=(Surrounding[])Enum.GetValues(typeof(Surrounding));
@@ -74,6 +125,7 @@ namespace AudioDrive {
             return sample*player.Gain;
         }
         public void Add(ref double left,ref double right,double speech,double openness) {
+            Traffic.Add(ref left,ref right,speech*openness);
             double bed=0;
             foreach(var player in beds) bed+=Sample(player);
             double delayed=stereoDelay[delayIndex];

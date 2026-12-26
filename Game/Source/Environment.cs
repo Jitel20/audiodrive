@@ -216,6 +216,25 @@ namespace AudioDrive {
     }
     sealed class EnvironmentFrame {
         public readonly Surrounding Background;
+        internal int TrafficSides, OppositeSide;
+        internal double TrafficGap;
+        internal void SetTraffic(Road road,int lane,double shoulder) {
+            TrafficSides=OppositeSide=0;
+            if(road.Ferry!=null || (road.Context&RoadContext.ParkingStructure)!=0) return;
+            var rules=road.Rules;
+            bool left=road.TrafficSide<0 || road.TrafficSide==0 && rules!=null && rules.FirstLane==1 && rules.Away>0;
+            if(Math.Abs(shoulder)>0.56) TrafficSides=shoulder>0 ? 1 : 2;
+            else {
+                if(road.Back!=null && road.Back.Allowed) TrafficSides=OppositeSide=left ? 2 : 1;
+                if(rules!=null && lane>0 && rules.Toward>1) {
+                    if(lane>rules.DrivingFirstLane) TrafficSides|=1;
+                    if(lane<rules.LastLane) TrafficSides|=2;
+                }
+            }
+            TrafficGap=road.Motorway ? 2.5 : road.ResidentialStreet ? 19 :
+                Background==Surrounding.Urban ? 5 : Background==Surrounding.Residential ||
+                Background==Surrounding.Industrial ? 9 : 16;
+        }
         public readonly AudiblePlace[] Places;
         public readonly TrackPass Pass;
         public EnvironmentFrame(Surrounding background,AudiblePlace[] places,TrackPass pass=null) {
@@ -285,7 +304,7 @@ namespace AudioDrive {
         double clock,cueUntil,nextCue;
         Spot intermittent;
 
-        public EnvironmentFrame Sample(World world,double x,double y,double heading,Road road,double elapsed,bool railwayCrossing=false) {
+        public EnvironmentFrame Sample(World world,double x,double y,double heading,Road road,double elapsed,bool railwayCrossing=false,int lane=0,double shoulder=0) {
             clock+=elapsed;
             var zone=world.Acoustics.Here(x,y,road.Motorway,road.ResidentialStreet);
             double isolation=(road.Context&RoadContext.Tunnel)!=0 ? 0.10 : (road.Context&RoadContext.ParkingStructure)!=0 ? 0.24 : (road.Context&RoadContext.Covered)!=0 ? 0.48 : 1;
@@ -311,7 +330,9 @@ namespace AudioDrive {
             var eventPosition=nearby.FirstOrDefault(p=>p.Spot==intermittent);
             if(eventPosition!=null) playing.Add(eventPosition);
             var pass=trackPasses.Sample(world.Tracks,x,y,heading,isolation,elapsed,railwayCrossing);
-            return new EnvironmentFrame(zone,playing.ToArray(),pass);
+            var frame=new EnvironmentFrame(zone,playing.ToArray(),pass);
+            frame.SetTraffic(road,lane,shoulder);
+            return frame;
         }
         bool Ready(PlaceVoice kind) {
             double at;

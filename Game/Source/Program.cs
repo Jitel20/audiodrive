@@ -1076,7 +1076,7 @@ namespace AudioDrive {
             acousticRoad=car.Lane; acousticTravel=car.Travel;
             sound.Context=roadAcoustics.Sample(world,car.Lane,car.X,car.Y);
             sound.Grade=(float)car.Grade; sound.Roughness=(float)car.Roughness; sound.Train=(float)car.RoadControls.Train;
-            if(environmentEnabled) sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,0);
+            if(environmentEnabled) sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,0,false,car.PhysicalLane,car.ShoulderMix);
             sound.Running = true;
             if(!started) {
                 started=true;
@@ -1900,7 +1900,7 @@ namespace AudioDrive {
             environmentClock+=dt;
             if(environmentEnabled && environmentClock>=0.16) {
                 sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,environmentClock,
-                    control==ControlKind.Railway && roadControl.Distance<120);
+                    control==ControlKind.Railway && roadControl.Distance<120,car.PhysicalLane,car.ShoulderMix);
                 environmentClock=0;
             }
             sound.Throttle=car.AutopilotActive ? car.AutopilotAccelerating :

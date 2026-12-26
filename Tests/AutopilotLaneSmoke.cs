@@ -215,9 +215,9 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==12 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText && changes[1][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[2][0].TrimEnd()=="Версия 0.2.1" && changes[3][0].TrimEnd()=="Версия 0.2" && changes[11][0].TrimEnd()=="Версия 0.1" &&
-            changes[11][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==13 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText && changes[1][0].TrimEnd()=="Версия 0.2.3" && changes[2][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[3][0].TrimEnd()=="Версия 0.2.1" && changes[4][0].TrimEnd()=="Версия 0.2" && changes[12][0].TrimEnd()=="Версия 0.1" &&
+            changes[12][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -849,7 +849,34 @@ static class AutopilotLaneSmoke {
 
     static void CheckAudioArchive(string game) {
         var archive=AudioArchive.Open(Path.Combine(game,"Audio"));
-        Check(archive!=null && archive.Names.Count()==119,"all compressed clips available");
+        Check(archive!=null && archive.Names.Count()==129,"all compressed clips available");
+        for(int i=0;i<10;i++) Check(archive.Read("traffic-"+i,1,30).Any(x=>Math.Abs((int)x)>1500),"traffic recording "+i);
+        var scene=new EnvironmentFrame(Surrounding.Motorway,new AudiblePlace[0]);
+        var road=new Road {Motorway=true,Back=new Road {Allowed=true}};
+        scene.SetTraffic(road,1,0);
+        Check(scene.TrafficSides==1,"opposite traffic on left");
+        road.TrafficSide=-1;
+        scene.SetTraffic(road,1,0);
+        Check(scene.TrafficSides==2,"opposite traffic on right");
+        road.Back.Allowed=false;
+        scene.SetTraffic(road,1,0);
+        Check(scene.TrafficSides==0,"no invented passing lane");
+        scene.SetTraffic(road,0,1);
+        var traffic=new PassingTraffic(Path.Combine(game,"Audio"),new Random(42));
+        double l=0,r=0;
+        for(int block=0;block<400;block++) {
+            traffic.Select(scene,0,1024,false);
+            for(int j=0;j<1024;j++) {
+                double a=0,b=0;
+                traffic.Add(ref a,ref b,1);
+                l+=Math.Abs(a); r+=Math.Abs(b);
+            }
+        }
+        Check(l>r*1.5 && r>10000,"passing traffic left of right shoulder");
+        traffic.Select(null,0,1024,false);
+        for(int i=0;i<12000;i++) traffic.Add(ref l,ref r,1);
+        l=r=0; traffic.Add(ref l,ref r,1);
+        Check(l==0 && r==0,"traffic fades on disable");
         Check(archive.Read("menu-music",2,900).Length>1000000 && archive.Read("engine-idle",1,30).Any(s=>s!=0),"stereo and mono audio decode");
         using(var resource=typeof(AudioArchive).Assembly.GetManifestResourceStream("Audio.dat"))
         using(var buffer=new MemoryStream()) {

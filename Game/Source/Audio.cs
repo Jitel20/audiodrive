@@ -312,7 +312,9 @@ namespace AudioDrive {
             float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false,
             Cue? warningLoop=null,bool ferry=false,IndoorSound indoor=IndoorSound.None,bool wipers=false) {
             UpdateRoadWarning(running && !muted ? warningLoop : null);
-            ambience.Select(running && !muted && !ferry ? scene : null);
+            var outside=running && !muted && !ferry ? scene : null;
+            ambience.Select(outside);
+            ambience.Traffic.Select(outside,velocity,output.Length/2,effects.Count!=0 || speaking);
             if(muted) effects.Clear();
             else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
             if(suppressMenuMusic) { musicLevel=0; menuMusicVolume=0; }
