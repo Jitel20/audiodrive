@@ -7,12 +7,12 @@ namespace AudioDrive {
             public double X,Y,DX,DY;
             public int Layer;
         }
-        readonly Dictionary<long,List<Segment>> sections=new Dictionary<long,List<Segment>>(World.GridComparer);
+        Dictionary<long,List<Segment>> sections=new Dictionary<long,List<Segment>>(World.GridComparer);
         SpatialCellStore<Segment> disk;
         internal void UseDisk(string path,bool build) {
             if(build) SpatialCellStore<Segment>.Save(path,sections,(w,s)=>{ w.Write(s.X); w.Write(s.Y); w.Write(s.DX); w.Write(s.DY); w.Write(s.Layer); });
             disk=new SpatialCellStore<Segment>(path,r=>new Segment {X=r.ReadDouble(),Y=r.ReadDouble(),DX=r.ReadDouble(),DY=r.ReadDouble(),Layer=r.ReadInt32()});
-            sections.Clear();
+            sections=new Dictionary<long,List<Segment>>(World.GridComparer);
         }
         bool TryCell(long key,out List<Segment> list) { return disk==null ? sections.TryGetValue(key,out list) : disk.TryGet(key,out list); }
         bool Empty { get { return disk==null ? sections.Count==0 : disk.Empty; } }

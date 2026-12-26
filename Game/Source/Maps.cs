@@ -40,11 +40,18 @@ namespace AudioDrive {
         public bool NoRailCrossing;
         public PlaceVoice Voice;
         public double VoiceRadius;
+        [NonSerialized] internal WorldCache.Pages Pages;
+        [NonSerialized] internal int Ordinal;
+        internal int Page;
+        internal void Attach(WorldCache.Pages pages,int ordinal) {
+            Pages=pages; Ordinal=ordinal; roads=null;
+        }
         List<Road> roads;
-        public bool HasRoads { get { return roads!=null && roads.Count>0; } }
-        public List<Road> Roads { get { return roads??(roads=new List<Road>(2)); } }
+        public bool HasRoads { get { return Pages!=null ? Page>0 : roads!=null && roads.Count>0; } }
+        public List<Road> Roads { get { return Pages!=null ? Pages.At(this) : roads??(roads=new List<Road>(2)); } }
     }
     sealed class Road {
+        [NonSerialized] internal int CacheId;
         public Spot To;
         public string Name, Surface;
         public bool NameIsReference;
@@ -97,7 +104,7 @@ namespace AudioDrive {
         public readonly AudibleTracks Tracks=new AudibleTracks();
         internal bool HasTolls,HasAdvisories;
         readonly Dictionary<long,List<Spot>> cells=new Dictionary<long,List<Spot>>(GridComparer);
-        readonly Dictionary<long,List<int>> roadCells=new Dictionary<long,List<int>>(GridComparer);
+        Dictionary<long,List<int>> roadCells=new Dictionary<long,List<int>>(GridComparer);
         SpatialCellStore<int> diskRoadCells;
         readonly List<Spot> longRoadNodes=new List<Spot>();
         readonly Dictionary<long,List<AdministrativeArea>> areaCells=new Dictionary<long,List<AdministrativeArea>>(GridComparer);
@@ -205,12 +212,11 @@ namespace AudioDrive {
             for(int ordinal=0;ordinal<Junctions.Count;ordinal++) {
                 var node=Junctions[ordinal];
                 visited.Clear();
-                bool longRoad=false;
                 foreach(var road in node.Roads) {
                     if(road.Ferry!=null) continue;
                     int left=Cell(Math.Min(node.X,road.To.X)),right=Cell(Math.Max(node.X,road.To.X));
                     int bottom=Cell(Math.Min(node.Y,road.To.Y)),top=Cell(Math.Max(node.Y,road.To.Y));
-                    if((long)(right-left+1)*(top-bottom+1)>16) { longRoad=true; continue; }
+                    if((long)(right-left+1)*(top-bottom+1)>16) { longRoadNodes.Add(node); longRoadNodes.Add(road.To); continue; }
                     for(int i=left;i<=right;i++) for(int j=bottom;j<=top;j++) {
                         long key=GridKey(i,j);
                         if(!visited.Add(key)) continue;
@@ -219,7 +225,6 @@ namespace AudioDrive {
                         list.Add(ordinal);
                     }
                 }
-                if(longRoad) longRoadNodes.Add(node);
             }
             roadsIndexed=true;
         }
@@ -237,19 +242,33 @@ namespace AudioDrive {
                     found.Add(Junctions[ordinal]);
                 }
             }
-            foreach(var node in longRoadNodes)
-                if(node.Roads.Any(road=>Math.Min(node.X,road.To.X)<=x+radius && Math.Max(node.X,road.To.X)>=x-radius &&
-                    Math.Min(node.Y,road.To.Y)<=y+radius && Math.Max(node.Y,road.To.Y)>=y-radius)) found.Add(node);
+            // Check endpoint bounds without pulling remote road blocks into the local cache.
+            for(int i=0;i<longRoadNodes.Count;i+=2) {
+                var node=longRoadNodes[i]; var end=longRoadNodes[i+1];
+                if(Math.Min(node.X,end.X)<=x+radius && Math.Max(node.X,end.X)>=x-radius &&
+                   Math.Min(node.Y,end.Y)<=y+radius && Math.Max(node.Y,end.Y)>=y-radius) found.Add(node);
+            }
             return found;
         }
         internal void UseSpatialDisk(string path,bool build) {
             string roadsPath=path+".roads-v1.bin";
             if(build) SpatialCellStore<int>.Save(roadsPath,roadCells,(writer,ordinal)=>writer.Write(ordinal));
             diskRoadCells=new SpatialCellStore<int>(roadsPath,reader=>reader.ReadInt32());
-            roadCells.Clear();
+            roadCells=new Dictionary<long,List<int>>(GridComparer);
             Barriers.UseDisk(path+".barriers-v1.bin",build);
             Tracks.UseDisk(path+".tracks-v1.bin",build);
             Acoustics.UseDisk(path+".acoustic-v1.bin",build);
+        }
+        internal void ImportPlace(Spot point,bool place,bool named,bool entrance=false) {
+            if(!place && !named && !entrance) return;
+            if(DiskPlaces!=null) {
+                point.IndexKinds=(byte)((place ? 1 : 0)|(named ? 2 : 0)|(entrance ? 4 : 0));
+                DiskPlaces.Add(point);
+                return;
+            }
+            if(place) Places.Add(point);
+            if(named) NamedPlaces.Add(point);
+            if(entrance) Entrances.Add(point);
         }
         internal void MovePlacesToDisk(AddressStore store) {
             if(store==null) return;
@@ -369,6 +388,7 @@ namespace AudioDrive {
                     }
                 }
                 map.world.DiskAddresses=store;
+                map.world.DiskPlaces=places;
                 map.world.DiskRoadTags=roadTags;
                 map.mapNames=files.Select(file=>{
                     string label;
@@ -584,10 +604,8 @@ namespace AudioDrive {
             if(known) nodes[id]=spot;
             if(locality) world.Localities.Add(spot);
             if(radius>0) world.Acoustics.AddSettlement(spot,kind,radius);
-            if(place!="") world.Places.Add(spot);
-            if(searchName!="") world.NamedPlaces.Add(spot);
+            world.ImportPlace(spot,place!="",searchName!="",doorway);
             if(address!="") world.AddAddress(spot);
-            if(doorway) world.Entrances.Add(spot);
         }
         void AddWay(long id,long[] refs,Dictionary<string,string> tags) {
             if(ReadFerryWay(id,refs,tags)) return;
@@ -807,8 +825,7 @@ namespace AudioDrive {
                             Math.Sqrt((n.X-p.X)*(n.X-p.X)+(n.Y-p.Y)*(n.Y-p.Y)));
                         p.VoiceRadius=Math.Min(55,reach*0.27);
                     }
-                    if(way.Place!="") world.Places.Add(p);
-                    if(way.SearchName!="") world.NamedPlaces.Add(p);
+                    world.ImportPlace(p,way.Place!="",way.SearchName!="");
                     if(way.Address!="") world.AddAddress(p);
                 }
             }

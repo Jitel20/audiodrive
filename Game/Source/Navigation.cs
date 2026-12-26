@@ -406,6 +406,12 @@ namespace AudioDrive {
         }
         static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
             HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted) {
+            var pages=current.To.Pages;
+            using(pages==null ? null : pages.Search())
+                return Search(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,permitted);
+        }
+        static RoutePlan Search(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
+            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             if(!MayReach(current,reverse,targets)) return null;
             var starts=new HashSet<Road>(); LocalGroup(current,starts);

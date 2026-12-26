@@ -283,11 +283,12 @@ namespace AudioDrive {
                     .Where(row=>row.Length>=2).ToDictionary(row=>row[0],row=>row[1],StringComparer.OrdinalIgnoreCase);
                 var ordered=countries.OrderBy(country=>country.Value).ToArray();
                 while(!IsDisposed) {
-                    var entries=profiles.Drivers.Select(p=>p.FullName+(p.Id==profiles.ActiveId ? ", активный персонаж" : "")+
+                    var orderedDrivers=profiles.ActiveFirst();
+                    var entries=orderedDrivers.Select(p=>p.FullName+(p.Id==profiles.ActiveId ? ", активный персонаж" : "")+
                         (p.Base==null ? ", база не выбрана" : ", база: "+p.Base.Address)).ToArray();
-                    int choice=ChoiceScreen.Choose(this,"Персонажи",new[]{"Создать персонажа"}.Concat(entries).Concat(new[]{"Назад"}).ToArray());
+                    int choice=ChoiceScreen.Choose(this,"Персонажи",entries.Concat(new[]{"Создать персонажа","Назад"}).ToArray());
                     if(choice<0 || choice>entries.Length) return;
-                    if(choice==0) {
+                    if(choice==entries.Length) {
                         var created=DriverCreationScreen.Create(this,profiles,ordered,money);
                         if(created==null) continue;
                         money.GrantStartingMoney(created);
@@ -296,8 +297,15 @@ namespace AudioDrive {
                         if(trip!=null) return;
                         continue;
                     }
-                    var driver=profiles.Drivers[choice-1];
-                    int action=ChoiceScreen.Choose(this,entries[choice-1],"Выбрать персонажа","Карточка персонажа","Изменить имя","Настроить базу","Страны и разрешения","Навыки","Назад");
+                    var driver=orderedDrivers[choice];
+                    int action=ChoiceScreen.Choose(this,entries[choice],"Выбрать персонажа","Карточка персонажа","Изменить имя","Настроить базу","Страны и разрешения","Навыки","Удалить персонажа","Назад");
+                    if(action==6) {
+                        if(ChoiceScreen.Choose(this,"Удалить персонажа "+driver.FullName+"? Его прогресс, имущество и заказы будут удалены.","Отмена","Удалить персонажа")==1) {
+                            profiles.RemoveDriver(driver,root);
+                            ShowResult("Персонаж "+driver.FullName+" удалён."+(profiles.Active==null ? "" : " Активный персонаж — "+profiles.Active.FullName+"."));
+                        }
+                        continue;
+                    }
                     if(action==5) ShowSkills(driver,this);
                     if(action==4) ShowCountryAccess(profiles,driver,ordered);
                     if(action==0 || action==3) {
@@ -611,8 +619,13 @@ namespace AudioDrive {
                 "Перестроить маршрут","Очистить маршрут",
                 car.AutopilotActive ? "Выключить автопилот" : "Включить автопилот","Места рядом","Настройки навигатора"};
             if(trainingTrip) options.Add("Повторить текущее учебное задание");
+            else if(tripProfiles!=null) options.Insert(1,"Построить маршрут домой");
             options.Add("Назад");
             int chosen=ChoiceScreen.Choose(ActiveScreen,"Навигатор",options.ToArray());
+            if(!trainingTrip && tripProfiles!=null) {
+                if(chosen==1) { await ReturnToBase(true); return; }
+                if(chosen>1) chosen--;
+            }
             switch(chosen) {
                 case 0: await ChooseAddress(); break;
                 case 1: ReportRoute(); break;
@@ -871,7 +884,7 @@ namespace AudioDrive {
                 "", "Ориентиры, маршрут и взаимодействие",
                 "Откройте навигатор, чтобы выбрать адрес или место назначения. Меню ориентиров позволяет искать места по карте, смотреть их теги и строить маршрут. Для взаимодействия остановитесь в радиусе 50 метров от точки, отстегните ремень клавишей B и нажмите F11.",
                 "", "Персонаж и телефон",
-                "В приложениях телефона можно принимать заказы, зарабатывать деньги, опыт и репутацию. Голод, жажда и бодрость меняются с игровым временем. На базе можно спать, пользоваться хранилищем и обслуживать автомобиль. Возврат на базу расходует время, топливо и при необходимости оплачивает платный проезд. Настройки речи, звука и предупреждений доступны из меню.",
+                "В приложениях телефона можно принимать заказы, зарабатывать деньги, опыт и репутацию. Голод, жажда и бодрость меняются с игровым временем. На базе можно спать, пользоваться хранилищем и обслуживать автомобиль. В навигаторе можно построить маршрут домой и самостоятельно доехать до выбранной базы. Возврат на базу через меню поездки расходует время, топливо и при необходимости оплачивает платный проезд. Настройки речи, звука и предупреждений доступны из меню.",
                 "", "Радио", "Ctrl+R открывает приёмник. Ctrl+Page Up и Ctrl+Page Down переключают частоту, Ctrl+H включает или выключает радио. Для слушания станции нужен интернет."
             });
         }

@@ -14,8 +14,8 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v12.gz";
-        const int Magic=0x41445741;
+        internal const string Suffix=".world-v13.gz";
+        const int Magic=0x41445743;
         sealed class Identity : IEqualityComparer<object> {
             public new bool Equals(object a,object b) { return ReferenceEquals(a,b); }
             public int GetHashCode(object value) { return RuntimeHelpers.GetHashCode(value); }
@@ -56,7 +56,7 @@ namespace AudioDrive {
                 var fields=new List<FieldInfo>();
                 for(var current=type;current!=null && current!=typeof(object);current=current.BaseType)
                     fields.AddRange(current.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly)
-                        .Where(field=>field.FieldType!=typeof(RoadTagStore) && field.FieldType!=typeof(AddressStore) && field.FieldType!=typeof(PlaceSearchIndex) && field.FieldType!=typeof(TextSearchIndex) && !(field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition()==typeof(SpatialCellStore<>))).OrderBy(field=>field.Name,StringComparer.Ordinal));
+                        .Where(field=>!field.IsNotSerialized && field.FieldType!=typeof(RoadTagStore) && field.FieldType!=typeof(AddressStore) && field.FieldType!=typeof(PlaceSearchIndex) && field.FieldType!=typeof(TextSearchIndex) && !(field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition()==typeof(SpatialCellStore<>))).OrderBy(field=>field.Name,StringComparer.Ordinal));
                 shape.Fields=fields.ToArray();
                 if(!type.IsValueType) { CompileFields(shape); shape.Create=Constructor(type); }
                 foreach(var field in shape.Fields) add(field.FieldType);
@@ -120,33 +120,195 @@ namespace AudioDrive {
         WorldCache(BinaryWriter writer) { this.writer=writer; written=new Dictionary<object,int>(new Identity()); }
         WorldCache(BinaryReader reader) { this.reader=reader; }
 
+        // The root contains the junction directory and map-wide metadata. Road lists
+        // are independent gzip members. A road may also occur in the adjacent tile
+        // through Back, a lane connection or a turn restriction.
+        bool page;
+        Pages pages;
+        readonly Dictionary<int,object> aliases=new Dictionary<int,object>();
+        void FlushObjects() {
+            while(pending.Count!=0) WriteBody(pending.Dequeue());
+            writer.Write(Magic);
+        }
+        void FinishObjects() {
+            for(int i=0;i<objects.Count;i++) ReadBody(objects[i]);
+            if(reader.ReadInt32()!=Magic || reader.BaseStream.ReadByte()!=-1)
+                throw new InvalidDataException("Map cache truncated");
+            foreach(var finish in deferred) finish();
+        }
+        internal sealed class Pages {
+            const int Limit=48;
+            // Pathfinding may alternate between many dense tiles. Retain its current
+            // frontier only for the lifetime of the search, not for the entire trip.
+            const int SearchLimit=320;
+            int searches;
+            sealed class SearchScope : IDisposable {
+                readonly Pages owner;
+                internal SearchScope(Pages owner) {
+                    this.owner=owner;
+                    lock(owner.recent) owner.searches++;
+                }
+                public void Dispose() {
+                    lock(owner.recent) { owner.searches--; owner.Trim(); }
+                }
+            }
+            internal IDisposable Search() { return new SearchScope(this); }
+            void Trim() {
+                while(recent.Count>(searches==0 ? Limit : SearchLimit)) {
+                    resident.Remove(recent.Last.Value.Id);
+                    recent.RemoveLast();
+                }
+            }
+            readonly string path;
+            internal readonly List<Spot> Nodes;
+            readonly long[] offsets;
+            readonly Dictionary<int,WeakReference> roads=new Dictionary<int,WeakReference>();
+            sealed class Block {
+                internal int Id;
+                internal Dictionary<int,List<Road>> Lists=new Dictionary<int,List<Road>>();
+            }
+            readonly Dictionary<int,LinkedListNode<Block>> resident=new Dictionary<int,LinkedListNode<Block>>();
+            readonly LinkedList<Block> recent=new LinkedList<Block>();
+            int misses;
+            internal int Resident { get { return resident.Count; } }
+            internal Pages(string path,List<Spot> nodes,long[] offsets) {
+                this.path=path; Nodes=nodes; this.offsets=offsets;
+                foreach(var point in nodes) if(point.Page<1 || point.Page>=offsets.Length)
+                    throw new InvalidDataException("Road page index");
+                for(int i=0;i<nodes.Count;i++) nodes[i].Attach(this,i);
+            }
+            internal Road Existing(int id) {
+                WeakReference weak;
+                return roads.TryGetValue(id,out weak) ? weak.Target as Road : null;
+            }
+            internal List<Road> At(Spot point) {
+                lock(recent) {
+                    LinkedListNode<Block> node;
+                    if(resident.TryGetValue(point.Page,out node)) recent.Remove(node);
+                    else {
+                        var data=LoadBlock(point.Page);
+                        node=new LinkedListNode<Block>(data);
+                        resident.Add(data.Id,node);
+                        if(++misses%128==0) foreach(int id in roads.Where(p=>!p.Value.IsAlive).Select(p=>p.Key).ToArray()) roads.Remove(id);
+                    }
+                    recent.AddFirst(node);
+                    Trim();
+                    return node.Value.Lists[point.Ordinal];
+                }
+            }
+            Block LoadBlock(int id) {
+                long size=offsets[id]-offsets[id-1];
+                if(size<=0 || size>67108864) throw new InvalidDataException("Road block length");
+                byte[] bytes;
+                using(var input=new BinaryReader(File.OpenRead(path))) {
+                    input.BaseStream.Position=offsets[id-1];
+                    bytes=input.ReadBytes((int)size);
+                    if(bytes.Length!=size) throw new EndOfStreamException();
+                }
+                using(var gz=new GZipStream(new MemoryStream(bytes,false),CompressionMode.Decompress))
+                using(var input=new BinaryReader(new BufferedStream(gz,32768))) {
+                    var codec=new WorldCache(input) {page=true,pages=this};
+                    var block=new Block {Id=id};
+                    int count=codec.Count();
+                    if(count<1 || count>512 || input.ReadInt32()!=id) throw new InvalidDataException("Road page");
+                    for(int i=0;i<count;i++) {
+                        int ordinal=input.ReadInt32();
+                        if(ordinal<0 || ordinal>=Nodes.Count || Nodes[ordinal].Page!=id) throw new InvalidDataException("Road node");
+                        block.Lists.Add(ordinal,(List<Road>)codec.Read(typeof(List<Road>)));
+                    }
+                    codec.FinishObjects();
+                    // Never replace a road still held by a drive, route, or another tile.
+                    foreach(var edge in codec.objects.OfType<Road>()) if(Existing(edge.CacheId)==null)
+                        roads[edge.CacheId]=new WeakReference(edge);
+                    return block;
+                }
+            }
+        }
         internal static void Save(string path,World world) {
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            var nodes=world.Junctions;
+            var cells=new SortedDictionary<long,List<int>>();
+            int serial=0;
+            for(int i=0;i<nodes.Count;i++) {
+                var p=nodes[i];
+                if(p.Pages!=null) throw new InvalidDataException("Already paged");
+                p.Ordinal=i;
+                foreach(var edge in p.Roads) edge.CacheId=++serial;
+                long key=((long)Math.Floor(p.X/2000)<<32) | (uint)(int)Math.Floor(p.Y/2000);
+                List<int> list;
+                if(!cells.TryGetValue(key,out list)) cells.Add(key,list=new List<int>());
+                list.Add(i);
+            }
+            var offsets=new List<long>();
             try {
-                using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,1048576))
-                using(var compressed=new GZipStream(stream,CompressionLevel.Fastest))
-                using(var writer=new BinaryWriter(new BufferedStream(compressed,1048576))) {
-                    writer.Write(Magic);
-                    var codec=new WorldCache(writer);
-                    codec.Write(typeof(World),world);
-                    while(codec.pending.Count!=0) codec.WriteBody(codec.pending.Dequeue());
-                    writer.Write(Magic);
+                using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,1048576))
+                using(var output=new BinaryWriter(stream)) {
+                    output.Write(Magic); output.Write(0L); output.Write(new byte[32]);
+                    foreach(var cell in cells.Values) for(int start=0;start<cell.Count;start+=512) {
+                        offsets.Add(stream.Position);
+                        int count=Math.Min(512,cell.Count-start);
+                        using(var gz=new GZipStream(stream,CompressionLevel.Fastest,true))
+                        using(var block=new BinaryWriter(new BufferedStream(gz,32768))) {
+                            var codec=new WorldCache(block) {page=true};
+                            codec.WriteCount(count); block.Write(offsets.Count);
+                            for(int i=start;i<start+count;i++) {
+                                int ordinal=cell[i];
+                                nodes[ordinal].Page=offsets.Count;
+                                block.Write(ordinal);
+                                codec.Write(typeof(List<Road>),nodes[ordinal].Roads);
+                            }
+                            codec.FlushObjects();
+                        }
+                    }
+                    cells.Clear();
+                    long directory=stream.Position;
+                    offsets.Add(directory);
+                    output.Write(offsets.Count);
+                    foreach(long offset in offsets) output.Write(offset);
+                    using(var compressed=new GZipStream(stream,CompressionLevel.Fastest,true))
+                    using(var header=new BinaryWriter(new BufferedStream(compressed,1048576))) {
+                        var codec=new WorldCache(header);
+                        codec.Write(typeof(World),world);
+                        codec.FlushObjects();
+                    }
+                    stream.Position=44;
+                    using(var hash=System.Security.Cryptography.SHA256.Create()) {
+                        var digest=hash.ComputeHash(stream);
+                        stream.Position=4; output.Write(directory); output.Write(digest);
+                    }
                 }
                 if(File.Exists(path)) File.Replace(temporary,path,null); else File.Move(temporary,path);
+                new Pages(path,nodes,offsets.ToArray());
             } finally { if(File.Exists(temporary)) File.Delete(temporary); }
         }
         internal static World Load(string path) {
             using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1048576))
-            using(var compressed=new GZipStream(stream,CompressionMode.Decompress))
-            using(var reader=new BinaryReader(new BufferedStream(compressed,1048576))) {
-                if(reader.ReadInt32()!=Magic) throw new InvalidDataException("Map cache version");
-                var codec=new WorldCache(reader);
-                var world=(World)codec.Read(typeof(World));
-                for(int i=0;i<codec.objects.Count;i++) codec.ReadBody(codec.objects[i]);
-                if(reader.ReadInt32()!=Magic || reader.BaseStream.ReadByte()!=-1)
-                    throw new InvalidDataException("Map cache truncated");
-                foreach(var finish in codec.deferred) finish();
-                return world;
+            using(var input=new BinaryReader(stream)) {
+                if(input.ReadInt32()!=Magic) throw new InvalidDataException("Map cache version");
+                long directory=input.ReadInt64();
+                if(directory<44 || directory>=stream.Length) throw new InvalidDataException("Road directory");
+                var expected=input.ReadBytes(32);
+                using(var hash=System.Security.Cryptography.SHA256.Create())
+                    if(!hash.ComputeHash(stream).SequenceEqual(expected)) throw new InvalidDataException("Road cache checksum");
+                stream.Position=directory;
+                int count=input.ReadInt32();
+                if(count<1 || count>10000000 || count*8L>stream.Length-stream.Position) throw new InvalidDataException("Page count");
+                var offsets=new long[count];
+                long previous=0;
+                for(int i=0;i<count;i++) {
+                    long next=input.ReadInt64();
+                    if(next<=previous || next>directory) throw new InvalidDataException("Road offset");
+                    offsets[i]=previous=next;
+                }
+                if(previous!=directory || offsets[0]!=44) throw new InvalidDataException("Road extent");
+                using(var compressed=new GZipStream(stream,CompressionMode.Decompress))
+                using(var reader=new BinaryReader(new BufferedStream(compressed,1048576))) {
+                    var codec=new WorldCache(reader);
+                    var world=(World)codec.Read(typeof(World));
+                    codec.FinishObjects();
+                    new Pages(path,world.Junctions,offsets);
+                    return world;
+                }
             }
         }
         void WriteString(string value) {
@@ -180,12 +342,15 @@ namespace AudioDrive {
             if(type.IsValueType) { WriteBody(value); return; }
             if(value==null) { writer.Write(0); return; }
             int id;
+            if(!page && type==typeof(List<Road>)) { writer.Write(0); return; }
+            if(page && type==typeof(Spot)) { writer.Write(((Spot)value).Ordinal+1); return; }
             if(written.TryGetValue(value,out id)) { writer.Write(id); return; }
             id=written.Count+1;
             written.Add(value,id); pending.Enqueue(value);
             writer.Write(-id);
             int shapeId; if(!ids.TryGetValue(value.GetType(),out shapeId)) throw new InvalidDataException("Unsupported cached object: "+value.GetType());
             writer.Write(shapeId);
+            if(page && value is Road) writer.Write(((Road)value).CacheId);
             var array=value as Array;
             if(array!=null) WriteCount(array.Length);
             else if(value is ICollection) WriteCount(((ICollection)value).Count);
@@ -204,7 +369,13 @@ namespace AudioDrive {
             if(type.IsValueType) { var value=Activator.CreateInstance(type); ReadBody(value); return value; }
             int id=reader.ReadInt32();
             if(id==0) return null;
+            if(page && type==typeof(Spot)) {
+                if(id<1 || id>pages.Nodes.Count) throw new InvalidDataException("Road endpoint");
+                return pages.Nodes[id-1];
+            }
             if(id>0) {
+                object canonical;
+                if(aliases.TryGetValue(id,out canonical)) return canonical;
                 if(id>objects.Count) throw new InvalidDataException("Map cache reference");
                 return objects[id-1];
             }
@@ -221,6 +392,13 @@ namespace AudioDrive {
             else if(shape.CreateCollection!=null) result=shape.CreateCollection(Count());
             else result=shape.Create();
             objects.Add(result);
+            if(page && result is Road) {
+                var edge=(Road)result;
+                edge.CacheId=reader.ReadInt32();
+                if(edge.CacheId<=0) throw new InvalidDataException("Invalid road identifier");
+                var existing=pages.Existing(edge.CacheId);
+                if(existing!=null) { aliases.Add(-id,existing); return existing; }
+            }
             return result;
         }
         // Validate the length before allocating, even if gzip corruption is detected only at EOF.

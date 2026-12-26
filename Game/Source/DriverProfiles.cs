@@ -70,6 +70,18 @@ namespace AudioDrive {
         internal bool PrimaryMigrationPending;
         public DriverProfiles() { Version=1; Drivers=new List<DriverProfile>(); }
         internal DriverProfile Active { get { return Drivers.FirstOrDefault(p=>p.Id==ActiveId); } }
+        internal DriverProfile[] ActiveFirst() {
+            return Drivers.OrderByDescending(p=>p.Id==ActiveId).ToArray();
+        }
+        internal void RemoveDriver(DriverProfile driver,string root) {
+            int index=Drivers.IndexOf(driver);
+            if(index<0) return;
+            string previous=ActiveId;
+            Drivers.RemoveAt(index);
+            if(previous==driver.Id) ActiveId=Drivers.Count==0 ? null : Drivers[0].Id;
+            try { Save(root); }
+            catch { Drivers.Insert(index,driver); ActiveId=previous; throw; }
+        }
         internal DriverProfile Add(string name,string gender,string country,string surname=null) {
             var profile=new DriverProfile {Id=Guid.NewGuid().ToString("N"),Name=name,Surname=surname,Gender=gender,Country=country,
                 PrimaryCitizenship=CountryAccess.Normalize(country),GameTime=GameClock.Stamp(DateTimeOffset.Now)};

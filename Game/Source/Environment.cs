@@ -148,7 +148,7 @@ namespace AudioDrive {
             }
             static double Square(double x,double y) { return x*x+y*y; }
         }
-        readonly Dictionary<long,List<Area>> cells=new Dictionary<long,List<Area>>(World.GridComparer);
+        Dictionary<long,List<Area>> cells=new Dictionary<long,List<Area>>(World.GridComparer);
         readonly List<Area> large=new List<Area>();
         SpatialCellStore<Area> disk;
         internal void UseDisk(string path,bool build) {
@@ -166,7 +166,7 @@ namespace AudioDrive {
                 for(int i=0;i<count;i++) area.Points[i]=new GeoPoint {X=r.ReadDouble(),Y=r.ReadDouble()};
                 return area;
             });
-            cells.Clear();
+            cells=new Dictionary<long,List<Area>>(World.GridComparer);
         }
         static int Cell(double value) { return (int)Math.Floor(value/480); }
 

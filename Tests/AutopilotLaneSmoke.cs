@@ -209,6 +209,7 @@ static class AutopilotLaneSmoke {
         CheckAudioArchive(Path.GetDirectoryName(args[0]));
         CheckOrderPools();
         CheckRecovery();
+        CheckPaging();
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
         PhoneData.Migrate(legacyPhone);
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
@@ -216,9 +217,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==14 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText && changes[1][0].TrimEnd()=="Версия 0.2.4" && changes[2][0].TrimEnd()=="Версия 0.2.3" && changes[3][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[4][0].TrimEnd()=="Версия 0.2.1" && changes[5][0].TrimEnd()=="Версия 0.2" && changes[13][0].TrimEnd()=="Версия 0.1" &&
-            changes[13][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==15 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[1][0].TrimEnd()=="Версия 0.2.5" && changes[2][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[3][0].TrimEnd()=="Версия 0.2.3" && changes[4][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[5][0].TrimEnd()=="Версия 0.2.1" && changes[6][0].TrimEnd()=="Версия 0.2" && changes[14][0].TrimEnd()=="Версия 0.1" &&
+            changes[14][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -889,6 +892,46 @@ static class AutopilotLaneSmoke {
         }
         Console.WriteLine("PASS authenticated compressed audio, exact catalogue and stereo decoding.");
     }
+    static void CheckPaging() {
+        var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+        var last=map.Start;
+        for(int i=1;i<=85;i++) {
+            var next=new Spot {Y=i*2100};
+            Edge(map,last,next,i,1);
+            last=next;
+        }
+        var first=map.Start.Roads[0];
+        var second=first.To.Roads.First(r=>r.Allowed);
+        first.Connections=new Dictionary<Road,LaneConnections>{{second,LaneConnections.Parse("1:1")}};
+        map.Index();
+        string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"pages.bin");
+        WorldCache.Save(path,map);
+        var ready=WorldCache.Load(path);
+        var pages=ready.Start.Pages;
+        Check(pages!=null && pages.Resident==0,"no road blocks loaded at startup");
+        var held=ready.Start.Roads.Single();
+        foreach(var node in ready.Junctions)
+            foreach(var edge in node.Roads) Check(edge.To.Roads.Contains(edge.Back),"reciprocal roads across page boundaries");
+        Check(pages.Resident<=48,"bounded road cache");
+        GC.Collect();
+        Check(held==ready.Start.Roads.Single() && held.Back.Back==held &&
+            held.Connections.ContainsKey(held.To.Roads.First(r=>r.Allowed)),"preserve live edges after eviction");
+        var route=RoutePlan.Build(ready,held,0,ready.Junctions.Last());
+        Check(route!=null && route.Roads.Length==85 && Math.Abs(route.Meters-178500)<1,"route across 85 tiles");
+        Check(pages.Resident<=48,"route calculation releases temporary pages");
+        var car=new Drive(ready);
+        car.SetRoute(route);
+        Check(car.EnableAutopilot()==null,"autopilot starts on paged route");
+        for(int i=0;i<200000 && car.AutopilotActive;i++) car.Tick(0.1,false,false,false);
+        Check(car.Arrived && !car.OffRoute,"autopilot reaches final tile");
+        using(var s=File.Open(path,FileMode.Open,FileAccess.ReadWrite)) {
+            s.Position=80; int original=s.ReadByte(); s.Position=80; s.WriteByte((byte)(original^1));
+        }
+        bool rejected=false;
+        try { WorldCache.Load(path); } catch(InvalidDataException) { rejected=true; }
+        Check(rejected,"damaged road block rejected before departure");
+        Console.WriteLine("PASS paged map, cross-block routing, eviction, lane links and corruption detection.");
+    }
     static void CheckRecovery() {
         var folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"recovery");
         Directory.CreateDirectory(folder);
@@ -1163,6 +1206,7 @@ static class AutopilotLaneSmoke {
         Check(profiles.Drivers.Count==2 && profiles.Active.Name=="Иван" && profiles.Active.Surname=="Козлов" &&
             profiles.Active.FullName=="Иван Козлов" && !profiles.Active.Started &&
             DriverProfiles.FindBase(world,profiles.Active)==second,"second character and base survive restart");
+        Check(profiles.ActiveFirst()[0]==profiles.Active,"active driver first");
         profiles.ActiveId=anna.Id;
         profiles.Active.Name="Анна Водитель";
         profiles.Save(root);
@@ -1170,9 +1214,18 @@ static class AutopilotLaneSmoke {
         var baseAddress=DriverProfiles.FindBase(world,profiles.Active);
         Check(profiles.Active.Id==anna.Id && profiles.Active.Started && baseAddress==first &&
             RoutePlan.StartAt(world,baseAddress)!=null,"first driver keeps identity and can spawn at their own base");
+        Check(GameWindow.HomeAddress(world,profiles.Active,null)==first,"navigator resolves permanent home");
         world.Addresses.Remove(first); world.Index();
         Check(DriverProfiles.FindBase(world,profiles.Active)==null && profiles.Active.Base!=null,
             "unavailable map does not erase the base");
+        bool failed=false;
+        try { profiles.RemoveDriver(profiles.Active,Path.Combine(root,"not-a-directory","missing")); } catch(IOException) { failed=true; }
+        Check(failed && profiles.Active.Id==anna.Id && profiles.Drivers.Count==2,"failed deletion rolls back");
+        profiles.RemoveDriver(profiles.Active,root);
+        profiles=DriverProfiles.Load(root);
+        Check(profiles.Active.Name=="Иван" && profiles.Drivers.Count==1,"active driver removed and next selected");
+        profiles.RemoveDriver(profiles.Active,root);
+        Check(DriverProfiles.Load(root).Drivers.Count==0 && profiles.Active==null,"remove last character");
         Console.WriteLine("PASS driver persistence, independent bases, citizenship and missing map.");
     }
 
@@ -1375,6 +1428,7 @@ static class AutopilotLaneSmoke {
         var world=new World {Start=new Spot(),Location=new MapLocation(40,-75,80000)};
         world.Places.Add(point); world.Index();
         var location=TaxiPoint.From(world,point);
+        Check(GameWindow.HomeAddress(world,driver,new RentalBase {Location=location})!=null,"navigator resolves rental");
         Check(Lodging.DailyUsd(point)==160 && PointInteraction.Nearby(world,0,0).Contains(point),"hotel is an interactive lodging");
         Check(!Lodging.Matches(new Spot {Tags=new Dictionary<string,string>{{"tourism","camp_site"}}}),"ordinary campsite does not supply a room");
         var now=new DateTimeOffset(2026,1,1,15,0,0,TimeSpan.Zero);

@@ -21,12 +21,12 @@ namespace AudioDrive {
             public float X,Y,DX,DY;
             public TrackKind Kind;
         }
-        readonly Dictionary<long,List<Segment>> cells=new Dictionary<long,List<Segment>>(World.GridComparer);
+        Dictionary<long,List<Segment>> cells=new Dictionary<long,List<Segment>>(World.GridComparer);
         SpatialCellStore<Segment> disk;
         internal void UseDisk(string path,bool build) {
             if(build) SpatialCellStore<Segment>.Save(path,cells,(w,s)=>{ w.Write(s.X); w.Write(s.Y); w.Write(s.DX); w.Write(s.DY); w.Write((int)s.Kind); });
             disk=new SpatialCellStore<Segment>(path,r=>new Segment {X=r.ReadSingle(),Y=r.ReadSingle(),DX=r.ReadSingle(),DY=r.ReadSingle(),Kind=(TrackKind)r.ReadInt32()});
-            cells.Clear();
+            cells=new Dictionary<long,List<Segment>>(World.GridComparer);
         }
         bool TryCell(long key,out List<Segment> list) { return disk==null ? cells.TryGetValue(key,out list) : disk.TryGet(key,out list); }
         static int Cell(double value) { return (int)Math.Floor(value/CellSize); }

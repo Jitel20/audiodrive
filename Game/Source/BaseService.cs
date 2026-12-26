@@ -97,7 +97,15 @@ namespace AudioDrive {
             clockSaveElapsed=0;
             if(vehicle==car) CheckAlarm();
         }
-        async Task ReturnToBase() {
+        internal static Spot HomeAddress(World map,DriverProfile driver,RentalBase rental) {
+            if(rental!=null) return rental.Resolve(map);
+            if(driver.Base==null) return null;
+            var address=DriverProfiles.FindBase(map,driver);
+            if(address==null) return null;
+            var approach=DriverProfiles.BaseApproach(map,address,driver);
+            return approach!=null && MapLocation.Distance(approach,address.X,address.Y)>PointInteraction.Radius ? approach : address;
+        }
+        async Task ReturnToBase(bool navigate=false) {
             if(tripProfiles==null || trip==null) return;
             var driver=tripProfiles.Active;
             var rented=driver.Rentals.Where(r=>r.Reserved(tripTime.Now)).ToArray();
@@ -106,6 +114,18 @@ namespace AudioDrive {
             int selected=labels.Length==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,"Выберите базу",labels.Concat(new[]{"Назад"}).ToArray());
             if(selected<0 || selected>=labels.Length) return;
             var rental=driver.Base!=null && selected==0 ? null : rented[selected-(driver.Base==null ? 0 : 1)];
+            if(navigate) {
+                var current=world;
+                Spot home;
+                SetBusy(true);
+                try { home=await LoadWithStatus("Ищу адрес базы.",_=>Task.Run(()=>HomeAddress(current,driver,rental))); }
+                catch(Exception error) { ShowResult("Не удалось найти базу. "+error.Message); return; }
+                finally { if(!IsDisposed) SetBusy(false); }
+                if(IsDisposed || trip==null) return;
+                if(home==null) ShowResult("Адрес базы недоступен на включённых картах.");
+                else await BuildRoute(home);
+                return;
+            }
             if(ChoiceScreen.Choose(ActiveScreen,"Вернуться на базу? Будут израсходованы топливо и игровое время.",
                 "Отмена","Вернуться на базу")==1) {
                 var map=world;
@@ -114,11 +134,7 @@ namespace AudioDrive {
                 SetBusy(true);
                 try {
                     transfer=await LoadWithStatus("Рассчитываю поездку до базы.",_=>Task.Run(()=>{
-                        var address=rental==null ? DriverProfiles.FindBase(map,driver) : rental.Resolve(map);
-                        if(rental==null && address!=null) {
-                            var approach=DriverProfiles.BaseApproach(map,address,driver);
-                            if(approach!=null && MapLocation.Distance(approach,address.X,address.Y)>PointInteraction.Radius) address=approach;
-                        }
+                        var address=HomeAddress(map,driver,rental);
                         return address==null ? new BaseTransfer {Error="Адрес базы недоступен на включённых картах."} :
                             BaseTransfer.Plan(map,origin,address,(toll,point)=>{
                                 string currency; BigInteger amount;

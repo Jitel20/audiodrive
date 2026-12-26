@@ -361,8 +361,7 @@ namespace AudioDrive {
                 var spot=new Spot { X=ring.Take(ring.Length-1).Average(p=>p.X),Y=ring.Take(ring.Length-1).Average(p=>p.Y),
                     Name=searchName=="" ? place : searchName,Voice=voice,Address=address,Street=Street(feature.Tags),Tags=feature.Tags,
                     OsmId=feature.Id,OsmType=type,MapSource=mapNames[feature.File],Level=RoadTags.Layer(feature.Tags),HasLevel=Get(feature.Tags,"layer")!="" };
-                if(place!="") world.Places.Add(spot);
-                if(searchName!="") world.NamedPlaces.Add(spot);
+                world.ImportPlace(spot,place!="",searchName!="");
                 if(address!="") world.AddAddress(spot);
             }
         }
