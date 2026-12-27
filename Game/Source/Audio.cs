@@ -15,7 +15,7 @@ namespace AudioDrive {
         BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector,
         StarterFailed, Handbrake, CarDoorOpen, CarDoorClose, Boot, FuelFill, Hunger, Yawn, Eat, Drink, ItemMove, Cash, MoneyReceived,
         OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing, TransitOpen, TransitClose, RailClose, Board,
-        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction }
+        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction, WindowOpen, WindowClose }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -65,6 +65,8 @@ namespace AudioDrive {
 
         readonly short[][] fleet=new short[9][];
         internal int Vehicle;
+        internal bool HasWindows,WindowsOpen;
+        double outsideLevel=1,outsideLeft,outsideRight;
         internal float Motion,Beacon,BeaconDistance;
         int beaconFrame;
         double beaconTone;
@@ -175,6 +177,7 @@ namespace AudioDrive {
                 {Cue.RailBrake,ReadWave(folder,"transit-rail-brake")},
                 {Cue.RailOpen,ReadWave(folder,"transit-rail-open")},
                 {Cue.Traction,ReadWave(folder,"transit-traction")},
+                {Cue.WindowOpen,ReadWave(folder,"window-open")},{Cue.WindowClose,ReadWave(folder,"window-close")},
                 {Cue.TransitOpen,ReadWave(folder,"transit-open")},{Cue.TransitClose,ReadWave(folder,"transit-close")},
                 {Cue.RailClose,ReadWave(folder,"transit-rail-close")},{Cue.Board,ReadWave(folder,"transit-steps")},
                 {Cue.BootClose,ReadWave(folder,"boot-close")}, {Cue.PhoneRing,ReadWave(folder,"phone-ring")}
@@ -424,7 +427,7 @@ namespace AudioDrive {
                 filteredCabin+=(cabin-filteredCabin)*0.22;
                 double echo=reflected*enclosure*cabinLevel*speechLevel;
                 trainLevel+=(train-trainLevel)*0.00014;
-                double rail=Loop(passingTrain,ref trainPosition,1)*trainLevel*cabinLevel*speechLevel*0.68;
+                double rail=outsideLevel*Loop(passingTrain,ref trainPosition,1)*trainLevel*cabinLevel*speechLevel*0.68;
                 double stereoBridge=bridgeDifference*cabinLevel*speechLevel;
                 double left=filteredCabin+echo+rail+stereoBridge,right=filteredCabin+echo*0.84+rail*0.84-stereoBridge;
                 wiperLevel+=((running && engineRunning && !muted && !ferry && wipers ? 1 : 0)-wiperLevel)*0.0007;
@@ -470,7 +473,14 @@ namespace AudioDrive {
                 double ship=ferryLevel>0.00001 ? FerryLoop(ferryEngine,ref ferryEnginePosition)*0.42*ferryLevel*speechLevel : 0;
                 double wake=ferryLevel>0.00001 ? FerryLoop(ferryWater,ref ferryWaterPosition)*0.24*ferryLevel*speechLevel : 0;
                 left+=ship+wake; right+=ship+wake*0.86;
-                ambience.Add(ref left,ref right,speechLevel,1-0.77*surroundLevel[1]-0.18*coveredLevel);
+                double streetLeft=0,streetRight=0;
+                ambience.Add(ref streetLeft,ref streetRight,speechLevel,1-0.77*surroundLevel[1]-0.18*coveredLevel);
+                outsideLevel+=((!HasWindows||WindowsOpen?1:.18)-outsideLevel)*.001;
+                double cutoff=.07+.93*outsideLevel;
+                outsideLeft+=(streetLeft-outsideLeft)*cutoff;
+                outsideRight+=(streetRight-outsideRight)*cutoff;
+                left+=outsideLeft*outsideLevel;
+                right+=outsideRight*outsideLevel;
                 for(int layer=1;layer<indoorBeds.Length;layer++) {
                     double target=!running && !muted && (int)indoor==layer ? 1 : 0;
                     indoorLevels[layer]+=(target-indoorLevels[layer])*0.00022;
@@ -566,6 +576,7 @@ namespace AudioDrive {
         volatile int warningLoop=-1;
         int clearActions;
         public volatile int TransitVehicle;
+        public volatile bool WindowsOpen,TransitWindows;
         public volatile float TransitSpeed,Beacon,BeaconDistance;
         public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic, Ferry, Wipers;
         public volatile float MusicVolume,MusicScale=1;
@@ -641,6 +652,7 @@ namespace AudioDrive {
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     int warning=warningLoop;
                     mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed;
+                    mix.HasWindows=Running&&!Ferry || TransitWindows; mix.WindowsOpen=WindowsOpen;
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
                         warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);

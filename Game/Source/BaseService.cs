@@ -190,6 +190,7 @@ namespace AudioDrive {
         public int Level {get;set;}
         public double Lateral {get;set;}
         public double Fuel {get;set;}
+        public bool WindowsOpen {get;set;}
         public double? Appearance {get;set;}
         public System.Collections.Generic.List<ItemKind> Accessories {get;set;}
         public string Clearance {get;set;}
@@ -210,7 +211,7 @@ namespace AudioDrive {
             var ferry=car.RidingFerry;
             var target=ferry==null ? Tuple.Create(0d,0d) : world.Location.Geographic(ferry.To.X,ferry.To.Y);
             return new ParkedVehicle {Clearance=car.Clearance,ClearanceLat=car.ClearanceLat,ClearanceLon=car.ClearanceLon,FerryWay=ferry==null ? (long?)null : ferry.WayId,FerrySeconds=car.FerryRemaining,FerryTargetLatitude=target.Item1,FerryTargetLongitude=target.Item2,Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
-                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,Appearance=car.Appearance,Accessories=car.Accessories.ToList(),PaidTollKey=car.PaidTollKey,
+                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,Appearance=car.Appearance,WindowsOpen=car.WindowsOpen,Accessories=car.Accessories.ToList(),PaidTollKey=car.PaidTollKey,
                 TollJourney=car.TollJourney==null ? null : car.TollJourney.Copy()};
         }
         internal Drive Restore(World world) {
@@ -237,6 +238,7 @@ namespace AudioDrive {
             var car=new Drive(world,engineRunning:false);
             car.RestoreParked(best,bestOffset,Lateral,Fuel);
             car.RestoreAppearance(Appearance??100);
+            car.WindowsOpen=WindowsOpen;
             if(Accessories!=null) car.Accessories.AddRange(Accessories.Where(InventoryRules.Accessory).Distinct());
             car.PaidTollKey=PaidTollKey;
             car.RestoreClearance(Clearance,ClearanceLat,ClearanceLon);
@@ -269,6 +271,7 @@ namespace AudioDrive {
             car.SettleToll=journey=>{result.AddFee(journey.Currency,journey.Balance); return true;};
             car.EnableBorders(world);
             car.RestoreAppearance(origin.Appearance);
+            car.WindowsOpen=origin.WindowsOpen;
             car.Accessories.AddRange(origin.Accessories);
             bool alreadyThere=MapLocation.Distance(address,origin.X,origin.Y)<=PointInteraction.Radius &&
                 RoadLinks.Level(origin.Lane)==address.Level;

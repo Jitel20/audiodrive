@@ -290,7 +290,7 @@ namespace AudioDrive {
                 GetAsyncKeyState((int)Keys.CapsLock)<0 || GetAsyncKeyState((int)Keys.Insert)<0;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
-            if(key==Keys.F1 || key==(Keys.Control|Keys.F1)) {
+            if(key==Keys.F1 || key==(Keys.Control|Keys.F1) || key==(Keys.Shift|Keys.W)) {
                 if((message.LParam.ToInt64()&(1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
                 return true;
             }

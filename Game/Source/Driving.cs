@@ -77,6 +77,7 @@ namespace AudioDrive {
             cranking=CrankingTime;
             return IgnitionResult.Starting;
         }
+        public bool WindowsOpen;
         public Spot From;
         public Road Lane;
         public double Offset, Speed, Travel, Lateral;

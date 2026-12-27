@@ -57,6 +57,13 @@ namespace AudioDrive {
             if(i==line.Calls.Length-1&&!string.IsNullOrWhiteSpace(line.To))return line.To;
             return "Остановка "+(i+1);
         }
+        static string RouteGroupKey(TransitLine line) {
+            if(line.MasterId!=0)return "master:"+line.MasterId;
+            if(string.IsNullOrWhiteSpace(line.Number) ||
+                (string.IsNullOrWhiteSpace(line.Network)&&string.IsNullOrWhiteSpace(line.Operator)))
+                return "variant:"+line.Id;
+            return string.Join("\t",new[]{line.Mode,line.Number.Trim(),line.Network??"",line.Operator??"",line.Source??""});
+        }
         static string LineName(TransitLine l) {
             string title=string.IsNullOrEmpty(l.Number)?l.Name:"№ "+l.Number;
             return title+". "+StopName(l,0)+" — "+StopName(l,l.Calls.Length-1);
@@ -97,12 +104,21 @@ namespace AudioDrive {
                         int group=kind==2?0:ChoiceScreen.Choose(ActiveScreen,spec.Title,groups.Select(g=>g.Key+". "+g.Count()).Concat(new[]{"Назад"}).ToArray());
                         if(group<0||group>=groups.Length)break;
                         var choices=groups[group].OrderBy(l=>(l.Number??"").PadLeft(8,'0')).ThenBy(LineName).ToArray();
+                        var routes=choices.GroupBy(RouteGroupKey,StringComparer.OrdinalIgnoreCase).Select(g=>g.ToArray()).ToArray();
+                        Func<TransitLine,string> variant=l=>LineName(l)+". Остановок "+l.Calls.Length+
+                            (done.Contains(l.Id)?". Пройдено":"");
+                        var rows=routes.Select(items=>items.Length==1?variant(items[0]):
+                            (string.IsNullOrWhiteSpace(items[0].Number)?items[0].Name:"Маршрут "+items[0].Number)+
+                            ". Вариантов "+items.Length).Concat(new[]{"Назад"}).ToArray();
                         int row=0;
                         while(true) {
-                            row=ChoiceScreen.ChooseAt(ActiveScreen,groups[group].Key,row,choices.Select(l=>LineName(l)+". Остановок "+l.Calls.Length+
-                                (done.Contains(l.Id)?". Пройдено":"")).Concat(new[]{"Назад"}).ToArray());
-                            if(row<0||row>=choices.Length)break;
-                            var line=choices[row];
+                            row=ChoiceScreen.ChooseAt(ActiveScreen,groups[group].Key,row,rows);
+                            if(row<0||row>=routes.Length)break;
+                            var variants=routes[row];
+                            int direction=variants.Length==1?0:ChoiceScreen.Choose(ActiveScreen,
+                                "Варианты маршрута. "+rows[row],variants.Select(variant).Concat(new[]{"Назад"}).ToArray());
+                            if(direction<0||direction>=variants.Length)continue;
+                            var line=variants[direction];
                             int strategy=0;
                             if(line.Ways.Length==0&&!spec.Rail) {
                                 strategy=ChoiceScreen.Choose(ActiveScreen,"В карте есть только остановки. Выберите путь между ними.","Самый быстрый","Самый короткий","Назад");
@@ -294,13 +310,14 @@ namespace AudioDrive {
             }
             SaveTripTime();
         }
-        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. Путь задан маршрутом. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Tab — меню.";
+        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. Путь задан маршрутом. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
         bool TransitScreen(TransitRun j,TransitLine line,TransitPath path,TransitSpec spec,bool taxi) {
             var informerSettings=new SpeechSettings();
             using(var f=new Form {Text="Аудиодороги",KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
             using(var ticker=new Timer {Interval=25})
             using(var informer=new Speech(informerSettings))
             using(var interruption=new SapiInterruption(informer.Quiet)) {
+                bool hasWindows=taxi||spec.Mode!="subway";
                 var observer=new Drive(world,false);
                 double initial=taxi?j.TaxiMeters:j.Distance;
                 transitPosition=path.Position(initial);
@@ -415,12 +432,24 @@ namespace AudioDrive {
                     finally {watch.Restart();modal=false;}
                 };
                 f.FormClosing+=(o,e)=>{if(busy)e.Cancel=true;};
-                f.KeyUp+=(o,e)=>pressed.Remove(e.KeyCode);
-                f.Deactivate+=(o,e)=>{pressed.Clear();sound.TransitVehicle=0;sound.Beacon=0;};
+                bool windowKeyHeld=false;
+                f.KeyUp+=(o,e)=>{pressed.Remove(e.KeyCode);if(e.KeyCode==Keys.W)windowKeyHeld=false;};
+                f.Deactivate+=(o,e)=>{pressed.Clear();windowKeyHeld=false;sound.TransitVehicle=0;sound.TransitWindows=false;sound.Beacon=0;};
                 f.Activated+=(o,e)=>watch.Restart();
                 f.KeyDown+=async (o,e)=>{
                     e.SuppressKeyPress=true;
                     if(modal||!pressed.Add(e.KeyCode))return;
+                    if(e.KeyData==(Keys.Shift|Keys.W)) {
+                        pressed.Remove(Keys.W);
+                        if(hasWindows) {
+                            if(!windowKeyHeld) {
+                                if(taxi)j.TaxiWindowsOpen=ToggleCabinWindows(j.TaxiWindowsOpen);
+                                else j.WindowsOpen=ToggleCabinWindows(j.WindowsOpen);
+                            }
+                            windowKeyHeld=true;
+                        }
+                        return;
+                    }
                     if(e.Control) {
                         if(e.KeyCode==Keys.M)await landmarks();
                         else if(e.KeyData==(Keys.Control|Keys.Shift|Keys.T))menu(ShowCurrentRoadTags);
@@ -528,6 +557,8 @@ namespace AudioDrive {
                                 }
                             }
                         }
+                        sound.TransitWindows=hasWindows;
+                        sound.WindowsOpen=taxi?j.TaxiWindowsOpen:j.WindowsOpen;
                         sound.TransitVehicle=taxi?1:j.Power?Array.IndexOf(TransitSpec.All,spec)+1:0;
                         sound.TransitSpeed=(float)(taxi?path.Length/Math.Max(1,path.Seconds):j.Speed);
                         sound.Beacon=speechSettings.TransitBeacon&&!taxi&&j.Notified&&!j.Passing&&!j.Doors&&!(j.Speed==0&&Math.Abs(delta())<=spec.Zone)?path.Side[j.Index]:0;
@@ -540,7 +571,7 @@ namespace AudioDrive {
                 try {f.ShowDialog(trip);}
                 finally {
                     ticker.Stop();transitObserver=null;sound.Environment=null;transitForm=null;transitPosition=null;tripTime.Running=false;
-                    sound.TransitVehicle=0;sound.Beacon=0;tripTime.SetRate(0);
+                    sound.TransitVehicle=0;sound.TransitWindows=false;sound.WindowsOpen=car.WindowsOpen;sound.Beacon=0;tripTime.SetRate(0);
                 }
                 return completed||aborted;
             }

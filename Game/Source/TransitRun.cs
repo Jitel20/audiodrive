@@ -183,7 +183,7 @@ namespace AudioDrive {
         public bool Power,Doors,Auto,Notified,Announced,Ready,Passing,Assisting;
         public double TripLength,TaxiMeters,Elapsed;
         public double[] Attraction;
-        public bool Departure,Finished,Shortest;
+        public bool Departure,Finished,Shortest,WindowsOpen,TaxiWindowsOpen;
         public double DoorLock;
         internal bool Move(TransitSpec spec, double delta,double dt,bool gas,bool brake,int level,int limit=0) {
             if(DoorLock>0){DoorLock-=dt;return false;}

@@ -18,7 +18,7 @@ namespace AudioDrive {
         public bool EntryOnly,ExitOnly;
     }
     sealed class TransitLine {
-        public long Id;
+        public long Id,MasterId;
         public string Mode,Number,Name,Network,Operator,From,To,Source;
         public bool LeftTraffic;
         public TransitCall[] Calls;
@@ -50,6 +50,7 @@ namespace AudioDrive {
             public Dictionary<string,string> Tags;
         }
         readonly Dictionary<long,Row> rows=new Dictionary<long,Row>();
+        readonly Dictionary<long,long> masterIds=new Dictionary<long,long>();
         readonly Dictionary<long,Dictionary<string,string>> parents=new Dictionary<long,Dictionary<string,string>>();
         readonly Dictionary<long,TransitSection> sections=new Dictionary<long,TransitSection>();
         readonly Dictionary<long,long[]> ways=new Dictionary<long,long[]>();
@@ -78,7 +79,7 @@ namespace AudioDrive {
         public bool Relation(long id,OsmMember[] members,Dictionary<string,string> tags,string source=null,bool left=false) {
             string type=Tag(tags,"type");
             if(type=="route_master" && Mode(Tag(tags,type))!="") {
-                foreach(var m in members) if(m.Type==2) parents[m.Id]=tags;
+                foreach(var m in members) if(m.Type==2) {parents[m.Id]=tags;masterIds[m.Id]=id;}
                 return true;
             }
             if(type!="route" || Mode(Tag(tags,type))=="") return false;
@@ -179,7 +180,8 @@ namespace AudioDrive {
                 Dictionary<string,string> parent;
                 parents.TryGetValue(pair.Key,out parent);
                 Func<string,string> field=k=>Tag(row.Tags,k)!="" ? Tag(row.Tags,k) : Tag(parent,k);
-                var line=new TransitLine {Id=pair.Key,Source=row.Source,LeftTraffic=row.LeftTraffic,Mode=Mode(field("route")),Number=field("ref"),
+                long masterId; masterIds.TryGetValue(pair.Key,out masterId);
+                var line=new TransitLine {Id=pair.Key,MasterId=masterId,Source=row.Source,LeftTraffic=row.LeftTraffic,Mode=Mode(field("route")),Number=field("ref"),
                     Name=MapNames.First(row.Tags),Network=field("network"),Operator=field("operator"),
                     From=field("from"),To=field("to")};
                 var path=new List<long>();
