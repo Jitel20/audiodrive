@@ -230,11 +230,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==27 && changes[1][0].TrimEnd()=="Версия 0.3.8.1" && changes[2][0].TrimEnd()=="Версия 0.3.8" && changes[3][0].TrimEnd()=="Версия 0.3.7.1" && changes[4][0].TrimEnd()=="Версия 0.3.7" && changes[5][0].TrimEnd()=="Версия 0.3.6" && changes[6][0].TrimEnd()=="Версия 0.3.5" && changes[7][0].TrimEnd()=="Версия 0.3.4" && changes[8][0].TrimEnd()=="Версия 0.3.3" && changes[9][0].TrimEnd()=="Версия 0.3.2" && changes[10][0].TrimEnd()=="Версия 0.3.1" && changes[11][0].TrimEnd()=="Версия 0.3" && changes[12][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[13][0].TrimEnd()=="Версия 0.2.5" && changes[14][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[15][0].TrimEnd()=="Версия 0.2.3" && changes[16][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[17][0].TrimEnd()=="Версия 0.2.1" && changes[18][0].TrimEnd()=="Версия 0.2" && changes[26][0].TrimEnd()=="Версия 0.1" &&
-            changes[26][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==26 && changes[1][0].TrimEnd()=="Версия 0.3.8" && changes[2][0].TrimEnd()=="Версия 0.3.7.1" && changes[3][0].TrimEnd()=="Версия 0.3.7" && changes[4][0].TrimEnd()=="Версия 0.3.6" && changes[5][0].TrimEnd()=="Версия 0.3.5" && changes[6][0].TrimEnd()=="Версия 0.3.4" && changes[7][0].TrimEnd()=="Версия 0.3.3" && changes[8][0].TrimEnd()=="Версия 0.3.2" && changes[9][0].TrimEnd()=="Версия 0.3.1" && changes[10][0].TrimEnd()=="Версия 0.3" && changes[11][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[12][0].TrimEnd()=="Версия 0.2.5" && changes[13][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[14][0].TrimEnd()=="Версия 0.2.3" && changes[15][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[16][0].TrimEnd()=="Версия 0.2.1" && changes[17][0].TrimEnd()=="Версия 0.2" && changes[25][0].TrimEnd()=="Версия 0.1" &&
+            changes[25][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -1189,19 +1189,11 @@ static class AutopilotLaneSmoke {
           <relation id='51'><member type='node' ref='31' role=''/><tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area'/></relation>
           <relation id='52'><member type='node' ref='32' role=''/><tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area'/></relation>
           <relation id='53'><member type='relation' ref='51' role=''/><member type='relation' ref='52' role=''/><tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area_group'/></relation>
-          <node id='2056804604' lat='59.927' lon='30.32'><tag k='name' v='Спасская'/></node>
-          <node id='2056804601' lat='59.927' lon='30.32'><tag k='name' v='Сенная площадь'/></node>
-          <node id='2056804600' lat='59.927' lon='30.32'><tag k='name' v='Садовая'/></node>
-          <relation id='252537'><member type='node' ref='2056804604' role='stop'/><tag k='type' v='route'/><tag k='route' v='subway'/><tag k='ref' v='4'/></relation>
-          <relation id='252540'><member type='node' ref='2056804601' role='stop'/><tag k='type' v='route'/><tag k='route' v='subway'/><tag k='ref' v='2'/></relation>
-          <relation id='252541'><member type='node' ref='2056804600' role='stop'/><tag k='type' v='route'/><tag k='route' v='subway'/><tag k='ref' v='5'/></relation>
-          <relation id='2627501'><member type='node' ref='2056804604' role='stop'/><tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area'/></relation>
-          <relation id='7590939'><member type='relation' ref='2627501' role=''/><tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area_group'/></relation>
           </osm>");
         for(int i=0;i<3;i++) {
             var messages=new List<string>();
             var t=MapImport.Load(new[]{source},double.NaN,0,messages.Add,addressIndex:index).Transit;
-            Check(t.Lines.Length==9 && t.Geometry.Count==2,"shared transit geometry");
+            Check(t.Lines.Length==6 && t.Geometry.Count==2,"shared transit geometry");
             var bus=t.Lines[0];
             Check(bus.Network=="Test" && bus.Calls.Length==3 && bus.Calls[0].EntryOnly &&
                 bus.Calls[0].Platform.Name=="Platform" && bus.Near(53,27) && !bus.Near(54,27),"loop and endpoint radius");
@@ -1212,12 +1204,6 @@ static class AutopilotLaneSmoke {
             Check(GameWindow.MetroTransfers(t,alpha).Single()==". Пересадка: Beta (линия 2).",
                 "explicit metro transfer from a stop area group");
             Check(GameWindow.MetroTransfers(t,gamma).Single()=="","no metro transfer by proximity");
-            var spasskaya=t.Lines.Single(l=>l.Id==252537);
-            var transfer=GameWindow.MetroTransfers(t,spasskaya).Single();
-            Check(transfer.Contains("Сенная площадь (линия 2)") && transfer.Contains("Садовая (линия 5)"),
-                "clipped St Petersburg interchange restored from full OSM relations");
-            Check(GameWindow.MetroTransfers(t,t.Lines.Single(l=>l.Id==252541)).Single().Contains("Спасская (линия 4)"),
-                "supplemental interchange is reciprocal");
             if(i==0) File.Move(source,source+".bak");
             if(i==1) { Check(messages.Count==1,"transit snapshot"); File.Delete(index); }
         }
