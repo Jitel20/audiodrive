@@ -230,11 +230,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==23 && changes[1][0].TrimEnd()=="Версия 0.3.6" && changes[2][0].TrimEnd()=="Версия 0.3.5" && changes[3][0].TrimEnd()=="Версия 0.3.4" && changes[4][0].TrimEnd()=="Версия 0.3.3" && changes[5][0].TrimEnd()=="Версия 0.3.2" && changes[6][0].TrimEnd()=="Версия 0.3.1" && changes[7][0].TrimEnd()=="Версия 0.3" && changes[8][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[9][0].TrimEnd()=="Версия 0.2.5" && changes[10][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[11][0].TrimEnd()=="Версия 0.2.3" && changes[12][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[13][0].TrimEnd()=="Версия 0.2.1" && changes[14][0].TrimEnd()=="Версия 0.2" && changes[22][0].TrimEnd()=="Версия 0.1" &&
-            changes[22][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==24 && changes[1][0].TrimEnd()=="Версия 0.3.7" && changes[2][0].TrimEnd()=="Версия 0.3.6" && changes[3][0].TrimEnd()=="Версия 0.3.5" && changes[4][0].TrimEnd()=="Версия 0.3.4" && changes[5][0].TrimEnd()=="Версия 0.3.3" && changes[6][0].TrimEnd()=="Версия 0.3.2" && changes[7][0].TrimEnd()=="Версия 0.3.1" && changes[8][0].TrimEnd()=="Версия 0.3" && changes[9][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[10][0].TrimEnd()=="Версия 0.2.5" && changes[11][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[12][0].TrimEnd()=="Версия 0.2.3" && changes[13][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[14][0].TrimEnd()=="Версия 0.2.1" && changes[15][0].TrimEnd()=="Версия 0.2" && changes[23][0].TrimEnd()=="Версия 0.1" &&
+            changes[23][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -1179,16 +1179,30 @@ static class AutopilotLaneSmoke {
           <tag k='type' v='route'/><tag k='route' v='subway'/></relation>
           <relation id='26'><member type='way' ref='777' role=''/><tag k='type' v='route'/><tag k='route' v='bus'/></relation>
           <relation id='25'><member type='way' ref='11' role=''/><tag k='type' v='route'/><tag k='route' v='funicular'/></relation>
+          <node id='31' lat='53' lon='27'><tag k='name' v='Alpha'/></node>
+          <relation id='41'><member type='node' ref='31' role='stop'/><tag k='type' v='route'/><tag k='route' v='subway'/><tag k='ref' v='1'/></relation>
+          <node id='32' lat='53' lon='27'><tag k='name' v='Beta'/></node>
+          <relation id='42'><member type='node' ref='32' role='stop'/><tag k='type' v='route'/><tag k='route' v='subway'/><tag k='ref' v='2'/></relation>
+          <node id='33' lat='53' lon='27'><tag k='name' v='Gamma'/></node>
+          <relation id='43'><member type='node' ref='33' role='stop'/><tag k='type' v='route'/><tag k='route' v='subway'/><tag k='ref' v='3'/></relation>
+          <relation id='51'><member type='node' ref='31' role=''/><tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area'/></relation>
+          <relation id='52'><member type='node' ref='32' role=''/><tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area'/></relation>
+          <relation id='53'><member type='relation' ref='51' role=''/><member type='relation' ref='52' role=''/><tag k='type' v='public_transport'/><tag k='public_transport' v='stop_area_group'/></relation>
           </osm>");
         for(int i=0;i<3;i++) {
             var messages=new List<string>();
             var t=MapImport.Load(new[]{source},double.NaN,0,messages.Add,addressIndex:index).Transit;
-            Check(t.Lines.Length==3 && t.Geometry.Count==2,"shared transit geometry");
+            Check(t.Lines.Length==6 && t.Geometry.Count==2,"shared transit geometry");
             var bus=t.Lines[0];
             Check(bus.Network=="Test" && bus.Calls.Length==3 && bus.Calls[0].EntryOnly &&
                 bus.Calls[0].Platform.Name=="Platform" && bus.Near(53,27) && !bus.Near(54,27),"loop and endpoint radius");
             Check(t.Lines[1].Inferred && t.Lines[1].Calls[0].Stop.Lat==53 && t.Lines[1].Calls[1].Stop.Lat==54,"reverse first way");
             Check(t.Lines[2].MissingWays && !t.Lines[2].Inferred,"no false endpoints on partial routes");
+            var alpha=t.Lines.Single(l=>l.Mode=="subway" && l.Number=="1");
+            var gamma=t.Lines.Single(l=>l.Mode=="subway" && l.Number=="3");
+            Check(GameWindow.MetroTransfers(t,alpha).Single()==". Пересадка: Beta (линия 2).",
+                "explicit metro transfer from a stop area group");
+            Check(GameWindow.MetroTransfers(t,gamma).Single()=="","no metro transfer by proximity");
             if(i==0) File.Move(source,source+".bak");
             if(i==1) { Check(messages.Count==1,"transit snapshot"); File.Delete(index); }
         }

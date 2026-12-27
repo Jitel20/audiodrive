@@ -190,7 +190,38 @@ namespace AudioDrive {
             if(error!=null)ShowResult("Не удалось рассчитать путь. "+error.Message);
             return result;
         }
+        static bool SameMetroLine(TransitLine first,TransitLine second) {
+            return first.Id==second.Id || first.MasterId!=0&&first.MasterId==second.MasterId ||
+                !string.IsNullOrWhiteSpace(first.Number)&&first.Number==second.Number&&
+                string.Equals(first.Network,second.Network,StringComparison.OrdinalIgnoreCase);
+        }
+        internal static string[] MetroTransfers(TransitIndex index,TransitLine line) {
+            var areas=new HashSet<long>(line.Calls.SelectMany(c=>c.TransferAreas??new long[0]));
+            var byArea=new Dictionary<long,SortedSet<string>>();
+            foreach(var other in index.Lines.Where(l=>l.Mode=="subway"&&!SameMetroLine(line,l))) {
+                for(int i=0;i<other.Calls.Length;i++) {
+                    var call=other.Calls[i];
+                    if(call.ExitOnly||call.TransferAreas==null)continue;
+                    foreach(long area in call.TransferAreas.Where(areas.Contains)) {
+                        SortedSet<string> targets;
+                        if(!byArea.TryGetValue(area,out targets))byArea.Add(area,targets=new SortedSet<string>());
+                        string station=StopName(other,i);
+                        targets.Add(station+(string.IsNullOrWhiteSpace(other.Number)?"":" (линия "+other.Number+")"));
+                    }
+                }
+            }
+            return line.Calls.Select(c=>{
+                var targets=new SortedSet<string>();
+                if(!c.EntryOnly&&c.TransferAreas!=null)
+                    foreach(long area in c.TransferAreas) {
+                        SortedSet<string> matches;
+                        if(byArea.TryGetValue(area,out matches))targets.UnionWith(matches);
+                    }
+                return targets.Count==0?"":". Пересадка: "+string.Join(", ",targets)+".";
+            }).ToArray();
+        }
         string[] Transfers(TransitLine l) {
+            if(l.Mode=="subway")return MetroTransfers(world.Transit,l);
             var wanted=new HashSet<long>(l.Calls.Select(c=>c.Stop.Id).Where(id=>id!=0));
             var links=new Dictionary<long,SortedSet<string>>();
             foreach(var other in world.Transit.Lines) {
@@ -389,12 +420,13 @@ namespace AudioDrive {
                     if(j.Departure) {
                         phrase("Осторожно, двери закрываются. Следующая остановка:");
                         stop(j.Index+1);
+                        if(line.Mode=="subway")phrase(transfers[j.Index+1]);
                     } else if(j.Index==0) {
                         phrase(spec.Unit+" следует по маршруту "+line.Number+". Конечная остановка:");
                         stop(line.Calls.Length-1);
                     } else {
                         stop(j.Index);
-                        if(transfers[j.Index].Length<120)phrase(transfers[j.Index]);
+                        if(line.Mode=="subway"||transfers[j.Index].Length<120)phrase(transfers[j.Index]);
                         if(j.Last)phrase("Конечная. Просьба освободить салон.");
                     }
                     sound.Play(Cue.ItemMove);

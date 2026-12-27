@@ -5,6 +5,7 @@ using System.Linq;
 namespace AudioDrive {
     sealed class TransitStop {
         public long Id;
+        public bool Way;
         public double Lat,Lon;
         public string Name,Language;
         public bool Request;
@@ -16,6 +17,7 @@ namespace AudioDrive {
     sealed class TransitCall {
         public TransitStop Stop,Platform;
         public bool EntryOnly,ExitOnly;
+        public long[] TransferAreas;
     }
     sealed class TransitLine {
         public long Id,MasterId;
@@ -43,6 +45,8 @@ namespace AudioDrive {
         public Dictionary<long,int[]> Geometry=new Dictionary<long,int[]>();
     }
     sealed class TransitBuilder {
+        readonly Dictionary<long,OsmMember[]> stopAreas=new Dictionary<long,OsmMember[]>();
+        readonly Dictionary<long,OsmMember[]> interchangeGroups=new Dictionary<long,OsmMember[]>();
         sealed class Row {
             public string Source;
             public bool LeftTraffic;
@@ -77,6 +81,15 @@ namespace AudioDrive {
                 r=="backward_stop"||m.Type==0 && r=="";
         }
         public bool Relation(long id,OsmMember[] members,Dictionary<string,string> tags,string source=null,bool left=false) {
+            string transport=Tag(tags,"public_transport");
+            if(transport=="stop_area") {
+                stopAreas[id]=members;
+                return false; // Preserve the separate long-distance railway import.
+            }
+            if(transport=="stop_area_group") {
+                interchangeGroups[id]=members;
+                return true;
+            }
             string type=Tag(tags,"type");
             if(type=="route_master" && Mode(Tag(tags,type))!="") {
                 foreach(var m in members) if(m.Type==2) {parents[m.Id]=tags;masterIds[m.Id]=id;}
@@ -139,6 +152,7 @@ namespace AudioDrive {
             long[] refs;
             if(m.Type!=1||!ways.TryGetValue(m.Id,out refs)||refs==null||refs.Length==0) return null;
             if(!platforms.TryGetValue(m.Id,out p)) p=new TransitStop {Id=m.Id,Name=""};
+            p.Way=true;
             double a=0,b=0;
             int count=refs.Length>1 && refs[0]==refs[refs.Length-1] ? refs.Length-1 : refs.Length;
             for(int i=0;i<count;i++) {
@@ -178,6 +192,30 @@ namespace AudioDrive {
             if(line.Calls.Length==0 && !line.MissingStops) {
                 line.Inferred=true;
                 line.Calls=new[]{Terminal(first,start,line.From),Terminal(last,end,line.To)};
+            }
+        }
+        void LinkInterchanges(TransitIndex index) {
+            var groups=interchangeGroups.SelectMany(group=>group.Value.Where(m=>m.Type==2)
+                .Select(m=>new {Area=m.Id,Group=group.Key})).ToLookup(x=>x.Area,x=>x.Group);
+            var links=new Dictionary<Tuple<bool,long>,HashSet<long>>();
+            foreach(var area in stopAreas) {
+                foreach(var member in area.Value.Where(m=>m.Type==0||m.Type==1)) {
+                    var key=Tuple.Create(member.Type==1,member.Id);
+                    HashSet<long> ids;
+                    if(!links.TryGetValue(key,out ids))links.Add(key,ids=new HashSet<long>());
+                    ids.Add(area.Key);
+                    ids.UnionWith(groups[area.Key]);
+                }
+            }
+            foreach(var line in index.Lines.Where(l=>l.Mode=="subway")) {
+                foreach(var call in line.Calls) {
+                    var areas=new HashSet<long>();
+                    foreach(var point in new[]{call.Stop,call.Platform}) {
+                        HashSet<long> ids;
+                        if(point!=null && links.TryGetValue(Tuple.Create(point.Way,point.Id),out ids))areas.UnionWith(ids);
+                    }
+                    if(areas.Count>0)call.TransferAreas=areas.OrderBy(id=>id).ToArray();
+                }
             }
         }
         public TransitIndex Finish() {
@@ -240,6 +278,7 @@ namespace AudioDrive {
                 lines.Add(line);
             }
             index.Lines=lines.ToArray();
+            LinkInterchanges(index);
             return index;
         }
     }

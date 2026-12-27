@@ -265,9 +265,9 @@ namespace AudioDrive {
                 return true;
             }
             if(Get(tags,"public_transport")!="stop_area") return false;
+            RecordRelation(Record.Relation,id,members,tags);
             if(Get(tags,"train")=="no" || Get(tags,"train")!="yes" &&
                 (Get(tags,"subway")=="yes" || Get(tags,"tram")=="yes" || Get(tags,"bus")=="yes")) return true;
-            RecordRelation(Record.Relation,id,members,tags);
             railStopAreas.Add(members.Select(StopKey).ToArray());
             return true;
         }

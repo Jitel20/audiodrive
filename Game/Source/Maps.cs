@@ -1209,7 +1209,7 @@ namespace AudioDrive {
             for(int i=0;i<keys.Count;i++) {
                 string key=strings[(int)keys[i]], value=strings[(int)values[i]];
                 if(key=="type" && (value=="restriction" || value=="boundary" || value=="multipolygon" || value=="connectivity") ||
-                    (key=="route" || key=="route_master") && (value=="train" || TransitBuilder.Mode(value)!="") || key=="public_transport" && value=="stop_area") {
+                    (key=="route" || key=="route_master") && (value=="train" || TransitBuilder.Mode(value)!="") || key=="public_transport" && (value=="stop_area" || value=="stop_area_group")) {
                     relevant=true;
                     break;
                 }

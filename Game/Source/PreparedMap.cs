@@ -8,7 +8,7 @@ namespace AudioDrive {
         public PreparedMapException(Exception cause) : base(cause.Message,cause) {}
     }
     sealed partial class MapImport {
-        internal const string PreparedMapSuffix=".map-v10.gz";
+        internal const string PreparedMapSuffix=".map-v11.gz";
         BinaryWriter prepared,regionWriter;
         string regionFolder;
         enum Record : byte { End, File, Node, Way, Relation, Restriction }
@@ -103,7 +103,7 @@ namespace AudioDrive {
             using(var sha=System.Security.Cryptography.SHA256.Create()) {
                 string key=BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(
                     file+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks))).Replace("-","");
-                return Path.Combine(regionFolder,"region-v3-"+key+"-"+(pass+1)+".bin.gz");
+                return Path.Combine(regionFolder,"region-v4-"+key+"-"+(pass+1)+".bin.gz");
             }
         }
         // Independent source streams keep original OSM identifiers. Scope is applied only
