@@ -22,6 +22,8 @@ namespace AudioDrive {
         public Dictionary<string,DiscountVisit> DiscountVisits {get;set;}
         public DriverBase Base {get;set;}
         public List<RentalBase> Rentals {get;set;}
+        public TransitRun TransitJob {get;set;}
+        public List<long> FinishedLines {get;set;}
         public bool Started {get;set;}
         public Dictionary<string,CountryRecord> Countries {get;set;}
         public Dictionary<string,CitizenshipExamRecord> CitizenshipExams {get;set;}

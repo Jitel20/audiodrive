@@ -77,5 +77,8 @@ TaxiService.cs
 TextSearchIndex.cs
 Traffic.cs
 TrafficRules.cs
+Transit.cs
+TransitRun.cs
+TransitUi.cs
 Updates.cs
 WorldCache.cs

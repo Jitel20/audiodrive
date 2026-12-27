@@ -705,3 +705,18 @@ AMrdjan — https://freesound.org/s/635193/ https://freesound.org/s/635194/
 Somayeh_Mozaffari — https://freesound.org/s/835617/
 TRP — https://freesound.org/s/577319/
 joanasjoan — https://freesound.org/s/785261/
+
+Public transport recordings, Freesound. Excerpts, mono conversion, filtering, fades, normalization.
+CC0 https://creativecommons.org/publicdomain/zero/1.0/ or CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ as marked.
+open - 13FPanska_Sychra_Petr https://freesound.org/s/379372/ CC0
+close - 13FPanska_Sychra_Petr https://freesound.org/s/379374/ CC0
+rail-close - wlabarron https://freesound.org/s/510932/ CC0
+steps - tim.kahn https://freesound.org/s/869990/ CC BY 4.0
+bus - joao44 https://freesound.org/s/781059/ CC0
+taxi - supersnd https://freesound.org/s/700502/ CC0
+tram - The_Runner_01 https://freesound.org/s/580641/ CC0
+metro - ericnorcross81 https://freesound.org/s/611088/ CC BY 4.0
+light - The_Runner_01 https://freesound.org/s/580641/ CC0
+mono - richwise https://freesound.org/s/469598/ CC0
+trolley - ramas26 https://freesound.org/s/165258/ CC0
+idle - Mihacappy https://freesound.org/s/803762/ CC0

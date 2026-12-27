@@ -14,7 +14,7 @@ namespace AudioDrive {
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
         BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector,
         StarterFailed, Handbrake, CarDoorOpen, CarDoorClose, Boot, FuelFill, Hunger, Yawn, Eat, Drink, ItemMove, Cash, MoneyReceived,
-        OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing }
+        OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing, TransitOpen, TransitClose, RailClose, Board }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -62,7 +62,31 @@ namespace AudioDrive {
         double musicLevel;
         double speed, engineLevel, cabinLevel, speechLevel = 1, throttleLevel, filteredCabin, coveredLevel;
 
+        readonly short[][] fleet=new short[8][];
+        internal int Vehicle;
+        internal float Motion,Beacon,BeaconDistance;
+        int beaconFrame;
+        double beaconTone;
+        void MixBeacon(ref double left,ref double right) {
+            if(Beacon==0) {beaconFrame=0;return;}
+            var samples=clips[Cue.RadarDetector];
+            double d=BeaconDistance,side=.22+.78/Math.Sqrt(1+d*d*.16);
+            int interval=(int)(Rate*(.19+.64*Math.Min(1,Math.Abs(d)/18)));
+            int frame=beaconFrame++;
+            if(beaconFrame>=interval)beaconFrame=0;
+            int far=frame-(int)(side*14);
+            if(frame>=samples.Length)return;
+            double near=samples[frame];
+            beaconTone+=(near-beaconTone)*(d< -1?.22:1);
+            double opposite=far<0?0:samples[far]*(1-.86*side);
+            left+=.23*(Beacon<0?beaconTone:opposite);
+            right+=.23*(Beacon>0?beaconTone:opposite);
+        }
+        double fleetPos,idlePos;
+        int previousVehicle;
         public AudioMix(string folder) {
+            var names=new[]{"bus","taxi","trolley","tram","metro","light","mono","idle"};
+            for(int j=0;j<names.Length;j++)fleet[j]=ReadWave(folder,"transit-"+names[j]);
             ambience=new AmbientAudio(folder);
             menuMusic=ReadWave(folder,"menu-music",2,900);
             engineIdle = ReadWave(folder,"engine-idle");
@@ -137,6 +161,8 @@ namespace AudioDrive {
                 {Cue.HomeDoor,ReadWave(folder,"home-door")}, {Cue.GarageDoor,ReadWave(folder,"garage-door")}, {Cue.Wash,ReadWave(folder,"wash")},
                 {Cue.Wipe,ReadWave(folder,"wipe")}, {Cue.Coffee,ReadWave(folder,"coffee")}, {Cue.ShopDoor,ReadWave(folder,"shop-door")},
                 {Cue.Stamp,ReadWave(folder,"stamp")}, {Cue.GateClose,ReadWave(folder,"gate-close")}, {Cue.Atm,ReadWave(folder,"poi-atm")},
+                {Cue.TransitOpen,ReadWave(folder,"transit-open")},{Cue.TransitClose,ReadWave(folder,"transit-close")},
+                {Cue.RailClose,ReadWave(folder,"transit-rail-close")},{Cue.Board,ReadWave(folder,"transit-steps")},
                 {Cue.BootClose,ReadWave(folder,"boot-close")}, {Cue.PhoneRing,ReadWave(folder,"phone-ring")}
             };
         }
@@ -452,6 +478,14 @@ namespace AudioDrive {
                     right+=rightValue*gain*(effect.Pan<0 ? 1+effect.Pan : 1);
                     if(effect.Position>=frames || effect.Envelope<=0) effects.RemoveAt(j);
                 }
+                MixBeacon(ref left,ref right);
+                if(Vehicle>0 && Vehicle<=7) {
+                    if(previousVehicle!=Vehicle) {fleetPos=0;previousVehicle=Vehicle;}
+                    double v=Math.Min(1,Motion/15.0), mix=Math.Min(1,Motion/3.0);
+                    double vehicleBed=RoadLoop(fleet[Vehicle-1],ref fleetPos,.78+.36*v)*(.04+.47*mix);
+                    if(Vehicle<=2)vehicleBed+=RoadLoop(fleet[7],ref idlePos,1)*.27*(1-mix);
+                    left+=vehicleBed*speechLevel;right+=vehicleBed*speechLevel;
+                }
                 musicLevel+=(menuMusicVolume-musicLevel)*0.0008;
                 double musicLeft=0,musicRight=0;
                 if(menuMusic.Length>0 && musicLevel>0.00005) {
@@ -511,6 +545,8 @@ namespace AudioDrive {
         long speakingUntil;
         volatile int warningLoop=-1;
         int clearActions;
+        public volatile int TransitVehicle;
+        public volatile float TransitSpeed,Beacon,BeaconDistance;
         public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic, Ferry, Wipers;
         public volatile float MusicVolume,MusicScale=1;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
@@ -584,10 +620,11 @@ namespace AudioDrive {
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     int warning=warningLoop;
+                    mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed;
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
                         warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);
-                    Radio.Mix(buffer.Samples,speaking,Muted,!Running);
+                    Radio.Mix(buffer.Samples,speaking,Muted,!Running && TransitVehicle==0);
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true; DeviceReady=true; stalled.Restart();
                     index=(index+1)%buffers.Length;

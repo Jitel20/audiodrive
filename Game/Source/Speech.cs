@@ -65,6 +65,10 @@ namespace AudioDrive {
         public int EffectsVolume=70;
         public bool TwelveHourClock,ClockSeconds,NumericDate;
         public bool SlowTimeForControls=true;
+        public int TransitLevel=1,TransitVolume=100,TransitRate=100;
+        public string TransitVoice="";
+        public bool TransitBeacon=true,TransitApproach=true,TransitReady=true,TransitCounts,TransitPrompt=true;
+        public bool ShowCompleted;
         public bool AvoidTolls,AvoidFerries,LocalMapNames;
         public SpeechChannel this[SpeechGroup group] {
             get { return channels[(int)group]; }
@@ -91,6 +95,16 @@ namespace AudioDrive {
                     else if(key=="ClockSeconds" && bool.TryParse(value,out speakUnnamed)) settings.ClockSeconds=speakUnnamed;
                     else if(key=="NumericDate" && bool.TryParse(value,out speakUnnamed)) settings.NumericDate=speakUnnamed;
                     else if(key=="SlowTimeForControls" && bool.TryParse(value,out speakUnnamed)) settings.SlowTimeForControls=speakUnnamed;
+                    else if(key=="TransitVolume" && int.TryParse(value,out number))settings.TransitVolume=Math.Max(0,Math.Min(100,number));
+                    else if(key=="TransitRate" && int.TryParse(value,out number))settings.TransitRate=Math.Max(25,Math.Min(600,number));
+                    else if(key=="TransitVoice")settings.TransitVoice=value;
+                    else if(key=="TransitBeacon" && bool.TryParse(value,out speakUnnamed))settings.TransitBeacon=speakUnnamed;
+                    else if(key=="TransitApproach" && bool.TryParse(value,out speakUnnamed))settings.TransitApproach=speakUnnamed;
+                    else if(key=="TransitReady" && bool.TryParse(value,out speakUnnamed))settings.TransitReady=speakUnnamed;
+                    else if(key=="TransitCounts" && bool.TryParse(value,out speakUnnamed))settings.TransitCounts=speakUnnamed;
+                    else if(key=="TransitPrompt" && bool.TryParse(value,out speakUnnamed))settings.TransitPrompt=speakUnnamed;
+                    else if(key=="TransitLevel") { int level; if(int.TryParse(value,out level))settings.TransitLevel=Math.Max(0,Math.Min(3,level)); }
+                    else if(key=="ShowCompleted" && bool.TryParse(value,out speakUnnamed))settings.ShowCompleted=speakUnnamed;
                     else if(key=="LocalMapNames" && bool.TryParse(value,out speakUnnamed)) settings.LocalMapNames=speakUnnamed;
                     else if(key=="AvoidFerries" && bool.TryParse(value,out speakUnnamed)) settings.AvoidFerries=speakUnnamed;
                     else if(key=="AvoidTolls" && bool.TryParse(value,out speakUnnamed)) settings.AvoidTolls=speakUnnamed;
@@ -114,7 +128,9 @@ namespace AudioDrive {
             var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"RatePercent="+RatePercent.ToString(CultureInfo.InvariantCulture),
                 "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume,"RadioVolume="+RadioVolume,"HideWeakRadioStations="+HideWeakRadioStations,"EffectsVolume="+EffectsVolume,
                 "TwelveHourClock="+TwelveHourClock,"ClockSeconds="+ClockSeconds,"NumericDate="+NumericDate,"SlowTimeForControls="+SlowTimeForControls,
-                "AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"LocalMapNames="+LocalMapNames};
+                "TransitVolume="+TransitVolume,"TransitRate="+TransitRate,"TransitVoice="+TransitVoice,
+                "TransitBeacon="+TransitBeacon,"TransitApproach="+TransitApproach,"TransitReady="+TransitReady,
+                "TransitCounts="+TransitCounts,"TransitPrompt="+TransitPrompt,"TransitLevel="+TransitLevel,"ShowCompleted="+ShowCompleted,"AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"LocalMapNames="+LocalMapNames};
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 File.WriteAllLines(temporary,lines.Concat(Enum.GetValues(typeof(SpeechGroup)).Cast<SpeechGroup>()

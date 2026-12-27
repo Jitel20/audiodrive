@@ -174,6 +174,8 @@ static class AutopilotLaneSmoke {
         TrainingMapSmoke.Run(args[0]);
         CheckMapMigration();
         CheckInstalledMapManagement();
+        CheckTransit();
+        CheckTransitOperations();
         CheckDiskAddresses(args[0]);
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
@@ -217,11 +219,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==15 && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[1][0].TrimEnd()=="Версия 0.2.5" && changes[2][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[3][0].TrimEnd()=="Версия 0.2.3" && changes[4][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[5][0].TrimEnd()=="Версия 0.2.1" && changes[6][0].TrimEnd()=="Версия 0.2" && changes[14][0].TrimEnd()=="Версия 0.1" &&
-            changes[14][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==16 && changes[1][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[2][0].TrimEnd()=="Версия 0.2.5" && changes[3][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[4][0].TrimEnd()=="Версия 0.2.3" && changes[5][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[6][0].TrimEnd()=="Версия 0.2.1" && changes[7][0].TrimEnd()=="Версия 0.2" && changes[15][0].TrimEnd()=="Версия 0.1" &&
+            changes[15][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -853,7 +855,9 @@ static class AutopilotLaneSmoke {
 
     static void CheckAudioArchive(string game) {
         var archive=AudioArchive.Open(Path.Combine(game,"Audio"));
-        Check(archive!=null && archive.Names.Count()==129,"all compressed clips available");
+        Check(archive!=null && archive.Names.Count()==141,"all compressed clips available");
+        foreach(string clip in archive.Names.Where(n=>n.StartsWith("transit-")))
+            Check(archive.Read(clip,1,30).Any(x=>Math.Abs((int)x)>500),"transit recording "+clip);
         for(int i=0;i<10;i++) Check(archive.Read("traffic-"+i,1,30).Any(x=>Math.Abs((int)x)>1500),"traffic recording "+i);
         var scene=new EnvironmentFrame(Surrounding.Motorway,new AudiblePlace[0]);
         var road=new Road {Motorway=true,Back=new Road {Allowed=true}};
@@ -1068,6 +1072,92 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS installed maps can be disabled, re-enabled and removed without deleting external data.");
     }
 
+    static void CheckTransitOperations() {
+        var date=new DateTimeOffset(2026,12,21,8,0,0,TimeSpan.Zero);
+        var line=new TransitLine {Id=712,LeftTraffic=true,Calls=new[] {
+            new TransitCall {Stop=new TransitStop {Lat=51,Lon=20}},
+            new TransitCall {Stop=new TransitStop {Lat=51.001,Lon=20},Platform=new TransitStop {Lat=51.001,Lon=20.0001}},
+            new TransitCall {Stop=new TransitStop {Lat=51.002,Lon=20}}
+        }};
+        var path=new TransitPath();
+        foreach(var c in line.Calls)path.Add(c.Stop);
+        Check(path.Project(line)&&path.Side[0]==-1&&path.Side[1]==1,"left traffic and right platform");
+        var profiles=new DriverProfiles();
+        var d=profiles.Add("Test","Мужской","RU");
+        d.Base=new DriverBase {Address="Home",Latitude=51,Longitude=20};
+        string folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"transit-profile")).FullName;
+        foreach(var spec in TransitSpec.All) {
+            var job=TransitRun.Start(line,spec,path,"RU",1234);
+            job.Auto=job.Power=true;
+            for(int i=0;i<3;i++) {
+                job.Approach(line,spec,date);
+                int ticks=0;
+                while(!job.Move(spec,path.At[i]-job.Distance,.03,false,false,3)&&++ticks<10000){}
+                Check(ticks<10000&&job.Speed==0&&Math.Abs(path.At[i]-job.Distance)<.03,spec.Mode+" braking");
+                job.Open(line,spec,0);
+                Check(job.Doors&&job.Onboard<=job.Capacity&&job.Exits[i]==0&&job.Wait>=spec.Dwell,"boarding");
+                int count=job.Boarded;
+                job.Open(line,spec,0);
+                Check(job.Boarded==count&&!job.Move(spec,5,.03,true,false,3)&&job.Speed==0,"interlocks");
+                if(i==1){
+                    d.TransitJob=job;profiles.Save(folder);
+                    job=DriverProfiles.Load(folder).Active.TransitJob;
+                    Check(job.Doors&&job.Index==1&&job.Boarded==count&&job.Exits.Length==3,"resume boarding");
+                }
+                job.Ready=true;
+                if(i<2)job.Next(false);
+            }
+            Check(job.Success&&job.Onboard==0&&job.Perfect==3&&job.Served==3,"finished "+spec.Mode);
+            Check(job.Cents(spec)>0&&job.Experience(true)>job.Experience(false),"reward");
+            job.Missed=1;
+            Check(!job.Success,"minimum 80 percent");
+            var manual=TransitRun.Start(line,spec,path,"RU",42);
+            manual.Auto=manual.Power=true;manual.Notified=true;
+            manual.Move(spec,45,.03,false,false,0);
+            Check(manual.Speed==0,"assistant hands off");
+            manual.Move(spec,45,.03,true,false,0);
+            manual.Open(line,spec,0);
+            Check(manual.Speed>0&&!manual.Doors,"no opening in motion");
+        }
+        var settings=new SpeechSettings {TransitLevel=3,TransitBeacon=false,ShowCompleted=true,TransitRate=150,TransitVolume=70};
+        var file=Path.Combine(folder,"options.ini");settings.Save(file);
+        var loaded=SpeechSettings.Load(file);
+        Check(loaded.TransitLevel==3&&!loaded.TransitBeacon&&loaded.ShowCompleted&&loaded.TransitRate==150&&loaded.TransitVolume==70,"transport preferences");
+        Console.WriteLine("PASS all seven transit modes, braking, door locks, boarding, resume, payout thresholds and settings.");
+    }
+    static void CheckTransit() {
+        string root=AppDomain.CurrentDomain.BaseDirectory, source=Path.Combine(root,"transit.osm"), index=source+".bin";
+        File.WriteAllText(source,@"<osm version='0.6'>
+          <node id='1' lat='53' lon='27'/><node id='2' lat='53.1' lon='27'/>
+          <node id='3' lat='54' lon='27'/><node id='4' lat='53' lon='27.0001'><tag k='name' v='Platform'/></node>
+          <way id='11'><nd ref='2'/><nd ref='1'/><tag k='highway' v='residential'/></way>
+          <way id='12'><nd ref='2'/><nd ref='3'/><tag k='highway' v='residential'/></way>
+          <relation id='21'><member type='node' ref='1' role='stop_entry_only'/><member type='node' ref='4' role='platform_entry_only'/>
+          <member type='node' ref='3' role='stop'/><member type='node' ref='1' role='stop'/>
+          <tag k='type' v='route'/><tag k='route' v='bus'/></relation>
+          <relation id='22'><member type='relation' ref='21' role=''/><tag k='type' v='route_master'/>
+          <tag k='route_master' v='bus'/><tag k='network' v='Test'/></relation>
+          <relation id='23'><member type='way' ref='11' role=''/><member type='way' ref='12' role=''/>
+          <tag k='type' v='route'/><tag k='route' v='tram'/></relation>
+          <relation id='24'><member type='way' ref='12' role=''/><member type='way' ref='99' role=''/>
+          <tag k='type' v='route'/><tag k='route' v='subway'/></relation>
+          <relation id='26'><member type='way' ref='777' role=''/><tag k='type' v='route'/><tag k='route' v='bus'/></relation>
+          <relation id='25'><member type='way' ref='11' role=''/><tag k='type' v='route'/><tag k='route' v='funicular'/></relation>
+          </osm>");
+        for(int i=0;i<3;i++) {
+            var messages=new List<string>();
+            var t=MapImport.Load(new[]{source},double.NaN,0,messages.Add,addressIndex:index).Transit;
+            Check(t.Lines.Length==3 && t.Geometry.Count==2,"shared transit geometry");
+            var bus=t.Lines[0];
+            Check(bus.Network=="Test" && bus.Calls.Length==3 && bus.Calls[0].EntryOnly &&
+                bus.Calls[0].Platform.Name=="Platform" && bus.Near(53,27) && !bus.Near(54,27),"loop and endpoint radius");
+            Check(t.Lines[1].Inferred && t.Lines[1].Calls[0].Stop.Lat==53 && t.Lines[1].Calls[1].Stop.Lat==54,"reverse first way");
+            Check(t.Lines[2].MissingWays && !t.Lines[2].Inferred,"no false endpoints on partial routes");
+            if(i==0) File.Move(source,source+".bak");
+            if(i==1) { Check(messages.Count==1,"transit snapshot"); File.Delete(index); }
+        }
+        Console.WriteLine("PASS transit XML, prepared replay, warm snapshot, platforms, loops and gaps.");
+    }
     static void CheckDiskAddresses(string map) {
         string index=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"address-test.bin");
         var original=MapImport.Load(map,0,0,_=>{});

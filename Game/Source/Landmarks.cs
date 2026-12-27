@@ -272,6 +272,7 @@ namespace AudioDrive {
             return true;
         }
         void MapRelation(long id,OsmMember[] members,Dictionary<string,string> tags) {
+            if(transit.Relation(id,members,tags,mapNames==null?null:mapNames[fileIndex],drivingSide=="left")) { RecordRelation(Record.Relation,id,members,tags); return; }
             if(Get(tags,"type")=="connectivity") {
                 var connections=LaneConnections.Parse(Get(tags,"connectivity"));
                 if(connections!=null && members.Any(member=>member.Role=="via" && member.Type==0)) {

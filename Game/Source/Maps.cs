@@ -80,6 +80,7 @@ namespace AudioDrive {
         internal RoadToll TollAtEnd;
     }
     sealed class World {
+        public TransitIndex Transit=new TransitIndex();
         public readonly List<Spot> Junctions=new List<Spot>();
         public readonly List<Spot> Places=new List<Spot>();
         internal readonly HashSet<Tuple<string,long>> LongDistanceStops=new HashSet<Tuple<string,long>>();
@@ -343,6 +344,7 @@ namespace AudioDrive {
         readonly Dictionary<Tuple<long,int>,TrackKind> trackNodes=new Dictionary<Tuple<long,int>,TrackKind>();
         readonly HashSet<Tuple<long,long,int>> tramSegments=new HashSet<Tuple<long,long,int>>();
         readonly Dictionary<long,List<TurnRelation>> restrictions=new Dictionary<long,List<TurnRelation>>();
+        TransitBuilder transit=new TransitBuilder();
         readonly HashSet<long> privateAccessNodes=new HashSet<long>();
         double lat0,lon0,lonScale;
         bool originSet;
@@ -398,6 +400,8 @@ namespace AudioDrive {
                 if(store!=null && !store.IsBuilding) map.Origin(store.Latitude,store.Longitude);
                 else if(!auto) map.Origin(lat,lon);
                 map.Import(files,drivingSides,progress,preparedPath);
+                map.world.Transit=map.transit.Finish();
+                map.transit=null;
                 progress("Соединяю дорожную сеть и адреса…");
                 var result=map.Build(auto);
                 bool rebuildAddresses=store!=null && store.IsBuilding;
@@ -543,6 +547,8 @@ namespace AudioDrive {
         void Node(long id,double lat,double lon,Dictionary<string,string> tags) {
             if(!(Math.Abs(lat)<=90 && Math.Abs(lon)<=180))
                 throw new InvalidDataException("Некорректные координаты узла "+id+".");
+            bool transport=transit.Node(id,lat,lon,tags);
+            if(transport) RecordNode(id,lat,lon,tags);
             ReadCameraNode(id,tags);
             GeoPoint previous;
             bool known=nodes.TryGetValue(id,out previous);
@@ -550,7 +556,7 @@ namespace AudioDrive {
             if(previous!=null && !roadNode) return;
             if(tags==null || tags.Count==0) {
                 if(!known) return;
-                RecordNode(id,lat,lon,tags);
+                if(!transport) RecordNode(id,lat,lon,tags);
                 if(!originSet) Origin(lat,lon);
                 double longitude=lon-lon0;
                 longitude-=360*Math.Floor((longitude+180)/360);
@@ -578,7 +584,7 @@ namespace AudioDrive {
                 return;
             }
             if(!known && (place=="" && searchName=="" && address=="" && radius==0 && !locality && !doorway || !extraNodes.Add(id))) return;
-            RecordNode(id,lat,lon,tags);
+            if(!transport) RecordNode(id,lat,lon,tags);
             if(!originSet) Origin(lat,lon);
             double delta=lon-lon0;
             delta-=360*Math.Floor((delta+180)/360);
@@ -608,6 +614,7 @@ namespace AudioDrive {
             if(address!="") world.AddAddress(spot);
         }
         void AddWay(long id,long[] refs,Dictionary<string,string> tags) {
+            bool transport=transit.Way(id,refs,tags);
             if(ReadFerryWay(id,refs,tags)) return;
             CaptureGeometry(id,refs,tags);
             string highway=Get(tags,"highway");
@@ -645,7 +652,7 @@ namespace AudioDrive {
                 searchName=="" && address!="" && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding) return;
             if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue &&
                 audibleTrack==TrackKind.None) || refs.Length==0) {
-                if(geometry.ContainsKey(Tuple.Create(fileIndex,id)) || highway=="service") RecordWay(id,refs,tags);
+                if(transport || geometry.ContainsKey(Tuple.Create(fileIndex,id)) || highway=="service") RecordWay(id,refs,tags);
                 return;
             }
             RecordWay(id,refs,tags);
@@ -1201,7 +1208,7 @@ namespace AudioDrive {
             for(int i=0;i<keys.Count;i++) {
                 string key=strings[(int)keys[i]], value=strings[(int)values[i]];
                 if(key=="type" && (value=="restriction" || value=="boundary" || value=="multipolygon" || value=="connectivity") ||
-                    key=="route" && value=="train" || key=="public_transport" && value=="stop_area") {
+                    (key=="route" || key=="route_master") && (value=="train" || TransitBuilder.Mode(value)!="") || key=="public_transport" && value=="stop_area") {
                     relevant=true;
                     break;
                 }

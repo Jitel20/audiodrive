@@ -24,7 +24,13 @@ namespace AudioDrive {
         string UseBase(RentalBase rental=null,bool initialEntry=false) {
             if(!initialEntry && ((rental==null ? !PermanentBaseNearby() : !NearbyRentals().Contains(rental)) || car.Speed>0.1)) return "Чтобы воспользоваться базой, остановитесь рядом.";
             while(true) {
-                int area=ChoiceScreen.Choose(ActiveScreen,rental==null ? "Постоянная база" : rental.Label(tripTime.Now),rental==null ? new[]{"Жильё","Гараж","Покинуть базу"} : new[]{"Жильё","Покинуть базу"});
+                int area=ChoiceScreen.Choose(ActiveScreen,rental==null ? "Постоянная база" : rental.Label(tripTime.Now),rental==null ? new[]{"Жильё","Гараж","Специальные поручения","Покинуть базу"} : new[]{"Жильё","Специальные поручения","Покинуть базу"});
+                if(area==(rental==null?2:1)) {
+                    if(ChoiceScreen.Choose(ActiveScreen,"Специальные поручения","Общественный транспорт","Назад")==0)
+                        TransitMenu(rental);
+                    if(trip==null || rental!=null && !rental.Active(tripTime.Now))return "";
+                    continue;
+                }
                 if(area==0) {
                     sound.Play(Cue.HomeDoor);
                     sound.Indoor=IndoorSound.Home; storageRental=rental;

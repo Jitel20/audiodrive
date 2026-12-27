@@ -103,7 +103,7 @@ namespace AudioDrive {
         double clockSaveElapsed;
         string tripCountry;
         double countryClock;
-        IWin32Window ActiveScreen { get { return trip==null ? (IWin32Window)this : trip; } }
+        IWin32Window ActiveScreen { get { return transitForm!=null ? (IWin32Window)transitForm : trip==null ? (IWin32Window)this : trip; } }
         public GameWindow() {
             landmarkPath=Path.Combine(root,"LandmarkSettings.ini");
             landmarkSettings=LandmarkSettings.Load(landmarkPath);
@@ -554,16 +554,19 @@ namespace AudioDrive {
             screen.MenuChange+=open=>{ if(open) { speech.QuietNvda(); Pause(); } else Resume(); };
             screen.MenuChoice+=TripMenuChoice;
             screen.Shown+=(s,e)=>{
-                if(!openBase) { Resume(); return; }
+                if(!openBase && (profiles==null||profiles.Active.TransitJob==null)) { Resume(); return; }
                 Pause();
                 screen.BeginInvoke(new Action(()=>{
                     try {
-                        UseBase(initialEntry:true);
+                        transitBusy=true;
+                        if(profiles.Active.TransitJob!=null) ResumeTransit();
+                        else UseBase(initialEntry:true);
+                        if(trip==null)return;
                         profiles.Active.Started=true;
                         SaveTripTime();
                     }
                     catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
-                    finally { if(trip==screen) Resume(); }
+                    finally { transitBusy=false; if(trip==screen) Resume(); }
                 }));
             };
             screen.FormClosing+=(s,e)=>{ if(busy) { e.Cancel=true; return; } Pause(); screen.ReleaseSurface(); };
@@ -667,7 +670,7 @@ namespace AudioDrive {
 
             ChoiceScreen.Interact(ActiveScreen,"Настройки",new object[]{
                 hints+Toggle(guides.Checked),"Настройки громкости","Озвучивание","Ориентиры",
-                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Источник карт. "+mapManager.SourceLabel,"Назад"
+                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Источник карт. "+mapManager.SourceLabel,"Общественный транспорт","Назад"
             },(screen,selected)=>{
                 switch(selected) {
                     case 0: guides.Checked=!guides.Checked; screen.UpdateItem(0,hints+Toggle(guides.Checked)); break;
@@ -679,6 +682,7 @@ namespace AudioDrive {
                     case 6: ShowTimeSettings(screen); break;
                     case 7: return !ShowDataCleanup(screen);
                     case 8: ShowMapNameSettings(screen); break;
+                    case 10: TransitSettings(screen); break;
                     case 9: mapManager.SelectSource(screen); screen.UpdateItem(9,"Источник карт. "+mapManager.SourceLabel); break;
                     default: return false;
                 }
@@ -883,6 +887,10 @@ namespace AudioDrive {
                     .Replace(" F2 —","\r\n\r\nF2 —").Replace(" T — игровое","\r\n\r\nT — игровое"),
                 "", "Ориентиры, маршрут и взаимодействие",
                 "Откройте навигатор, чтобы выбрать адрес или место назначения. Меню ориентиров позволяет искать места по карте, смотреть их теги и строить маршрут. Для взаимодействия остановитесь в радиусе 50 метров от точки, отстегните ремень клавишей B и нажмите F11.",
+                "", "Общественный транспорт",
+                "На постоянной или арендованной базе откройте «Специальные поручения», затем «Общественный транспорт». Начало или конец рейса должно быть в пределах 50 км. Для работы потребуется разрешение в стране отправления. Пройденные направления можно вернуть в список через настройки.",
+                TransitHelp,
+                "Откройте двери на первой остановке. Сигнал звучит со стороны платформы. Тормозите так, чтобы он оказался точно сбоку. После проезда остановки меняется тембр сигнала. После посадки объявите отправление и закройте двери. Для оплаты обслужите обе конечные и минимум 80 процентов обязательных остановок.",
                 "", "Персонаж и телефон",
                 "В приложениях телефона можно принимать заказы, зарабатывать деньги, опыт и репутацию. Голод, жажда и бодрость меняются с игровым временем. На базе можно спать, пользоваться хранилищем и обслуживать автомобиль. В навигаторе можно построить маршрут домой и самостоятельно доехать до выбранной базы. Возврат на базу через меню поездки расходует время, топливо и при необходимости оплачивает платный проезд. Настройки речи, звука и предупреждений доступны из меню.",
                 "", "Радио", "Ctrl+R открывает приёмник. Ctrl+Page Up и Ctrl+Page Down переключают частоту, Ctrl+H включает или выключает радио. Для слушания станции нужен интернет."
@@ -1102,7 +1110,7 @@ namespace AudioDrive {
         }
 
         void Resume() {
-            if (busy || trip==null || trip.MenuOpen || !paused) return;
+            if (transitBusy || busy || trip==null || trip.MenuOpen || !paused) return;
             if (car==null) { SpeakStatus("Сначала откройте карты или учебный район."); return; }
             driving.Focus();
             paused = false;

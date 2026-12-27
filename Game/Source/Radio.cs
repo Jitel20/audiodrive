@@ -236,6 +236,7 @@ namespace AudioDrive {
     }
     sealed partial class GameWindow {
         void RadioPosition() {
+            if(transitPosition!=null) {sound.Radio.Position(transitPosition.Lat,transitPosition.Lon);return;}
             if(car==null || world==null || world.Location==null) { sound.Radio.ResetPosition(); return; }
             var geo=world.Location.Geographic(car.X,car.Y);
             sound.Radio.Position(geo.Item1,geo.Item2);
@@ -255,7 +256,7 @@ namespace AudioDrive {
                     else try { Clipboard.SetText(url); SpeakStatus("Ссылка на поток скопирована.",SpeechGroup.Requested); }
                     catch(System.Runtime.InteropServices.ExternalException) { SpeakStatus(url,SpeechGroup.Requested); }
                     return true;
-                })) choice=dialog.ShowDialog(trip)==DialogResult.OK ? dialog.Choice : -1;
+                })) choice=dialog.ShowDialog(ActiveScreen)==DialogResult.OK ? dialog.Choice : -1;
                 if(choice<0 || choice==rows.Length-1) return;
                 selected=choice;
                 if(choice==1) Say(sound.Radio.Toggle(),true,SpeechGroup.Requested);
