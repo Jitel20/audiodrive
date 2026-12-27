@@ -8,6 +8,7 @@ namespace AudioDrive {
         internal readonly int Capacity,Limit,Zone,Warning,Dwell,Factor;
         internal readonly double Accel,Brake;
         internal Cue PowerSound(bool on) {
+            if(!on && Mode=="subway")return Cue.MetroOff;
             if(!on)return Mode=="bus"||Mode=="share_taxi"?Cue.DieselOff:Cue.PowerOff;
             switch(Mode) {
                 case "bus":return Cue.BusOn;
@@ -38,6 +39,8 @@ namespace AudioDrive {
     sealed partial class Drive {
         // Dedicated position for the existing map readers. The parked vehicle never changes.
         Road transitSegment;
+        internal bool SingleTrack;
+        internal string TrackSide;
         internal void ObserveTransit(World w,TransitPath path,double meters,TransitStop position) {
             int i=path.Segment(meters);
             var a=path.Points[i-1];var b=path.Points[i];
@@ -46,6 +49,8 @@ namespace AudioDrive {
             if(transitSegment==null||transitSegment.WayId!=path.WayIds[i]||transitSegment.Name!=path.Roads[i]) {
                 long id=path.WayIds[i];
                 var tags=id==0?null:w.RoadTags(id);
+                SingleTrack=tags!=null && MapLocation.Tag(tags,"tracks")=="1";
+                TrackSide=tags==null?"":MapLocation.Tag(tags,"driving_side");
                 transitSegment=new Road {WayId=id,Name=path.Roads[i],Length=1,To=to,Back=new Road(),
                     Layer=tags==null?0:RoadTags.Layer(tags),HasLayer=tags!=null&&tags.ContainsKey("layer"),
                     Context=(tags==null?0:RoadTags.AlongWay(tags))|

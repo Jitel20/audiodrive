@@ -230,11 +230,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==24 && changes[1][0].TrimEnd()=="Версия 0.3.7" && changes[2][0].TrimEnd()=="Версия 0.3.6" && changes[3][0].TrimEnd()=="Версия 0.3.5" && changes[4][0].TrimEnd()=="Версия 0.3.4" && changes[5][0].TrimEnd()=="Версия 0.3.3" && changes[6][0].TrimEnd()=="Версия 0.3.2" && changes[7][0].TrimEnd()=="Версия 0.3.1" && changes[8][0].TrimEnd()=="Версия 0.3" && changes[9][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[10][0].TrimEnd()=="Версия 0.2.5" && changes[11][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[12][0].TrimEnd()=="Версия 0.2.3" && changes[13][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[14][0].TrimEnd()=="Версия 0.2.1" && changes[15][0].TrimEnd()=="Версия 0.2" && changes[23][0].TrimEnd()=="Версия 0.1" &&
-            changes[23][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==25 && changes[1][0].TrimEnd()=="Версия 0.3.7.1" && changes[2][0].TrimEnd()=="Версия 0.3.7" && changes[3][0].TrimEnd()=="Версия 0.3.6" && changes[4][0].TrimEnd()=="Версия 0.3.5" && changes[5][0].TrimEnd()=="Версия 0.3.4" && changes[6][0].TrimEnd()=="Версия 0.3.3" && changes[7][0].TrimEnd()=="Версия 0.3.2" && changes[8][0].TrimEnd()=="Версия 0.3.1" && changes[9][0].TrimEnd()=="Версия 0.3" && changes[10][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[11][0].TrimEnd()=="Версия 0.2.5" && changes[12][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[13][0].TrimEnd()=="Версия 0.2.3" && changes[14][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[15][0].TrimEnd()=="Версия 0.2.1" && changes[16][0].TrimEnd()=="Версия 0.2" && changes[24][0].TrimEnd()=="Версия 0.1" &&
+            changes[24][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -251,6 +251,7 @@ static class AutopilotLaneSmoke {
         CheckFoodDelivery(Path.GetDirectoryName(args[0]));
         CheckGovernment(Path.GetDirectoryName(args[0]));
         CheckFerry(Path.GetDirectoryName(args[0]));
+        CheckMetroAudio(Path.GetDirectoryName(args[0]));
         CheckNewMechanics(Path.GetDirectoryName(args[0]));
         CheckSeatBelt(); CheckInventory(Path.GetDirectoryName(args[0]));
         CheckDataCleanup();
@@ -866,7 +867,7 @@ static class AutopilotLaneSmoke {
 
     static void CheckAudioArchive(string game) {
         var archive=AudioArchive.Open(Path.Combine(game,"Audio"));
-        Check(archive!=null && archive.Names.Count()==157,"all compressed clips available");
+        Check(archive!=null && archive.Names.Count()==173,"all compressed clips available");
         foreach(string clip in archive.Names.Where(n=>n.StartsWith("transit-")))
             Check(archive.Read(clip,1,30).Any(x=>Math.Abs((int)x)>500),"transit recording "+clip);
         for(int i=0;i<10;i++) Check(archive.Read("traffic-"+i,1,30).Any(x=>Math.Abs((int)x)>1500),"traffic recording "+i);
@@ -1090,7 +1091,7 @@ static class AutopilotLaneSmoke {
         Check(nets.Length==2&&nets.Single(g=>g.Key=="B").Count()==2&&nets.Sum(g=>g.Count())==3,"network groups and aliases");
         Check(GameWindow.TransitGroups(sample,1).Single().Count()==2&&GameWindow.TransitGroups(sample,2).Single().Single()==sample[3],"separate operators and unassigned lines");
         Check(TransitSpec.All.Select(s=>s.PowerSound(true)).Distinct().Count()==7&&TransitSpec.All.All(s=>s.PowerSound(true)!=Cue.EngineStart),"distinct startup");
-        Check(TransitSpec.All.Where(s=>s.Rail||s.Mode=="trolleybus").All(s=>s.PowerSound(false)==Cue.PowerOff),"electric shutdown");
+        Check(TransitSpec.All.Where(s=>s.Rail||s.Mode=="trolleybus").All(s=>s.PowerSound(false)==(s.Mode=="subway"?Cue.MetroOff:Cue.PowerOff)),"electric shutdown");
         var map=new World {Location=new MapLocation(0,0,111195)};
         Edge(map,new Spot(),new Spot{X=200},51,1,null,null);
         map.Start=map.Junctions[0];
@@ -2340,6 +2341,60 @@ static class AutopilotLaneSmoke {
         try { Check(MapNames.First(names)=="Мінск","local map language preference remains available"); }
         finally { MapNames.LocalNames=false; }
         Console.WriteLine("PASS random base indexes, source road tags, opposing lane rejection, fuel compatibility, roadside quotes and SAPI speed");
+    }
+    static void CheckMetroAudio(string game) {
+        var mix=new AudioMix(Path.Combine(game,"Audio")) {Vehicle=5};
+        Func<float,float,short[]> render=(speed,acceleration)=>{
+            mix.Motion=speed;
+            mix.MetroAcceleration=acceleration;
+            var samples=new short[AudioMix.Rate*2];
+            mix.Render(samples,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+            return samples;
+        };
+        foreach(int rate in new[]{1,10}) {
+            mix.MetroDistance=0;
+            foreach(float acceleration in new[]{1.2f,-.18f,-1.5f}) {
+                for(int second=0;second<4;second++) {
+                    mix.MetroDistance+=12*rate;
+                    var samples=render(12,acceleration);
+                    Check(samples.Any(x=>Math.Abs((int)x)>200),"metro motion remains audible");
+                }
+            }
+            render(0,0);
+            mix.Vehicle=0;
+            Check(render(0,0).All(x=>x==0),"no metro sound after power off");
+            mix.Vehicle=5;
+        }
+        mix.Motion=16;
+        var buffer=new short[AudioMix.Rate*2];
+        Action renderTunnel=()=>mix.Render(buffer,false,false,false,RoadSound.Asphalt,0,false,1,
+            context:RoadContext.Tunnel,engineRunning:false);
+        Func<bool> stereo=()=>Enumerable.Range(0,AudioMix.Rate).Any(i=>buffer[2*i]!=buffer[2*i+1]);
+        for(int i=0;i<40;i++) {
+            renderTunnel();
+            Check(!stereo(),"no passing train on single track");
+        }
+        mix.MetroPassingSide=-1;
+        bool passed=false;
+        for(int i=0;i<42 && !passed;i++) {
+            renderTunnel();
+            passed=stereo();
+        }
+        Check(passed,"passing train in tunnel");
+        mix.MetroStation=1;
+        mix.Motion=0;
+        renderTunnel();
+        renderTunnel();
+        Check(!stereo(),"passing train fades at the platform");
+        mix.Vehicle=0;
+        mix.Play(Cue.MetroBoard,1,delayMs:3800);
+        mix.Play(Cue.MetroClose,-1);
+        for(int i=0;i<9;i++) {
+            var closing=render(0,0);
+            Check(!closing.Where((sample,index)=>index%2==1).Any(sample=>sample!=0),
+                "accelerated departure cancels pending steps");
+        }
+        Console.WriteLine("PASS metro traction, braking, 10x distance jumps, tunnel, single track, platform and accelerated departure.");
     }
     static void CheckFerry(string game) {
         string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ferry.osm");

@@ -429,8 +429,9 @@ namespace AudioDrive {
                         if(line.Mode=="subway"||transfers[j.Index].Length<120)phrase(transfers[j.Index]);
                         if(j.Last)phrase("Конечная. Просьба освободить салон.");
                     }
-                    sound.Play(Cue.ItemMove);
-                    informer.Speak(fragments.ToArray(),speechSettings.TransitRate,speechSettings.TransitVolume,
+                    bool arrival=!j.Departure && j.Index>0;
+                    if(!arrival)sound.Play(Cue.ItemMove);
+                    informer.Speak(fragments.ToArray(),speechSettings.TransitRate,speechSettings.TransitVolume,arrival,
                         ()=>say("Информатор eSpeak NG недоступен."));
                     j.Announced=true;
                     j.Spoken++;
@@ -439,16 +440,19 @@ namespace AudioDrive {
                     float side=path.Side[j.Index];
                     if(j.Doors) {
                         if(!j.Ready){sound.Play(Cue.SteeringRejected,0,true);return;}
-                        sound.Play(spec.Rail?Cue.RailClose:Cue.TransitClose,side);
+                        sound.Play(spec.Mode=="subway"?Cue.MetroClose:spec.Rail?Cue.RailClose:Cue.TransitClose,side);
                         j.Doors=false;j.DoorLock=spec.Rail?5:1.8;
                         if(j.Last)j.Finished=true;else j.Next(false);
                     } else {
                         int leaving=j.Exits[j.Index],total=j.Boarded;
                         if(j.Power&&j.DoorLock<=0)j.Open(line,spec,delta());
                         if(!j.Doors){sound.Play(Cue.SteeringRejected,0,true);return;}
-                        sound.Play(spec.Rail?Cue.RailOpen:Cue.TransitOpen,side);
+                        sound.Play(spec.Mode=="subway"?Cue.MetroOpen:spec.Rail?Cue.RailOpen:Cue.TransitOpen,side);
                         if(speechSettings.TransitCounts)say("Вышло "+leaving+". Вошло "+(j.Boarded-total));
-                        if(j.Wait>spec.Dwell)sound.Play(Cue.Board,side,delayMs:1150);
+                        if(spec.Mode=="subway") {
+                            if(leaving>0)sound.Play(Cue.MetroExit,side,delayMs:1200);
+                            if(j.Boarded>total)sound.Play(Cue.MetroBoard,side,delayMs:leaving>0?3800:1200);
+                        } else if(j.Wait>spec.Dwell)sound.Play(Cue.Board,side,delayMs:1150);
                     }
                     checkpoint=10;
                 };
@@ -489,8 +493,9 @@ namespace AudioDrive {
                     if(j.Index==0 && (!j.Auto||level==0))return;
                     double previousSpeed=j.Speed;
                     bool stopped=j.Move(spec,remain,dt,pressed.Contains(Keys.W),pressed.Contains(Keys.S),level,limit());
+                    if(spec.Mode=="subway" && previousSpeed==0 && j.Speed>0)sound.Play(Cue.MetroRelease);
                     if(previousSpeed<.1&&j.Speed>=.1&&(spec.Mode=="tram"||spec.Mode=="light_rail"))sound.Play(Cue.Traction);
-                    if(previousSpeed>=2&&j.Speed<2&&spec.Mode!="share_taxi")sound.Play(spec.Rail?Cue.RailBrake:Cue.AirBrake);
+                    if(previousSpeed>=2&&j.Speed<2&&spec.Mode!="share_taxi"&&spec.Mode!="subway")sound.Play(spec.Rail?Cue.RailBrake:Cue.AirBrake);
                     j.Lane=Math.Min(j.Lane,path.Lanes[segment()]);
                     if(stopped&&!j.Assisting){j.Assisting=true;if(level<2)tripTime.SetRate(0);sound.Play(Cue.ItemMove);}
                     if(j.Auto&&level>=2&&stopped)door();
@@ -593,7 +598,7 @@ namespace AudioDrive {
                                 case Keys.F3:case Keys.F7:case Keys.F8:say(next());break;
                                 case Keys.F6:say((j.Power?"Питание включено. ":"Питание отключено. ")+(j.Doors?j.Ready?"Посадка завершена.":"Идёт посадка.":"Двери закрыты."));break;
                                 case Keys.F10:say("В салоне "+j.Onboard+" из "+j.Capacity+". Свободно "+(j.Capacity-j.Onboard)+". На следующей остановке выходят "+(j.Doors&&!j.Last?j.Exits[j.Index+1]:j.Exits[j.Index])+". Всего перевезено "+j.Boarded);break;
-                                case Keys.H:sound.Play(spec.Rail?Cue.RailBell:Cue.Horn,0,true);break;
+                                case Keys.H:sound.Play(spec.Mode=="subway"?Cue.MetroHorn:spec.Rail?Cue.RailBell:Cue.Horn,0,true);break;
                                 case Keys.P:j.Auto=!j.Auto;if(j.Auto&&!j.Power){j.Power=true;sound.Play(spec.PowerSound(true));}say(j.Auto?"Автопилот. "+levels[speechSettings.TransitLevel]:"Автопилот выключен.");break;
                                 case Keys.W:case Keys.S:
                                     if(!j.Doors&&j.Auto&&!(speechSettings.TransitLevel==0&&j.Notified))j.Auto=false;
@@ -610,6 +615,7 @@ namespace AudioDrive {
                     try {
                         double real=watch.Elapsed.TotalSeconds;watch.Restart();
                         var before=tripTime.Now;
+                        double speedBeforeTick=j.Speed;
                         tripTime.Running=true;tripTime.Advance(real,step);
                         d.Needs=d.CurrentNeeds.After(tripTime.Now-before,d.Gender,NeedsActivity.Awake,d);
                         CheckAlarm();
@@ -643,6 +649,16 @@ namespace AudioDrive {
                                     }
                                 }
                             }
+                        }
+                        if(!taxi && spec.Mode=="subway") {
+                            sound.MetroDistance=(float)j.Distance;
+                            double stationDistance=Math.Abs(delta());
+                            if(j.Index>0)stationDistance=Math.Min(stationDistance,Math.Abs(j.Distance-path.At[j.Index-1]));
+                            sound.MetroStation=(float)Math.Max(0,1-stationDistance/100);
+                            sound.MetroDoors=j.Doors;
+                            bool leftTraffic=observer.TrackSide=="left" || (observer.TrackSide!="right" && line.LeftTraffic);
+                            sound.MetroPassingSide=observer.SingleTrack?0:(leftTraffic?1:-1);
+                            if(elapsed>0)sound.MetroAcceleration=(float)((j.Speed-speedBeforeTick)/elapsed);
                         }
                         sound.TransitWindows=hasWindows;
                         sound.WindowsOpen=taxi?j.TaxiWindowsOpen:j.WindowsOpen;

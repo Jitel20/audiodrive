@@ -43,12 +43,17 @@ namespace AudioDrive {
             if(text.Any(c=>c>=0x0400&&c<=0x052f))return fallback=="be"||fallback=="uk"?fallback:"ru";
             return fallback;
         }
-        static short[] Render(IEnumerable<Tuple<string,string>> parts,int rate,int volume,CancellationToken cancel) {
+        static readonly Lazy<short[]> arrivalSignal=new Lazy<short[]>(()=>AudioMix.ReadWave(
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Audio"),"transit-arrival"));
+        internal static short[] Render(IEnumerable<Tuple<string,string>> parts,int rate,int volume,CancellationToken cancel,bool arrival=false) {
             string dir=runtime.Value, job=Path.Combine(dir,Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(job);
             var pcm=new List<short>();
             double low=0,dc=0;
             try {
+                if(arrival) {
+                    foreach(short sample in arrivalSignal.Value)pcm.Add((short)(sample*volume/125));
+                }
                 foreach(var part in parts.Where(p=>!string.IsNullOrWhiteSpace(p.Item1))) {
                     cancel.ThrowIfCancellationRequested();
                     string source=Path.Combine(job,"speech.txt"), output=Path.Combine(job,"speech.wav");
@@ -106,13 +111,13 @@ namespace AudioDrive {
                 return pcm.ToArray();
             } finally {Cleanup(job);}
         }
-        internal async void Speak(Tuple<string,string>[] parts,int rate,int volume,Action failed) {
+        internal async void Speak(Tuple<string,string>[] parts,int rate,int volume,bool arrival,Action failed) {
             Quiet();
             if(volume==0)return;
             var request=new CancellationTokenSource();
             active=request;
             try {
-                var audio=await Task.Run(()=>Render(parts,rate,volume,request.Token));
+                var audio=await Task.Run(()=>Render(parts,rate,volume,request.Token,arrival));
                 if(active==request) sound.PassengerAnnouncement=audio;
             } catch(OperationCanceledException) {}
               catch(Exception) {if(active==request)failed();}

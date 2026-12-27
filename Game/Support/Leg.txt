@@ -744,3 +744,11 @@ The binary and voice data come from the official Windows MSI.
 https://github.com/espeak-ng/espeak-ng/releases/tag/1.52.0
 Corresponding source: https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz
 License: https://github.com/espeak-ng/espeak-ng/blob/1.52.0/COPYING
+
+Metro doors - jrosin https://freesound.org/s/209969/ CC0, cropped and normalized.
+
+Metro motion - eaglechopper https://freesound.org/s/237998/ CC0. Metro braking - HerbertBoland, MetroParijs_kort.wav https://freesound.org/s/28133/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Edited excerpts, mono, level adjustment and fades.
+
+Metro tunnel - vflefevre https://freesound.org/s/166015/ and platform - ericnorcross81 https://freesound.org/s/611089/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . Passing train - Anya_Media https://freesound.org/s/650709/ CC0. Excerpts, mono conversion, level adjustment, fades.
+
+Metro effects, Freesound, edited excerpts, mono, normalization and fades. CC0: chungus43A https://freesound.org/s/783823/ https://freesound.org/s/783825/ ; totalcult https://freesound.org/s/388568/ ; lfyaudio https://freesound.org/s/848969/ . Kings Cross - Footsteps in Station, Kalou https://freesound.org/s/343234/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ .

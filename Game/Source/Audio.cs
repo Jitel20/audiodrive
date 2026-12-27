@@ -15,7 +15,7 @@ namespace AudioDrive {
         BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector,
         StarterFailed, Handbrake, CarDoorOpen, CarDoorClose, Boot, FuelFill, Hunger, Yawn, Eat, Drink, ItemMove, Cash, MoneyReceived,
         OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing, TransitOpen, TransitClose, RailClose, Board,
-        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction, WindowOpen, WindowClose }
+        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, MetroOff, MetroHorn, MetroRelease, MetroExit, MetroBoard, MetroOpen, MetroClose, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction, WindowOpen, WindowClose }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -89,11 +89,91 @@ namespace AudioDrive {
             right+=.23*(Beacon>0?beaconTone:opposite);
         }
         double fleetPos,idlePos,inverterPos;
+        readonly short[] metroFan,metroCompressor;
+        double fanPosition;
+        int compressorWait,compressorPosition;
+        readonly short[] metroDrive,metroBrake,metroJoint,metroTunnel,metroPlatform,metroPassing;
+        internal float MetroStation;
+        internal bool MetroDoors;
+        internal int MetroPassingSide;
+        double tunnelPos,platformPos,tunnelGain,platformGain,passingGain;
+        int passingIndex,passingWait,passingSide;
+
+        void MetroSurroundings(bool underground,double speechLevel,ref double left,ref double right) {
+            double moving=Math.Min(1,Motion/15);
+            double tunnel=underground?(1-MetroStation)*moving*.22:0;
+            double platform=underground?MetroStation*(MetroDoors?.23:.11):0;
+            tunnelGain+=(tunnel-tunnelGain)*.00012;
+            platformGain+=(platform-platformGain)*.00012;
+            double bed=RoadLoop(metroTunnel,ref tunnelPos,.92+.08*moving)*tunnelGain
+                +RoadLoop(metroPlatform,ref platformPos,1)*platformGain;
+            left+=bed*speechLevel;
+            right+=bed*speechLevel;
+
+            bool eligible=underground && MetroPassingSide!=0 && MetroStation==0 && Motion>5;
+            if(passingIndex>=metroPassing.Length) {
+                if(!eligible || --passingWait>0)return;
+                passingSide=MetroPassingSide;
+                passingIndex=0;
+                passingWait=Rate*impactVariation.Next(45,121);
+            }
+            bool audible=eligible && passingSide==MetroPassingSide;
+            passingGain+=((audible?.45:0)-passingGain)*.0006;
+            double train=metroPassing[passingIndex++]*passingGain*speechLevel;
+            left+=train*(passingSide<0?1:.3);
+            right+=train*(passingSide>0?1:.3);
+            if(!audible && passingGain<.001)passingIndex=metroPassing.Length;
+        }
+        internal float MetroAcceleration,MetroDistance;
+        double drivePosition,brakePosition,driveGain,brakeGain,rollingGain;
+        int lastJoint=-1,jointPosition;
+
+        double MetroSample() {
+            double speed=Math.Min(1,Motion/22.2);
+            double moving=Math.Min(1,Motion/2);
+            double rate=.78+.36*speed;
+            driveGain+=((MetroAcceleration>.05?moving:0)-driveGain)*.00025;
+            brakeGain+=((MetroAcceleration<-.4?moving:0)-brakeGain)*.00035;
+            rollingGain+=(moving-rollingGain)*.0004;
+            double result=RoadLoop(fleet[8],ref inverterPos,1)*(.095-.07*moving);
+            result+=RoadLoop(metroFan,ref fanPosition,1)*.06;
+            if(compressorWait>0)compressorWait--;
+            else {
+                result+=metroCompressor[compressorPosition++]*.11;
+                if(compressorPosition==metroCompressor.Length) {
+                    compressorPosition=0;
+                    compressorWait=Rate*impactVariation.Next(55,101);
+                }
+            }
+            result+=RoadLoop(fleet[4],ref fleetPos,rate)*rollingGain*(.21+.18*speed)*(1-.65*brakeGain);
+            if(driveGain>.001)result+=RoadLoop(metroDrive,ref drivePosition,.85+.25*speed)*driveGain*.32;
+            else drivePosition=0;
+            if(brakeGain>.001) {
+                result+=RoadLoop(metroBrake,ref brakePosition,1)*brakeGain*.39;
+            } else brakePosition=(1-speed)*metroBrake.Length*.88;
+
+            // Skip intervening joints during fast-forward while a previous strike is audible.
+            int joint=(int)(MetroDistance/50);
+            if(lastJoint>=0 && joint>lastJoint && Motion>0 && jointPosition>=metroJoint.Length)
+                jointPosition=0;
+            lastJoint=joint;
+            if(jointPosition<metroJoint.Length)
+                result+=metroJoint[jointPosition++]*rollingGain*.23;
+            return result;
+        }
         int previousVehicle;
         public AudioMix(string folder) {
             var names=new[]{"bus","taxi","trolley","tram","metro","light","mono","idle","inverter"};
             for(int j=0;j<names.Length;j++)fleet[j]=ReadWave(folder,"transit-"+names[j]);
             ambience=new AmbientAudio(folder);
+            metroFan=ReadWave(folder,"transit-metro-fan");
+            metroCompressor=ReadWave(folder,"transit-metro-compressor");
+            metroTunnel=ReadWave(folder,"transit-metro-tunnel");
+            metroPlatform=ReadWave(folder,"transit-metro-platform");
+            metroPassing=ReadWave(folder,"transit-metro-passing");
+            metroDrive=ReadWave(folder,"transit-metro-drive");
+            metroBrake=ReadWave(folder,"transit-metro-brake");
+            metroJoint=ReadWave(folder,"transit-metro-joint");
             menuMusic=ReadWave(folder,"menu-music",2,900);
             engineIdle = ReadWave(folder,"engine-idle");
             enginePull = ReadWave(folder,"engine-pull");
@@ -175,6 +255,13 @@ namespace AudioDrive {
                 {Cue.LightOn,ReadWave(folder,"transit-light-on")},
                 {Cue.MonoOn,ReadWave(folder,"transit-mono-on")},
                 {Cue.DieselOff,ReadWave(folder,"transit-diesel-off")},
+                {Cue.MetroHorn,ReadWave(folder,"transit-metro-horn")},
+                {Cue.MetroRelease,ReadWave(folder,"transit-metro-release")},
+                {Cue.MetroExit,ReadWave(folder,"transit-metro-exit")},
+                {Cue.MetroBoard,ReadWave(folder,"transit-metro-board")},
+                {Cue.MetroOff,ReadWave(folder,"transit-metro-off")},
+                {Cue.MetroOpen,ReadWave(folder,"transit-metro-open")},
+                {Cue.MetroClose,ReadWave(folder,"transit-metro-close")},
                 {Cue.PowerOff,ReadWave(folder,"transit-power-off")},
                 {Cue.AirBrake,ReadWave(folder,"transit-air-brake")},
                 {Cue.RailBrake,ReadWave(folder,"transit-rail-brake")},
@@ -256,12 +343,22 @@ namespace AudioDrive {
             // Don't let an acceleration tail overlap the next stop at 5x or 10x speed.
             if(cue==Cue.RailBrake||cue==Cue.RailOpen||cue==Cue.PowerOff||cue==Cue.Traction)
                 foreach(var effect in effects)if(effect.Samples==clips[Cue.Traction])effect.Releasing=true;
-            if(cue==Cue.PowerOff||cue==Cue.DieselOff)
+            if(cue==Cue.MetroClose || cue==Cue.MetroOff) {
+                foreach(var effect in effects) {
+                    if(effect.Samples==clips[Cue.MetroExit] || effect.Samples==clips[Cue.MetroBoard]) {
+                        if(effect.DelayFrames>0)effect.Envelope=0;
+                        effect.DelayFrames=0;
+                        effect.Releasing=true;
+                    }
+                }
+            }
+            if(cue==Cue.PowerOff||cue==Cue.MetroOff||cue==Cue.DieselOff)
                 foreach(var effect in effects)if(effect.Starting)effect.Releasing=true;
             bool update=cue==Cue.UpdateFound;
             bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
             bool action=cue>=Cue.StarterFailed;
-            float gain=cue==Cue.AlarmClock ? 0.38f : cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f :
+            float gain=cue==Cue.MetroBoard || cue==Cue.MetroExit ? .13f : cue==Cue.MetroRelease ? .16f :
+                cue==Cue.AlarmClock ? 0.38f : cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f :
                 cue==Cue.LaneChange ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : action ? 0.25f : cue==Cue.Gear ? 0.25f : 0.42f;
@@ -511,11 +608,26 @@ namespace AudioDrive {
                     if(effect.Position>=frames || effect.Envelope<=0) effects.RemoveAt(j);
                 }
                 MixBeacon(ref left,ref right);
-                if(Vehicle>0 && Vehicle<=7) {
-                    if(previousVehicle!=Vehicle) {fleetPos=0;previousVehicle=Vehicle;}
+                if(previousVehicle!=Vehicle) {
+                    fleetPos=drivePosition=brakePosition=driveGain=brakeGain=rollingGain=0;
+                    lastJoint=-1;
+                    jointPosition=metroJoint.Length;
+                    tunnelGain=platformGain=passingGain=0;
+                    passingIndex=metroPassing.Length;
+                    compressorPosition=0;
+                    if(Vehicle==5)compressorWait=Rate*impactVariation.Next(18,41);
+                    if(Vehicle==5 && passingWait<=0)passingWait=Rate*impactVariation.Next(12,36);
+                    previousVehicle=Vehicle;
+                }
+                if(Vehicle==5) {
+                    double metro=MetroSample()*speechLevel;
+                    MetroSurroundings((context&RoadContext.Tunnel)!=0,speechLevel,ref left,ref right);
+                    left+=metro;
+                    right+=metro;
+                } else if(Vehicle>0 && Vehicle<=7) {
                     double v=Math.Min(1,Motion/15.0), mix=Math.Min(1,Motion/3.0);
                     double vehicleBed=RoadLoop(fleet[Vehicle-1],ref fleetPos,.78+.36*v)*(.04+.47*mix);
-                    if(Vehicle==5)vehicleBed+=RoadLoop(fleet[8],ref inverterPos,1)*(.095-.07*mix);
+
                     if(Vehicle<=2)vehicleBed+=RoadLoop(fleet[7],ref idlePos,1)*.27*(1-mix);
                     left+=vehicleBed*speechLevel;right+=vehicleBed*speechLevel;
                 }
@@ -583,7 +695,9 @@ namespace AudioDrive {
         int clearActions;
         public volatile int TransitVehicle;
         public volatile bool WindowsOpen,TransitWindows;
-        public volatile float TransitSpeed,Beacon,BeaconDistance;
+        public volatile bool MetroDoors;
+        public volatile int MetroPassingSide;
+        public volatile float MetroStation,MetroAcceleration,MetroDistance,TransitSpeed,Beacon,BeaconDistance;
         public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic, Ferry, Wipers;
         public volatile float MusicVolume,MusicScale=1;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
@@ -661,6 +775,11 @@ namespace AudioDrive {
                     bool speaking=passengerSpeaking||DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     int warning=warningLoop;
                     mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed;
+                    mix.MetroAcceleration=MetroAcceleration;
+                    mix.MetroDistance=MetroDistance;
+                    mix.MetroStation=MetroStation;
+                    mix.MetroDoors=MetroDoors;
+                    mix.MetroPassingSide=MetroPassingSide;
                     mix.HasWindows=Running&&!Ferry || TransitWindows; mix.WindowsOpen=WindowsOpen;
                     mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
