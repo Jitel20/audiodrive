@@ -7360,3 +7360,531 @@ Tomsk/ORTPC (TO)	106.6	Маяк (Mayak - Tomsk)	56.483333	84.966667	http://radio
 Tomsk/ORTPC (TO)	107.1	Радио Дача	56.483333	84.966667	http://listen.radio.tomsk.ru:8000/dacha	FM	RU	TO
 Tomsk/ORTPC (TO)	107.6	Европа Плюс	56.483333	84.966667	http://ep128server.streamr.ru:8030/ep128	FM	RU	TO
 Melnikovo/RTS (TO)	107.9	Радио России (ГТРК Томск)	56.550000	84.083333	http://radio.tvtomsk.ru:8003/russia	FM	RU	TO
+Pyatigorsk/RTS Gora Mashuk (ST)	87.5	Радио Дача	44.050000	43.083333	http://microit.n340.com:9000/VgMv0WV17ZVx1uuo_12_dacha_128_reg_1093	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	87.8	DFM	45.000000	41.850000	http://77.39.8.49:8000/dfm_stv	FM	RU	ST
+Pyatigorsk/Malygina (ST)	88	Новое радио	44.016667	43.050000	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Nevinnomyssk/RRS (ST)	88.1	Вести FM	44.566667	41.966667	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	ST
+Kislovodsk/Sedlogorskaya ul. (ST)	88.2	Русское Радио	43.900000	42.733333	http://s0.radioheart.ru:8000/RH84292	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	88.4	DFM	44.050000	43.083333	http://77.39.8.49:8000/dfm_ptg	FM	RU	ST
+Budennovsk/Pokoynoye (ST)	88.5	Радио Дача	44.800000	44.200000	http://cp.pikivok.ru:8010/radio.mp3	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	88.8	Комсомольская правда	44.050000	43.083333	https://kpradio.hostingradio.ru:8000/64	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	89	Радио родных дорог	45.000000	41.850000	https://stream1.radiord.ru:8000/live128.mp3	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	89.2	Радио Вера	44.050000	43.083333	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Kursavka/R-217 (ST)	89.4	Маруся FM	44.483333	42.500000	http://control2.craftradio.ru:8000/67_47c17298	FM	RU	ST
+Galyugayevskaya/Shkolnaya ul. (ST)	89.8	Радио Вера	43.683333	44.933333	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Georgievsk/Batakskaya ul. (ST)	89.8	Европа Плюс	44.133333	43.433333	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	89.8	Детское радио	45.000000	41.850000	http://stream.stvradio.ru:8020/stv-det.mp3	FM	RU	ST
+Yessentuki/ul. Shevchenko (ST)	90.1	Радио родных дорог	44.050000	42.866667	http://195.239.4.66:8000/live_air	FM	RU	ST
+Kislovodsk/RTS Mirnyi (ST)	91	Мир	43.950000	42.683333	http://stream.stvradio.ru:8020/ksl-mir.mp3	FM	RU	ST
+Mineralnyye Vody/Zagorskiy II (ST)	91.6	DFM	44.233333	43.116667	https://dfm.hostingradio.ru/dfm96.aacp	FM	RU	ST
+Izobilnyi/ul. Yesenina (ST)	91.7	Дорожное радио	45.350000	41.700000	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Kislovodsk/Sedlogorskaya ul. (ST)	91.9	Европа Плюс	43.900000	42.733333	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Novoaleksandrovsk (ST)	92.1	Дорожное радио	45.483333	41.200000	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	92.3	Монте-Карло	44.050000	43.083333	http://s0.radioheart.ru:8000/RH82341	FM	RU	ST
+Izobilnyi/ul. Transportnaya (ST)	92.4	Маруся FM	45.350000	41.716667	http://control2.craftradio.ru:8000/81_40c50408	FM	RU	ST
+Stavropol/ul. Dzerzhinskogo (ST)	92.6	Серебряный дождь	45.033333	41.966667	http://silverrainreg.hostingradio.ru/stavropol.silver128.mp3	FM	RU	ST
+Stavropol/ul. Perspektivnaya (ST)	93	Радио Вера	45.000000	41.900000	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Kochubeevskoe/Torgovaya ul. (ST)	93.4	Хит FM	44.666667	41.800000	https://hitfm.hostingradio.ru/hitfm128.mp3?48c22b78	FM	RU	ST
+Stavropol/Mikhaylovsk (ST)	93.6	Love Radio	45.133333	42.000000	https://nashestv.ru/radio/8010/loveradiostv	FM	RU	ST
+Nevinnomyssk/Nedremannaya (ST)	93.8	Маруся FM	44.833333	41.900000	http://control2.craftradio.ru:8000/149_4b0bad4c	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	93.9	Вести FM	44.050000	43.083333	http://stavropolye.ddns.net:8001/vestifm	FM	RU	ST
+Novoaleksandrovsk/ul. Zavodskaya (ST)	94	Радио Вера	45.483333	41.200000	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Stavropol/Mikhaylovsk II (ST)	94.1	Радио Звезда	45.150000	42.066667	https://icecast-zvezda.mediacdn.ru/radio/zvezda/zvezda_128	FM	RU	ST
+Nevinnomyssk/bul. Mira (ST)	94.2	Радио Вера	44.633333	41.933333	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Mineralnyye Vody/ul. 50 let Oktyabrya (ST)	94.6	Монте-Карло	44.200000	43.116667	https://montecarlo.hostingradio.ru/montecarlo128.mp3	FM	RU	ST
+Nevinnomyssk/ul. Apanasenko (ST)	94.6	Новое радио	44.600000	41.950000	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Georgievsk/Oktyabrskaya ul. (ST)	94.8	Точка	44.150000	43.450000	http://ice.radiotochka.net:9000/georgievsk	FM	RU	ST
+Izobilnyi/ul. Transportnaya (ST)	94.8	Радио Вера	45.350000	41.716667	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Kislovodsk/Mirnyi (ST)	95	Радио Вера	43.950000	42.683333	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Stavropol/ul. Dzerzhinskogo (ST)	95	Маруся FM	45.033333	41.966667	http://control.craftradio.ru:8000/83_72a19534	FM	RU	ST
+Georgievsk/Lesnaya ul. (ST)	95.2	Маруся FM	44.133333	43.433333	https://listen.vdfm.ru:8000/marusya	FM	RU	ST
+Svetlograd/Gora Kutsay (ST)	95.3	Дорожное радио	45.300000	42.866667	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Kislovodsk/Sedlogorskaya ul. (ST)	95.4	Новое радио	43.900000	42.733333	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Nevinnomyssk/RRS (ST)	95.4	Дорожное радио	44.566667	41.966667	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Novopavlovsk/ul. Kalinina (ST)	95.6	День	43.950000	43.650000	http://prepros.rdonline.ru/nvp	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	95.6	Радио России (ГТРК Ставрополье)	45.000000	41.850000	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/radio_russia/index.m3u8	FM	RU	ST
+Nevinnomyssk/ul. Apanasenko (ST)	95.9	DFM	44.600000	41.950000	http://77.39.8.49:8000/dfm_nev	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	96.3	Вести FM	45.000000	41.850000	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/vestifm/index.m3u8	FM	RU	ST
+Novoaleksandrovsk/Stepnaya ul. (ST)	96.7	Европа Плюс	45.500000	41.183333	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Nevinnomyssk/bul. Mira (ST)	96.8	Н-Студио	44.633333	41.933333	http://icecast01.msk.d-net.pro:8000/Russia-Nevinnomysk-96.8-NStudio	FM	RU	ST
+Kislovodsk/RTS Mirnyi (ST)	96.9	Дорожное радио	43.950000	42.683333	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Stavropol/Mikhaylovsk III (ST)	96.9	Maximum	45.133333	42.016667	http://77.39.8.49:8000/stv_max	FM	RU	ST
+Nevinnomyssk/Novoekaterinovskaya (ST)	97	Svoe FM	44.766667	42.000000		FM	RU	ST
+Ipatovo/RTPS (ST)	97.1	Energy FM (Ставрополь)	45.733333	42.883333		FM	RU	ST
+Izobilnyi/ul. Transportnaya (ST)	97.3	Новое радио	45.350000	41.716667	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Izobilnyi/ul. Transportnaya (ST)	97.7	Хит FM	45.350000	41.716667	http://77.39.8.49:8000/hit_izo	FM	RU	ST
+Nevinnomyssk/RRS (ST)	97.8	Мир	44.566667	41.966667	https://icecast-mirtv.cdnvideo.ru/radio_mir_256	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	98	Радио Дача	45.000000	41.850000	http://microit.n340.com:9000/VgMv0WV17ZVx1uuo_12_dacha_128_reg_1093	FM	RU	ST
+Mineralnyye Vody/Zagorskiy II (ST)	98.1	Авторадио	44.233333	43.116667	http://s0.radioheart.ru:8000/RH84293	FM	RU	ST
+Izobilnyi/ul. Transportnaya (ST)	98.2	Радио Дача	45.350000	41.716667	http://91.221.189.83:8000/svoe.fm	FM	RU	ST
+Nevinnomyssk/RRS (ST)	98.3	Маяк	44.566667	41.966667	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	ST
+Zheleznovodsk/ul. Karla Marksa (ST)	98.6	Маруся FM	44.133333	43.000000	http://control2.craftradio.ru:8000/255_12c4dd30	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	98.7	Мир	45.000000	41.850000	http://194.8.131.158:8090/MIR_STV	FM	RU	ST
+Georgievsk/Lesnaya ul. (ST)	98.8	Новое радио	44.133333	43.433333	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Zheleznovodsk/ul. Karla Marksa (ST)	99	Авторадио	44.133333	43.000000	http://23.105.238.4/gpm-avtoradio495.aacp	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	99.1	Наше радио (Ставрополь)	45.000000	41.850000	http://stream.stvradio.ru:8020/stv-nar.mp3	FM	RU	ST
+Kislovodsk/Mirnyi (ST)	99.4	Radio Kavkaz Hit	43.950000	42.683333		FM	RU	ST
+Svetlograd/RTS (ST)	99.5	Новое радио	45.300000	42.833333	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Mineralnyye Vody/Krasny Pakhar (ST)	99.6	Точка	44.183333	43.083333	http://ice.radiotochka.net:9000/minvodi	FM	RU	ST
+Russkoye (ST)	99.7	Радио Вера	43.816667	44.550000	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Stavropol/Mikhaylovsk (ST)	99.7	Юмор FM	45.133333	42.000000	http://europa.stav.ru:9000/humor_shpakovka.mp3	FM	RU	ST
+Izobilnyi/ul. Yesenina (ST)	99.9	Европа Плюс	45.350000	41.700000	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Blagodarnyi/Aleksandrovskoye (ST)	100	Новое радио	45.083333	43.400000	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Kislovodsk/Sedlogorskaya ul. (ST)	100	DFM	43.900000	42.733333	http://77.39.8.49:8000/dfm_ksl	FM	RU	ST
+Kurskaya/RTS (ST)	100	Радио Вера	44.016667	44.450000	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Mineralnyye Vody/Zagorskiy (ST)	100	Новое радио	44.233333	43.083333	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Zelenokumsk/ul. Kashparova (ST)	100	Радио Вера	44.416667	43.900000	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Stavropol/Mikhaylovsk (ST)	100.1	Рекорд	45.133333	42.000000	http://77.39.8.49:8000/hit_stv	FM	RU	ST
+Nevinnomyssk/bul. Mira (ST)	100.2	Love Radio	44.633333	41.933333	http://vmg33.ru:8000/lovemskmain	FM	RU	ST
+Svetlograd (ST)	100.3	Точка	45.316667	42.816667	http://ice.radiotochka.net:9000/svetlograd	FM	RU	ST
+Neftekumsk/RTPS (ST)	100.4	Радио Вера	44.700000	44.966667	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	100.4	Energy FM	44.050000	43.083333	http://str.simpex.ru:8076/nrj	FM	RU	ST
+Zelenokumsk/RRS Otkaznoe (ST)	100.5	Маруся FM	44.300000	43.866667	https://listen.vdfm.ru:8000/marusya	FM	RU	ST
+Blagodarnyi/Aleksandrovskoye (ST)	100.6	Дорожное радио	45.083333	43.400000	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Kislovodsk/RTS Mirnyi (ST)	100.6	Радио 7 на семи холмах	43.950000	42.683333	http://str.simpex.ru:8076/R7	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	100.7	Радио 7 на семи холмах	45.000000	41.850000	http://emgregion.hostingradio.ru:8064/stavropol.radio7.mp3	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	100.9	Провинция	44.050000	43.083333	http://s0.radioheart.ru:8000/RH72522	FM	RU	ST
+Svetlograd/Gora Kutsay (ST)	101	Европа Плюс	45.300000	42.866667	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Blagodarnyi/Aleksandrovskoye (ST)	101.2	Радио Вера	45.083333	43.400000	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Krasnogvardeyskoe/RTS (ST)	101.3	Радио Дача	45.850000	41.500000	http://microit.n340.com:9000/VgMv0WV17ZVx1uuo_12_dacha_128_reg_1093	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	101.3	Love Radio	44.050000	43.083333	http://s0.radioheart.ru:8000/RH72521	FM	RU	ST
+Stavropol/ul. Dovatortsev (ST)	101.4	Хит FM	45.016667	41.933333	https://hls.atvmedia.ru:1682/dorozhnoe	FM	RU	ST
+Ipatovo/RTPS (ST)	101.6	Маруся FM	45.733333	42.883333	http://control2.craftradio.ru:8000/85_1c9287e1	FM	RU	ST
+Kislovodsk/RTS Mirnyi (ST)	101.6	Авторадио	43.950000	42.683333	http://str.simpex.ru:8076/auto	FM	RU	ST
+Budennovsk/pr. Chekhova (ST)	101.7	Радио Вера	44.766667	44.133333	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	101.8	Русское Радио	45.000000	41.850000	http://rusradioreg.hostingradio.ru/stavropol.rusradio128.mp3	FM	RU	ST
+Aleksandrovskoe/ul. Dzerzhinskogo (ST)	101.9	Радио Вера	44.716667	42.983333	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Arzgir/RTS (ST)	101.9	Новое радио (Ставрополь)	45.366667	44.266667		FM	RU	ST
+Mineralnyye Vody/Zagorskiy (ST)	101.9	Ретро FM	44.233333	43.083333	http://retroserver.streamr.ru:8043/retro128	FM	RU	ST
+Ipatovo/RTPS (ST)	102	Радио 7 на семи холмах	45.733333	42.883333	http://radio7server.streamr.ru:8040/radio7256.mp3	FM	RU	ST
+Zelenokumsk/ul. Kashparova (ST)	102	Новое радио	44.416667	43.900000	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Kislovodsk/RTS Mirnyi (ST)	102.1	Маяк	43.950000	42.683333	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	ST
+Neftekumsk/RTPS (ST)	102.1	Новое радио	44.700000	44.966667	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Novoaleksandrovsk/ul. Zavodskaya (ST)	102.1	Новое радио	45.483333	41.200000	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Blagodarnyi/Aleksandrovskoye (ST)	102.2	Европа Плюс	45.083333	43.400000	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Nevinnomyssk/ul. Gagarina (ST)	102.2	Визави-FM	44.616667	41.933333	http://94.250.249.126:8000/radio	FM	RU	ST
+Aleksandrovskoe/ul. Dzerzhinskogo (ST)	102.3	Радио родных дорог	44.716667	42.983333	https://stream1.radiord.ru:8000/live128.mp3	FM	RU	ST
+Budennovsk/RTS (ST)	102.3	Новое радио	44.783333	44.166667	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Ipatovo/RTPS (ST)	102.4	Новое радио	45.733333	42.883333	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	102.5	Маяк (Pyataya Vershina)	44.050000	43.083333	http://stavropolye.ddns.net:8001/mayakfm	FM	RU	ST
+Neftekumsk/RTPS (ST)	102.6	Европа Плюс (Ставрополь)	44.700000	44.966667		FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	102.6	Дорожное радио	45.000000	41.850000	http://emgregion.hostingradio.ru:8064/stavropol.dorognoe.mp3	FM	RU	ST
+Aleksandrovskoe/Elevator (ST)	102.7	Новое радио	44.716667	43.016667	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Budennovsk/Pushkinskaya ul. (ST)	102.8	Маруся FM	44.766667	44.150000	http://control2.craftradio.ru:8000/68_9ff6a3f5	FM	RU	ST
+Stavropol/MKS (ST)	103.1	Ретро FM (Ставрополь)	45.016667	41.933333	http://emgregion.hostingradio.ru:8064/stavropol.retrofm.mp3	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	103.2	Русское Радио	44.050000	43.083333	http://stavropolye.ddns.net:8001/russkoe	FM	RU	ST
+Svetlograd/RTS (ST)	103.3	Радио Вера	45.300000	42.833333	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Levokumskoye/ul. Karla Marksa (ST)	103.4	Kurazh FM	44.800000	44.650000		FM	RU	ST
+Budennovsk/Pokoynoye (ST)	103.6	Хит FM	44.800000	44.200000	http://stream.stvradio.ru:8020/bud-hit.mp3	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	103.6	Energy FM	45.000000	41.850000	http://europa.stav.ru:9000/energy_stavropol	FM	RU	ST
+Arzgir/ul. Matrosova (ST)	103.8	Радио Вера	45.366667	44.216667	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	103.8	Европа Плюс	44.050000	43.083333	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Nevinnomyssk/ul. Apanasenko (ST)	103.9	Ретро FM	44.600000	41.950000	http://retroserver.streamr.ru:8043/retro128	FM	RU	ST
+Budennovsk/Pokoynoye (ST)	104	Точка	44.800000	44.200000	http://ice.radiotochka.net:9000/budennovsk	FM	RU	ST
+Svetlograd/Gora Kutsay (ST)	104	Маруся FM	45.300000	42.866667	http://control2.craftradio.ru:8000/70_a47b094b	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	104.2	Хит FM	44.050000	43.083333	http://str.simpex.ru:8076/HIT	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	104.3	Маяк	45.000000	41.850000	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/mayak/index.m3u8	FM	RU	ST
+Aleksandrovskoe/ul. Dzerzhinskogo (ST)	104.4	Маруся FM	44.716667	42.983333	http://control2.craftradio.ru:8000/84_16a423b8	FM	RU	ST
+Neftekumsk/RTPS (ST)	104.4	Дорожное радио	44.700000	44.966667	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Krasnogvardeyskoe/RTS (ST)	104.5	Радио Вера	45.850000	41.500000	http://77.39.8.49:8000/vera_air_96	FM	RU	ST
+Kislovodsk/RTS Mirnyi (ST)	104.6	Радио России (ГТРК Ставрополье)	43.950000	42.683333	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/radio_russia/index.m3u8	FM	RU	ST
+Kurskaya/RTS (ST)	104.6	Новое радио	44.016667	44.450000	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	ST
+Budennovsk/RTS (ST)	104.7	Русское Радио	44.783333	44.166667	http://stream.stvradio.ru:8020/bud-rr.mp3	FM	RU	ST
+Stavropol/Mikhaylovsk III (ST)	104.7	Маруся FM	45.133333	42.016667	https://listen.vdfm.ru:8000/marusya	FM	RU	ST
+Ipatovo/RTPS (ST)	104.8	Дорожное радио	45.733333	42.883333	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Aleksandrovskoe/ul. Dzerzhinskogo (ST)	104.9	Европа Плюс	44.716667	42.983333	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Mineralnyye Vody/Sadovyi (ST)	104.9	Маруся FM	44.216667	43.200000	https://listen.vdfm.ru:8000/marusya	FM	RU	ST
+Kislovodsk/RTS Mirnyi (ST)	105	Наше радио	43.950000	42.683333	http://stream.stvradio.ru:8020/ksl-nar.mp3	FM	RU	ST
+Neftekumsk/pr. Lenina (ST)	105	Маруся FM	44.733333	44.966667	http://control2.craftradio.ru:8000/60_d9c400fc	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	105.1	Авторадио	45.000000	41.850000	http://europa.stav.ru:9000/avtoradio_stavropol	FM	RU	ST
+Budennovsk/Praskoveya (ST)	105.2	Европа Плюс	44.716667	44.200000	http://ep128server.streamr.ru:8030/ep128	FM	RU	ST
+Ipatovo/RTPS (ST)	105.3	Радио Вера (Grad Kresta)	45.733333	42.883333		FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	105.4	Maximum	44.050000	43.083333	http://s0.radioheart.ru:8000/RH72493	FM	RU	ST
+Budennovsk/RTS (ST)	105.6	Дорожное радио	44.783333	44.166667	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	105.7	Комсомольская правда	45.000000	41.850000	http://kpradio.hostingradio.ru:8000/stavropol.radiokp128.mp3	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	105.8	Радио Шансон (Radio 105)	44.050000	43.083333		FM	RU	ST
+Budennovsk/Pokoynoye (ST)	106	Авторадио	44.800000	44.200000	http://stream.stvradio.ru:8020/bud-ar.mp3	FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	106.2	Ретро FM (Пятигорск)	44.050000	43.083333		FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	106.2	Радио Шансон	45.000000	41.850000	https://hls.atvmedia.ru:1682/shanson	FM	RU	ST
+Neftekumsk/RTPS (ST)	106.3	Радио России (ГТРК Ставрополье)	44.700000	44.966667	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/radio_russia/index.m3u8	FM	RU	ST
+Blagodarnyi/Aleksandrovskoye (ST)	106.4	Точка	45.083333	43.400000		FM	RU	ST
+Budennovsk/ul. Vorovskogo (ST)	106.5	Мир	44.783333	44.133333	http://stream.stvradio.ru:8020/bud-mir.mp3	FM	RU	ST
+Pyatigorsk/Elevator (ST)	106.6	Юмор FM	44.033333	43.050000	http://s0.radioheart.ru:8000/RH72253	FM	RU	ST
+Stavropol/RTPS Grushevyi (ST)	106.8	Европа Плюс	45.000000	41.850000	http://emgregion.hostingradio.ru:8064/stavropol.europaplus.mp3	FM	RU	ST
+Budennovsk/RTS (ST)	106.9	Радио России (ГТРК Ставрополье)	44.783333	44.166667	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/radio_russia/index.m3u8	FM	RU	ST
+Svetlograd/RTS (ST)	107	DFM	45.300000	42.833333	https://dfm.hostingradio.ru/dfm96.aacp	FM	RU	ST
+Kislovodsk/RTS Mirnyi (ST)	107.2	Вести FM	43.950000	42.683333	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	ST
+Budennovsk/Praskoveya (ST)	107.3	Радио Звезда	44.716667	44.200000	http://stream.stvradio.ru:8020/bud-zv.mp3	FM	RU	ST
+Ipatovo/RTPS (ST)	107.4	Радио России (ГТРК Ставрополье)	45.733333	42.883333	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/radio_russia/index.m3u8	FM	RU	ST
+Stavropol/ul. Dzerzhinskogo (ST)	107.5	Новое радио	45.033333	41.966667	http://emgregion.hostingradio.ru:8064/stavropol.novoe.mp3	FM	RU	ST
+Blagodarnyi/Aleksandrovskoye (ST)	107.6	Радио родных дорог	45.083333	43.400000	https://stream1.radiord.ru:8000/live128.mp3	FM	RU	ST
+Kochubeevskoe/Torgovaya ul. (ST)	107.8	Radio TM-26	44.666667	41.800000		FM	RU	ST
+Pyatigorsk/RTS Gora Mashuk (ST)	107.8	Радио России (ГТРК Ставрополье)	44.050000	43.083333	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/radio_russia/index.m3u8	FM	RU	ST
+Krasnogvardeyskoe/RTS (ST)	107.9	Радио России (ГТРК Ставрополье)	45.850000	41.500000	https://podcast-gtrk.smotrim.ru/vgtrk/stavropol/radio_russia/index.m3u8	FM	RU	ST
+Neftekumsk/RTPS (ST)	107.9	Точка	44.700000	44.966667	http://ice.radiotochka.net:9000/neftekumsk	FM	RU	ST
+Slavgorod/Yarovskoye sh. (AL)	68.6	Авторадио	52.966667	78.600000	http://23.105.238.4/gpm-avtoradio495.aacp	OIRT	RU	AL
+Barnaul/RTPS II (AL)	69.8	Heart-FM	53.300000	83.766667		OIRT	RU	AL
+Barnaul/RTPS (AL)	87.5	Energy FM	53.300000	83.766667	http://hls-01-gpm.hostingradio.ru/energyfm3852/128/playlist.m3u8	FM	RU	AL
+Rubtsovsk/Komsomolskaya ul. (AL)	87.5	Европа Плюс	51.516667	81.200000	http://cast.fmprod.ru:8000/europa_rbc	FM	RU	AL
+Biysk/RTPS (AL)	87.8	Радио Искатель	52.533333	85.183333	http://iskatel.hostingradio.ru:8015/iskatel-128.mp3	FM	RU	AL
+Barnaul/RTPS (AL)	87.9	Радио Гордость	53.300000	83.766667	http://fmstream.ru:11000/gordost-barnaul	FM	RU	AL
+Rubtsovsk/RTPS (AL)	87.9	Алтай-FM	51.533333	81.216667	http://drh-node-01.dline-media.com/altay_fm	FM	RU	AL
+Biysk/RTPS (AL)	88.2	Вести FM	52.533333	85.183333	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	AL
+Barnaul/RTPS (AL)	88.3	Дорожное радио	53.300000	83.766667	http://fmstream.ru:11000/dorognoe-barnaul	FM	RU	AL
+Biysk/RTPS (AL)	88.6	Пи FM	52.533333	85.183333	http://46.17.42.57:8181/pibiyskair	FM	RU	AL
+Barnaul/RTPS (AL)	88.7	Милицейская волна (Katun FM)	53.300000	83.766667	https://live.katun24.ru:8443/radio	FM	RU	AL
+Barnaul/RTPS (AL)	89.2	Юмор FM	53.300000	83.766667	http://fmstream.ru:11000/humor-barnaul	FM	RU	AL
+Barnaul/RTPS (AL)	89.7	Монте-Карло	53.300000	83.766667	http://cast.fmprod.ru:8000/montecarlo_brn	FM	RU	AL
+Barnaul/RTPS II (AL)	90.2	Мир	53.300000	83.766667	http://cast.fmprod.ru:8000/mir_brn	FM	RU	AL
+Barnaul/RTPS (AL)	90.7	Бизнес FM	53.300000	83.766667	http://cast.fmprod.ru:8000/bfm_brn	FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	90.8	Мир	52.533333	85.183333	http://cast.fmprod.ru:8000/mir_bsk	FM	RU	AL
+Barnaul/RTPS (AL)	91.1	Новое радио	53.300000	83.766667	http://cast.fmprod.ru:8000/novoe_brn	FM	RU	AL
+Barnaul/RTPS (AL)	91.5	Love Radio	53.300000	83.766667	http://cast.fmprod.ru:8000/love_brn	FM	RU	AL
+Barnaul/RTPS (AL)	92.9	Радио Искатель	53.300000	83.766667	http://s0.radioheart.ru:8000/radio-altai	FM	RU	AL
+Zarinsk/RTPS (AL)	99.4	Милицейская волна (Katun FM)	53.683333	84.900000		FM	RU	AL
+Eltsovka/RTS (AL)	100.1	Радио России (ГТРК Алтай)	53.250000	86.250000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Kytmanovo/RTS (AL)	100.2	Радио России (ГТРК Алтай)	53.466667	85.450000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Aleysk/RTS (AL)	100.3	Милицейская волна (Katun FM)	52.483333	82.750000		FM	RU	AL
+Ovsyannikovo/RTS (AL)	100.3	Радио России (ГТРК Алтай)	52.916667	86.083333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Uglovskoe/RTS (AL)	100.3	Радио России (ГТРК Алтай)	51.350000	80.183333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Zarinsk/RTPS (AL)	100.4	Energy FM	53.683333	84.900000	https://srv02.gpmradio.ru:8443/stream/air/aac/64/99	FM	RU	AL
+Barnaul/RTPS (AL)	100.6	Детское радио	53.300000	83.766667	http://fmstream.ru:11000/detskoe-barnaul	FM	RU	AL
+Kamen-na-Obi (AL)	100.6	Heart-FM	53.716667	81.316667	http://109.248.235.192:8000/live	FM	RU	AL
+Tyumentsevo/RTS (AL)	100.7	Радио России (ГТРК Алтай)	53.333333	81.483333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rebrikha/RTS (AL)	100.8	Авторадио	53.083333	82.366667	http://23.105.238.4/gpm-avtoradio495.aacp	FM	RU	AL
+Biysk/RTPS (AL)	100.9	Маруся FM	52.533333	85.183333	http://cast.fmprod.ru:8000/marussia_bsk	FM	RU	AL
+Shipunovo/RTS (AL)	100.9	Радио России (ГТРК Алтай)	52.200000	82.233333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Barnaul/RTPS (AL)	101	Маяк	53.300000	83.766667	https://icecast.gtrk22.ru/mayak	FM	RU	AL
+Belokurikha/RTS (AL)	101.1	Милицейская волна (Katun FM)	51.983333	84.950000		FM	RU	AL
+Krasnogorskoe/Oktabryskaya ul. (AL)	101.1	Алтай-FM Предгорье	52.283333	86.183333	http://fmstream.ru:11000/altay-fm-predgorie-air	FM	RU	AL
+Ust-Kalmanka/RTPS Charyshskoye (AL)	101.2	Радио России (ГТРК Алтай)	52.150000	83.300000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Zarinsk (AL)	101.2	Heart-FM (Zarinkoye Radio)	53.700000	84.916667		FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	101.3	Русское Радио	52.533333	85.183333	http://cast.fmprod.ru:8000/rus_bsk	FM	RU	AL
+Rebrikha/RTS (AL)	101.3	Радио России (ГТРК Алтай)	53.083333	82.366667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rubtsovsk/RTPS (AL)	101.3	Мир	51.533333	81.216667	https://icecast-mirtv.cdnvideo.ru/radio_mir_256	FM	RU	AL
+Mayak/RTS (AL)	101.4	Радио России (ГТРК Алтай)	51.616667	83.433333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Troitskoye/RTPS Belovskiy (AL)	101.4	Милицейская волна (Katun FM)	52.883333	84.666667		FM	RU	AL
+Altaiskoe/RTS (AL)	101.5	Милицейская волна (Katun FM)	51.950000	85.350000		FM	RU	AL
+Barnaul/RTPS II (AL)	101.5	Вести FM	53.300000	83.766667	https://icecast.gtrk22.ru/vesti	FM	RU	AL
+Burla/RTS (AL)	101.5	Радио России (ГТРК Алтай)	53.333333	78.350000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Krasnogorskoe/RTS (AL)	101.5	Милицейская волна (Katun FM)	52.283333	86.183333		FM	RU	AL
+Volchikha/RTS (AL)	101.5	Радио России (ГТРК Алтай)	52.016667	80.383333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Zarinsk/RTPS (AL)	101.7	Радио России (ГТРК Алтай)	53.683333	84.900000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rubtsovsk/RTPS (AL)	101.8	Радио Шансон	51.533333	81.216667	http://5.101.51.219:8041/chanson256.mp3	FM	RU	AL
+Barnaul/ul. Gvardeyskaya (AL)	101.9	Радио Шансон	53.316667	83.783333	http://cast.fmprod.ru:8000/chanson_brn	FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	101.9	Авторадио	52.533333	85.183333	http://cast.fmprod.ru:8000/auto_bsk	FM	RU	AL
+Volchikha/RTS (AL)	101.9	Милицейская волна (Katun FM)	52.016667	80.383333		FM	RU	AL
+Alekseevka/RTS (AL)	102	Радио России (ГТРК Алтай)	51.566667	83.400000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Altaiskoe/RTS (AL)	102	Радио России (ГТРК Алтай)	51.950000	85.350000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Soloneshnoye/RTS (AL)	102	Радио России (ГТРК Алтай)	51.650000	84.316667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Tselinnoye/RTS (AL)	102.1	Милицейская волна (Katun FM)	53.066667	85.683333		FM	RU	AL
+Rubtsovsk/R-Stoun (AL)	102.3	DFM	51.483333	81.200000	http://178.248.87.50:8000/Evropa	FM	RU	AL
+Ust-Kalmanka/RTPS Charyshskoye (AL)	102.3	Милицейская волна (Katun FM)	52.150000	83.300000		FM	RU	AL
+Barnaul/RTPS (AL)	102.4	DFM	53.300000	83.766667	http://cast.fmprod.ru:8000/dfm_brn	FM	RU	AL
+Kurya/RTS (AL)	102.4	Радио России (ГТРК Алтай)	51.583333	82.283333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Mamontovo/RTS (AL)	102.4	Милицейская волна (Katun FM)	52.700000	81.600000		FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	102.5	Европа Плюс	52.533333	85.183333	http://cast.fmprod.ru:8000/europa_bsk	FM	RU	AL
+Pospelikha/RTS (AL)	102.5	Радио России (ГТРК Алтай)	51.966667	81.833333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Slavgorod/Yarovskoye sh. (AL)	102.5	Русское Радио	52.966667	78.600000	https://rusradio.hostingradio.ru/rusradio96.aacp	FM	RU	AL
+Ust-Charyshskaya Pristan/RTS (AL)	102.6	Радио России (ГТРК Алтай)	52.366667	83.650000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rubtsovsk/RTPS (AL)	102.7	Маяк	51.533333	81.216667	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	AL
+Verkhnyaya Suetka/RTS (AL)	102.7	Радио России (ГТРК Алтай)	53.300000	80.033333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Kulunda/RTS (AL)	102.8	Радио России (ГТРК Алтай)	52.550000	78.933333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Malyi Bashchelak/RTS (AL)	102.8	Радио России (ГТРК Алтай)	51.483333	83.816667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Tulata/RTS (AL)	102.8	Радио России (ГТРК Алтай)	51.300000	83.416667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Zavyalovo/RTS (AL)	102.8	Радио России (ГТРК Алтай)	52.816667	80.900000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Barnaul/ul. Gvardeyskaya (AL)	102.9	Comedy Radio	53.316667	83.783333	http://cast.fmprod.ru:8000/comedy_brn	FM	RU	AL
+Mikhailovskoe/RTS (AL)	102.9	Радио России (ГТРК Алтай)	51.800000	79.716667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Gornyak/RTS (AL)	103	Радио России (ГТРК Алтай)	51.000000	81.500000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rebrikha/RTS (AL)	103	Милицейская волна (Katun FM)	53.083333	82.366667		FM	RU	AL
+Rodino/RTS (AL)	103	Милицейская волна (Katun FM)	52.500000	80.183333		FM	RU	AL
+Sentelek/RTS (AL)	103	Радио России (ГТРК Алтай)	51.183333	83.750000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	103.1	Юмор FM	52.533333	85.183333	http://cast.fmprod.ru:8000/humor_bsk	FM	RU	AL
+Talmenka/RTS Srednesibirskiy (AL)	103.1	Милицейская волна (Katun FM)	53.750000	83.633333		FM	RU	AL
+Tyumentsevo/RTS (AL)	103.1	Милицейская волна (Katun FM)	53.333333	81.483333		FM	RU	AL
+Klyuchi/RTS (AL)	103.2	Радио России (ГТРК Алтай)	52.233333	79.150000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Pankrushikha/RTS (AL)	103.2	Радио России (ГТРК Алтай)	53.816667	80.366667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rubtsovsk/R-Stoun (AL)	103.2	Русское Радио	51.483333	81.200000	http://178.248.87.50:8000/R-radio	FM	RU	AL
+Charyshskoye/RTS (AL)	103.3	Радио России (ГТРК Алтай)	51.400000	83.550000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Petropavlovskoye/RTS Zelenyi Dol (AL)	103.3	Милицейская волна (Katun FM)	52.116667	84.116667		FM	RU	AL
+Solton/RTS (AL)	103.3	Радио России (ГТРК Алтай)	52.816667	86.450000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Zalesovo/RTS (AL)	103.3	Радио России (ГТРК Алтай)	54.000000	84.750000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Barnaul/RTPS (AL)	103.4	Радио России (ГТРК Алтай)	53.300000	83.766667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Mamontovo/RTPS (AL)	103.4	Радио России (ГТРК Алтай)	52.700000	81.600000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Nikolaevka/RTS (AL)	103.4	Радио России (ГТРК Алтай)	51.916667	79.400000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Staroaleyskoye/RTS (AL)	103.4	Радио России (ГТРК Алтай)	51.000000	81.966667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Khabary/RTS (AL)	103.5	Радио России (ГТРК Алтай)	53.616667	79.516667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Maralikha/RTS (AL)	103.5	Радио России (ГТРК Алтай)	51.683333	83.366667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Slavgorod/RTS (AL)	103.5	Радио России (ГТРК Алтай)	52.966667	78.633333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Vostrovo/RTS (AL)	103.5	Радио России (ГТРК Алтай)	52.133333	80.616667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Berezovka/RTS (AL)	103.6	Радио России (ГТРК Алтай)	51.266667	83.600000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rubtsovsk/Komsomolskaya ul. (AL)	103.6	Ретро FM (Рубцовск)	51.516667	81.200000	http://cast.fmprod.ru:8000/retro_rbc	FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	103.7	Ретро FM (Бийск)	52.533333	85.183333	http://cast.fmprod.ru:8000/retro_bsk	FM	RU	AL
+Kulunda/RTS (AL)	103.7	Милицейская волна (Katun FM)	52.550000	78.933333		FM	RU	AL
+Mikhailovskoe/RTS (AL)	103.7	Милицейская волна (Katun FM)	51.800000	79.716667		FM	RU	AL
+Novichikha/RTS (AL)	103.7	Радио России (ГТРК Алтай)	52.200000	81.366667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Martynovo/RTS (AL)	103.8	Радио России (ГТРК Алтай)	53.250000	85.900000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Zavyalovo/RTS (AL)	103.8	Милицейская волна (Katun FM)	52.816667	80.900000		FM	RU	AL
+Barnaul/ul. Molodezhnaya (AL)	103.9	Авторадио	53.333333	83.750000	http://fmstream.ru:11000/autoradio-barnaul	FM	RU	AL
+Galbshtadt/RTS (AL)	103.9	Радио России (ГТРК Алтай)	53.216667	78.983333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Kamen-na-Obi/RTPS (AL)	103.9	Дорожное радио	53.716667	81.300000	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	AL
+Aleysk/RTS (AL)	104	Дорожное радио	52.483333	82.750000	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	AL
+Rubtsovsk/TV3 (AL)	104.1	Авторадио	51.533333	81.216667	http://cast.fmprod.ru:8000/avto_rbc	FM	RU	AL
+Troitskoye/RTPS Belovskiy (AL)	104.1	Милицейская волна (Katun FM)	52.883333	84.666667		FM	RU	AL
+Pavlovsk/RTS (AL)	104.2	Радио России (ГТРК Алтай)	53.333333	82.933333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Togul/RTS (AL)	104.2	Радио России (ГТРК Алтай)	53.450000	85.916667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Krasnoshchekovo/RTS (AL)	104.3	Радио России (ГТРК Алтай)	51.600000	82.600000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Slavgorod/RTS (AL)	104.3	Милицейская волна (Katun FM)	52.966667	78.633333		FM	RU	AL
+Barnaul/ul. Gvardeyskaya (AL)	104.4	Ретро FM (Барнаул)	53.316667	83.783333	http://cast.fmprod.ru:8000/retro_brn	FM	RU	AL
+Belokurikha/ul. Stroiteley (AL)	104.4	Energy FM	51.983333	84.966667	https://srv02.gpmradio.ru:8443/stream/air/aac/64/99	FM	RU	AL
+Kamen-na-Obi/RTPS (AL)	104.5	Радио России (ГТРК Алтай)	53.716667	81.300000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Klyuchi/RTS (AL)	104.5	Милицейская волна (Katun FM)	52.233333	79.150000		FM	RU	AL
+Aleysk/RTS (AL)	104.6	Радио России (ГТРК Алтай)	52.483333	82.750000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Blagoveshchenka/RTPS Stepnoe Ozero (AL)	104.6	Милицейская волна (Katun FM)	52.750000	79.850000		FM	RU	AL
+Biysk/RTPS (AL)	104.7	Радио России (ГТРК Алтай)	52.533333	85.183333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Pavlovsk/RTS (AL)	104.7	Милицейская волна (Katun FM)	53.333333	82.933333		FM	RU	AL
+Rubtsovsk/RTPS (AL)	104.7	Рекорд	51.533333	81.216667	http://178.248.87.50:8000/Record	FM	RU	AL
+Baevo/RTS (AL)	104.8	Радио России (ГТРК Алтай)	53.266667	80.766667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Barnaul/RTPS (AL)	104.9	Европа Плюс (Барнаул)	53.300000	83.766667	http://cast.fmprod.ru:8000/europa_brn	FM	RU	AL
+Shipunovo/RTS (AL)	105	Милицейская волна (Katun FM)	52.200000	82.233333		FM	RU	AL
+Blagoveshchenka/RTPS Stepnoe Ozero (AL)	105.1	Радио России (ГТРК Алтай)	52.750000	79.850000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rubtsovsk/Komsomolskaya ul. (AL)	105.1	Радио Искатель	51.516667	81.200000	http://cast.fmprod.ru:8000/iskatel_rbc	FM	RU	AL
+Troitskoye/RTPS Belovskiy (AL)	105.1	Радио России (ГТРК Алтай)	52.883333	84.666667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Topchikha/RTS (AL)	105.2	Радио России (ГТРК Алтай)	52.816667	83.133333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Zalesovo/RTS (AL)	105.2	Милицейская волна (Katun FM)	54.000000	84.750000		FM	RU	AL
+Biysk/RTPS (AL)	105.3	Сибирь	52.533333	85.183333	http://stream.radiosibir.ru:8090/biysk_RS	FM	RU	AL
+Gornyak/RTS (AL)	105.3	Милицейская волна (Katun FM)	51.000000	81.500000		FM	RU	AL
+Barnaul/Komsomolskiy pr. (AL)	105.4	Русское Радио	53.333333	83.783333	http://cast.fmprod.ru:8000/rus_brn	FM	RU	AL
+Krasnoshchekovo/RTS (AL)	105.4	Милицейская волна (Katun FM)	51.600000	82.600000		FM	RU	AL
+Biysk/RTPS (AL)	105.7	Love Radio	52.533333	85.183333	http://cast.fmprod.ru:8000/love_bsk	FM	RU	AL
+Shelabolikha/RTS (AL)	105.7	Радио России (ГТРК Алтай)	53.416667	82.600000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Zmeinogorsk/RTS (AL)	105.7	Милицейская волна (Katun FM)	51.150000	82.216667		FM	RU	AL
+Petropavlovskoye/RTS Zelenyi Dol (AL)	105.8	Радио России (ГТРК Алтай)	52.116667	84.116667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Slavgorod/Yarovskoye sh. (AL)	105.8	Авторадио	52.966667	78.600000	http://23.105.238.4/gpm-avtoradio495.aacp	FM	RU	AL
+Barnaul/RTPS II (AL)	105.9	Heart-FM	53.300000	83.766667	https://icecast.gtrk22.ru/heartfm	FM	RU	AL
+Rubtsovsk/RTPS (AL)	106	Радио России (ГТРК Алтай)	51.533333	81.216667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Topchikha/RTS (AL)	106.1	Милицейская волна (Katun FM)	52.816667	83.133333		FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	106.2	Дорожное радио	52.533333	85.183333	http://cast.fmprod.ru:8000/dorojnoe_bsk	FM	RU	AL
+Barnaul/RTPS (AL)	106.4	Наше радио	53.300000	83.766667	http://cast.fmprod.ru:8000/nashe_brn	FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	106.6	DFM	52.533333	85.183333	http://cast.fmprod.ru:8000/dfm_bsk	FM	RU	AL
+Kamen-na-Obi/RTPS (AL)	106.6	Милицейская волна (Katun FM)	53.716667	81.300000		FM	RU	AL
+Barnaul/RTPS (AL)	106.8	Комсомольская правда	53.300000	83.766667	http://kpradio.hostingradio.ru:8000/barnaul.radiokp128.mp3	FM	RU	AL
+Krasnogorskoe/RTS (AL)	106.8	Радио России (ГТРК Алтай)	52.283333	86.183333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Pospelikha/RTS (AL)	106.8	Милицейская волна (Katun FM)	51.966667	81.833333		FM	RU	AL
+Belokurikha (AL)	106.9	Дорожное радио	52.000000	84.966667	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	AL
+Tabuny/RTS (AL)	106.9	Радио России (ГТРК Алтай)	52.750000	78.783333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rubtsovsk/RTPS (AL)	107.1	Милицейская волна (Katun FM)	51.533333	81.216667		FM	RU	AL
+Talmenka/RTS Srednesibirskiy (AL)	107.1	Радио России (ГТРК Алтай)	53.750000	83.633333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Biysk/RTPS (AL)	107.2	Маяк	52.533333	85.183333	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	AL
+Zmeinogorsk/RTS (AL)	107.2	Радио России (ГТРК Алтай)	51.150000	82.216667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Barnaul/ul. Gvardeyskaya (AL)	107.4	Радио Дача	53.316667	83.783333	http://cast.fmprod.ru:8000/dacha_brn	FM	RU	AL
+Belokurikha/RTS (AL)	107.4	Радио России (ГТРК Алтай)	51.983333	84.950000	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Bystryi Istok/RTS Priobskoye (AL)	107.5	Радио России (ГТРК Алтай)	52.333333	84.466667	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Rubtsovsk/RTPS (AL)	107.5	Хит FM	51.533333	81.216667	http://cast.fmprod.ru:8000/hitfm_rbc	FM	RU	AL
+Tselinnoye/RTS (AL)	107.5	Радио России (ГТРК Алтай)	53.066667	85.683333	https://icecast.gtrk22.ru/russia	FM	RU	AL
+Slavgorod/RTS (AL)	107.6	Дорожное радио	52.966667	78.633333	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	AL
+Zarinsk/RTPS (AL)	107.7	Дорожное радио	53.683333	84.900000	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	AL
+Zmeinogorsk/RTS (AL)	107.7	Дорожное радио	51.150000	82.216667	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	AL
+Biysk/Volochayevskaya ul. (AL)	107.8	Радио Дача	52.533333	85.183333	http://cast.fmprod.ru:8000/dacha_bsk	FM	RU	AL
+Barnaul/RTPS (AL)	107.9	Радио Звезда	53.300000	83.766667	http://fmstream.ru:11000/zvezda-barnaul	FM	RU	AL
+Rubtsovsk/RTPS (AL)	107.9	Вести FM	51.533333	81.216667	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	AL
+Kavalerovo/RTS (PM)	87.5	Владивосток-FM	44.316667	134.950000	https://stream.pari-radio.ru/vfm-Kavalerovo	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	87.5	Жара FM	43.816667	131.933333	http://inhold.org:8000/zharafm-ussuriysk	FM	RU	PM
+Nakhodka (PM)	87.6	Приморская волна	42.866667	132.866667		FM	RU	PM
+Luchegorsk/KPP (PM)	87.7	25 регион	46.483333	134.283333		FM	RU	PM
+Vladivostok/Busse (PM)	87.8	Новое радио	43.116667	131.916667	http://147.78.67.111:8000/nrvl	FM	RU	PM
+Pokrovka (PM)	87.9	25 регион	43.950000	131.616667		FM	RU	PM
+Krasnyi Yar (PM)	88	Владивосток-FM	46.516667	135.366667		FM	RU	PM
+Lesozavodsk (PM)	88	Приморская волна	45.466667	133.400000	https://stream.inhold.org/primvolna-lesozavodsk	FM	RU	PM
+Partizansk/ul. Miroshnichenko (PM)	88.1	Владивосток-FM	43.133333	133.116667	https://stream.pari-radio.ru/vfm-Partizansk	FM	RU	PM
+Preobrazheniye (PM)	88.1	Владивосток-FM	42.900000	133.900000	https://stream.pari-radio.ru/vfm-Preobrajenie	FM	RU	PM
+Vladivostok/Kholodilnik (PM)	88.3	Авторадио	43.133333	131.933333	https://stream.pari-radio.ru/ara	FM	RU	PM
+Spassk-Dalniy/Gora Zheleznodorozhnaya (PM)	88.5	Приморская волна	44.566667	132.800000	https://stream.inhold.org/primvolna-spassk	FM	RU	PM
+Ussuriysk/NTK (PM)	88.6	Дорожное радио	43.816667	131.933333	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	PM
+Dalnegorsk/RTS Gora Televizionnaya (PM)	88.7	25 регион	44.516667	135.566667		FM	RU	PM
+Posyet/RTS (PM)	88.7	25 регион	42.650000	130.783333		FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	88.8	Маяк (ГТРК Владивосток)	43.116667	131.883333		FM	RU	PM
+Arsenev/RTPS Gora Obzornaya (PM)	88.9	Приморская волна	44.100000	133.333333	https://stream.inhold.org/primvolna-arseniev	FM	RU	PM
+Luchegorsk/KPP (PM)	89	Приморская волна	46.483333	134.283333	https://stream.inhold.org/primvolna-luchegorsk	FM	RU	PM
+Partizansk/25 let Oktyabrya (PM)	89.1	Приморская волна	43.116667	133.133333	https://stream.inhold.org/primvolna-partizansk	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	89.1	DFM	43.816667	131.933333	http://inhold.org:8000/dfm-ussuriysk	FM	RU	PM
+Kirovskiy/Sopka Popova (PM)	89.2	Приморская волна	45.083333	133.516667	https://stream.primvolna.ru/primvolna-kirovskiy	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	89.4	Love Radio	43.116667	131.883333	http://194.58.122.69:8000/lr.mp3	FM	RU	PM
+Ussuriysk/Khenina (PM)	89.6	Ретро FM	43.750000	131.966667	http://retroserver.streamr.ru:8043/retro128	FM	RU	PM
+Dalnerechensk/RTPS Gora Znamenskaya (PM)	89.8	Приморская волна	46.033333	134.000000	https://stream.inhold.org/primvolna-dalnerechensk	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	89.8	Вести FM	43.116667	131.883333	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	PM
+Lesozavodsk/RTS (PM)	90	Владивосток-FM	45.450000	133.400000	https://stream.pari-radio.ru/vfm-Lesozavodsk	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	90	Приморская волна	43.816667	131.933333	https://stream.inhold.org/primvolna-ussuriysk	FM	RU	PM
+Artem/NTK (PM)	90.1	Радио Дача	43.333333	132.200000	http://listen.avispromo.ru:8000/dacha-artem	FM	RU	PM
+Vladivostok/Busse (PM)	90.4	Комсомольская правда	43.116667	131.916667	http://kpradio.hostingradio.ru:8000/vladivostok.radiokp128.mp3	FM	RU	PM
+Dalnerechensk/TEC (PM)	90.7	25 регион	45.950000	133.816667		FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	90.9	Мир	43.116667	131.883333	http://stream.vlradio.ru:8000/mir.vl	FM	RU	PM
+Khorol/ul. Mira (PM)	91.3	25 регион	44.433333	132.066667		FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	91.3	Детское радио	43.116667	131.883333	http://23.105.238.4/gpm-detifm495.aacp	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	91.7	Радио Гордость	43.116667	131.883333	https://rgordost.hostingradio.ru/rgordost64.aacp	FM	RU	PM
+Artem/RTS (PM)	92	Наше радио	43.333333	132.200000	http://inhold.org:8000/nashe-artem	FM	RU	PM
+Vladivostok (PM)	92.3	Радио Орфей	43.116667	131.900000	http://orfeyfm.hostingradio.ru:8034/orfeyfm192.mp3	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	92.5	Маяк	43.816667	131.933333	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	92.7	Наше радио	43.116667	131.883333	http://aska.ru-hoster.com:8005/Nashe_live	FM	RU	PM
+Spassk-Dalniy/Gora Zheleznodorozhnaya (PM)	93.4	25 регион	44.566667	132.800000		FM	RU	PM
+Artem/RTS (PM)	93.6	Маяк	43.333333	132.200000	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	PM
+Arsenev/RTPS Gora Obzornaya (PM)	94.1	25 регион	44.100000	133.333333		FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	94.9	25 регион	43.116667	131.883333	http://drh-node-01.dline-media.com/25R	FM	RU	PM
+Gornoye/RTS (PM)	95	25 регион	43.966667	132.350000		FM	RU	PM
+Partizansk (PM)	95	25 регион	43.066667	133.000000		FM	RU	PM
+Spassk-Dalniy/Sovetskaya (PM)	95.7	DFM	44.583333	132.816667	http://inhold.org:8000/dfm-spassk	FM	RU	PM
+Arsenev/ul. Zhukovskogo (PM)	95.8	Наше радио	44.150000	133.250000	http://inhold.org:8000/nashe-arseniev	FM	RU	PM
+Dalnerechensk/RTPS Gora Znamenskaya (PM)	95.8	Радио России (ГТРК Владивосток)	46.033333	134.000000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	96.2	25 регион	43.816667	131.933333		FM	RU	PM
+Spassk-Dalniy/Gora Zheleznodorozhnaya (PM)	96.5	Маруся FM	44.566667	132.800000	http://listen.avispromo.ru:8000/marusya-spassk	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	96.8	Маяк	42.833333	132.833333	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	97.3	Радио Вера	43.116667	131.883333	http://77.39.8.49:8000/vera_air_96	FM	RU	PM
+Lesozavodsk/RTS (PM)	97.5	25 регион	45.450000	133.400000		FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	97.7	Радио Спутник	43.116667	131.883333	https://icecast-rian.cdnvideo.ru/voicerus	FM	RU	PM
+Ussuriysk (PM)	98.1	Energy FM	43.816667	131.916667	https://stream.pari-radio.ru/nrj.Ussuriysk	FM	RU	PM
+Artem/RTS (PM)	98.6	Вести FM	43.333333	132.200000	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	98.8	Вести FM	42.833333	132.833333	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	98.8	Вести FM	43.816667	131.933333	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	PM
+Arsenev/RTPS Gora Obzornaya (PM)	98.9	Европа Плюс	44.100000	133.333333	http://ep128server.streamr.ru:8030/ep128	FM	RU	PM
+Fokino (PM)	99.3	Приморская волна	42.966667	132.416667	https://stream.primvolna.ru/primvolna-fokino	FM	RU	PM
+Ussuriysk/Khenina (PM)	99.4	Комсомольская правда	43.750000	131.966667	https://kpradio.hostingradio.ru:8000/64	FM	RU	PM
+Arsenev/RTPS Gora Obzornaya II (PM)	99.6	Радио России (ГТРК Владивосток)	44.100000	133.333333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	99.8	25 регион	42.833333	132.833333		FM	RU	PM
+Artem/RTS (PM)	99.9	Радио России (ГТРК Владивосток)	43.333333	132.200000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Ussuriysk/Khenina (PM)	100.1	Авторадио	43.750000	131.966667	https://stream.pari-radio.ru/ara-Ussuriysk	FM	RU	PM
+Uborka/RTS (PM)	100.2	25 регион	44.400000	134.100000		FM	RU	PM
+Partizansk/25 let Oktyabrya (PM)	100.3	Авторадио	43.116667	133.133333	http://listen.avispromo.ru:8000/avtoradio-partizansk	FM	RU	PM
+Artem/Sopka Zybunnyi (PM)	100.4	Приморская волна	43.316667	132.166667	https://stream.inhold.org/primvolna-artem	FM	RU	PM
+Spassk-Dalniy/Sovetskaya (PM)	100.5	Радио Шансон	44.583333	132.816667	http://listen.avispromo.ru:8000/shanson-spassk	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	100.7	Европа Плюс	43.816667	131.933333	http://ep128server.streamr.ru:8030/ep128	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	100.9	Владивосток-FM	42.833333	132.833333	https://stream.pari-radio.ru/vfm-Nahodka	FM	RU	PM
+Svetlaya/RTS (PM)	100.9	Радио России (ГТРК Владивосток)	46.533333	138.300000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Artem/Sopka Zybunnyi (PM)	101	Радио AVN	43.316667	132.166667	http://77.34.60.115:13838/AVN	FM	RU	PM
+Arsenev/ul. Zhukovskogo (PM)	101.1	Радио Шансон	44.150000	133.250000	http://listen.avispromo.ru:8000/shanson-arseniev	FM	RU	PM
+Peretychikha/RTS (PM)	101.2	Радио России (ГТРК Владивосток)	47.183333	138.633333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Zerkalnoye (PM)	101.3	Радио России (ГТРК Владивосток)	44.200000	135.533333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	101.4	Радио России (ГТРК Владивосток)	42.833333	132.833333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Amgu (PM)	101.5	Радио России (ГТРК Владивосток)	45.866667	137.666667	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Kamenka (PM)	101.5	Радио России (ГТРК Владивосток)	44.450000	136.016667	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Krasnorechenskiy (PM)	101.5	Радио России (ГТРК Владивосток)	44.616667	135.350000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Arsenev/RTPS Gora Obzornaya II (PM)	101.7	Маруся FM	44.100000	133.333333	http://listen.avispromo.ru:8000/marusya-arseniev	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	101.7	Energy FM	43.116667	131.883333	http://hls-01-gpm.hostingradio.ru/energyfm4232/128/playlist.m3u8	FM	RU	PM
+Ussuriysk/NTK (PM)	101.9	Радио Дача	43.816667	131.933333	http://listen.avispromo.ru:8000/dacha-ussuriysk	FM	RU	PM
+Arsenev/RTPS Gora Obzornaya (PM)	102.1	Новое радио	44.100000	133.333333	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	PM
+Terney (PM)	102.1	Радио России (ГТРК Владивосток)	45.050000	136.600000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	102.1	Радио России (ГТРК Владивосток)	43.116667	131.883333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Ussuriysk/NTK (PM)	102.3	Монте-Карло	43.816667	131.933333	http://inhold.org:8000/montecarlo-ussuriysk	FM	RU	PM
+Dalnegorsk/RTS Gora Televizionnaya (PM)	102.4	Авторадио	44.516667	135.566667	https://stream.pari-radio.ru/ara-Dalnegorsk	FM	RU	PM
+Luchegorsk/KPP (PM)	102.4	Владивосток-FM	46.483333	134.283333	https://stream.pari-radio.ru/vfm-Luchegorsk	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	102.4	Европа Плюс	42.833333	132.833333	http://ep128server.streamr.ru:8030/ep128	FM	RU	PM
+Moryak Rybolov (PM)	102.5	Радио России (ГТРК Владивосток)	43.350000	134.800000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Kavalerovo/RTS (PM)	102.6	Радио России (ГТРК Владивосток)	44.316667	134.950000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Samarga/RTS (PM)	102.6	Радио России (ГТРК Владивосток)	47.250000	138.783333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	102.7	Relax FM	43.116667	131.883333	http://hls-01-gpm.hostingradio.ru/relaxfm4232/128/playlist.m3u8	FM	RU	PM
+Arsenev/RTPS Gora Obzornaya (PM)	102.8	Авторадио	44.100000	133.333333	https://stream.pari-radio.ru/ara-Arseniev	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	102.9	Авторадио	42.833333	132.833333	https://stream.pari-radio.ru/ara-Nahodka	FM	RU	PM
+Ust-Sobolevka/RTS (PM)	102.9	Радио России (ГТРК Владивосток)	46.166667	138.000000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Veselyi Yar (PM)	102.9	Радио России (ГТРК Владивосток)	43.933333	135.500000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Dalnegorsk/RTS Gora Televizionnaya (PM)	103	Радио России (ГТРК Владивосток)	44.516667	135.566667	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Chkalovskoe/RTPS (PM)	103.1	Авторадио	44.833333	133.016667	http://23.105.238.4/gpm-avtoradio495.aacp	FM	RU	PM
+Plastun/RTS (PM)	103.1	Радио России (ГТРК Владивосток)	44.766667	136.316667	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	103.2	Радио Шансон	43.116667	131.883333	https://stream.pari-radio.ru/cha	FM	RU	PM
+Dalnerechensk/RTPS Gora Znamenskaya (PM)	103.3	Владивосток-FM	46.033333	134.000000	https://stream.pari-radio.ru/vfm-Dalnerechensk	FM	RU	PM
+Amgu (PM)	103.5	Радио России (ГТРК Владивосток)	45.866667	137.666667	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Dalnegorsk/RTS Gora Televizionnaya (PM)	103.5	Владивосток-FM	44.516667	135.566667	https://stream.pari-radio.ru/vfm-Dalnegorsk	FM	RU	PM
+Novozhatkovo/RTPS (PM)	103.5	Владивосток-FM	44.216667	131.933333	https://stream.pari-radio.ru/vfm-Novojatkovo	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	103.7	Ретро FM (Владивосток)	43.116667	131.883333		FM	RU	PM
+Chkalovskoe/RTPS (PM)	103.8	Радио России (ГТРК Владивосток)	44.833333	133.016667	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Dalnegorsk/pr. 50 Let Oktyabrya (PM)	103.9	Русское Радио	44.550000	135.566667	https://rusradio.hostingradio.ru/rusradio96.aacp	FM	RU	PM
+Dalnerechensk/RTPS Gora Znamenskaya (PM)	103.9	Авторадио	46.033333	134.000000	https://stream.pari-radio.ru/ara-Dalnerechensk	FM	RU	PM
+Maksimovka/RTS (PM)	103.9	Радио России (ГТРК Владивосток)	46.083333	137.883333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Malaya Kema/RTS (PM)	103.9	Радио России (ГТРК Владивосток)	45.416667	137.166667	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Nakhodka/ul. Astafyeva (PM)	103.9	Новое радио	42.783333	132.900000	http://stream.newradio.ru/moscow.novoe.aacp	FM	RU	PM
+Partizansk/ul. Miroshnichenko (PM)	103.9	Новое радио	43.133333	133.116667	http://147.78.67.111:8000/nrp	FM	RU	PM
+Mikhaylovka (PM)	104	Радио России (ГТРК Владивосток)	43.933333	134.800000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Zarubino (PM)	104	Владивосток-FM	42.616667	131.083333	https://stream.pari-radio.ru/vfm-Zarubino	FM	RU	PM
+Arsenev/RTPS Gora Obzornaya II (PM)	104.1	Русское Радио	44.100000	133.333333	https://rusradio.hostingradio.ru/rusradio96.aacp	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	104.2	Европа Плюс (Владивосток)	43.116667	131.883333	http://emgregion.hostingradio.ru:8064/vladivostok.europaplus.mp3	FM	RU	PM
+Olga/RTS Gora Krestovaya (PM)	104.4	Радио России (ГТРК Владивосток)	43.750000	135.250000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Ussuriysk/Khenina (PM)	104.4	Владивосток-FM	43.750000	131.966667	https://stream.pari-radio.ru/vfm-Ussuriysk	FM	RU	PM
+Nakhodka/ul. Pigorova (PM)	104.5	Radio Svobodnaya Nakhodka	42.766667	132.850000		FM	RU	PM
+Arsenev/RTPS Gora Obzornaya (PM)	104.6	Владивосток-FM	44.100000	133.333333	https://stream.pari-radio.ru/vfm-Arseniev	FM	RU	PM
+Novopokrovka (PM)	104.7	25 регион	45.850000	134.516667		FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	104.7	Радио Дача	43.116667	131.883333	http://stream.vlradio.ru:8000/vdacha.mp3	FM	RU	PM
+Novozhatkovo/RTPS (PM)	104.9	Радио России (ГТРК Владивосток)	44.216667	131.933333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Olga/Gora Krestovaya (PM)	104.9	25 регион	43.750000	135.250000		FM	RU	PM
+Artem/Sopka Zybunnyi (PM)	105	Европа Плюс	43.316667	132.166667	http://inhold.org:8000/europaplus-artem	FM	RU	PM
+Lesozavodsk/RTS (PM)	105.1	Маруся FM	45.450000	133.400000	http://listen.avispromo.ru:8000/marusya-lesozavodsk	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	105.3	DFM (Владивосток)	43.116667	131.883333	http://194.58.122.69:8000/dfmvl	FM	RU	PM
+Lesozavodsk/RTS (PM)	105.5	Радио России (ГТРК Владивосток)	45.450000	133.400000	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Luchegorsk/KPP (PM)	105.5	Маруся FM	46.483333	134.283333	http://listen.avispromo.ru:8000/marusya-luchegorsk	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	105.5	Дорожное радио	42.833333	132.833333	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	PM
+Ussuriysk/NTK (PM)	105.5	Русское Радио	43.816667	131.933333	https://rusradio.hostingradio.ru/rusradio96.aacp	FM	RU	PM
+Spassk-Dalniy/Sovetskaya (PM)	105.6	Русское Радио	44.583333	132.816667	http://listen.avispromo.ru:8000/rusradio-spassk	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	105.7	Монте-Карло	43.116667	131.883333	http://194.58.122.69:8000/mcvl	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	106	Радио России (ГТРК Владивосток)	43.816667	131.933333	http://mp3.vestiprim.ru:8000/Radio128	FM	RU	PM
+Artem/Sopka Zybunnyi (PM)	106.1	Авторадио	43.316667	132.166667	http://hls-01-gpm.hostingradio.ru/avtoradio42337/128/playlist.m3u8	FM	RU	PM
+Chkalovskoe/RTPS (PM)	106.2	Владивосток-FM	44.833333	133.016667		FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	106.4	Владивосток-FM	43.116667	131.883333	https://stream.pari-radio.ru/vfm	FM	RU	PM
+Ussuriysk/RTPS Sopka Ilyushina (PM)	106.7	Maximum	43.816667	131.933333	http://inhold.org:8000/maximum-ussuriysk	FM	RU	PM
+Vladivostok/KRTPC Orlinoe Gnezdo (PM)	107	Русское Радио	43.116667	131.883333	http://194.58.122.69:8000/rrvl	FM	RU	PM
+Nakhodka (PM)	107.2	Комсомольская правда	42.866667	132.866667	https://kpradio.hostingradio.ru:8000/64	FM	RU	PM
+Luchegorsk/KPP (PM)	107.3	Авторадио	46.483333	134.283333	https://stream.pari-radio.ru/ara-Luchegorsk	FM	RU	PM
+Arsenev/ul. Zhukovskogo (PM)	107.5	DFM	44.150000	133.250000	http://inhold.org:8000/dfm-arseniev	FM	RU	PM
+Vladivostok/Busse (PM)	107.7	Дорожное радио	43.116667	131.916667	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	PM
+Nakhodka/RTPS Gora Khrebtovaya (PM)	107.9	Дорожное радио	42.833333	132.833333	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	PM
+Novozhatkovo/RTPS (PM)	107.9	Авторадио	44.216667	131.933333	https://stream.pari-radio.ru/ara-Novojatkovo	FM	RU	PM
+Tiyakhty (RA)	71.66	Радио России (ГТРК Горный Алтай)	51.016667	85.516667		OIRT	RU	RA
+Turochak (RA)	100.4	Турочак-FM	52.250000	87.116667	https://play.turochakfm.ru/turochakfm	FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	100.6	Радио Искатель	51.966667	85.933333	http://iskatel.hostingradio.ru:8015/iskatel-128.mp3	FM	RU	RA
+Chemal/Elekmonar (RA)	100.9	Маяк	51.450000	85.983333	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	RA
+Iogach/RTS (RA)	101.5	Радио России (ГТРК Горный Алтай)	51.766667	87.250000		FM	RU	RA
+Aktash/RTS (RA)	102	Радио России (ГТРК Горный Алтай)	50.300000	87.583333		FM	RU	RA
+Onguday/RTS (RA)	102.1	Altay FM Plus	50.733333	86.133333		FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	102.2	Радио Дача	51.966667	85.933333	http://microit.n340.com:9000/VgMv0WV17ZVx1uuo_12_dacha_128_reg_1093	FM	RU	RA
+Shebalino/RTS (RA)	102.3	Радио России (ГТРК Горный Алтай)	51.283333	85.683333		FM	RU	RA
+Chemal/Elekmonar (RA)	102.4	Altay FM Plus	51.450000	85.983333		FM	RU	RA
+Onguday/RTS (RA)	102.5	Радио России (ГТРК Горный Алтай)	50.733333	86.133333		FM	RU	RA
+Choya (RA)	102.6	Пи FM	52.016667	86.516667	http://cdn.pifm.ru/mp3	FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	102.8	Авторадио	51.966667	85.933333	http://23.105.238.4/gpm-avtoradio495.aacp	FM	RU	RA
+Ust-Kan/RTS (RA)	102.8	Радио России (ГТРК Горный Алтай)	50.916667	84.766667		FM	RU	RA
+Chemal/Elekmonar (RA)	103.2	Радио Шансон	51.450000	85.983333	http://5.101.51.219:8041/chanson256.mp3	FM	RU	RA
+Ulagan/RTS (RA)	103.3	Радио России (ГТРК Горный Алтай)	50.616667	87.966667		FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	103.4	Дорожное радио	51.966667	85.933333	http://dorognoe.hostingradio.ru:8000/dorognoe	FM	RU	RA
+Kosh-Agach/RTS (RA)	103.5	Радио России (ГТРК Горный Алтай)	49.983333	88.650000		FM	RU	RA
+Chemal (RA)	103.6	Radio Chemal	51.400000	86.016667		FM	RU	RA
+Turochak/RTS (RA)	103.8	Радио России (ГТРК Горный Алтай)	52.266667	87.116667		FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	104.2	Маяк	51.966667	85.933333	http://icecast.vgtrk.cdnvideo.ru/mayakfm_mp3_64kbps	FM	RU	RA
+Ust-Koksa/Nagornaya ul. (RA)	104.4	Radio Belovodye	50.266667	85.633333		FM	RU	RA
+Ust-Koksa/RTS (RA)	104.8	Радио России (ГТРК Горный Алтай)	50.266667	85.633333		FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	105	Радио России (ГТРК Горный Алтай)	51.966667	85.933333		FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	105.5	Пи FM	51.966667	85.933333	http://cdn.pifm.ru/mp3	FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	106	DFM	51.966667	85.933333	https://dfm.hostingradio.ru/dfm96.aacp	FM	RU	RA
+Gorno-Altaisk/RTPS (RA)	106.4	Европа Плюс	51.966667	85.933333	http://ep128server.streamr.ru:8030/ep128	FM	RU	RA
+Zayukovo/RTS (KB)	88.2	Радио России (ГТРК Кабардино-Балкария)	43.600000	43.333333	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Sarmakovo/RTS (KB)	91.3	Радио России (ГТРК Кабардино-Балкария)	43.733333	43.116667	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	91.7	Радио Искатель	43.450000	43.566667	http://icecast01.msk.d-net.pro:8000/Russia-Nalchik-91.7-Iskatel	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	95	Детское радио	43.450000	43.566667	http://hls-01-gpm.hostingradio.ru/detifm8662/128/playlist.m3u8	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	96.6	Вести FM	43.450000	43.566667	https://podcast-gtrk.smotrim.ru/vgtrk/nalchik/vestifm/index.m3u8	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	98.2	Like FM	43.450000	43.566667	http://hls-01-gpm.hostingradio.ru/likefm8662/128/playlist.m3u8	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	98.6	Восток FM	43.450000	43.566667	http://ic2.25kadr-reklama.ru:8008/vostok_nalchik.ogg	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	99	Мир	43.450000	43.566667	http://icecast.mir24.tv:8000/mir_nalchik	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	99.5	Radio Kabardino-Balkariya	43.450000	43.566667		FM	RU	KB
+Nalchik/ul. Bittirova (KB)	100.2	Ретро FM	43.450000	43.566667	http://s0.radioheart.ru:8000/RH84376	FM	RU	KB
+Nalchik/ul. Bittirova (KB)	100.7	Energy FM	43.450000	43.566667	http://a9.radioheart.ru:8038/RH37459	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	101.1	Маяк	43.450000	43.566667	https://podcast-gtrk.smotrim.ru/vgtrk/nalchik/mayak/index.m3u8	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	101.8	Радио России (ГТРК Кабардино-Балкария)	43.450000	43.566667	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Nalchik/Malaya Kizilovka (KB)	102.2	Европа Плюс	43.450000	43.600000	http://icecast01.msk.d-net.pro:8000/Russia-Nalchik-102.2-Evropa	FM	RU	KB
+Anzorey/RTS (KB)	102.6	Радио России (ГТРК Кабардино-Балкария)	43.350000	43.933333	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Nalchik/Malaya Kizilovka (KB)	103	Авторадио	43.450000	43.600000	http://icecast01.msk.d-net.pro:8000/Russia-Nalchik-103.0-Avtoradio	FM	RU	KB
+Nalchik/ul. Bittirova (KB)	103.4	Монте-Карло	43.450000	43.566667	http://s0.radioheart.ru:8000/RH84375	FM	RU	KB
+Nizhniy Chegem/RTS (KB)	103.9	Радио России (ГТРК Кабардино-Балкария)	43.483333	43.283333	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Bulungu/RTS (KB)	104	Радио России (ГТРК Кабардино-Балкария)	43.233333	43.133333	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	104.4	Радио Вера	43.450000	43.566667	http://77.39.8.49:8000/vera_air_96	FM	RU	KB
+Nalchik/ul. Bittirova (KB)	104.8	Дорожное радио	43.450000	43.566667	http://s0.radioheart.ru:8000/RH84374	FM	RU	KB
+Nalchik/ul. Bittirova (KB)	105.5	Русское Радио	43.450000	43.566667	http://s0.radioheart.ru:8000/RH84371	FM	RU	KB
+Nalchik/RTPS Dolinsk (KB)	106	Радио 7 на семи холмах	43.450000	43.566667	http://icecast01.msk.d-net.pro:8000/Russia-Nalchik-106.0-Radio_7	FM	RU	KB
+Elbrus/RTS (KB)	106.5	Радио России (ГТРК Кабардино-Балкария)	43.250000	42.633333	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Khushto-Syrt/RTS (KB)	106.5	Радио России (ГТРК Кабардино-Балкария)	43.433333	43.216667	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Karasu/RTS (KB)	106.8	Радио России (ГТРК Кабардино-Балкария)	43.283333	43.400000	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
+Tyrnyauz/RTS (KB)	106.8	Радио России (ГТРК Кабардино-Балкария)	43.383333	42.916667	http://31.41.56.29:8000/radio.mp3	FM	RU	KB
