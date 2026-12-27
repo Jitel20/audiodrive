@@ -137,6 +137,8 @@ static class RoadWarningAudioSmoke {
             mix.Render(buffer,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
             Check(buffer.Any(value=>Math.Abs((int)value)>50),"action sound is available and audible during menus: "+cue);
         }
+        // The rail traction sample lasts six seconds. A delay check needs a silent baseline.
+        mix=new AudioMix(folder);
         mix.Play(Cue.Stamp,0,delayMs:250);
         var delayed=new short[AudioMix.Rate/5*2];
         mix.Render(delayed,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);

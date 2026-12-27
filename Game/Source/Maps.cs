@@ -615,6 +615,7 @@ namespace AudioDrive {
         }
         void AddWay(long id,long[] refs,Dictionary<string,string> tags) {
             bool transport=transit.Way(id,refs,tags);
+            if(transport && tags!=null)world.AddRoadTags(id,tags);
             if(ReadFerryWay(id,refs,tags)) return;
             CaptureGeometry(id,refs,tags);
             string highway=Get(tags,"highway");
@@ -656,7 +657,7 @@ namespace AudioDrive {
                 return;
             }
             RecordWay(id,refs,tags);
-            if(drive) world.AddRoadTags(id,tags);
+            if(drive&&!transport) world.AddRoadTags(id,tags);
             string one=Get(tags,"oneway");
             int direction=one=="-1" ? -1 : one=="yes" || one=="1" || one=="true" ||
                 (one=="" && (highway=="motorway" || Get(tags,"junction")=="roundabout")) ? 1 : 0;

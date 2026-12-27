@@ -176,6 +176,7 @@ static class AutopilotLaneSmoke {
         CheckInstalledMapManagement();
         CheckTransit();
         CheckTransitOperations();
+        CheckTransitMapAndAudio();
         CheckDiskAddresses(args[0]);
         CheckPreparedMap(args[0]);
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
@@ -219,11 +220,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==16 && changes[1][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[2][0].TrimEnd()=="Версия 0.2.5" && changes[3][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[4][0].TrimEnd()=="Версия 0.2.3" && changes[5][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[6][0].TrimEnd()=="Версия 0.2.1" && changes[7][0].TrimEnd()=="Версия 0.2" && changes[15][0].TrimEnd()=="Версия 0.1" &&
-            changes[15][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==17 && changes[1][0].TrimEnd()=="Версия 0.3" && changes[2][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[3][0].TrimEnd()=="Версия 0.2.5" && changes[4][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[5][0].TrimEnd()=="Версия 0.2.3" && changes[6][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[7][0].TrimEnd()=="Версия 0.2.1" && changes[8][0].TrimEnd()=="Версия 0.2" && changes[16][0].TrimEnd()=="Версия 0.1" &&
+            changes[16][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -855,7 +856,7 @@ static class AutopilotLaneSmoke {
 
     static void CheckAudioArchive(string game) {
         var archive=AudioArchive.Open(Path.Combine(game,"Audio"));
-        Check(archive!=null && archive.Names.Count()==141,"all compressed clips available");
+        Check(archive!=null && archive.Names.Count()==155,"all compressed clips available");
         foreach(string clip in archive.Names.Where(n=>n.StartsWith("transit-")))
             Check(archive.Read(clip,1,30).Any(x=>Math.Abs((int)x)>500),"transit recording "+clip);
         for(int i=0;i<10;i++) Check(archive.Read("traffic-"+i,1,30).Any(x=>Math.Abs((int)x)>1500),"traffic recording "+i);
@@ -1072,6 +1073,31 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS installed maps can be disabled, re-enabled and removed without deleting external data.");
     }
 
+    static void CheckTransitMapAndAudio() {
+        var sample=new[]{new TransitLine {Network="A; B; a",Operator="Carrier"},new TransitLine {Network="B"},
+            new TransitLine {Operator="Carrier"},new TransitLine()};
+        var nets=GameWindow.TransitGroups(sample,0).ToArray();
+        Check(nets.Length==2&&nets.Single(g=>g.Key=="B").Count()==2&&nets.Sum(g=>g.Count())==3,"network groups and aliases");
+        Check(GameWindow.TransitGroups(sample,1).Single().Count()==2&&GameWindow.TransitGroups(sample,2).Single().Single()==sample[3],"separate operators and unassigned lines");
+        Check(TransitSpec.All.Select(s=>s.PowerSound(true)).Distinct().Count()==7&&TransitSpec.All.All(s=>s.PowerSound(true)!=Cue.EngineStart),"distinct startup");
+        Check(TransitSpec.All.Where(s=>s.Rail||s.Mode=="trolleybus").All(s=>s.PowerSound(false)==Cue.PowerOff),"electric shutdown");
+        var map=new World {Location=new MapLocation(0,0,111195)};
+        Edge(map,new Spot(),new Spot{X=200},51,1,null,null);
+        map.Start=map.Junctions[0];
+        map.AddRoadTags(42,new Dictionary<string,string>{{"railway","subway"},{"layer","-2"},{"tunnel","yes"}});
+        var rect=new[]{new GeoPoint{X=40,Y=-10},new GeoPoint{X=180,Y=-10},new GeoPoint{X=180,Y=10},new GeoPoint{X=40,Y=10},new GeoPoint{X=40,Y=-10}};
+        map.Administration.Add(new AdministrativeArea("Район",8,new[]{rect},new GeoPoint[0][]));
+        var path=new TransitPath();
+        path.Add(new TransitStop());path.Add(new TransitStop {Lon=.001},0,1,"Перегон",42);
+        var obs=new Drive(map,false);
+        obs.ObserveTransit(map,path,0,path.Position(0));
+        var notice=new JourneyAnnouncements(map,obs);
+        obs.ObserveTransit(map,path,60,path.Position(60));
+        Check(!notice.Observe(obs,.3)&&notice.Observe(obs,.5)&&notice.TakeBoundary().Contains("Район"),"boundary while in transit");
+        Check(Math.Abs(obs.X-60)<.01&&Math.Abs(obs.Heading-Math.PI/2)<.01&&RoadLinks.Level(obs.Lane)==-2&&
+            obs.Lane.WayId==42&&map.Start.X==0,"map position, heading, level and unchanged graph");
+        Console.WriteLine("PASS transport menus, power sounds, map position, underground level and boundary announcements.");
+    }
     static void CheckTransitOperations() {
         var date=new DateTimeOffset(2026,12,21,8,0,0,TimeSpan.Zero);
         var line=new TransitLine {Id=712,LeftTraffic=true,Calls=new[] {

@@ -14,7 +14,8 @@ namespace AudioDrive {
         CrossingAhead, CrossingWait, CrossingClear, SpeedLimitChange, SteeringRejected, JunctionSide, JunctionBoth, EngineStart, EngineStop, UpdateFound, AreaChanged,
         BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector,
         StarterFailed, Handbrake, CarDoorOpen, CarDoorClose, Boot, FuelFill, Hunger, Yawn, Eat, Drink, ItemMove, Cash, MoneyReceived,
-        OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing, TransitOpen, TransitClose, RailClose, Board }
+        OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing, TransitOpen, TransitClose, RailClose, Board,
+        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -23,7 +24,7 @@ namespace AudioDrive {
             public int Channels=1,DelayFrames;
             public double Position,Step=1,Envelope=1;
             public float Pan, Gain;
-            public bool Priority,InMenu,Infrastructure,Releasing,Preview,Repeating,Action;
+            public bool Starting,Priority,InMenu,Infrastructure,Releasing,Preview,Repeating,Action;
         }
         readonly short[] grassRoll,ferryEngine,ferryWater;
         double ferryEnginePosition,ferryWaterPosition,ferryLevel;
@@ -62,7 +63,7 @@ namespace AudioDrive {
         double musicLevel;
         double speed, engineLevel, cabinLevel, speechLevel = 1, throttleLevel, filteredCabin, coveredLevel;
 
-        readonly short[][] fleet=new short[8][];
+        readonly short[][] fleet=new short[9][];
         internal int Vehicle;
         internal float Motion,Beacon,BeaconDistance;
         int beaconFrame;
@@ -82,10 +83,10 @@ namespace AudioDrive {
             left+=.23*(Beacon<0?beaconTone:opposite);
             right+=.23*(Beacon>0?beaconTone:opposite);
         }
-        double fleetPos,idlePos;
+        double fleetPos,idlePos,inverterPos;
         int previousVehicle;
         public AudioMix(string folder) {
-            var names=new[]{"bus","taxi","trolley","tram","metro","light","mono","idle"};
+            var names=new[]{"bus","taxi","trolley","tram","metro","light","mono","idle","inverter"};
             for(int j=0;j<names.Length;j++)fleet[j]=ReadWave(folder,"transit-"+names[j]);
             ambience=new AmbientAudio(folder);
             menuMusic=ReadWave(folder,"menu-music",2,900);
@@ -161,6 +162,19 @@ namespace AudioDrive {
                 {Cue.HomeDoor,ReadWave(folder,"home-door")}, {Cue.GarageDoor,ReadWave(folder,"garage-door")}, {Cue.Wash,ReadWave(folder,"wash")},
                 {Cue.Wipe,ReadWave(folder,"wipe")}, {Cue.Coffee,ReadWave(folder,"coffee")}, {Cue.ShopDoor,ReadWave(folder,"shop-door")},
                 {Cue.Stamp,ReadWave(folder,"stamp")}, {Cue.GateClose,ReadWave(folder,"gate-close")}, {Cue.Atm,ReadWave(folder,"poi-atm")},
+                {Cue.BusOn,ReadWave(folder,"transit-bus-on")},
+                {Cue.TaxiOn,ReadWave(folder,"transit-taxi-on")},
+                {Cue.TrolleyOn,ReadWave(folder,"transit-trolley-on")},
+                {Cue.TramOn,ReadWave(folder,"transit-tram-on")},
+                {Cue.MetroOn,ReadWave(folder,"transit-metro-on")},
+                {Cue.LightOn,ReadWave(folder,"transit-light-on")},
+                {Cue.MonoOn,ReadWave(folder,"transit-mono-on")},
+                {Cue.DieselOff,ReadWave(folder,"transit-diesel-off")},
+                {Cue.PowerOff,ReadWave(folder,"transit-power-off")},
+                {Cue.AirBrake,ReadWave(folder,"transit-air-brake")},
+                {Cue.RailBrake,ReadWave(folder,"transit-rail-brake")},
+                {Cue.RailOpen,ReadWave(folder,"transit-rail-open")},
+                {Cue.Traction,ReadWave(folder,"transit-traction")},
                 {Cue.TransitOpen,ReadWave(folder,"transit-open")},{Cue.TransitClose,ReadWave(folder,"transit-close")},
                 {Cue.RailClose,ReadWave(folder,"transit-rail-close")},{Cue.Board,ReadWave(folder,"transit-steps")},
                 {Cue.BootClose,ReadWave(folder,"boot-close")}, {Cue.PhoneRing,ReadWave(folder,"phone-ring")}
@@ -233,6 +247,11 @@ namespace AudioDrive {
             if(samples.Length==0) return;
             if(preview) foreach(var effect in effects) if(effect.Preview) effect.Releasing=true;
             if(effects.Count>=(cue>=Cue.StarterFailed ? 16 : 8) && cue!=Cue.AlarmClock) return;
+            // Don't let an acceleration tail overlap the next stop at 5x or 10x speed.
+            if(cue==Cue.RailBrake||cue==Cue.RailOpen||cue==Cue.PowerOff||cue==Cue.Traction)
+                foreach(var effect in effects)if(effect.Samples==clips[Cue.Traction])effect.Releasing=true;
+            if(cue==Cue.PowerOff||cue==Cue.DieselOff)
+                foreach(var effect in effects)if(effect.Starting)effect.Releasing=true;
             bool update=cue==Cue.UpdateFound;
             bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
             bool action=cue>=Cue.StarterFailed;
@@ -240,7 +259,7 @@ namespace AudioDrive {
                 cue==Cue.LaneChange ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : action ? 0.25f : cue==Cue.Gear ? 0.25f : 0.42f;
-            effects.Add(new Effect { Samples=samples,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
+            effects.Add(new Effect { Samples=samples,Starting=cue>=Cue.BusOn&&cue<=Cue.MonoOn,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
                 Priority=cue!=Cue.Gear && cue!=Cue.Landmark && !action,DelayFrames=Math.Max(0,delayMs)*Rate/1000,Preview=preview,Infrastructure=action,Action=action,
                 InMenu=preview || action || update || phone || cue==Cue.NewMail || cue==Cue.AlarmClock || cue==Cue.Menu || cue==Cue.MenuMove });
         }
@@ -338,9 +357,9 @@ namespace AudioDrive {
             float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false,
             Cue? warningLoop=null,bool ferry=false,IndoorSound indoor=IndoorSound.None,bool wipers=false) {
             UpdateRoadWarning(running && !muted ? warningLoop : null);
-            var outside=running && !muted && !ferry ? scene : null;
+            var outside=(running||Vehicle>0) && !muted && !ferry ? scene : null;
             ambience.Select(outside);
-            ambience.Traffic.Select(outside,velocity,output.Length/2,speaking || effects.Exists(e=>e.Priority && !e.Releasing));
+            ambience.Traffic.Select(outside,Vehicle>0?Motion:velocity,output.Length/2,speaking || effects.Exists(e=>e.Priority && !e.Releasing));
             if(muted) effects.Clear();
             else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
             if(suppressMenuMusic) { musicLevel=0; menuMusicVolume=0; }
@@ -483,6 +502,7 @@ namespace AudioDrive {
                     if(previousVehicle!=Vehicle) {fleetPos=0;previousVehicle=Vehicle;}
                     double v=Math.Min(1,Motion/15.0), mix=Math.Min(1,Motion/3.0);
                     double vehicleBed=RoadLoop(fleet[Vehicle-1],ref fleetPos,.78+.36*v)*(.04+.47*mix);
+                    if(Vehicle==5)vehicleBed+=RoadLoop(fleet[8],ref inverterPos,1)*(.095-.07*mix);
                     if(Vehicle<=2)vehicleBed+=RoadLoop(fleet[7],ref idlePos,1)*.27*(1-mix);
                     left+=vehicleBed*speechLevel;right+=vehicleBed*speechLevel;
                 }

@@ -7,6 +7,19 @@ namespace AudioDrive {
         internal readonly string Mode,Title,Unit;
         internal readonly int Capacity,Limit,Zone,Warning,Dwell,Factor;
         internal readonly double Accel,Brake;
+        internal Cue PowerSound(bool on) {
+            if(!on)return Mode=="bus"||Mode=="share_taxi"?Cue.DieselOff:Cue.PowerOff;
+            switch(Mode) {
+                case "bus":return Cue.BusOn;
+                case "share_taxi":return Cue.TaxiOn;
+                case "tram":return Cue.TramOn;
+                case "trolleybus":return Cue.TrolleyOn;
+                case "subway":return Cue.MetroOn;
+                case "light_rail":return Cue.LightOn;
+                case "monorail":return Cue.MonoOn;
+                default:throw new InvalidOperationException();
+            }
+        }
         internal bool Rail {get{return Mode!="bus"&&Mode!="share_taxi"&&Mode!="trolleybus";}}
         TransitSpec(string mode,string title,string unit,int capacity,int limit,int zone,int warning,int dwell,int factor,double accel,double brake) {
             Mode=mode; Title=title; Unit=unit; Capacity=capacity; Limit=limit; Zone=zone; Warning=warning;
@@ -22,11 +35,32 @@ namespace AudioDrive {
             new TransitSpec("monorail","Монорельсы","Монорельс",300,70,12,500,12,145,1,1.4)
         };
     }
+    sealed partial class Drive {
+        // Dedicated position for the existing map readers. The parked vehicle never changes.
+        Road transitSegment;
+        internal void ObserveTransit(World w,TransitPath path,double meters,TransitStop position) {
+            int i=path.Segment(meters);
+            var a=path.Points[i-1];var b=path.Points[i];
+            var from=w.Location.Point(a.Lat,a.Lon);var to=w.Location.Point(b.Lat,b.Lon);
+            heading=Math.Atan2(to.X-from.X,to.Y-from.Y);
+            if(transitSegment==null||transitSegment.WayId!=path.WayIds[i]||transitSegment.Name!=path.Roads[i]) {
+                long id=path.WayIds[i];
+                var tags=id==0?null:w.RoadTags(id);
+                transitSegment=new Road {WayId=id,Name=path.Roads[i],Length=1,To=to,Back=new Road(),
+                    Layer=tags==null?0:RoadTags.Layer(tags),HasLayer=tags!=null&&tags.ContainsKey("layer"),
+                    Context=tags==null?0:RoadTags.AlongWay(tags)};
+            }
+            Lane=transitSegment;
+            From=w.Location.Point(position.Lat,position.Lon);Offset=Lateral=0;
+            Lane.Back.To=From;Lane.Angle=heading;Lane.To=to;
+        }
+    }
     sealed class TransitPath {
         internal readonly List<TransitStop> Points=new List<TransitStop>();
         internal readonly List<double> Meters=new List<double>();
         internal double[] At;
         internal readonly List<int> Limits=new List<int>(),Lanes=new List<int>();
+        internal readonly List<long> WayIds=new List<long>();
         internal readonly List<string> Roads=new List<string>();
         internal int Segment(double distance) {
             int pos=Meters.BinarySearch(distance);
@@ -35,10 +69,10 @@ namespace AudioDrive {
         internal float[] Side;
         internal double Seconds;
         internal double Length {get{return Meters.Count==0?0:Meters.Last();}}
-        internal void Add(TransitStop p,int limit=0,int lanes=1,string road="") {
+        internal void Add(TransitStop p,int limit=0,int lanes=1,string road="",long wayId=0) {
             double gap=Points.Count==0?0:Points.Last().Distance(p.Lat,p.Lon);
             if(Points.Count>0 && gap<0.05) return;
-            Meters.Add(Length+gap); Points.Add(p); Limits.Add(limit);Lanes.Add(Math.Max(1,lanes));Roads.Add(road??"");
+            Meters.Add(Length+gap); Points.Add(p); Limits.Add(limit);Lanes.Add(Math.Max(1,lanes));Roads.Add(road??"");WayIds.Add(wayId);
         }
         internal TransitStop Position(double distance) {
             int i=Meters.BinarySearch(distance);
@@ -65,9 +99,9 @@ namespace AudioDrive {
                 var geo=w.Location.Geographic(edge.To.X,edge.To.Y);
                 path.Add(new TransitStop {Lat=geo.Item1,Lon=geo.Item2},
                     edge.Rules==null||edge.Rules.Standard.Kph>350?0:(int)edge.Rules.Standard.Kph,
-                    edge.Rules==null?1:edge.Rules.Toward,edge.Name);
+                    edge.Rules==null?1:edge.Rules.Toward,edge.Name,edge.WayId);
             }
-            path.Add(b);
+            path.Add(b,r.Rules==null||r.Rules.Standard.Kph>350?0:(int)r.Rules.Standard.Kph,r.Rules==null?1:r.Rules.Toward,r.Name,r.WayId);
             path.Seconds=Math.Max(plan.EstimatedSeconds,path.Length/25);
             return path;
         }
@@ -81,7 +115,7 @@ namespace AudioDrive {
                 for(int j=1;j<line.Calls.Length;j++) {
                     var leg=RoadTrip(w,line.Calls[j-1].Stop,line.Calls[j].Stop,shortest);
                     if(leg==null)return null;
-                    for(int q=0;q<leg.Points.Count;q++)path.Add(leg.Points[q],leg.Limits[q],leg.Lanes[q],leg.Roads[q]);
+                    for(int q=0;q<leg.Points.Count;q++)path.Add(leg.Points[q],leg.Limits[q],leg.Lanes[q],leg.Roads[q],leg.WayIds[q]);
                 }
             } else {
                 if(line.MissingWays)return null;
@@ -95,13 +129,13 @@ namespace AudioDrive {
                         if(spec.Rail)return null;
                         var leg=RoadTrip(w,prev,head);
                         if(leg==null)return null;
-                        foreach(var p in leg.Points)path.Add(p);
+                        for(int q=0;q<leg.Points.Count;q++)path.Add(leg.Points[q],leg.Limits[q],leg.Lanes[q],leg.Roads[q],leg.WayIds[q]);
                     }
                     TransitSection section;
                     if(!w.Transit.Sections.TryGetValue(line.Ways[i],out section))section=new TransitSection();
                     for(int k=0;k<xy.Length;k+=2)path.Add(Vertex(xy,rev?xy.Length-2-k:k),
                         rev?section.Backward:section.Forward,rev?section.BackwardLanes:section.ForwardLanes,
-                        (section.Tunnel?"Тоннель. ":"")+section.Name);
+                        (section.Tunnel?"Тоннель. ":"")+section.Name,line.Ways[i]);
                 }
             }
             if(path.Project(line))return path;
@@ -109,7 +143,7 @@ namespace AudioDrive {
             var reversed=new TransitPath();
             for(int i=path.Points.Count-1;i>=0;i--) {
                 int k=Math.Min(i+1,path.Points.Count-1);
-                reversed.Add(path.Points[i],path.Limits[k],path.Lanes[k],path.Roads[k]);
+                reversed.Add(path.Points[i],path.Limits[k],path.Lanes[k],path.Roads[k],path.WayIds[k]);
             }
             return reversed.Project(line)?reversed:null;
         }

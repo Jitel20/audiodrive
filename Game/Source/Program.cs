@@ -1719,7 +1719,7 @@ namespace AudioDrive {
         }
         async Task<bool> ShowLandmarkResults(string title,string query,string group=null,string type=null,int range=0) {
             const int pageSize=75;
-            double x=car.X,y=car.Y;
+            double x=MapVehicle.X,y=MapVehicle.Y;
             Spot[] results=null;
             int page=0,selected=2;
             while(!IsDisposed && trip!=null) {
@@ -1737,7 +1737,7 @@ namespace AudioDrive {
                 };
                 rows.AddRange(points.Select(point=>{
                     double distance=MapLocation.Distance(point,x,y);
-                    var bearing=Drive.Angle(Math.Atan2(point.X-x,point.Y-y)-car.Heading);
+                    var bearing=Drive.Angle(Math.Atan2(point.X-x,point.Y-y)-MapVehicle.Heading);
                     return DescribeLandmark(Tuple.Create(point,distance,bearing),true);
                 }));
                 int previous=-1,next=-1;
@@ -1762,6 +1762,11 @@ namespace AudioDrive {
                     continue;
                 }
                 var target=points[selected-2];
+                if(transitObserver!=null) {
+                    if(ChoiceScreen.Choose(ActiveScreen,target.Name,"Теги OSM","Назад")==0)
+                        DetailScreen.Show(ActiveScreen,"Теги OSM. "+target.Name,LandmarkCatalog.Tags(target));
+                    continue;
+                }
                 int action=ChoiceScreen.Choose(ActiveScreen,target.Name,"Построить маршрут","Теги OSM","Назад");
                 if(action==0) { await BuildRoute(target); return true; }
                 if(action==1) DetailScreen.Show(ActiveScreen,"Теги OSM. "+target.Name,LandmarkCatalog.Tags(target));
@@ -1769,18 +1774,18 @@ namespace AudioDrive {
             return false;
         }
         void ShowMapLocation() {
-            if(car!=null) DetailScreen.Show(ActiveScreen,"Местоположение по карте",MapLocation.Describe(world,car));
+            if(car!=null) DetailScreen.Show(ActiveScreen,"Местоположение по карте",MapLocation.Describe(world,MapVehicle));
         }
         IEnumerable<Tuple<Spot,double,double>> Nearby(bool includeLevels=false,int radius=250) {
-            double x=car.X, y=car.Y;
-            int level=RoadLinks.Level(car.Lane);
+            double x=MapVehicle.X, y=MapVehicle.Y;
+            int level=RoadLinks.Level(MapVehicle.Lane);
             var candidates=world.Around(x,y,radius);
             if(landmarkSettings.Includes("Address"))
                 candidates=candidates.Concat(world.Around(x,y,radius,false)
                     .Where(p=>LandmarkSettings.CategoryFor(p)=="Address"));
             return candidates.Where(p=>(p.Name!="" || p.Address!="") && (includeLevels || p.Level==level)).Select(p => {
                 double dx=p.X-x, dy=p.Y-y;
-                return Tuple.Create(p,Math.Sqrt(dx*dx+dy*dy),Drive.Angle(Math.Atan2(dx,dy)-car.Heading));
+                return Tuple.Create(p,Math.Sqrt(dx*dx+dy*dy),Drive.Angle(Math.Atan2(dx,dy)-MapVehicle.Heading));
             }).Where(p => p.Item2 <= radius).OrderBy(p => p.Item2);
         }
         string DescribeLandmark(Tuple<Spot,double,double> place,bool full) {
@@ -1796,7 +1801,7 @@ namespace AudioDrive {
             if(full || landmarkSettings.Direction) {
                 double angle=place.Item3;
                 fields.Add(Math.Abs(angle)>2.4 ? "позади" : angle< -0.55 ? "слева" : angle>0.55 ? "справа" : "впереди");
-                int level=RoadLinks.Level(car.Lane);
+                int level=RoadLinks.Level(MapVehicle.Lane);
                 if(place.Item1.Level!=level) fields.Add(place.Item1.Level>level ? "выше" : "ниже");
             }
             return string.Join(", ",fields);

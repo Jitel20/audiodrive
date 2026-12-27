@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace AudioDrive {
     sealed class RoadTagStore : IDisposable {
-        internal const string Suffix=".road-tags-v1.bin";
+        internal const string Suffix=".road-tags-v2.bin";
         const int Magic=0x41525431,HeaderSize=16;
         readonly string path,temporary;
         readonly Dictionary<long,long> offsets=new Dictionary<long,long>();
@@ -74,10 +74,15 @@ namespace AudioDrive {
     }
     sealed partial class GameWindow {
         void ShowCurrentRoadTags() {
-            var road=car.RidingFerry??car.Lane;
+            var road=MapVehicle.RidingFerry??MapVehicle.Lane;
             Dictionary<string,string> tags;
             try { tags=world.RoadTags(road.WayId); }
             catch(Exception error) { ShowResult("Не удалось прочитать теги дороги. "+error.Message); return; }
+            if(transitObserver!=null) {
+                DetailScreen.Show(ActiveScreen,road.Name,tags==null||tags.Count==0?new[]{"Нет исходных тегов OSM для этого участка."}:
+                    tags.OrderBy(tag=>tag.Key,StringComparer.Ordinal).Select(tag=>tag.Key+" = "+tag.Value));
+                return;
+            }
             var screen=trip;
             screen.SetMenu(true);
             try {
