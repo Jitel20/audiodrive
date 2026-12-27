@@ -70,18 +70,21 @@ namespace AudioDrive {
         internal float Motion,Beacon,BeaconDistance;
         int beaconFrame;
         double beaconTone;
+        internal static double BeaconSide(double distanceInZones) {
+            return .48+.52/Math.Sqrt(1+distanceInZones*distanceInZones*.16);
+        }
         void MixBeacon(ref double left,ref double right) {
             if(Beacon==0) {beaconFrame=0;return;}
             var samples=clips[Cue.RadarDetector];
-            double d=BeaconDistance,side=.22+.78/Math.Sqrt(1+d*d*.16);
+            double d=BeaconDistance,side=BeaconSide(d);
             int interval=(int)(Rate*(.19+.64*Math.Min(1,Math.Abs(d)/18)));
             int frame=beaconFrame++;
             if(beaconFrame>=interval)beaconFrame=0;
-            int far=frame-(int)(side*14);
+            int far=frame-1-(int)(side*13);
             if(frame>=samples.Length)return;
             double near=samples[frame];
             beaconTone+=(near-beaconTone)*(d< -1?.22:1);
-            double opposite=far<0?0:samples[far]*(1-.86*side);
+            double opposite=far<0?0:samples[far]*(1-side);
             left+=.23*(Beacon<0?beaconTone:opposite);
             right+=.23*(Beacon>0?beaconTone:opposite);
         }
@@ -360,7 +363,7 @@ namespace AudioDrive {
             float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false,
             Cue? warningLoop=null,bool ferry=false,IndoorSound indoor=IndoorSound.None,bool wipers=false) {
             UpdateRoadWarning(running && !muted ? warningLoop : null);
-            var outside=(running||Vehicle>0) && !muted && !ferry ? scene : null;
+            var outside=(running||Vehicle>0) && !muted && !ferry && (context&RoadContext.Tunnel)==0 ? scene : null;
             ambience.Select(outside);
             ambience.Traffic.Select(outside,Vehicle>0?Motion:velocity,output.Length/2,speaking || effects.Exists(e=>e.Priority && !e.Releasing));
             if(muted) effects.Clear();

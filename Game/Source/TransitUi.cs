@@ -233,17 +233,21 @@ namespace AudioDrive {
                 var home=new TransitStop {Lat=job.Lat,Lon=job.Lon};
                 if(job.Stage=="out") {
                     if(!TransitTaxi(job,home,l.Calls[0].Stop,l,s))return;
-                    job.Stage="drive";job.TaxiMeters=0;SaveTripTime();
+                    if(job.Stage=="out") {job.Stage="drive";SaveTripTime();}
                 }
                 if(job.Stage=="drive") {
                     if(!TransitScreen(job,l,path,s,false))return;
                     FinishTransit(job,s,d);
                 }
                 if(job.Stage=="return") {
-                    if(!string.IsNullOrEmpty(job.Report))DetailScreen.Show(ActiveScreen,"Итоги рейса",job.Report.Split('\n'));
+                    if(!job.ReportRead&&!string.IsNullOrEmpty(job.Report)) {
+                        using(var report=new TransitReportScreen(job.Report))report.ShowDialog(ActiveScreen);
+                        job.ReportRead=true;
+                        SaveTripTime();
+                    }
                     var end=path.Position(job.Distance);
                     if(!TransitTaxi(job,end,home,l,s))return;
-                    job.Stage="home";SaveTripTime();
+                    if(job.Stage=="return") {job.Stage="home";SaveTripTime();}
                 }
                 if(job.Home!=null&&!d.Rentals.Any(r=>r.Start==job.Home&&r.Active(tripTime.Now)&&
                     home.Distance(r.Location.Latitude,r.Location.Longitude)<1)) {
@@ -266,22 +270,45 @@ namespace AudioDrive {
                 }
             }
         }
-        bool TransitTaxi(TransitRun job,TransitStop start,TransitStop finish,TransitLine l,TransitSpec spec) {
-            if(start.Distance(finish.Lat,finish.Lon)<30)return true;
-            int pick=ChoiceScreen.Choose(ActiveScreen,job.Stage=="out"?"Поездка к началу маршрута":"Возвращение на базу",
-                "Мгновенная поездка","Поехать на такси","Сохранить и выйти в главное меню");
-            if(pick<0||pick>1)return false;
-            var path=PrepareTransit(()=>TransitPath.RoadTrip(world,start,finish));
-            if(path==null) {
-                if(ChoiceScreen.Choose(ActiveScreen,"До места нет автомобильного пути на включённых картах.","Сохранить и выйти","Отменить поручение")==1)
-                    tripProfiles.Active.TransitJob=null;
-                return false;
+        void CompleteInstantTransfer(TransitRun job,double seconds) {
+            string previousStage=job.Stage;
+            bool previousTaxi=job.TaxiInProgress;
+            double previousDistance=job.TaxiMeters,previousLength=job.TaxiLength;
+            job.Stage=previousStage=="out"?"drive":"home";
+            job.TaxiInProgress=false;
+            job.TaxiMeters=job.TaxiLength=0;
+            try {AdvanceAtBase(TimeSpan.FromSeconds(Math.Max(0,seconds)));}
+            catch {
+                job.Stage=previousStage;job.TaxiInProgress=previousTaxi;
+                job.TaxiMeters=previousDistance;job.TaxiLength=previousLength;
+                throw;
             }
+        }
+        bool TransitTaxi(TransitRun job,TransitStop start,TransitStop finish,TransitLine l,TransitSpec spec) {
+            if(!job.TaxiInProgress&&job.TaxiMeters<=0&&start.Distance(finish.Lat,finish.Lon)<30)return true;
+            int pick=job.TaxiInProgress||job.TaxiMeters>0 ? 1 :
+                ChoiceScreen.Choose(ActiveScreen,job.Stage=="out"?"Поездка к началу маршрута":"Возвращение на базу",
+                    "Мгновенная поездка","Поехать на такси","Сохранить и выйти в главное меню");
+            if(pick<0||pick>1)return false;
             if(pick==0) {
-                AdvanceAtBase(TimeSpan.FromSeconds(path.Seconds*Math.Max(0,1-job.TaxiMeters/Math.Max(1,path.Length))));
+                CompleteInstantTransfer(job,TransitRun.EstimateTransferSeconds(start,finish));
                 return true;
             }
-            return TransitScreen(job,l,path,spec,true);
+            var path=PrepareTransit(()=>TransitPath.RoadTrip(world,start,finish));
+            if(path==null) {
+                if(ChoiceScreen.Choose(ActiveScreen,"До места нет автомобильного пути на включённых картах.","Сохранить и выйти","Отменить поручение")==1) {
+                    tripProfiles.Active.TransitJob=null;SaveTripTime();
+                }
+                return false;
+            }
+            if(job.TaxiLength>0&&Math.Abs(job.TaxiLength-path.Length)>.1)
+                job.TaxiMeters=path.Length*Math.Min(1,job.TaxiMeters/job.TaxiLength);
+            job.TaxiLength=path.Length;
+            job.TaxiInProgress=true;
+            SaveTripTime();
+            if(!TransitScreen(job,l,path,spec,true))return false;
+            job.TaxiInProgress=false;job.TaxiLength=job.TaxiMeters=0;
+            return true;
         }
         void FinishTransit(TransitRun j,TransitSpec s,DriverProfile d) {
             if(j.Stage!="drive")return;
@@ -452,7 +479,11 @@ namespace AudioDrive {
                     try {await ShowLandmarks();}
                     finally {watch.Restart();modal=false;}
                 };
-                f.FormClosing+=(o,e)=>{if(busy)e.Cancel=true;};
+                f.FormClosing+=(o,e)=>{
+                    if(busy){e.Cancel=true;return;}
+                    try {SaveTripTime();}
+                    catch(Exception error) {e.Cancel=true;ShowResult("Не удалось сохранить рейс. "+error.Message);}
+                };
                 bool windowKeyHeld=false;
                 f.KeyUp+=(o,e)=>{pressed.Remove(e.KeyCode);if(e.KeyCode==Keys.W)windowKeyHeld=false;};
                 f.Deactivate+=(o,e)=>{pressed.Clear();windowKeyHeld=false;sound.TransitVehicle=0;sound.TransitWindows=false;sound.Beacon=0;};
@@ -499,7 +530,7 @@ namespace AudioDrive {
                                 }
                                 if(m==4)say(TransitHelp);
                                 if(m==5)f.Close();
-                                if(m==6&&taxi){AdvanceAtBase(TimeSpan.FromSeconds(path.Seconds*(1-j.TaxiMeters/Math.Max(1,path.Length))));completed=true;f.Close();}
+                                if(m==6&&taxi){CompleteInstantTransfer(j,path.Seconds*(1-j.TaxiMeters/Math.Max(1,path.Length)));completed=true;f.Close();}
                                 else if(m==6 && ChoiceScreen.Choose(f,"Прекратить рейс без награды?","Нет","Да")==1){aborted=true;j.Ready=false;f.Close();}
                             });
                             if(browse)await landmarks();
@@ -557,17 +588,20 @@ namespace AudioDrive {
                         observer.ObserveTransit(world,path,meters,transitPosition);
                         double elapsed=(tripTime.Now-before).TotalSeconds;
                         if(observations.Observe(observer,elapsed))sound.Play(Cue.AreaChanged,0,true);
+                        bool tunnel=(observer.Lane.Context&RoadContext.Tunnel)!=0;
+                        if(tunnel)sound.Environment=null;
+                        sound.Context=observer.Lane.Context;
                         observationTime+=elapsed;
                         reportTime+=real;
                         if(observationTime>=.22) {
-                            sound.Environment=environmentEnabled?outdoors.Sample(world,observer.X,observer.Y,observer.Heading,observer.Lane,observationTime):null;
+                            sound.Environment=environmentEnabled&&!tunnel?outdoors.Sample(world,observer.X,observer.Y,observer.Heading,observer.Lane,observationTime):null;
                             observationTime=0;
                             string border=observations.TakeBoundary();
                             if(border!=null){Say(border,false,SpeechGroup.Administration);reportTime=0;}
                             else if(reportTime>=1.4) {
                                 string road=observations.Take();
                                 if(road!=null){Say(road,false,SpeechGroup.Road);reportTime=0;}
-                                else if(landmarkSettings.Automatic&&(taxi||j.Speed>.4)) {
+                                else if(landmarkSettings.Automatic&&!tunnel&&(taxi||j.Speed>.4)) {
                                     var near=Nearby(false,landmarkSettings.Range).FirstOrDefault(p=>
                                         landmarkSettings.Includes(LandmarkSettings.CategoryFor(p.Item1))&&!seen.Contains(AddressKey(p.Item1)));
                                     if(near!=null) {

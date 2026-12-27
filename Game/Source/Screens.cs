@@ -330,3 +330,35 @@ namespace AudioDrive {
 }
 
 
+
+namespace AudioDrive {
+    sealed class TransitReportScreen : Form {
+        readonly ListBox rows=new ListBox {Dock=DockStyle.Fill,AccessibleName="Итоги рейса",HorizontalScrollbar=true};
+        readonly Button close=new Button {Dock=DockStyle.Bottom,Text="Закрыть отчёт",DialogResult=DialogResult.OK};
+        internal TransitReportScreen(string report) {
+            Text="Аудиодороги";
+            StartPosition=FormStartPosition.CenterParent;
+            Size=new Size(690,390);
+            rows.Items.AddRange(report.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries));
+            if(rows.Items.Count>0)rows.SelectedIndex=0;
+            rows.TabIndex=0; close.TabIndex=1;
+            Controls.Add(rows);Controls.Add(close);
+            CancelButton=close;
+            Shown+=(sender,args)=>rows.Focus();
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.Left||key==Keys.Right)return true;
+            if(key==Keys.Up||key==Keys.Down) {
+                if(ActiveControl==close) {
+                    if(key==Keys.Up&&rows.Items.Count>0){rows.SelectedIndex=rows.Items.Count-1;rows.Focus();}
+                } else {
+                    int next=rows.SelectedIndex+(key==Keys.Down?1:-1);
+                    if(next>=rows.Items.Count)close.Focus();
+                    else if(next>=0)rows.SelectedIndex=next;
+                }
+                return true;
+            }
+            return base.ProcessCmdKey(ref message,key);
+        }
+    }
+}

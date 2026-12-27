@@ -48,7 +48,8 @@ namespace AudioDrive {
                 var tags=id==0?null:w.RoadTags(id);
                 transitSegment=new Road {WayId=id,Name=path.Roads[i],Length=1,To=to,Back=new Road(),
                     Layer=tags==null?0:RoadTags.Layer(tags),HasLayer=tags!=null&&tags.ContainsKey("layer"),
-                    Context=tags==null?0:RoadTags.AlongWay(tags)};
+                    Context=(tags==null?0:RoadTags.AlongWay(tags))|
+                        (path.Roads[i].StartsWith("Тоннель.",StringComparison.Ordinal)?RoadContext.Tunnel:0)};
             }
             Lane=transitSegment;
             From=w.Location.Point(position.Lat,position.Lon);Offset=Lateral=0;
@@ -181,7 +182,12 @@ namespace AudioDrive {
         public int Index,Served,Perfect,Missed,Boarded,Spoken,Required,Waiting,Seed,Capacity;
         public int[] Exits;
         public bool Power,Doors,Auto,Notified,Announced,Ready,Passing,Assisting;
-        public double TripLength,TaxiMeters,Elapsed;
+        public double TripLength,TaxiMeters,Elapsed,TaxiLength;
+        public bool TaxiInProgress,ReportRead;
+        internal static double EstimateTransferSeconds(TransitStop start,TransitStop finish) {
+            // Allow for road detours and town traffic without building a road graph route.
+            return start.Distance(finish.Lat,finish.Lon)*1.25/(45/3.6);
+        }
         public double[] Attraction;
         public bool Departure,Finished,Shortest,WindowsOpen,TaxiWindowsOpen;
         public double DoorLock;

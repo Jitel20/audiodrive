@@ -308,8 +308,9 @@ namespace AudioDrive {
 
         public EnvironmentFrame Sample(World world,double x,double y,double heading,Road road,double elapsed,bool railwayCrossing=false,int lane=0,double shoulder=0) {
             clock+=elapsed;
+            if((road.Context&RoadContext.Tunnel)!=0) {intermittent=null;return null;}
             var zone=world.Acoustics.Here(x,y,road.Motorway,road.ResidentialStreet);
-            double isolation=(road.Context&RoadContext.Tunnel)!=0 ? 0.10 : (road.Context&RoadContext.ParkingStructure)!=0 ? 0.24 : (road.Context&RoadContext.Covered)!=0 ? 0.48 : 1;
+            double isolation=(road.Context&RoadContext.ParkingStructure)!=0 ? 0.24 : (road.Context&RoadContext.Covered)!=0 ? 0.48 : 1;
             if(road.Motorway) isolation*=0.36;
             var nearby=world.Around(x,y).Where(p=>p.Voice!=PlaceVoice.None)
                 .Select(p=>Evaluate(p,x,y,heading,isolation*(p.Level==RoadLinks.Level(road) ? 1 : 0.19)))

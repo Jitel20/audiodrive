@@ -271,7 +271,7 @@ namespace AudioDrive {
                 var profiles=ReadDriverProfiles();
                 var driver=profiles.Active;
                 if(driver==null) { await StartInstalledTrip(); return; }
-                int choice=ChoiceScreen.Choose(this,"Начать поездку","Играть за "+driver.FullName,"Свободная поездка без персонажа","Назад");
+                int choice=ChoiceScreen.Choose(this,"Начать поездку",(driver.TransitJob!=null?"Продолжить рейс за ":"Играть за ")+driver.FullName,"Свободная поездка без персонажа","Назад");
                 if(choice==0) await StartInstalledTrip(profiles);
                 if(choice==1) await StartInstalledTrip();
             } catch(Exception error) { SpeakStatus("Не удалось открыть персонажей. "+error.Message); }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace AudioDrive {
@@ -124,11 +124,14 @@ namespace AudioDrive {
             if(Active(Get(tags,"ford")) || Get(tags,"highway")=="ford") impact|=RoadImpact.Ford;
             return impact|Calming(Get(tags,"traffic_calming"));
         }
+        static bool UndergroundRail(Dictionary<string,string> tags) {
+            return Get(tags,"location")=="underground" && Get(tags,"railway")!="";
+        }
         public static RoadContext AlongWay(Dictionary<string,string> tags) {
             RoadContext context=RoadContext.Open;
             string bridge=Get(tags,"bridge"),tunnel=Get(tags,"tunnel");
             if(Active(bridge)) context|=bridge=="viaduct" || bridge=="flyover" ? RoadContext.Viaduct : RoadContext.Bridge;
-            if(Active(tunnel) && tunnel!="culvert" && tunnel!="building_passage") context|=RoadContext.Tunnel;
+            if((Active(tunnel) && tunnel!="culvert" && tunnel!="building_passage") || UndergroundRail(tags)) context|=RoadContext.Tunnel;
             else if(tunnel=="building_passage" || Active(Get(tags,"covered"))) context|=RoadContext.Covered;
             string parking=Get(tags,"parking"),location=Get(tags,"location");
             if(parking=="multi-storey" || parking=="underground" || Get(tags,"building")=="parking" ||

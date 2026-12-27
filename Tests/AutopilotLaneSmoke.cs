@@ -176,6 +176,12 @@ static class AutopilotLaneSmoke {
         CheckInstalledMapManagement();
         CheckTransit();
         CheckTransitOperations();
+        Check(AudioMix.BeaconSide(30)>.48 && AudioMix.BeaconSide(30)<AudioMix.BeaconSide(2) &&
+            AudioMix.BeaconSide(0)==1 && AudioMix.BeaconSide(-2)==AudioMix.BeaconSide(2),"stop beacon stays on its side");
+        Check(new EnvironmentDirector().Sample(null,0,0,0,new Road {Context=RoadContext.Tunnel},1)==null,
+            "tunnel never queries surface sound data");
+        Check(TransitRun.EstimateTransferSeconds(new TransitStop(),new TransitStop {Lon=.01})>60,
+            "instant transfer uses a distance-based game time");
         Check(TransitInformer.Language("北京南站",null,"ru")=="zh" &&
             TransitInformer.Language("東京",null,"ja")=="ja" &&
             TransitInformer.Language("Beijing South","en","ru")=="en" &&
@@ -224,11 +230,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==22 && changes[1][0].TrimEnd()=="Версия 0.3.5" && changes[2][0].TrimEnd()=="Версия 0.3.4" && changes[3][0].TrimEnd()=="Версия 0.3.3" && changes[4][0].TrimEnd()=="Версия 0.3.2" && changes[5][0].TrimEnd()=="Версия 0.3.1" && changes[6][0].TrimEnd()=="Версия 0.3" && changes[7][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[8][0].TrimEnd()=="Версия 0.2.5" && changes[9][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[10][0].TrimEnd()=="Версия 0.2.3" && changes[11][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[12][0].TrimEnd()=="Версия 0.2.1" && changes[13][0].TrimEnd()=="Версия 0.2" && changes[21][0].TrimEnd()=="Версия 0.1" &&
-            changes[21][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==23 && changes[1][0].TrimEnd()=="Версия 0.3.6" && changes[2][0].TrimEnd()=="Версия 0.3.5" && changes[3][0].TrimEnd()=="Версия 0.3.4" && changes[4][0].TrimEnd()=="Версия 0.3.3" && changes[5][0].TrimEnd()=="Версия 0.3.2" && changes[6][0].TrimEnd()=="Версия 0.3.1" && changes[7][0].TrimEnd()=="Версия 0.3" && changes[8][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[9][0].TrimEnd()=="Версия 0.2.5" && changes[10][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[11][0].TrimEnd()=="Версия 0.2.3" && changes[12][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[13][0].TrimEnd()=="Версия 0.2.1" && changes[14][0].TrimEnd()=="Версия 0.2" && changes[22][0].TrimEnd()=="Версия 0.1" &&
+            changes[22][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
