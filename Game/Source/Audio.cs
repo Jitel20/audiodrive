@@ -573,6 +573,9 @@ namespace AudioDrive {
         readonly ConcurrentQueue<Tuple<RoadContact,bool>> contacts=new ConcurrentQueue<Tuple<RoadContact,bool>>();
         volatile bool stop;
         long speakingUntil;
+        internal volatile short[] PassengerAnnouncement;
+        short[] currentAnnouncement;
+        int announcementFrame;
         volatile int warningLoop=-1;
         int clearActions;
         public volatile int TransitVehicle;
@@ -649,7 +652,10 @@ namespace AudioDrive {
                     if(Interlocked.Exchange(ref clearActions,0)!=0) mix.ClearActionSounds();
                     Tuple<RoadContact,bool> contact;
                     while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
-                    bool speaking=DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
+                    var announcement=PassengerAnnouncement;
+                    if(announcement!=currentAnnouncement) {currentAnnouncement=announcement;announcementFrame=0;}
+                    bool passengerSpeaking=announcement!=null&&announcementFrame<announcement.Length;
+                    bool speaking=passengerSpeaking||DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     int warning=warningLoop;
                     mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed;
                     mix.HasWindows=Running&&!Ferry || TransitWindows; mix.WindowsOpen=WindowsOpen;
@@ -657,6 +663,11 @@ namespace AudioDrive {
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
                         warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);
                     Radio.Mix(buffer.Samples,speaking,Muted,!Running && TransitVehicle==0);
+                    if(passengerSpeaking) for(int i=0;i<buffer.Samples.Length&&announcementFrame<announcement.Length;i+=2) {
+                        int sample=announcement[announcementFrame++];
+                        buffer.Samples[i]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,buffer.Samples[i]+sample));
+                        buffer.Samples[i+1]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,buffer.Samples[i+1]+sample));
+                    }
                     if(waveOutWrite(device,buffer.Native,size)!=0) return;
                     buffer.Submitted=true; DeviceReady=true; stalled.Restart();
                     index=(index+1)%buffers.Length;

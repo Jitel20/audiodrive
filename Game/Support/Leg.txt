@@ -736,3 +736,11 @@ Mihacappy https://freesound.org/s/828151/
 ldezem https://freesound.org/s/386140/
 
 Window opening and closing - wesleywestmusic, https://freesound.org/s/644426/ CC0 https://creativecommons.org/publicdomain/zero/1.0/ (two excerpts, mono conversion and fades).
+
+
+eSpeak NG 1.52.0
+Copyright eSpeak NG contributors. GNU General Public License, version 3 or later.
+The binary and voice data come from the official Windows MSI.
+https://github.com/espeak-ng/espeak-ng/releases/tag/1.52.0
+Corresponding source: https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz
+License: https://github.com/espeak-ng/espeak-ng/blob/1.52.0/COPYING

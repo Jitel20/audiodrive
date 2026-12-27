@@ -66,7 +66,8 @@ namespace AudioDrive {
         public bool TwelveHourClock,ClockSeconds,NumericDate;
         public bool SlowTimeForControls=true;
         public int TransitLevel=1,TransitVolume=100,TransitRate=100;
-        public string TransitVoice="";
+        public string TransitLanguage="ru";
+        public bool TransitAutoLanguage=true;
         public bool TransitBeacon=true,TransitApproach=true,TransitReady=true,TransitCounts,TransitPrompt=true;
         public bool ShowCompleted;
         public bool AvoidTolls,AvoidFerries,LocalMapNames;
@@ -97,7 +98,8 @@ namespace AudioDrive {
                     else if(key=="SlowTimeForControls" && bool.TryParse(value,out speakUnnamed)) settings.SlowTimeForControls=speakUnnamed;
                     else if(key=="TransitVolume" && int.TryParse(value,out number))settings.TransitVolume=Math.Max(0,Math.Min(100,number));
                     else if(key=="TransitRate" && int.TryParse(value,out number))settings.TransitRate=Math.Max(25,Math.Min(600,number));
-                    else if(key=="TransitVoice")settings.TransitVoice=value;
+                    else if(key=="TransitLanguage" && TransitInformer.Languages.Contains(value))settings.TransitLanguage=value;
+                    else if(key=="TransitAutoLanguage" && bool.TryParse(value,out speakUnnamed))settings.TransitAutoLanguage=speakUnnamed;
                     else if(key=="TransitBeacon" && bool.TryParse(value,out speakUnnamed))settings.TransitBeacon=speakUnnamed;
                     else if(key=="TransitApproach" && bool.TryParse(value,out speakUnnamed))settings.TransitApproach=speakUnnamed;
                     else if(key=="TransitReady" && bool.TryParse(value,out speakUnnamed))settings.TransitReady=speakUnnamed;
@@ -128,7 +130,7 @@ namespace AudioDrive {
             var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"RatePercent="+RatePercent.ToString(CultureInfo.InvariantCulture),
                 "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume,"RadioVolume="+RadioVolume,"HideWeakRadioStations="+HideWeakRadioStations,"EffectsVolume="+EffectsVolume,
                 "TwelveHourClock="+TwelveHourClock,"ClockSeconds="+ClockSeconds,"NumericDate="+NumericDate,"SlowTimeForControls="+SlowTimeForControls,
-                "TransitVolume="+TransitVolume,"TransitRate="+TransitRate,"TransitVoice="+TransitVoice,
+                "TransitVolume="+TransitVolume,"TransitRate="+TransitRate,"TransitLanguage="+TransitLanguage,"TransitAutoLanguage="+TransitAutoLanguage,
                 "TransitBeacon="+TransitBeacon,"TransitApproach="+TransitApproach,"TransitReady="+TransitReady,
                 "TransitCounts="+TransitCounts,"TransitPrompt="+TransitPrompt,"TransitLevel="+TransitLevel,"ShowCompleted="+ShowCompleted,"AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"LocalMapNames="+LocalMapNames};
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";

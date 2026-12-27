@@ -78,6 +78,7 @@ TextSearchIndex.cs
 Traffic.cs
 TrafficRules.cs
 Transit.cs
+TransitInformer.cs
 TransitRun.cs
 TransitUi.cs
 Updates.cs

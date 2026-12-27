@@ -6,7 +6,7 @@ namespace AudioDrive {
     sealed class TransitStop {
         public long Id;
         public double Lat,Lon;
-        public string Name;
+        public string Name,Language;
         public bool Request;
         public double Distance(double lat,double lon) {
             double a=Math.PI/180, y=Math.Sin((lat-Lat)*a/2), x=Math.Sin((lon-Lon)*a/2);
@@ -93,7 +93,19 @@ namespace AudioDrive {
             return true;
         }
         static TransitStop Point(long id,Dictionary<string,string> tags) {
-            return new TransitStop { Id=id,Name=tags==null ? "" : MapNames.First(tags),
+            string name=MapNames.First(tags);
+            string language=Tag(tags,"name:language");
+            if(tags!=null && name.Length!=0) {
+                if(!MapNames.LocalNames&&name==Tag(tags,"name:ru"))language="ru";
+                else if(!MapNames.LocalNames&&name==Tag(tags,"name:ru-RU"))language="ru";
+                else if(!MapNames.LocalNames&&name==Tag(tags,"name:en"))language="en";
+                else if(language==""&&name!=Tag(tags,"name")) {
+                    var translated=tags.FirstOrDefault(tag=>tag.Key.StartsWith("name:",StringComparison.Ordinal)&&
+                        MapNames.IsName(tag.Key)&&tag.Value==name);
+                    if(translated.Key!=null)language=translated.Key.Substring(5);
+                }
+            }
+            return new TransitStop { Id=id,Name=name,Language=language,
                 Request=Tag(tags,"request_stop")=="yes"||Tag(tags,"on_demand")=="yes" };
         }
         public bool Way(long id,long[] refs,Dictionary<string,string> tags) {

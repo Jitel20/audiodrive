@@ -22,12 +22,12 @@ namespace AudioDrive {
                 screen.AddToggle("Сообщать о завершении посадки",settings.TransitReady,v=>settings.TransitReady=v);
                 screen.AddToggle("Сообщать количество вошедших и вышедших",settings.TransitCounts,v=>settings.TransitCounts=v);
                 screen.AddToggle("Подсказывать момент объявления",settings.TransitPrompt,v=>settings.TransitPrompt=v);
-                screen.AddAction("Голос информатора SAPI",()=>{
-                    var voices=speech.Voices();
-                    int i=ChoiceScreen.ChooseAt(screen,"Голос информатора",1+Array.FindIndex(voices,v=>v.Name==settings.TransitVoice),
-                        new[]{AutomaticVoice}.Concat(voices.Select(v=>v.Name)).ToArray());
-                    if(i>=0)settings.TransitVoice=i==0?"":voices[i-1].Name;
+                screen.AddAction("Язык названий остановок",()=>{
+                    int i=ChoiceScreen.ChooseAt(screen,"Язык названий остановок",Array.IndexOf(TransitInformer.Languages,settings.TransitLanguage),
+                        TransitInformer.Labels);
+                    if(i>=0)settings.TransitLanguage=TransitInformer.Languages[i];
                 });
+                screen.AddToggle("Автоматически определять язык названий",settings.TransitAutoLanguage,v=>settings.TransitAutoLanguage=v);
                 screen.AddSlider("Скорость информатора",settings.TransitRate,25,600,5,v=>settings.TransitRate=v);
                 screen.AddSlider("Громкость информатора",settings.TransitVolume,0,100,5,v=>settings.TransitVolume=v);
                 screen.AddBack();screen.ShowDialog(owner);
@@ -312,10 +312,9 @@ namespace AudioDrive {
         }
         const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. Путь задан маршрутом. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
         bool TransitScreen(TransitRun j,TransitLine line,TransitPath path,TransitSpec spec,bool taxi) {
-            var informerSettings=new SpeechSettings();
             using(var f=new Form {Text="Аудиодороги",KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
             using(var ticker=new Timer {Interval=25})
-            using(var informer=new Speech(informerSettings))
+            using(var informer=new TransitInformer(sound))
             using(var interruption=new SapiInterruption(informer.Quiet)) {
                 bool hasWindows=taxi||spec.Mode!="subway";
                 var observer=new Drive(world,false);
@@ -345,15 +344,37 @@ namespace AudioDrive {
                     (path.Side[j.Index]>0?". Справа.":". Слева.");
                 Action announce=()=>{
                     if(taxi||!j.Notified||j.Passing||j.Announced)return;
-                    string message=j.Departure?"Осторожно, двери закрываются. Следующая остановка — "+StopName(line,j.Index+1):
-                        j.Index==0?spec.Unit+" следует по маршруту "+LineName(line):
-                        StopName(line,j.Index)+(transfers[j.Index].Length<120?transfers[j.Index]:"")+(j.Last?". Конечная. Просьба освободить салон.":".");
-                    sound.Duck(Math.Max(1500,message.Length*70)); sound.Play(Cue.ItemMove);
-                    informerSettings.VoiceName=speechSettings.TransitVoice;
-                    informerSettings.RatePercent=speechSettings.TransitRate;
-                    informerSettings.Volume=speechSettings.TransitVolume;
-                    if(informer.SaySapi(message,true)){j.Announced=true;j.Spoken++;}
-                    else {j.Announced=true;say("Голос SAPI недоступен.");}
+                    var fragments=new List<Tuple<string,string>>();
+                    Action<string> phrase=text=>fragments.Add(Tuple.Create(text,"ru"));
+                    Action<int> stop=index=>{
+                        var call=line.Calls[index];
+                        string name=StopName(line,index);
+                        var point=call.Stop;
+                        if(point.Name!=name&&call.Platform!=null&&call.Platform.Name==name)point=call.Platform;
+                        string fallback=speechSettings.TransitLanguage;
+                        string language=fallback;
+                        if(speechSettings.TransitAutoLanguage) {
+                            if(TransitCountry(point,false)=="JP")fallback="ja";
+                            language=TransitInformer.Language(name,point.Name==name?point.Language:null,fallback);
+                        }
+                        fragments.Add(Tuple.Create(name,language));
+                    };
+                    if(j.Departure) {
+                        phrase("Осторожно, двери закрываются. Следующая остановка:");
+                        stop(j.Index+1);
+                    } else if(j.Index==0) {
+                        phrase(spec.Unit+" следует по маршруту "+line.Number+". Конечная остановка:");
+                        stop(line.Calls.Length-1);
+                    } else {
+                        stop(j.Index);
+                        if(transfers[j.Index].Length<120)phrase(transfers[j.Index]);
+                        if(j.Last)phrase("Конечная. Просьба освободить салон.");
+                    }
+                    sound.Play(Cue.ItemMove);
+                    informer.Speak(fragments.ToArray(),speechSettings.TransitRate,speechSettings.TransitVolume,
+                        ()=>say("Информатор eSpeak NG недоступен."));
+                    j.Announced=true;
+                    j.Spoken++;
                 };
                 Action door=()=>{
                     float side=path.Side[j.Index];
