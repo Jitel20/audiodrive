@@ -397,6 +397,7 @@ static class AutopilotLaneSmoke {
             Edge(map,far,step,200+i,1);
             far=step;
         }
+        fast.Toll=RoadToll.ReadWay(new Dictionary<string,string>{{"toll","yes"}},"test",true);
         var island=new Spot {X=5000,Y=351200};
         Edge(map,island,new Spot {X=5100,Y=island.Y},500,1);
         map.Index();
@@ -409,7 +410,17 @@ static class AutopilotLaneSmoke {
         Check(actual.Length==2 && reference.Length==2 && actual[0].Meters>actual[1].Meters,"long route alternatives");
         for(int i=0;i<2;i++) Check(actual[i].Roads.Select(e=>e.WayId).SequenceEqual(reference[i].Roads.Select(e=>e.WayId))
             && actual[i].EstimatedSeconds==reference[i].EstimatedSeconds,"indexed 350 km path matches original search");
-        Check(RoutePlan.Alternatives(cached,first,25,island,null,0,180).Length==0,"isolated destination across a gap");
+        var stages=new List<string>();
+        var free=RoutePlan.Alternatives(cached,first,25,far,null,0,180,true,progress:stages.Add);
+        Check(free.Length==2 && free.All(r=>r.Roads.All(e=>e.WayId!=102)) && stages.Count==3,"long routes avoid a paid shortcut and report both stages");
+        stages.Clear();
+        Check(RoutePlan.Alternatives(cached,first,25,island,null,0,180,false,progress:stages.Add).Length==0 && stages.Count==2,"isolated destination avoids redundant second search");
+        using(var stop=new CancellationTokenSource()) {
+            bool cancelled=false;
+            try { RoutePlan.Alternatives(cached,first,25,far,null,0,180,false,cancel:stop.Token,progress:_=>stop.Cancel()); }
+            catch(OperationCanceledException) { cancelled=true; }
+            Check(cancelled,"cancel long route while preparing the index");
+        }
     }
     static void CheckRoadExtras(string game) {
         string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"road-extras.osm");

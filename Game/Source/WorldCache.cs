@@ -14,8 +14,8 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v21.gz";
-        const int Magic=0x41445744;
+        internal const string Suffix=".world-v22.gz";
+        const int Magic=0x41445745;
         sealed class Identity : IEqualityComparer<object> {
             public new bool Equals(object a,object b) { return ReferenceEquals(a,b); }
             public int GetHashCode(object value) { return RuntimeHelpers.GetHashCode(value); }
@@ -184,7 +184,7 @@ namespace AudioDrive {
                 using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,262144))
                 using(var input=new BinaryReader(stream)) {
                     stream.Position=offsets[offsets.Length-1]+4+8L*offsets.Length;
-                    result=new RouteBounds(input,Nodes.Count,cancel);
+                    result=new RouteBounds(input,cancel);
                     bounds=new WeakReference(result);
                     return result;
                 }
@@ -277,7 +277,7 @@ namespace AudioDrive {
                     offsets.Add(directory);
                     output.Write(offsets.Count);
                     foreach(long offset in offsets) output.Write(offset);
-                    RouteBounds.Write(output,nodes);
+                    RouteBounds.Write(output,nodes,serial);
                     using(var compressed=new GZipStream(stream,CompressionLevel.Fastest,true))
                     using(var header=new BinaryWriter(new BufferedStream(compressed,1048576))) {
                         var codec=new WorldCache(header);
@@ -314,9 +314,9 @@ namespace AudioDrive {
                     offsets[i]=previous=next;
                 }
                 if(previous!=directory || offsets[0]!=44) throw new InvalidDataException("Road extent");
-                int arcs=input.ReadInt32(),nodes=input.ReadInt32();
-                if(arcs<0 || nodes<0) throw new InvalidDataException("Routing index");
-                stream.Position+=12L*arcs+4L*nodes;
+                long routingSize=input.ReadInt64();
+                if(routingSize<4 || routingSize>=stream.Length-stream.Position) throw new InvalidDataException("Routing index");
+                stream.Position+=routingSize;
                 using(var compressed=new GZipStream(stream,CompressionMode.Decompress))
                 using(var reader=new BinaryReader(new BufferedStream(compressed,1048576))) {
                     var codec=new WorldCache(reader);

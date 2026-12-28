@@ -971,6 +971,15 @@ namespace AudioDrive {
                     status.CancelButton=cancel;
                     cancel.DialogResult=DialogResult.None;
                 }
+                if(title=="Навигатор" && cancellation!=null) {
+                    var elapsed=System.Diagnostics.Stopwatch.StartNew();
+                    text.KeyDown+=(sender,e)=>{
+                        if(e.KeyCode!=Keys.Space) return;
+                        e.SuppressKeyPress=true;
+                        SpeakStatus((cancellation.IsCancellationRequested ? "Останавливаю поиск." : details.Text)+
+                            " Прошло секунд: "+(long)elapsed.Elapsed.TotalSeconds+".",SpeechGroup.Requested);
+                    };
+                }
                 status.FormClosing+=(sender,args)=>args.Cancel=!result.Task.IsCompleted;
                 status.Shown+=async (sender,args)=>{
                     text.Focus();
@@ -1070,11 +1079,12 @@ namespace AudioDrive {
                 double maxSpeed=car.Vehicle.MaxSpeedKph;
                 bool avoid=speechSettings.AvoidTolls,avoidFerries=speechSettings.AvoidFerries;
                 using(var cancel=new CancellationTokenSource()) {
-                    var result=await LoadWithStatus("Строю маршрут. Escape отменяет расчёт. "+(address.Address=="" ? address.Name : address.Address)+".",
-                        _=>Task.Run(()=>{
-                            var alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,avoid,avoidFerries,cancel.Token,routeCountry);
+                    var result=await LoadWithStatus("Строю маршрут. Пробел — ход расчёта. Escape — отмена. "+(address.Address=="" ? address.Name : address.Address)+".",
+                        progress=>Task.Run(()=>{
+                            var alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,avoid,avoidFerries,cancel.Token,routeCountry,progress);
                             bool fallback=(avoid || avoidFerries) && alternatives.Length==0;
-                            if(fallback) alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,false,false,cancel.Token,routeCountry);
+                            if(fallback) alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,false,false,cancel.Token,routeCountry,
+                                step=>progress("Ищу без исключений. "+step));
                             return Tuple.Create(alternatives,fallback);
                         }),"Навигатор",cancel);
                     if(IsDisposed) return;

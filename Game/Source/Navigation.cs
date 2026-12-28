@@ -300,11 +300,12 @@ namespace AudioDrive {
                 Level=RoadLinks.Level(road),HasLevel=true};
         }
         static bool Local(Road road) { return road.Access!=null && road.Access.Local; }
-        static void LocalGroup(Road seed,HashSet<Road> edges) {
+        static void LocalGroup(Road seed,HashSet<Road> edges,CancellationToken cancel) {
             if(!Local(seed) || !edges.Add(seed)) return;
             var queue=new Queue<Road>();
             queue.Enqueue(seed);
             while(queue.Count>0) {
+                cancel.ThrowIfCancellationRequested();
                 var road=queue.Dequeue();
                 foreach(var point in new[] {road.To,road.Back.To}) foreach(var next in point.Roads) {
                     if(Local(next) && edges.Add(next)) queue.Enqueue(next);
@@ -325,7 +326,7 @@ namespace AudioDrive {
         internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed) {
             return Alternatives(world,current,offset,address,turns,lane,maxSpeed,false);
         }
-        internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed,bool avoidTolls,bool avoidFerries=false,CancellationToken cancel=default(CancellationToken),string country=null) {
+        internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed,bool avoidTolls,bool avoidFerries=false,CancellationToken cancel=default(CancellationToken),string country=null,Action<string> progress=null) {
             cancel.ThrowIfCancellationRequested();
             var targets=Targets(world,address,MaxApproachDistance);
             if(targets.Count==0) return new RoutePlan[0];
@@ -334,12 +335,18 @@ namespace AudioDrive {
             // Keep shared routing data alive across both searches and release
             // temporary road pages only once the menu alternatives are ready.
             using(pages==null ? null : pages.Search()) {
+                if(progress!=null) progress("Проверяю дорожную сеть.");
                 var index=UseBounds(current,address) ? pages.Bounds(cancel) : null;
-                var plans=new[]{RouteMode.Fastest,RouteMode.Shortest}
-                    .Select(mode=>Prepared(world,current,offset,address,turns,lane,mode,maxSpeed,double.PositiveInfinity,cancel,avoidTolls,avoidFerries,targets,locked,country,true))
-                    .Where(plan=>plan!=null).ToArray();
+                var plans=new List<RoutePlan>(2);
+                foreach(var mode in new[]{RouteMode.Fastest,RouteMode.Shortest}) {
+                    if(progress!=null) progress(mode==RouteMode.Fastest ? "Ищу быстрый маршрут." : "Быстрый маршрут найден. Ищу короткий.");
+                    var plan=Prepared(world,current,offset,address,turns,lane,mode,maxSpeed,double.PositiveInfinity,cancel,avoidTolls,avoidFerries,targets,locked,country,true);
+                    // With no cost ceiling both modes have identical reachability.
+                    if(plan==null) break;
+                    plans.Add(plan);
+                }
                 GC.KeepAlive(index);
-                return plans;
+                return plans.ToArray();
             }
         }
         public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null,int startLane=0,
@@ -395,7 +402,11 @@ namespace AudioDrive {
             if((road.Context&RoadContext.Ford)!=0) speed=Math.Min(speed,16.2);
             return Math.Max(1,speed)/3.6;
         }
-        static double TransitionSeconds(Road from,Road to) {
+        internal static bool ConnectedLanes(Road from,Road to) {
+            return LaneConnections.Between(from,to)==null || Enumerable.Range(0,Math.Max(0,from.Rules.Total)+1)
+                .Any(lane=>Drive.LockedLaneCanFollow(from,to,lane));
+        }
+        internal static double TransitionSeconds(Road from,Road to) {
             double delay=0;
             if(from.Control!=null) switch(from.Control.Kind) {
                 case ControlKind.Signal: delay+=6; break;
@@ -444,21 +455,28 @@ namespace AudioDrive {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             double[] bounds=null;
             var pages=current.To.Pages;
-            if(mode!=RouteMode.Existing && UseBounds(current,address)) {
-                var graph=pages.Bounds(cancel);
-                bounds=graph.Calculate(targets.SelectMany(t=>new[]{t.Edge.Back.To.Ordinal,t.Edge.To.Ordinal}),mode==RouteMode.Fastest,cancel);
-            } else if(!MayReach(current,reverse,targets)) return null;
-            var starts=new HashSet<Road>(); LocalGroup(current,starts);
+            bool indexed=mode!=RouteMode.Existing && UseBounds(current,address);
+            if(!indexed && !MayReach(current,reverse,targets)) return null;
+            var starts=new HashSet<Road>(); LocalGroup(current,starts,cancel);
             var destinations=new HashSet<Road>();
             var goalRoads=new Dictionary<Road,Target>();
             foreach(var target in targets) {
                 goalRoads[target.Edge]=target;
                 if(target.Edge.Back.Allowed) goalRoads[target.Edge.Back]=target;
-                LocalGroup(target.Edge,destinations);
+                LocalGroup(target.Edge,destinations,cancel);
             }
             double heuristicScale=mode==RouteMode.Fastest ? 3.6/Math.Max(1,maxSpeed) : 1;
             Func<Target,double> endpoint=t=>mode==RouteMode.Existing ? t.Penalty : compareAccess ? Math.Sqrt(t.DistanceSquared)*(mode==RouteMode.Fastest ? 0.8 : 5) : 0;
             Func<Road,double,double> weight=(edge,meters)=>mode==RouteMode.Fastest ? meters/TravelSpeed(edge,maxSpeed) : edge.Ferry==null ? meters : edge.Ferry.Meters*meters/edge.Length;
+            if(indexed) {
+                var goals=new Dictionary<int,double>();
+                foreach(var pair in goalRoads) {
+                    var r=pair.Key; var t=pair.Value;
+                    double arrival=r==t.Edge?t.Offset:r.Length-t.Offset;
+                    goals[r.CacheId]=weight(r,arrival)+endpoint(t);
+                }
+                bounds=pages.Bounds(cancel).Calculate(goals,mode==RouteMode.Fastest,avoidTolls,avoidFerries,cancel);
+            }
             double minimumPenalty=targets.Min(t=>endpoint(t)-Math.Sqrt(t.DistanceSquared)*heuristicScale);
             var queue=new SortedSet<Entry>(Comparer<Entry>.Create((a,b)=>{
                 int compare=a.Score.CompareTo(b.Score);
@@ -467,7 +485,7 @@ namespace AudioDrive {
             var best=new Dictionary<Tuple<Road,string,bool>,Entry>();
             long order=0;
             Action<Spot,double,Road,TurnState,Entry,Target,double> visit=(p,cost,edge,turns,previous,target,arrival)=>{
-                double remaining=target!=null ? 0 : bounds!=null ? bounds[p.Ordinal] : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
+                double remaining=target!=null ? 0 : bounds!=null ? bounds[edge.CacheId] : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
                 if(double.IsPositiveInfinity(remaining) || cost+remaining>maxCost+0.001) return;
                 if(permitted!=null && !permitted(edge,previous!=null ? 0 : edge==current ? offset : current.Length-offset,target==null ? edge.Length : arrival)) return;
                 var key=Tuple.Create(edge,turns.Key,target!=null);
@@ -506,8 +524,7 @@ namespace AudioDrive {
                     if(edge==next.Edge.Back || !RoadLinks.Legal(next.Edge,edge)) continue;
                     if(avoidFerries && edge.Ferry!=null) continue;
                     if(avoidTolls && (RoadToll.At(next.Edge,edge)!=null || edge.Toll!=null && next.Edge.Toll==null)) continue;
-                    if(LaneConnections.Between(next.Edge,edge)!=null && !Enumerable.Range(0,Math.Max(0,next.Edge.Rules.Total)+1)
-                        .Any(lane=>Drive.LockedLaneCanFollow(next.Edge,edge,lane))) continue;
+                    if(!ConnectedLanes(next.Edge,edge)) continue;
                     if(lockedLanes.Contains(next.Edge) && !Drive.LockedLaneCanFollow(next.Edge,edge,startLane)) continue;
                     if(Local(edge) && !starts.Contains(edge) && !destinations.Contains(edge)) continue;
                     if(Local(next.Edge) && !starts.Contains(next.Edge) && !Local(edge)) continue;
