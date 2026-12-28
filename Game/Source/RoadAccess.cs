@@ -5,7 +5,18 @@ using System.Linq;
 
 namespace AudioDrive {
     enum LaneUse { General, Bus, Bicycle, Tram }
-    enum EntranceGate { None, Timed, Closed }
+    enum EntranceGate { None, Timed, Closed, Permit, Delivery, Closure }
+    enum RoadRestriction { Open, Closure, Permit, Delivery }
+    static class Realism {
+        internal static volatile bool IgnoreClosures;
+        [ThreadStatic] internal static bool Building;
+        internal static GameClock Clock;
+        internal static bool AllowClosed { get { return Building || IgnoreClosures; } }
+        internal static int Penalty { get { return IgnoreClosures ? 50 : 0; } }
+        internal static System.Numerics.BigInteger Payment(System.Numerics.BigInteger amount) {
+            return IgnoreClosures ? (amount+1)/2 : amount;
+        }
+    }
     sealed class ShoulderSpec {
         public double Width;
         public string Surface;
@@ -25,6 +36,37 @@ namespace AudioDrive {
         public ShoulderSpec Left,Right;
         public LaneUse[] Lanes;
         public LaneUse OutsideLeft,OutsideRight;
+        internal RoadRestriction Restriction;
+        internal string Conditional;
+        internal bool Permit { get { return Restriction==RoadRestriction.Permit || Restriction==RoadRestriction.Delivery; } }
+        internal bool Available {
+            get {
+                if(Realism.AllowClosed) return true;
+                bool normallyOpen=Restriction!=RoadRestriction.Closure;
+                if(Conditional==null) return normallyOpen;
+                var now=Realism.Clock==null ? DateTimeOffset.Now : Realism.Clock.Now;
+                foreach(var clause in Conditional.Split(';')) {
+                    int at=clause.IndexOf('@');
+                    if(at<0) continue;
+                    string rule=clause.Substring(0,at).Trim();
+                    if(rule!="no" && rule!="yes") continue;
+                    string schedule=clause.Substring(at+1).Trim().Trim('(',')').Trim();
+                    if(OpeningHours.Evaluate(schedule,now)==OpeningState.Open) return rule=="yes";
+                    DateTime start,end;
+                    var dates=System.Text.RegularExpressions.Regex.Match(schedule,@"^(\d{4} [A-Za-z]{3} \d{1,2})\s*-\s*(\d{4} [A-Za-z]{3} \d{1,2})$");
+                    if(dates.Success && DateTime.TryParse(dates.Groups[1].Value,CultureInfo.InvariantCulture,DateTimeStyles.None,out start)
+                       && DateTime.TryParse(dates.Groups[2].Value,CultureInfo.InvariantCulture,DateTimeStyles.None,out end)
+                       && now.Date>=start && now.Date<=end) return rule=="yes";
+                }
+                return normallyOpen;
+            }
+        }
+        internal static RoadRestriction RestrictionFor(string access) {
+            if(access=="no") return RoadRestriction.Closure;
+            if(access=="delivery") return RoadRestriction.Delivery;
+            if(access=="private" || access=="customers" || access=="permit" || access=="residents") return RoadRestriction.Permit;
+            return RoadRestriction.Open;
+        }
         public bool NoTrucks,Service,Local,NoLeftShoulder,NoRightShoulder;
         static string Value(Dictionary<string,string> tags,string key) { return RoadFeatures.Get(tags,key); }
         public static string Access(Dictionary<string,string> tags) {
@@ -41,14 +83,22 @@ namespace AudioDrive {
         }
         public static EntranceGate Gate(Dictionary<string,string> tags) {
             string value=Value(tags,"barrier");
+            var kind=RestrictionFor(Access(tags));
+            if((value=="" || value=="border_control") && kind==RoadRestriction.Closure) return EntranceGate.Closure;
+            if(value=="" && kind==RoadRestriction.Permit) return EntranceGate.Permit;
+            if(value=="" && kind==RoadRestriction.Delivery) return EntranceGate.Delivery;
             if(value!="gate" && value!="lift_gate" && value!="swing_gate" && value!="bollard" &&
                 value!="block" && value!="bus_trap" && value!="chain" && value!="sliding_gate") return EntranceGate.None;
             string access=Access(tags),bollard=Value(tags,"bollard");
             // In the simulation, a movable barrier marked no blocks the node during its closed phase.
-            // Access restrictions on the adjoining roads, private access and explicitly locked barriers remain permanent.
-            if((access!="no" && Restricted(access)) || Value(tags,"locked")=="yes" || value=="block" || value=="bus_trap")
+            // Physical obstacles stay blocked even when road closures are ignored.
+            if((kind==RoadRestriction.Open && Restricted(access)) || value=="block" || value=="bus_trap")
                 return EntranceGate.Closed;
             if(value=="bollard" && bollard!="rising" && bollard!="removable") return EntranceGate.Closed;
+            if(kind==RoadRestriction.Permit) return EntranceGate.Permit;
+            if(kind==RoadRestriction.Delivery) return EntranceGate.Delivery;
+            if(kind==RoadRestriction.Closure && (Value(tags,"locked")=="yes" || value=="chain")) return EntranceGate.Closure;
+            if(Value(tags,"locked")=="yes") return EntranceGate.Closed;
             if(value=="chain" && access!="yes" && access!="permissive" && access!="destination" &&
                 Value(tags,"locked")!="no") return EntranceGate.Closed;
             return EntranceGate.Timed;
@@ -99,6 +149,12 @@ namespace AudioDrive {
                 Service=Value(tags,"highway")=="service" || Value(tags,"service")=="driveway",
                 Local=Access(tags)=="destination" || Value(tags,"highway")=="emergency_bay",
                 OutsideLeft=EdgeUse(tags,left),OutsideRight=EdgeUse(tags,right)};
+            index.Restriction=Value(tags,"highway")=="construction" || Value(tags,"construction")=="yes" ||
+                Value(tags,"closed")=="yes" ? RoadRestriction.Closure : RestrictionFor(Access(tags));
+            if(tags.ContainsKey("motorcar:conditional") || tags.ContainsKey("motor_vehicle:conditional") ||
+                tags.ContainsKey("vehicle:conditional") || tags.ContainsKey("access:conditional"))
+                foreach(string key in new[]{"motorcar:conditional","motor_vehicle:conditional","vehicle:conditional","access:conditional"})
+                    if(Value(tags,key)!="") { index.Conditional=Value(tags,key); break; }
             var lanes=new LaneUse[Math.Max(0,rules.Toward)];
             Fill(lanes,Directional(tags,"psv:lanes",heading,same),LaneUse.Bus);
             Fill(lanes,Directional(tags,"bus:lanes",heading,same),LaneUse.Bus);
@@ -128,7 +184,7 @@ namespace AudioDrive {
                 if(own=="left") index.OutsideLeft=kind;
                 else if(rules.FirstLane>1 || own=="right") index.OutsideRight=kind;
             }
-            return index.NoLeftShoulder || index.NoRightShoulder || index.Left!=null || index.Right!=null || index.Lanes!=null || index.Service || index.Local ||
+            return index.Restriction!=RoadRestriction.Open || index.Conditional!=null || index.NoLeftShoulder || index.NoRightShoulder || index.Left!=null || index.Right!=null || index.Lanes!=null || index.Service || index.Local ||
                 index.OutsideLeft!=LaneUse.General || index.OutsideRight!=LaneUse.General ? index : null;
         }
         static LaneUse EdgeUse(Dictionary<string,string> tags,string side) {
@@ -188,7 +244,7 @@ namespace AudioDrive {
             return true;
         }
         public static bool GateBlocks(Road from,Road to) {
-            return from.To.Gate==EntranceGate.Closed && GateAffects(from,to);
+            return (from.To.Gate==EntranceGate.Closed || from.To.Gate==EntranceGate.Closure && !Realism.AllowClosed) && GateAffects(from,to);
         }
         public static bool Legal(Road from,Road to) {
             return to.Allowed && Connects(from,to) && !GateBlocks(from,to);

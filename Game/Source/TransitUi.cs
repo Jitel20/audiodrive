@@ -349,10 +349,10 @@ namespace AudioDrive {
                 if(d.FinishedLines==null)d.FinishedLines=new List<long>();
                 bool first=!d.FinishedLines.Contains(j.Line);
                 string code=money.CurrencyFor(j.Country);
-                var payment=money.Price(j.Country,code,EconomyCategory.Taxi,j.Cents(s));
+                var payment=Realism.Payment(money.Price(j.Country,code,EconomyCategory.Taxi,j.Cents(s)));
                 decimal rest;
                 int xp=Skills.ExperienceQuote(d,d.CurrentNeeds,j.Experience(first),out rest);
-                int rep=Math.Min(50,2+(int)(j.TripLength/10000)+j.Served/5);
+                int rep=Drive.AppearanceReputation(Math.Min(50,2+(int)(j.TripLength/10000)+j.Served/5),100);
                 Government.Initialize(d);
                 var account=Government.Account(d,j.Country);
                 if(account==null)d.GovApps[j.Country]=account=new TaxiAccount();

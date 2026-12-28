@@ -129,11 +129,44 @@ namespace AudioDrive {
             return use==LaneUse.General ? "" : "При повороте пересекается "+RoadAccess.Label(use)+". Уступите, если там есть транспорт. ";
         }
         double GateWait { get { return Math.Max(0,GatePhaseSeconds-gateClock%(2*GatePhaseSeconds)); } }
+        Road requestedFrom,requestedTo,approvedFrom,approvedTo;
+        double permitGap;
+        internal bool PublicService;
+        TaxiPoint lastTarget;
+        Spot DeliveryAddress;
+        internal void SetDeliveryTarget(World world,TaxiPoint value) {
+            if(lastTarget==value) return;
+            lastTarget=value;
+            DeliveryAddress=value==null ? null : value.Resolve(world);
+        }
+        internal bool AtPermit { get { return requestedFrom!=null && permitGap<=5 && Speed<=0.1; } }
+        internal static bool PermitEntry(Road from,Road next) {
+            if(next==null) return false;
+            bool inside=from.Access!=null && from.Access.Permit;
+            if(inside && !(from.Access.Restriction==RoadRestriction.Delivery && (from.To.Gate==EntranceGate.Permit || next.Access!=null && next.Access.Restriction==RoadRestriction.Permit))) return false;
+            return next.Access!=null && next.Access.Permit ||
+                (from.To.Gate==EntranceGate.Permit || from.To.Gate==EntranceGate.Delivery) && RoadLinks.GateAffects(from,next);
+        }
+        bool NeedsPermit(Road from,Road next) {
+            if(PublicService || !PermitEntry(from,next) || from==approvedFrom && next==approvedTo) return false;
+            if(DeliveryAddress!=null && from.To.Gate!=EntranceGate.Permit && (next.Access==null || next.Access.Restriction!=RoadRestriction.Permit) && (from.To.Gate==EntranceGate.Delivery ||
+                next.Access!=null && next.Access.Restriction==RoadRestriction.Delivery) &&
+                (Route!=null && Route.Address!=null && MapLocation.Distance(DeliveryAddress,Route.Address.X,Route.Address.Y)<=10 ||
+                 MapLocation.Distance(DeliveryAddress,from.To.X,from.To.Y)<=100)) return false;
+            return true;
+        }
+        internal void ApprovePermit() {
+            if(!AtPermit) return;
+            approvedFrom=requestedFrom; approvedTo=requestedTo;
+            requestedFrom=requestedTo=null;
+        }
         bool AccessBlocked(Road from,Road next) {
-            return RoadLinks.GateAffects(from,next) && (from.To.Gate==EntranceGate.Closed || GateWait>0);
+            return NeedsPermit(from,next) || RoadLinks.GateBlocks(from,next) ||
+                from.To.Gate==EntranceGate.Timed && RoadLinks.GateAffects(from,next) && GateWait>0;
         }
         string GateDescription(Road road,bool closed) {
-            if(road.To.Gate==EntranceGate.Closed) return "Проезд закрыт для автомобиля.";
+            if(road==requestedFrom) return "Требуется разрешение на проезд. Остановитесь и нажмите F11.";
+            if(road.To.Gate==EntranceGate.Closure || road.To.Gate==EntranceGate.Closed) return "Проезд закрыт для автомобиля.";
             return closed ? "Ворота закрыты. Открытие примерно через "+Math.Ceiling(GateWait)+" секунд." :
                 "Ворота открыты. Проезд разрешён.";
         }
@@ -142,14 +175,18 @@ namespace AudioDrive {
             var road=Reverse ? Lane.Back : Lane;
             var turns=Turns;
             double distance=Reverse ? Offset : Lane.Length-Offset;
+            var previousRequest=requestedFrom;
+            requestedFrom=requestedTo=null;
             Road gate=null;
             bool closed=false;
             double gap=0;
             for(int i=0;i<72 && distance<Math.Max(110,Speed*Speed/6.4+35);i++) {
                 var next=Reverse ? null : Choose(road,Choices(road,turns));
-                if(RoadLinks.GateAffects(road,next)) {
+                bool request=NeedsPermit(road,next);
+                if(request) { requestedFrom=road; requestedTo=next; permitGap=distance; }
+                if(request || RoadLinks.GateBlocks(road,next) || road.To.Gate==EntranceGate.Timed && RoadLinks.GateAffects(road,next)) {
                     bool blocked=AccessBlocked(road,next);
-                    if(gate==null) { gate=road; gap=distance; closed=blocked; }
+                    if(gate==null || request) { gate=road; gap=distance; closed=blocked; }
                     if(blocked) {
                         if(distance<gateDistance) { gateRoad=null; gateDistance=distance; }
                         break;
@@ -159,7 +196,7 @@ namespace AudioDrive {
                 turns=turns.Advance(road,next);
                 distance+=next.Length; road=next;
             }
-            if(gate!=null && (gate!=gateApproach || closed!=gateWasClosed)) {
+            if(gate!=null && (gate!=gateApproach || closed!=gateWasClosed || requestedFrom!=previousRequest)) {
                 string range=gate!=gateApproach && gap>4 ? "Через "+Math.Round(gap)+" метров. " : "";
                 SpecialMessage(range+GateDescription(gate,closed));
             }
@@ -173,6 +210,7 @@ namespace AudioDrive {
         }
         void ResetAccess() {
             shoulderTarget=0; shoulderWasOccupied=false;
+            requestedFrom=requestedTo=approvedFrom=approvedTo=null;
             gateApproach=audibleGate=null; GateOpeningSound=false; GateClosingSound=false;
             streetTime=shoulderCueAt=gateGap=0; gateWasClosed=false;
         }

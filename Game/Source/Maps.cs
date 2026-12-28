@@ -175,7 +175,12 @@ namespace AudioDrive {
         public long WayId;
         public double Length, Angle, HalfWidth;
         public double Axis(double offset) { return AxisStart+(AxisEnd-AxisStart)*Math.Max(0,Math.Min(1,offset/Length)); }
-        public bool Allowed, Motorway, ResidentialStreet;
+        internal bool DirectionAllowed;
+        public bool Allowed {
+            get { return DirectionAllowed && (Access==null || Access.Available); }
+            set { DirectionAllowed=value; }
+        }
+        public bool Motorway, ResidentialStreet;
         public bool MappedForward;
         public bool ReversibleForward;
         public int TrafficSide,Layer;
@@ -802,7 +807,10 @@ namespace AudioDrive {
                 map.world.Transit=map.transit.Finish();
                 map.transit=null;
                 progress("Соединяю дорожную сеть и адреса…");
-                var result=map.Build(auto,spill && snapshot!=null,progress);
+                World result;
+                Realism.Building=true;
+                try { result=map.Build(auto,spill && snapshot!=null,progress); }
+                finally { Realism.Building=false; }
                 bool rebuildAddresses=store!=null && store.IsBuilding;
                 if(store!=null) store.Complete(map.lat0,map.lon0);
                 if(roadTags!=null) roadTags.Complete();
@@ -1064,14 +1072,16 @@ namespace AudioDrive {
                     if(i>0 && track==TrackKind.Tram) tramSegments.Add(Segment(refs[i-1],refs[i],layer));
                 }
             }
+            if(highway=="construction" && (Get(tags,"construction:reason")=="maintenance" || Get(tags,"construction:reason")=="reconstruction" ||
+                Get(tags,"construction:reason")=="repair" || Get(tags,"construction:reason")=="resurfacing")) highway=Get(tags,"construction");
             bool drive=highway!="" && ("|motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|".Contains("|"+highway+"|") ||
                 highway=="emergency_bay" && Get(tags,"area")!="yes");
             string access=RoadAccess.Access(tags);
             if(drive && RoadAccess.Restricted(access)) {
-                drive=false;
+                drive=RoadAccess.RestrictionFor(access)!=RoadRestriction.Open;
                 if(!replayingWays && highway=="service" && refs.Length>0) { privateAccessNodes.Add(refs[0]); privateAccessNodes.Add(refs[refs.Length-1]); }
             }
-            if(Get(tags,"smoothness")=="impassable") drive=false;
+            if(Get(tags,"smoothness")=="impassable" || Get(tags,"bridge")=="collapsed" || Get(tags,"destroyed")=="yes") drive=false;
             if(drive && refs.Length>0 && !replayingWays && layers!=null && layerOutput==null) {
                 RegisterWay(id,refs,tags,true,transport,physical);
                 return;
@@ -1436,6 +1446,10 @@ namespace AudioDrive {
                 List<TurnRelation> relations;
                 if(!incoming.Allowed || !restrictions.TryGetValue(incoming.WayId,out relations)) continue;
                 foreach(var rule in relations) {
+                    // A forced return on a closed approach must not survive reopening.
+                    // Keep ordinary turn restrictions, including no_u_turn, intact.
+                    if(rule.Kind=="only_u_turn" && rule.From==rule.To && incoming.Access!=null &&
+                       incoming.Access.Restriction==RoadRestriction.Closure && incoming.Access.Conditional==null) continue;
                     var paths=new List<Road[]>();
                     if(rule.Node!=0) {
                         GeoPoint via;

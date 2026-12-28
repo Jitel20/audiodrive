@@ -40,9 +40,9 @@ namespace AudioDrive {
         static int ExperiencePenalty(double strain) {
             return strain>=90 ? 30 : strain>=70 ? 15 : 0;
         }
-        internal decimal ExperienceAfterNeeds(decimal baseExperience) {
+        internal decimal ExperienceAfterNeeds(decimal baseExperience,int extraPenalty=0) {
             int penalty=Math.Min(75,ExperiencePenalty(Hunger)+ExperiencePenalty(Thirst)+ExperiencePenalty(100-Alertness));
-            return baseExperience*(100-penalty)/100;
+            return baseExperience*Math.Max(0,100-penalty-extraPenalty)/100;
         }
         internal int TaxiExperience(decimal baseExperience) { return (int)Math.Round(ExperienceAfterNeeds(baseExperience),MidpointRounding.AwayFromZero); }
     }

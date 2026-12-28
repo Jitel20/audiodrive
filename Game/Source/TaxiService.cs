@@ -117,15 +117,22 @@ namespace AudioDrive {
         public bool OnBoard {get;set;}
         public int? PickupExperience {get;set;}
         public decimal? PickupExperienceRemainder {get;set;}
+        public int? ReducedExperience {get;set;}
+        public decimal? ReducedRemainder {get;set;}
+        internal int PickupReward { get {
+            int full=PickupExperience.GetValueOrDefault();
+            return Realism.IgnoreClosures ? ReducedExperience??Math.Max(0,full-(int)Math.Floor(BaseExperience/2m)) : full;
+        } }
+        internal decimal? EarnedRemainder { get { return Realism.IgnoreClosures ? ReducedRemainder??PickupExperienceRemainder : PickupExperienceRemainder; } }
         public decimal? QuotedExperience {get;set;}
         public TaxiTariff Tariff {get;set;}
         internal TaxiRank Terms { get { return TaxiRank.For(Tariff); } }
         internal TaxiPoint Current { get { return OnBoard ? Dropoff : Pickup; } }
         internal string Action { get { return OnBoard ? "Высадить пассажира" : "Забрать пассажира"; } }
-        internal BigInteger Payment { get { return BigInteger.Parse(Fare,CultureInfo.InvariantCulture); } }
+        internal BigInteger Payment { get { return Realism.Payment(BigInteger.Parse(Fare,CultureInfo.InvariantCulture)); } }
         internal decimal BaseExperience { get { return QuotedExperience??TaxiService.StandardExperience(TripMeters); } }
         internal int ExperienceReward { get { return (int)Math.Round(BaseExperience,MidpointRounding.AwayFromZero); } }
-        internal int AwardedExperience { get { return PickupExperience??ExperienceReward; } }
+        internal int AwardedExperience { get { return PickupExperience.HasValue ? PickupReward : ExperienceReward; } }
         internal TaxiOrder Refresh(World world,Drive car,GameCurrencies money,CancellationToken cancel,bool avoidTolls,bool avoidFerries) {
             if(!OrderPool.PointsAvailable(world,Pickup,Dropoff)) return null;
             int limit=Tariff==TaxiTariff.Intercity || PickupMeters>3000 ? 10000 : 3000;
@@ -559,7 +566,9 @@ namespace AudioDrive {
                 var before=order.PickupExperience;
                 var previousRemainder=order.PickupExperienceRemainder;
                 decimal remainder;
-                order.PickupExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder);
+                order.ReducedExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder,50);
+                order.ReducedRemainder=remainder;
+                order.PickupExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder,0);
                 order.PickupExperienceRemainder=remainder;
                 order.OnBoard=true;
                 try { save(); } catch { order.OnBoard=false; order.PickupExperience=before; order.PickupExperienceRemainder=previousRemainder; throw; }
@@ -574,7 +583,7 @@ namespace AudioDrive {
                 var after=TaxiRank.Current(reputation);
                 money.Credit(driver,order.Currency,order.Payment);
                 driver.Experience=experience;
-                if(order.PickupExperienceRemainder.HasValue) driver.SkillExperienceRemainder=order.PickupExperienceRemainder.Value;
+                if(order.EarnedRemainder.HasValue) driver.SkillExperienceRemainder=order.EarnedRemainder.Value;
                 account.Reputation=reputation;
                 Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account,true);
                 driver.TaxiOrder=null;

@@ -14,8 +14,8 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v29.gz";
-        const int Magic=0x4144574B;
+        internal const string Suffix=".world-v30.gz";
+        const int Magic=0x4144574C;
         sealed class Identity : IEqualityComparer<object> {
             public new bool Equals(object a,object b) { return ReferenceEquals(a,b); }
             public int GetHashCode(object value) { return RuntimeHelpers.GetHashCode(value); }
@@ -459,7 +459,9 @@ namespace AudioDrive {
                 using(var output=new BinaryWriter(stream)) {
                     output.Write(Magic); output.Write(0L); output.Write(new byte[32]);
                     if(progress!=null) progress("Рассчитываю разрешённые переходы между дорогами…");
-                    RouteBounds.Write(output,cells.SelectMany(cell=>cell).Select(i=>nodes[i]),serial);
+                    Realism.Building=true;
+                    try { RouteBounds.Write(output,cells.SelectMany(cell=>cell).Select(i=>nodes[i]),serial); }
+                    finally { Realism.Building=false; }
                     var batch=new List<Tile>();
                     int workers=Math.Max(1,Math.Min(workerCap,Workers(Environment.ProcessorCount,AvailableMiB()))),done=0,last=-1;
                     foreach(var cell in cells) for(int start=0;start<cell.Count;start+=512) {

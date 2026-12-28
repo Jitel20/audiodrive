@@ -605,6 +605,7 @@ namespace AudioDrive {
                     var turns=next.Turns.Advance(next.Edge,edge);
                     if(turns==null) continue;
                     double cost=next.Cost;
+                    if(Drive.PermitEntry(next.Edge,edge)) cost+=mode==RouteMode.Fastest ? 180 : 1000;
                     if(mode==RouteMode.Fastest) cost+=TransitionSeconds(next.Edge,edge);
                     if(mode==RouteMode.Existing) {
                         if(SpecialRoad.WholeReversible(edge) && !SpecialRoad.SameCorridor(next.Edge,edge)) cost+=85;

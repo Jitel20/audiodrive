@@ -55,11 +55,12 @@ namespace AudioDrive {
         internal static string PlaceLabel(LearningPlace place) { return place==LearningPlace.Library ? "Библиотека" : place==LearningPlace.School ? "Школа" : "Учебное заведение"; }
         internal static double Factor(DriverProfile driver,SkillKind kind,int percent) { return 1-Level(driver,kind)*percent/100.0; }
         internal static decimal Experience(DriverProfile driver,decimal basis) { return basis*(100+5*Level(driver,SkillKind.Professional))/100; }
-        internal static int ExperienceQuote(DriverProfile driver,DriverNeeds needs,decimal basis,out decimal remainder) {
-            decimal extra=needs.ExperienceAfterNeeds(Experience(driver,basis)-basis)+(driver==null ? 0 : driver.SkillExperienceRemainder);
+        internal static int ExperienceQuote(DriverProfile driver,DriverNeeds needs,decimal basis,out decimal remainder,int penalty=-1) {
+            if(penalty<0) penalty=Realism.Penalty;
+            decimal extra=needs.ExperienceAfterNeeds(Experience(driver,basis)-basis,penalty)+(driver==null ? 0 : driver.SkillExperienceRemainder);
             int whole=(int)Math.Floor(extra);
             remainder=extra-whole;
-            return needs.TaxiExperience(basis)+whole;
+            return (int)Math.Round(needs.ExperienceAfterNeeds(basis,penalty),MidpointRounding.AwayFromZero)+whole;
         }
         internal static int ExperienceQuote(DriverProfile driver,DriverNeeds needs,decimal basis) {
             decimal remainder;
@@ -67,7 +68,7 @@ namespace AudioDrive {
         }
         internal static int Reputation(DriverProfile driver,int basis,double appearance,bool courier,TaxiAccount account=null,bool commit=false) {
             int level=Level(driver,courier ? SkillKind.Courier : SkillKind.Passenger);
-            int condition=appearance<15 ? 50 : appearance<30 ? 75 : 100;
+            int condition=(appearance<15 ? 50 : appearance<30 ? 75 : 100)-Realism.Penalty;
             int numerator=basis*5*level*condition+(account==null ? 0 : account.ReputationRemainder);
             if(commit && account!=null) account.ReputationRemainder=numerator%10000;
             return Drive.AppearanceReputation(basis,appearance)+numerator/10000;

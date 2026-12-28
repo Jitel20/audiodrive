@@ -243,7 +243,10 @@ namespace AudioDrive {
             barriers=world.Barriers;
             hasTolls=world.HasTolls;
             hasAdvisories=world.HasAdvisories;
-            SetStart(world.Start.Roads.First(r=>r.Allowed),0);
+            var first=world.Start.Roads.FirstOrDefault(r=>r.Allowed && r.Ferry==null) ??
+                world.Junctions.SelectMany(p=>p.Roads).FirstOrDefault(r=>r.Allowed && r.Ferry==null);
+            if(first==null) throw new InvalidOperationException("На карте нет доступных для движения дорог.");
+            SetStart(first,0);
         }
         public void SetStart(Road road,double offset) {
             Lane=road; From=road.Back.To; Offset=Math.Max(0,Math.Min(road.Length,offset)); heading=road.Angle;
@@ -1073,6 +1076,7 @@ namespace AudioDrive {
                 }
                 PassedExit(Lane,next);
                 PassToll(Lane,next);
+                if(Lane==approvedFrom) approvedFrom=approvedTo=null;
                 CarryPassage(next);
                 CarryAlignment(next,angle);
                 From=Lane.To; Lane=next; Offset=0;

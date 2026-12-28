@@ -290,6 +290,10 @@ namespace AudioDrive {
                 car.Tick(step,false,false,false);
                 if(car.FerryOptions().Length>0 && car.Route!=null && car.Route.Roads.Any(r=>r.Ferry!=null)) return new BaseTransfer {Error="Для возвращения на базу необходимо пройти паромную переправу в обычной поездке."};
                 if(car.AtBorder) return new BaseTransfer {Error="Для возвращения на базу необходимо пройти пограничный контроль в обычной поездке."};
+                if(car.AtPermit) {
+                    car.ApprovePermit();
+                    elapsed+=180;
+                }
                 if(car.AtToll) {
                     var fee=price==null ? null : price(car.UpcomingToll,car.TollApproach.To);
                     if(fee==null) return new BaseTransfer {Error="Не удалось определить стоимость платной дороги."};
@@ -318,7 +322,7 @@ namespace AudioDrive {
             appearance=double.IsNaN(value) ? 100 : Math.Max(0,Math.Min(100,value));
         }
         internal static int AppearanceReputation(int reward,double appearance) {
-            int percent=appearance<15 ? 50 : appearance<30 ? 75 : 100;
+            int percent=(appearance<15 ? 50 : appearance<30 ? 75 : 100)-Realism.Penalty;
             return (reward*percent+50)/100;
         }
         void RecordMovement(double meters) {

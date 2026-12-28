@@ -109,6 +109,7 @@ namespace AudioDrive {
             landmarkSettings=LandmarkSettings.Load(landmarkPath);
             speechSettingsPath=Path.Combine(root,"SpeechSettings.ini");
             speechSettings=SpeechSettings.Load(speechSettingsPath);
+            Realism.IgnoreClosures=speechSettings.IgnoreClosures;
             MapNames.LocalNames=speechSettings.LocalMapNames;
             sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
             sound.Radio.Volume=speechSettings.RadioVolume/100f;
@@ -499,6 +500,7 @@ namespace AudioDrive {
         }
         bool OpenTrip(bool installed=false,bool training=false,Tuple<Road,double> baseStart=null,DriverProfiles profiles=null,Drive resumed=null) {
             if(busy || trip!=null || IsDisposed || world==null) return false;
+            Realism.Clock=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
             var next=resumed??new Drive(world,engineRunning:false);
             if(training) {
                 var initial=Training.CoursePoints(world,true).Single(p=>p.Name=="Учебный район, старт");
@@ -527,7 +529,7 @@ namespace AudioDrive {
             permanentBaseApproach=null; baseApproachResolved=false;
             workNavigation=null;
             sessionWallet=null;
-            tripTime=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
+            tripTime=Realism.Clock;
             clockSaveElapsed=0;
             trainingTrip=training;
             trainingJourney=training ? new TrainingJourney(world) : null;
@@ -588,7 +590,23 @@ namespace AudioDrive {
             switch(choice) {
                 case 0: trip.SetMenu(false); break;
                 case 1: await Navigator(); break;
-                case 2: ShowSettings(); break;
+                case 2:
+                    bool before=Realism.IgnoreClosures;
+                    ShowSettings();
+                    if(before && !Realism.IgnoreClosures && trip!=null && car!=null && car.Route!=null) {
+                        var old=car.Route;
+                        if(old.Roads.Skip(Math.Max(0,car.RouteIndex)).Any(r=>!r.Allowed || RoadLinks.GateBlocks(r,null))) {
+                            car.StopAutopilot();
+                            try { await RebuildRoute(); }
+                            finally {
+                                if(car!=null && car.Route==old) {
+                                    car.SetRoute(null);
+                                    if(trip!=null) ShowResult("Прежний маршрут отменён. На нём есть закрытые участки.");
+                                }
+                            }
+                        }
+                    }
+                    break;
                 case 3: ShowHelp(); break;
                 case 4: await ShowLandmarks(); break;
                 case 5: ShowMapLocation(); break;
@@ -671,7 +689,7 @@ namespace AudioDrive {
 
             ChoiceScreen.Interact(ActiveScreen,"Настройки",new object[]{
                 hints+Toggle(guides.Checked),"Настройки громкости","Озвучивание","Ориентиры",
-                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Источник карт. "+mapManager.SourceLabel,"Общественный транспорт","Назад"
+                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Источник карт. "+mapManager.SourceLabel,"Общественный транспорт","Настройки реализма","Назад"
             },(screen,selected)=>{
                 switch(selected) {
                     case 0: guides.Checked=!guides.Checked; screen.UpdateItem(0,hints+Toggle(guides.Checked)); break;
@@ -684,12 +702,27 @@ namespace AudioDrive {
                     case 7: return !ShowDataCleanup(screen);
                     case 8: ShowMapNameSettings(screen); break;
                     case 10: TransitSettings(screen); break;
+                    case 11: ShowRealismSettings(screen); break;
                     case 9: mapManager.SelectSource(screen); screen.UpdateItem(9,"Источник карт. "+mapManager.SourceLabel); break;
                     default: return false;
                 }
                 return true;
             });
             if(checkUpdates) CheckUpdatesFromSettings();
+        }
+        void ShowRealismSettings(IWin32Window owner) {
+            const string label="Игнорировать закрытие дорог. ";
+            ChoiceScreen.Interact(owner,"Настройки реализма",new object[]{label+Toggle(Realism.IgnoreClosures),"Назад"},(screen,index)=>{
+                if(index!=0) return false;
+                bool enable=!Realism.IgnoreClosures;
+                if(enable && ChoiceScreen.Choose(screen,"Пока настройка включена, штраф ко всем наградам за работу и рейсы составляет 50%. Он действует на деньги, опыт и репутацию. Штраф складывается с остальными штрафами и может снизить награду до нуля. Включить игнорирование закрытия дорог?","Включить","Отмена")!=0) return true;
+                speechSettings.IgnoreClosures=enable;
+                try { speechSettings.Save(speechSettingsPath); }
+                catch(Exception ex) { speechSettings.IgnoreClosures=!enable; ShowResult("Настройка не сохранена. "+ex.Message); return true; }
+                Realism.IgnoreClosures=enable;
+                screen.UpdateItem(0,label+Toggle(enable));
+                return true;
+            });
         }
         void ShowMapNameSettings(IWin32Window owner) {
             if(trip!=null) { ShowResult("Завершите поездку, чтобы изменить язык названий."); return; }
@@ -1190,7 +1223,7 @@ namespace AudioDrive {
         }
         void SlowTimeIfNeeded(bool lookAhead) {
             if(tripTime.Rate<=1 || car.RidingFerry!=null) return;
-            if(car.FerryOptions().Length==0 && !car.AtBorder && !car.AtToll && !car.TollExitPending && !car.OutOfFuel && !(speechSettings.SlowTimeForControls && car.TimeNeedsDriver(lookAhead))) return;
+            if(car.FerryOptions().Length==0 && !car.AtPermit && !car.AtBorder && !car.AtToll && !car.TollExitPending && !car.OutOfFuel && !(speechSettings.SlowTimeForControls && car.TimeNeedsDriver(lookAhead))) return;
             tripTime.SetRate(0);
             Say("Обычная скорость игрового времени.",false,SpeechGroup.Warning);
         }
@@ -1415,6 +1448,19 @@ namespace AudioDrive {
                 try { ProcessBorder(); } catch(Exception error) { ShowResult("Не удалось пройти контроль. "+error.Message); } finally { if(trip==borderScreen) borderScreen.SetMenu(false); }
                 return;
             }
+            if(car.AtPermit) {
+                var panel=trip; panel.SetMenu(true);
+                try {
+                    if(ChoiceScreen.Choose(panel,"Для въезда требуется разрешение. Бесплатно, ожидание от 1 до 5 минут.","Запросить разрешение на проезд","Назад")==0) {
+                        int minutes=new Random().Next(1,6);
+                        string info=AdvanceAtBase(TimeSpan.FromMinutes(minutes));
+                        car.ApprovePermit();
+                        ShowResult("Проезд разрешён. Время ожидания в минутах: "+minutes+". "+info);
+                    }
+                } catch(Exception error) { ShowResult("Не удалось оформить разрешение. "+error.Message); }
+                finally { if(trip==panel) panel.SetMenu(false); }
+                return;
+            }
             if(car.AtToll || car.TollExitPending) {
                 var owner=trip;
                 owner.SetMenu(true);
@@ -1483,14 +1529,14 @@ namespace AudioDrive {
                     bool delivering=delivery.Collected;
                     var brand=delivery.BrandAppKey==null ? null : GroceryBrand.Find(delivery.BrandAppKey);
                     var account=delivery.IsGovernment ? Government.Account(driver,delivery.Country) : brand==null ? PhoneData.Account(driver,delivery.Country,true) : brand.Account(driver);
-                    int reward=delivery.IsGovernment ? Government.Reputation(delivery.DeliveryMeters) : Skills.Reputation(driver,delivery.Rank.Reputation,car.Appearance,true,account);
+                    int reward=delivery.IsGovernment ? Drive.AppearanceReputation(Government.Reputation(delivery.DeliveryMeters),car.Appearance) : Skills.Reputation(driver,delivery.Rank.Reputation,car.Appearance,true,account);
                     if(FoodService.Advance(world,car,driver,money,tripTime.Now,SaveTripTime,out newMail)) {
                         ClearWorkNavigation();
                         if(delivery.GovernmentPassenger) { sound.Play(Cue.CarDoorOpen); sound.Play(Cue.CarDoorClose,delayMs:1500); }
                         else { sound.Play(Cue.Boot); sound.Play(Cue.ItemMove,delayMs:1500); sound.Play(Cue.BootClose,delayMs:2350); }
                         if(delivering) PlayWorkReward(newMail,3200);
                         if(delivering) feedback=(delivery.GovernmentPassenger ? "Пассажир высажен. Получено " : "Заказ доставлен. Получено ")+money.DescribeAmount(delivery.Currency,delivery.Payment)+
-                            ". Начислено опыта: "+delivery.PickupExperience+". Репутация: плюс "+reward+".";
+                            ". Начислено опыта: "+delivery.PickupReward+". Репутация: плюс "+reward+".";
                         else if(PhoneChoose(delivery.GovernmentPassenger ? "Пассажир в машине." : "Заказ получен.","Построить маршрут к получателю","Вернуться к поездке")==0)
                             keepMenu=await RouteToWorkPoint(delivery.Current,delivery.Country,delivery.AppName);
                     } else feedback="Действие с заказом недоступно.";
@@ -1877,6 +1923,8 @@ namespace AudioDrive {
             bool wasAutopilot=car.AutopilotActive;
             bool braking=held.Contains(Keys.S) || held.Contains(Keys.Space);
             bool hadFuel=!car.OutOfFuel;
+            var job=TaxiDriver==null ? null : TaxiDriver.FoodOrder;
+            car.SetDeliveryTarget(world,job!=null && job.Collected && !job.GovernmentPassenger ? job.Dropoff : null);
             car.Tick(dt,held.Contains(Keys.W),held.Contains(Keys.S),held.Contains(Keys.Space),steerPressed:command,turnPressed:turnCommands.Count==0 ? 0 : turnCommands.Dequeue());
             if(car.RidingFerry!=null) { sound.Ferry=true; sound.Speed=0; sound.EngineRunning=false; sound.Wipers=false; sound.Environment=null; return; }
             sound.Ferry=false;

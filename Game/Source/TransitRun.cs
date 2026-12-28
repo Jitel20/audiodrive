@@ -499,6 +499,7 @@ namespace AudioDrive {
             if(auto && Car.Arrived && !AtCurb && !Car.ChangingLane)
                 Shift=Math.Sign(Car.ServiceCurb-Car.PhysicalLane);
             double before=Car.Travel;
+            Car.PublicService=true;
             Car.Tick(dt,gas,brake,false,Shift,Turn);
             Shift=Turn=0;
             if(Car.AutopilotNotice!=null && !Car.Arrived)job.Auto=false;

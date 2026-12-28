@@ -70,7 +70,7 @@ namespace AudioDrive {
         public bool TransitAutoLanguage=true;
         public bool TransitBeacon=true,TransitApproach=true,TransitReady=true,TransitCounts,TransitPrompt=true;
         public bool ShowCompleted;
-        public bool AvoidTolls,AvoidFerries,LocalMapNames;
+        public bool AvoidTolls,AvoidFerries,LocalMapNames,IgnoreClosures;
         public SpeechChannel this[SpeechGroup group] {
             get { return channels[(int)group]; }
             set { channels[(int)group]=value; }
@@ -109,6 +109,7 @@ namespace AudioDrive {
                     else if(key=="ShowCompleted" && bool.TryParse(value,out speakUnnamed))settings.ShowCompleted=speakUnnamed;
                     else if(key=="LocalMapNames" && bool.TryParse(value,out speakUnnamed)) settings.LocalMapNames=speakUnnamed;
                     else if(key=="AvoidFerries" && bool.TryParse(value,out speakUnnamed)) settings.AvoidFerries=speakUnnamed;
+                    else if(key=="IgnoreClosures" && bool.TryParse(value,out speakUnnamed)) settings.IgnoreClosures=speakUnnamed;
                     else if(key=="AvoidTolls" && bool.TryParse(value,out speakUnnamed)) settings.AvoidTolls=speakUnnamed;
                     else if(key=="Voice") settings.VoiceName=value;
                     else if(key=="Rate" && int.TryParse(value,out number) && number>=-10 && number<=10) settings.RatePercent=(int)Math.Round(100*Math.Pow(1.12,number));
@@ -132,7 +133,7 @@ namespace AudioDrive {
                 "TwelveHourClock="+TwelveHourClock,"ClockSeconds="+ClockSeconds,"NumericDate="+NumericDate,"SlowTimeForControls="+SlowTimeForControls,
                 "TransitVolume="+TransitVolume,"TransitRate="+TransitRate,"TransitLanguage="+TransitLanguage,"TransitAutoLanguage="+TransitAutoLanguage,
                 "TransitBeacon="+TransitBeacon,"TransitApproach="+TransitApproach,"TransitReady="+TransitReady,
-                "TransitCounts="+TransitCounts,"TransitPrompt="+TransitPrompt,"TransitLevel="+TransitLevel,"ShowCompleted="+ShowCompleted,"AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"LocalMapNames="+LocalMapNames};
+                "TransitCounts="+TransitCounts,"TransitPrompt="+TransitPrompt,"TransitLevel="+TransitLevel,"ShowCompleted="+ShowCompleted,"AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"IgnoreClosures="+IgnoreClosures,"LocalMapNames="+LocalMapNames};
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 File.WriteAllLines(temporary,lines.Concat(Enum.GetValues(typeof(SpeechGroup)).Cast<SpeechGroup>()

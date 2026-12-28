@@ -231,6 +231,7 @@ static class AutopilotLaneSmoke {
         CheckTileReuse();
         CheckStreamingSave();
         CheckCompactRuns();
+        CheckRealism();
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
         PhoneData.Migrate(legacyPhone);
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
@@ -1101,6 +1102,60 @@ static class AutopilotLaneSmoke {
             Check(rejected,"modified encrypted archive rejected");
         }
         Console.WriteLine("PASS authenticated compressed audio, exact catalogue and stereo decoding.");
+    }
+    static void CheckRealism() {
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"realism")).FullName;
+        string file=Path.Combine(root,"bridge.osm"),index=Path.Combine(root,"index.bin");
+        string settings=Path.Combine(root,"settings.txt");
+        Check(!SpeechSettings.Load(settings).IgnoreClosures,"closures default off");
+        var config=SpeechSettings.Load(settings); config.IgnoreClosures=true; config.Save(settings);
+        Check(SpeechSettings.Load(settings).IgnoreClosures,"closure preference saved");
+        using(var writer=new StreamWriter(file)) {
+            writer.WriteLine("<osm version='0.6'>");
+            for(int i=1;i<=7;i++) writer.WriteLine("<node id='{0}' lat='0.00{0}' lon='0'/>",i);
+            for(int i=1;i<7;i++) writer.WriteLine("<way id='{0}'><nd ref='{0}'/><nd ref='{1}'/><tag k='highway' v='service'/>{2}</way>",i,i+1,
+                i==2 ? "<tag k='bridge' v='yes'/><tag k='access' v='no'/><tag k='motor_vehicle' v='no'/>" : i==1 ? "<tag k='oneway' v='yes'/>" :
+                i==3 || i==4 ? "<tag k='access' v='private'/>" : i==6 ? "<tag k='motor_vehicle:conditional' v='no @ (Mo 09:00-11:00)'/>" : "");
+            writer.WriteLine("<relation id='55'><member type='way' role='from' ref='2'/><member type='way' role='to' ref='2'/><member type='node' role='via' ref='3'/><tag k='type' v='restriction'/><tag k='restriction' v='only_u_turn'/></relation></osm>");
+        }
+        try {
+            Realism.Clock=new GameClock(new DateTimeOffset(2026,1,5,10,0,0,TimeSpan.Zero));
+            MapImport.Load(new[]{file},0,0,_=>{},addressIndex:index,spoolThreshold:0);
+            string cache=index+MapImport.PreparedMapSuffix+WorldCache.Suffix;
+            var stamp=File.GetLastWriteTimeUtc(cache);
+            var world=MapImport.Load(new[]{file},0,0,_=>{},addressIndex:index);
+            var nodes=world.Junctions.OrderBy(p=>p.Y).ToArray();
+            var start=nodes[0].Roads.Single();
+            Check(!nodes[6].Roads.Single().Allowed,"conditional restriction in game time");
+            Realism.Clock.JumpTo(Realism.Clock.Now.AddHours(2));
+            Check(nodes[6].Roads.Single().Allowed,"conditional restriction expired");
+            Check(RoutePlan.Alternatives(world,start,0,nodes[6],null,0,172).Length==0,"bridge closed by default");
+            Realism.IgnoreClosures=true;
+            var routes=RoutePlan.Alternatives(world,start,0,nodes[6],null,0,172);
+            Check(routes.Length==2 && !routes[0].Roads[0].Back.Allowed,"cached closure override keeps one-way direction");
+            var car=new Drive(world); car.SetStart(start,0); car.SetRoute(routes[0]);
+            Check(car.EnableAutopilot()==null,"permit route autopilot");
+            for(int i=0;i<8000 && car.AutopilotActive && !car.AtPermit;i++) car.Tick(0.03,false,false,false);
+            Check(car.AtPermit && car.Lane.WayId==2,"permit needed even with closure override");
+            for(int i=0;i<350;i++) car.Tick(0.03,false,false,false);
+            Check(car.AtPermit && car.AutopilotActive && car.Speed<0.1,"wait for permission");
+            car.ApprovePermit();
+            for(int i=0;i<8000 && car.AutopilotActive;i++) car.Tick(0.03,false,false,false);
+            Check(car.Arrived && !car.AtPermit,"continuous private roads need one request");
+            var taxi=new TaxiOrder {Fare="200",PickupExperience=10,ReducedExperience=5};
+            var food=new FoodOrder {Fare="200",PickupExperience=10,ReducedExperience=5};
+            Check(taxi.Payment==100 && food.Payment==100 && taxi.AwardedExperience==5 && food.PickupReward==5,"existing orders use active penalty");
+            Check(RoadAccess.Gate(new Dictionary<string,string>{{"barrier","block"},{"access","no"}})==EntranceGate.Closed &&
+                RoadAccess.Gate(new Dictionary<string,string>{{"barrier","gate"},{"access","customers"}})==EntranceGate.Permit &&
+                RoadAccess.RestrictionFor("permit")==RoadRestriction.Permit && RoadAccess.RestrictionFor("delivery")==RoadRestriction.Delivery,"physical and private access are separate");
+            Check(Realism.Payment(200)==100 && Skills.ExperienceQuote(null,new DriverNeeds{Hunger=70,Alertness=100},100)==35 &&
+                Skills.Reputation(null,100,25,false)==25 && Drive.AppearanceReputation(100,10)==0,"additive penalties");
+            Realism.IgnoreClosures=false;
+            Check(taxi.Payment==200 && food.Payment==200 && taxi.AwardedExperience==10 && food.PickupReward==10,"no duplicate penalty after toggle");
+            Check(!routes[0].Roads[1].Allowed && File.GetLastWriteTimeUtc(cache)==stamp &&
+                RoutePlan.Alternatives(world,start,0,nodes[6],null,0,172).Length==0,"disable without rebuilding cache");
+            Console.WriteLine("PASS closures, conditional access, permit stop and stacked penalties.");
+        } finally { Realism.IgnoreClosures=false; Realism.Clock=null; }
     }
     static void CheckCompactRuns() {
         string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"runs")).FullName;

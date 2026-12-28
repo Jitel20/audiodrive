@@ -20,17 +20,19 @@ namespace AudioDrive {
         public double? Longitude {get;set;}
         public bool AvoidTolls {get;set;}
         public bool AvoidFerries {get;set;}
+        internal bool IgnoredClosures;
         internal WeakReference ValidatedWorld;
         internal WeakReference ValidatedRoad;
         internal int ValidatedLane;
         internal void SetPosition(World world,Drive car) {
+            IgnoredClosures=Realism.IgnoreClosures;
             ValidatedWorld=new WeakReference(world);
             ValidatedRoad=new WeakReference(car.Lane); ValidatedLane=car.PhysicalLane;
             var position=world.Location.Geographic(car.X,car.Y);
             Latitude=position.Item1; Longitude=position.Item2;
         }
         internal bool AtPosition(World world,Drive car,bool avoidTolls,bool avoidFerries) {
-            if(ValidatedWorld==null || ValidatedWorld.Target!=world || ValidatedRoad==null || ValidatedRoad.Target!=car.Lane ||
+            if(IgnoredClosures!=Realism.IgnoreClosures || ValidatedWorld==null || ValidatedWorld.Target!=world || ValidatedRoad==null || ValidatedRoad.Target!=car.Lane ||
                 ValidatedLane!=car.PhysicalLane || AvoidTolls!=avoidTolls || AvoidFerries!=avoidFerries) return false;
             if(!Latitude.HasValue || !Longitude.HasValue) return false;
             var point=world.Location.Point(Latitude.Value,Longitude.Value);
