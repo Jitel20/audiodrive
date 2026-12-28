@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -368,7 +368,7 @@ namespace AudioDrive {
             }
             SaveTripTime();
         }
-        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
+        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. В трамвае Shift+F3 — ближайшее пересечение с улицей. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
         bool TransitScreen(TransitRun j,TransitLine line,TransitPath path,TransitSpec spec,bool taxi) {
             using(var f=new Form {Text="Аудиодороги",KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
             using(var ticker=new Timer {Interval=25})
@@ -390,6 +390,8 @@ namespace AudioDrive {
                 double initial=taxi?j.TaxiMeters:j.Distance;
                 transitPosition=onRoad?service.Position():path.Position(initial);
                 if(!onRoad)observer.ObserveTransit(world,path,initial,transitPosition);
+                var tramStreets=!taxi && spec.Mode=="tram" ? new TramStreets(world,path) : null;
+                if(tramStreets!=null)tramStreets.Initialize(initial);
                 var observations=new JourneyAnnouncements(world,observer);
                 var outdoors=new EnvironmentDirector();
                 var seen=new HashSet<Tuple<double,double,string>>();
@@ -672,14 +674,15 @@ namespace AudioDrive {
                         case Keys.F5:say(Surroundings());break;
                         case Keys.L:
                             if(e.Shift)menu(ShowMapLocation);
-                            else say(string.Join(". ",MapLocation.Describe(world,observer,false)));
+                            else say(string.Join(". ",MapLocation.Describe(world,observer,false))+
+                                (tramStreets==null?"":". "+tramStreets.Describe()));
                             break;
                         case Keys.F9:say(LineName(line)+". "+(taxi?"До прибытия "+Km(path.Length-j.TaxiMeters):"Обслужено "+j.Served+". Пропущено "+j.Missed+". Осталось "+Km(path.At.Last()-j.Distance)));break;
                         default:
                             if(taxi)return;
                             switch(e.KeyCode) {
                                 case Keys.F2:say(Math.Round(j.Speed*3.6)+" км/ч. Ограничение "+limit());break;
-                                case Keys.F4:if(onRoad){say(observer.Lane.Name+". Полоса "+j.Lane+" из "+service.Lanes+". "+observer.RoadControls.Describe());break;}say(path.Roads[segment()]+(spec.Rail?" Рельсовый путь.":" Полоса "+j.Lane+" из "+path.Lanes[segment()]));break;
+                                case Keys.F4:if(tramStreets!=null){say(tramStreets.Describe());break;}if(onRoad){say(observer.Lane.Name+". Полоса "+j.Lane+" из "+service.Lanes+". "+observer.RoadControls.Describe());break;}say(path.Roads[segment()]+(spec.Rail?" Рельсовый путь.":" Полоса "+j.Lane+" из "+path.Lanes[segment()]));break;
                                 case Keys.A:case Keys.D:
                                     if(onRoad) {
                                         if(!j.Power||j.Doors||j.Index==0||j.Auto&&observer.AutopilotActive)sound.Play(Cue.SteeringRejected);
@@ -700,7 +703,7 @@ namespace AudioDrive {
                                         else {service.Save();say(guidance());}
                                     }
                                     break;
-                                case Keys.F3:say(onRoad?Junction(observer.NextJunction()):next());break;
+                                case Keys.F3:say(tramStreets!=null && e.Shift?tramStreets.Junction(j.Distance):onRoad?Junction(observer.NextJunction()):next());break;
                                 case Keys.F8:say(onRoad?guidance():next());break;
                                 case Keys.F7:say(next());break;
                                 case Keys.F6:say((j.Power?"Питание включено. ":"Питание отключено. ")+(j.Doors?j.Ready?"Посадка завершена.":"Идёт посадка.":"Двери закрыты."));break;
@@ -742,6 +745,8 @@ namespace AudioDrive {
                                 maneuver=index;
                             }
                         }
+                        var tramStreet=tramStreets==null?null:tramStreets.Update(meters);
+                        if(tramStreet!=null)Say("Трамвай выехал на новую улицу. "+tramStreet+".",false,SpeechGroup.Road);
                         double elapsed=(tripTime.Now-before).TotalSeconds;
                         if(observations.Observe(observer,elapsed))sound.Play(Cue.AreaChanged,0,true);
                         bool tunnel=(observer.Lane.Context&RoadContext.Tunnel)!=0;

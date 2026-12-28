@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Collections.Generic;
 
@@ -74,6 +74,92 @@ namespace AudioDrive {
             Lane=transitSegment;
             From=w.Location.Point(position.Lat,position.Lon);Offset=Lateral=0;
             Lane.Back.To=From;Lane.Angle=heading;Lane.To=to;
+        }
+    }
+    sealed class TramStreets {
+        readonly World world;
+        readonly TransitPath path;
+        string street, pending;
+        double sampleAt, pendingAt;
+        internal TramStreets(World world,TransitPath path) { this.world=world; this.path=path; }
+        Spot Point(double meters) {
+            var point=path.Position(meters);
+            return world.Location.Point(point.Lat,point.Lon);
+        }
+        int Level(double meters) {
+            var tags=world.RoadTags(path.WayIds[path.Segment(meters)]);
+            if(tags!=null && tags.ContainsKey("layer")) return RoadTags.Layer(tags);
+            if(path.Roads[path.Segment(meters)].StartsWith("Тоннель.",StringComparison.Ordinal)) return -1;
+            var context=tags==null?0:RoadTags.AlongWay(tags);
+            return (context&RoadContext.Tunnel)!=0?-1:RoadTags.Elevated(context)?1:0;
+        }
+        static bool Named(Road road) {
+            return road.Ferry==null && !string.IsNullOrWhiteSpace(road.Name) && road.Name!="Безымянная дорога";
+        }
+        string Match(double meters) {
+            var p=Point(meters); var a=Point(meters-8); var b=Point(meters+8);
+            double heading=Math.Atan2(b.X-a.X,b.Y-a.Y), best=24;
+            int level=Level(meters);
+            string found=null;
+            foreach(var from in world.RoadsNear(p.X,p.Y,24)) foreach(var road in from.Roads) {
+                if(!Named(road) || RoadLinks.Level(road)!=level || road.Length<=0) continue;
+                double angle=Math.Abs(Drive.Angle(road.Angle-heading));
+                angle=Math.Min(angle,Math.PI-angle);
+                if(angle>.42) continue;
+                double dx=road.To.X-from.X,dy=road.To.Y-from.Y;
+                double position=Math.Max(0,Math.Min(1,((p.X-from.X)*dx+(p.Y-from.Y)*dy)/(dx*dx+dy*dy)));
+                double x=p.X-from.X-position*dx,y=p.Y-from.Y-position*dy;
+                double score=Math.Sqrt(x*x+y*y)+angle*12;
+                if(score<best) { best=score; found=road.Name; }
+            }
+            return found;
+        }
+        internal void Initialize(double meters) {
+            street=pending=Match(meters);
+            pendingAt=meters;
+            sampleAt=meters+10;
+        }
+        internal string Update(double meters) {
+            if(meters<sampleAt) return null;
+            sampleAt=meters+10;
+            var match=Match(meters);
+            if(match!=pending) { pending=match; pendingAt=meters; }
+            if(street==match || meters-pendingAt<(match==null?55:20)) return null;
+            street=match;
+            return street;
+        }
+        internal string Describe() {
+            return street==null?"Рельсовый путь. Улица не определена.":"Рельсовый путь. Улица — "+street+".";
+        }
+        static double Cross(double ax,double ay,double bx,double by) { return ax*by-ay*bx; }
+        internal string Junction(double meters) {
+            double end=Math.Min(path.Length,meters+1000);
+            double nearest=double.PositiveInfinity;
+            string name=null;
+            for(double start=meters;start<end;) {
+                int segment=path.Segment(start);
+                double stop=Math.Min(end,Math.Min(start+100,path.Meters[segment]));
+                var a=Point(start); var b=Point(stop);
+                double dx=b.X-a.X,dy=b.Y-a.Y;
+                int level=Level(start);
+                foreach(var from in world.RoadsNear((a.X+b.X)/2,(a.Y+b.Y)/2,Math.Sqrt(dx*dx+dy*dy)/2+3))
+                    foreach(var road in from.Roads) {
+                        if(!Named(road) || road.Name==street || RoadLinks.Level(road)!=level) continue;
+                        double rx=road.To.X-from.X,ry=road.To.Y-from.Y;
+                        double cross=Cross(dx,dy,rx,ry);
+                        if(Math.Abs(cross)<.32*Math.Sqrt((dx*dx+dy*dy)*(rx*rx+ry*ry))) continue;
+                        if(cross==0) continue;
+                        double x=from.X-a.X,y=from.Y-a.Y;
+                        double t=Cross(x,y,rx,ry)/cross,u=Cross(x,y,dx,dy)/cross;
+                        double distance=start+(stop-start)*t-meters;
+                        if(t<0 || t>1 || u<0 || u>1 || distance<2 || distance>=nearest) continue;
+                        nearest=distance; name=road.Name;
+                    }
+                if(name!=null) break;
+                start=stop;
+            }
+            return name==null?"В ближайшем километре пересечение с именованной улицей не найдено.":
+                "Через "+Math.Round(nearest)+" м пересечение. Улица — "+name+".";
         }
     }
     sealed class TransitPath {

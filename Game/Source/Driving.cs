@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -405,6 +405,32 @@ namespace AudioDrive {
                 road=choices[0]; distance+=road.Length;
             }
             return Tuple.Create(road,distance);
+        }
+        internal string NamedJunction(Func<Road,bool> named) {
+            const int range=1000;
+            if(Reverse) return "Для поиска перекрёстка включите переднюю передачу.";
+            var road=Lane;
+            var turns=Turns;
+            var visited=new HashSet<Road>();
+            double distance=road.Length-Offset;
+            while(distance<=range && visited.Add(road)) {
+                var choices=Choices(road,turns);
+                if(choices.Count>1) {
+                    var forward=Continuation(road,choices);
+                    var names=choices.Where(exit=>named(exit) && (exit!=forward ||
+                        !string.Equals(road.Name,exit.Name,StringComparison.OrdinalIgnoreCase)))
+                        .GroupBy(exit=>BranchSide(road,exit,forward))
+                        .Select(group=>(group.Key<0?"Налево":group.Key>0?"Направо":"Прямо")+
+                            " — "+string.Join(", ",group.Select(exit=>exit.Name).Distinct())).ToArray();
+                    if(names.Length>0) return "Перекрёсток через "+Math.Round(distance)+" м. "+string.Join(". ",names)+".";
+                }
+                var next=choices.Count==1?choices[0]:Choose(road,choices)??Continuation(road,choices);
+                if(next==null) break;
+                turns=turns.Advance(road,next);
+                road=next;
+                distance+=road.Length;
+            }
+            return "В ближайшем километре по ходу движения перекрёсток с именованной дорогой не найден.";
         }
         public static bool HasRestrictedTurn(Road incoming,int allowed) {
             return incoming.To.Roads.Count(r=>r.Allowed && r!=incoming.Back && RoadLinks.Connects(incoming,r))>allowed;
