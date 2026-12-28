@@ -15,7 +15,7 @@ namespace AudioDrive {
         BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector,
         StarterFailed, Handbrake, CarDoorOpen, CarDoorClose, Boot, FuelFill, Hunger, Yawn, Eat, Drink, ItemMove, Cash, MoneyReceived,
         OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing, TransitOpen, TransitClose, RailClose, Board,
-        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, MetroOff, MetroHorn, MetroRelease, MetroExit, MetroBoard, MetroOpen, MetroClose, BusOff, TrolleyOff, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction, WindowOpen, WindowClose }
+        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, MetroOff, MetroHorn, MetroRelease, MetroExit, MetroBoard, MetroOpen, MetroClose, BusOff, TrolleyOff, TramOff, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction, WindowOpen, WindowClose, TramOpen, TramClose, TramBell }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -88,10 +88,74 @@ namespace AudioDrive {
             left+=.23*(Beacon<0?beaconTone:opposite);
             right+=.23*(Beacon>0?beaconTone:opposite);
         }
-        readonly short[] trolleyFan,trolleyRegen;
+        readonly short[] trolleyFan,trolleyRegen,tramFan;
+        double tramFanPos,tramFanGain;
         internal float TrolleyAcceleration;
         double trolleySpeed,trolleyDrive,trolleyBrake,trolleyRegenPos,trolleyRoadPos,trolleyWindPos;
 
+        // Crossfade overlapping slices of the recorded run at the current speed.
+        int tramPhase,tramOld,tramNew;
+        double tramGain;
+        readonly short[][] tramJoints=new short[3][];
+        readonly double[] tramPositions=new double[3],tramRates=new double[3],tramLevels=new double[3];
+        readonly int[] tramOrder={1,0,2,0,1,2,0,2,1,0,2};
+        readonly double[] tramStrength={1,.85,.82,1,.95,.86,1,.94,.8,.94,.82,1,.87};
+        double tramMetres;
+        internal int TramJointCount { get; private set; }
+        double TramJoints() {
+            // Integrate at audible speed, keeping the original pair of axle impacts intact.
+            tramMetres+=Math.Max(0,Motion)/Rate;
+            if(tramMetres>=6) {
+                tramMetres-=6;
+                int index=tramOrder[TramJointCount%tramOrder.Length];
+                tramPositions[index]=0;
+                tramRates[index]=Math.Max(.92,Math.Min(1.19,Motion/7.5));
+                tramLevels[index]=.022*tramStrength[TramJointCount%tramStrength.Length]*SmoothRamp(Motion/2);
+                TramJointCount++;
+            }
+            double sum=0;
+            for(int i=0;i<tramJoints.Length;i++) {
+                if(tramLevels[i]==0)continue;
+                short[] clip=tramJoints[i];
+                double p=tramPositions[i];
+                int j=(int)p;
+                if(j+1>=clip.Length) { tramLevels[i]=0;continue; }
+                if(Motion<=0)tramLevels[i]*=.994;
+                sum+=(clip[j]+(clip[j+1]-clip[j])*(p-j))*tramLevels[i];
+                tramPositions[i]+=tramRates[i];
+            }
+            return sum;
+        }
+        readonly short[] tramCurveClip;
+        internal float TramCurve;
+        double tramCurvePosition,tramCurveGain;
+        double TramCurveSample() {
+            double target=.033*TramCurve*SmoothRamp(Motion/5);
+            tramCurveGain+=(target-tramCurveGain)/(.07*Rate);
+            if(tramCurveGain<.00001 && target==0) {
+                tramCurvePosition=0;
+                return 0;
+            }
+            return RoadLoop(tramCurveClip,ref tramCurvePosition,1)*tramCurveGain;
+        }
+        double TramSample() {
+            const int hop=Rate/3;
+            short[] run=fleet[3];
+            if(run.Length<2*hop)return 0;
+            bool brake=TrolleyAcceleration<-.4;
+            double speed=Math.Min(1,Math.Max(0,Motion/14.0));
+            if(tramPhase==0) {
+                tramOld=tramNew+hop;
+                double seconds=brake ? 12.8-6.2*speed : 4.85*speed;
+                tramNew=Math.Min(run.Length-2*hop,(int)(seconds*Rate));
+            }
+            double fade=SmoothRamp((double)tramPhase/hop);
+            double sample=run[tramOld+tramPhase]*(1-fade)+run[tramNew+tramPhase]*fade;
+            if(++tramPhase==hop)tramPhase=0;
+            double target=SmoothRamp(speed*9)*(brake ? .25 : TrolleyAcceleration>.05 ? .33 : .145);
+            tramGain+=(target-tramGain)/(.075*Rate);
+            return sample*tramGain+TramJoints()+TramCurveSample();
+        }
         double TrolleySample(double speed,double rolling) {
             if(speed==0 && trolleySpeed<.00001) {
                 trolleySpeed=trolleyDrive=trolleyBrake=0;
@@ -227,6 +291,9 @@ namespace AudioDrive {
             ambience=new AmbientAudio(folder);
             trolleyRegen=ReadWave(folder,"transit-trolley-regen");
             trolleyFan=ReadWave(folder,"transit-trolley-fan");
+            tramCurveClip=ReadWave(folder,"transit-tram-curve");
+            tramFan=ReadWave(folder,"transit-tram-fan");
+            for(int i=0;i<tramJoints.Length;i++)tramJoints[i]=ReadWave(folder,"transit-tram-joint"+i);
             metroFan=ReadWave(folder,"transit-metro-fan");
             metroCompressor=ReadWave(folder,"transit-metro-compressor");
             metroTunnel=ReadWave(folder,"transit-metro-tunnel");
@@ -312,6 +379,7 @@ namespace AudioDrive {
                 {Cue.TaxiOn,ReadWave(folder,"transit-taxi-on")},
                 {Cue.TrolleyOn,ReadWave(folder,"transit-trolley-on")},
                 {Cue.TramOn,ReadWave(folder,"transit-tram-on")},
+                {Cue.TramOff,ReadWave(folder,"transit-tram-off")},
                 {Cue.MetroOn,ReadWave(folder,"transit-metro-on")},
                 {Cue.LightOn,ReadWave(folder,"transit-light-on")},
                 {Cue.MonoOn,ReadWave(folder,"transit-mono-on")},
@@ -328,6 +396,9 @@ namespace AudioDrive {
                 {Cue.PowerOff,ReadWave(folder,"transit-power-off")},
                 {Cue.AirBrake,ReadWave(folder,"transit-air-brake")},
                 {Cue.RailBrake,ReadWave(folder,"transit-rail-brake")},
+                {Cue.TramBell,ReadWave(folder,"transit-tram-bell")},
+                {Cue.TramOpen,ReadWave(folder,"transit-tram-open")},
+                {Cue.TramClose,ReadWave(folder,"transit-tram-close")},
                 {Cue.RailOpen,ReadWave(folder,"transit-rail-open")},
                 {Cue.Traction,ReadWave(folder,"transit-traction")},
                 {Cue.WindowOpen,ReadWave(folder,"window-open")},{Cue.WindowClose,ReadWave(folder,"window-close")},
@@ -404,8 +475,13 @@ namespace AudioDrive {
             if(preview) foreach(var effect in effects) if(effect.Preview) effect.Releasing=true;
             if(effects.Count>=(cue>=Cue.StarterFailed ? 16 : 8) && cue!=Cue.AlarmClock) return;
             // Don't let an acceleration tail overlap the next stop at 5x or 10x speed.
-            if(cue==Cue.RailBrake||cue==Cue.RailOpen||cue==Cue.PowerOff||cue==Cue.Traction)
+            if(cue==Cue.RailBrake||cue==Cue.RailOpen||cue==Cue.PowerOff||cue==Cue.TramOff||cue==Cue.Traction)
                 foreach(var effect in effects)if(effect.Samples==clips[Cue.Traction])effect.Releasing=true;
+            if(cue==Cue.TramOpen || cue==Cue.TramClose) {
+                foreach(var effect in effects)
+                    if(effect.Samples==clips[Cue.TramOpen] || effect.Samples==clips[Cue.TramClose])
+                        effect.Releasing=true;
+            }
             if(cue==Cue.MetroClose || cue==Cue.MetroOff) {
                 foreach(var effect in effects) {
                     if(effect.Samples==clips[Cue.MetroExit] || effect.Samples==clips[Cue.MetroBoard]) {
@@ -417,13 +493,15 @@ namespace AudioDrive {
             }
             if(cue==Cue.TrolleyOn)
                 foreach(var effect in effects)if(effect.Samples==clips[Cue.TrolleyOff])effect.Releasing=true;
-            if(cue==Cue.PowerOff||cue==Cue.TrolleyOff||cue==Cue.MetroOff||cue==Cue.BusOff||cue==Cue.DieselOff)
+            if(cue==Cue.TramOn)
+                foreach(var effect in effects)if(effect.Samples==clips[Cue.TramOff])effect.Releasing=true;
+            if(cue==Cue.PowerOff||cue==Cue.TramOff||cue==Cue.TrolleyOff||cue==Cue.MetroOff||cue==Cue.BusOff||cue==Cue.DieselOff)
                 foreach(var effect in effects)if(effect.Starting)effect.Releasing=true;
             bool update=cue==Cue.UpdateFound;
             bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
             bool action=cue>=Cue.StarterFailed;
-            float gain=cue==Cue.AirBrake && Vehicle==3 ? .18f : cue==Cue.MetroBoard || cue==Cue.MetroExit ? .13f : cue==Cue.MetroRelease ? .16f :
-                cue==Cue.AlarmClock ? 0.38f : cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f :
+            float gain=cue==Cue.TramOpen || cue==Cue.TramClose ? .197f : cue==Cue.AirBrake && Vehicle==3 ? .18f : cue==Cue.MetroBoard || cue==Cue.MetroExit ? .13f : cue==Cue.MetroRelease ? .16f :
+                cue==Cue.AlarmClock ? 0.38f : cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.TramBell || cue==Cue.GateOpen ? 0.27f :
                 cue==Cue.LaneChange ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : action ? 0.25f : cue==Cue.Gear ? 0.25f : 0.42f;
@@ -657,7 +735,7 @@ namespace AudioDrive {
                     double room=RoadLoop(indoorBeds[layer],ref indoorPositions[layer],1)*indoorLevels[layer]*0.10*speechLevel;
                     left+=room; right+=room;
                 }
-                double busReady=1,trolleyReady=1;
+                double busReady=1,trolleyReady=1,tramReady=1;
                 for(int j=effects.Count-1;j>=0;j--) {
                     var effect=effects[j];
                     if(effect.DelayFrames>0) { effect.DelayFrames--; continue; }
@@ -665,6 +743,8 @@ namespace AudioDrive {
                     int frames=effect.Samples.Length/effect.Channels;
                     if(effect.TrolleyStart && !effect.Releasing)
                         trolleyReady=Math.Max(0,1-(frames-frame)/(.32*Rate));
+                    if(effect.Starting && effect.Samples==clips[Cue.TramOn] && !effect.Releasing)
+                        tramReady=Math.Max(0,1-(frames-frame)/(.47*Rate));
                     if(effect.BusStart && !effect.Releasing)
                         busReady=Math.Max(0,1-(frames-frame)/(.20*Rate));
                     int sample=frame*effect.Channels;
@@ -682,6 +762,12 @@ namespace AudioDrive {
                     if(effect.Position>=frames || effect.Envelope<=0) effects.RemoveAt(j);
                 }
                 MixBeacon(ref left,ref right);
+                if(Vehicle==4 || tramFanGain>.00001) {
+                    double target=Vehicle==4 ? .095*tramReady : 0;
+                    tramFanGain+=(target-tramFanGain)*.00065;
+                    double fan=RoadLoop(tramFan,ref tramFanPos,1)*tramFanGain*speechLevel;
+                    left+=fan;right+=fan;
+                }
                 if(Vehicle==3 || trolleyFanGain>.00001) {
                     double target=Vehicle==3 ? .095*trolleyReady : 0;
                     trolleyFanGain+=(target-trolleyFanGain)*.00065;
@@ -700,6 +786,10 @@ namespace AudioDrive {
                     if(Vehicle==5)compressorWait=Rate*impactVariation.Next(18,41);
                     if(Vehicle==5 && passingWait<=0)passingWait=Rate*impactVariation.Next(12,36);
                     trolleySpeed=trolleyDrive=trolleyBrake=0;
+                    tramPhase=tramNew=0;
+                    tramGain=tramMetres=tramCurvePosition=tramCurveGain=0;
+                    TramJointCount=0;
+                    Array.Clear(tramLevels,0,tramLevels.Length);
                     previousVehicle=Vehicle;
                 }
                 if(Vehicle==5) {
@@ -710,6 +800,9 @@ namespace AudioDrive {
                 } else if(Vehicle==3) {
                     double traction=TrolleySample(roadVehicleSpeed,roadVehicleRolling*roadLevels[0])*speechLevel;
                     left+=traction;right+=traction;
+                } else if(Vehicle==4) {
+                    double tram=TramSample()*speechLevel;
+                    left+=tram;right+=tram;
                 } else if(Vehicle>=2 && Vehicle<=7) {
                     double v=Math.Min(1,Motion/15.0), mix=Math.Min(1,Motion/3.0);
                     double vehicleBed=RoadLoop(fleet[Vehicle-1],ref fleetPos,.78+.36*v)*(.04+.47*mix);
@@ -784,7 +877,7 @@ namespace AudioDrive {
         public volatile bool MetroDoors;
         public volatile int MetroPassingSide;
         public volatile float BusThrottle,TrolleyAcceleration;
-        public volatile float MetroStation,MetroAcceleration,MetroDistance,TransitSpeed,Beacon,BeaconDistance;
+        public volatile float TramCurve,MetroStation,MetroAcceleration,MetroDistance,TransitSpeed,Beacon,BeaconDistance;
         public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic, Ferry, Wipers;
         public volatile float MusicVolume,MusicScale=1;
         public volatile float Speed, Volume = 0.70f, Roughness, Grade, Train, LaneLine, TireSlip, Shoulder, LanePosition;
@@ -863,6 +956,7 @@ namespace AudioDrive {
                     int warning=warningLoop;
                     mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed; mix.BusThrottle=BusThrottle; mix.TrolleyAcceleration=TrolleyAcceleration;
                     mix.MetroAcceleration=MetroAcceleration;
+                    mix.TramCurve=TramCurve;
                     mix.MetroDistance=MetroDistance;
                     mix.MetroStation=MetroStation;
                     mix.MetroDoors=MetroDoors;

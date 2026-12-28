@@ -7,9 +7,23 @@ namespace AudioDrive {
         internal readonly string Mode,Title,Unit;
         internal readonly int Capacity,Limit,Zone,Warning,Dwell,Factor;
         internal readonly double Accel,Brake;
+        internal Cue HornSound {
+            get {
+                if(Mode=="tram")return Cue.TramBell;
+                if(Mode=="subway")return Cue.MetroHorn;
+                return Rail?Cue.RailBell:Cue.Horn;
+            }
+        }
+        internal Cue DoorSound(bool opening) {
+            if(Mode=="tram")return opening?Cue.TramOpen:Cue.TramClose;
+            if(Mode=="subway")return opening?Cue.MetroOpen:Cue.MetroClose;
+            if(Rail)return opening?Cue.RailOpen:Cue.RailClose;
+            return opening?Cue.TransitOpen:Cue.TransitClose;
+        }
         internal Cue PowerSound(bool on) {
             if(!on && Mode=="subway")return Cue.MetroOff;
             if(!on && Mode=="trolleybus")return Cue.TrolleyOff;
+            if(!on && Mode=="tram")return Cue.TramOff;
             if(!on)return Mode=="bus"?Cue.BusOff:Mode=="share_taxi"?Cue.DieselOff:Cue.PowerOff;
             switch(Mode) {
                 case "bus":return Cue.BusOn;
@@ -80,6 +94,17 @@ namespace AudioDrive {
             double gap=Points.Count==0?0:Points.Last().Distance(p.Lat,p.Lon);
             if(Points.Count>0 && gap<0.05) return;
             Meters.Add(Length+gap); Points.Add(p); Limits.Add(limit);Lanes.Add(Math.Max(1,lanes));Roads.Add(road??"");WayIds.Add(wayId);
+        }
+        internal float TramCurve(double distance,TransitStop centre) {
+            // Compare two 14 m chords so densely sampled track does not mask a bend.
+            if(Points.Count<3 || distance<1 || Length-distance<1)return 0;
+            var before=Position(distance-14);
+            var after=Position(distance+14);
+            double scale=Math.Cos(centre.Lat*Math.PI/180);
+            double incoming=Math.Atan2((centre.Lon-before.Lon)*scale,centre.Lat-before.Lat);
+            double outgoing=Math.Atan2((after.Lon-centre.Lon)*scale,after.Lat-centre.Lat);
+            double degrees=Math.Abs(Drive.Angle(outgoing-incoming))*180/Math.PI;
+            return (float)Math.Min(1,Math.Max(0,(degrees-6)/15));
         }
         internal TransitStop Position(double distance) {
             int i=Meters.BinarySearch(distance);

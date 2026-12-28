@@ -231,11 +231,10 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==28 && changes[1][0].TrimEnd()=="Версия 0.3.8.2" && changes[2][0].TrimEnd()=="Версия 0.3.8.1" && changes[3][0].TrimEnd()=="Версия 0.3.8" && changes[4][0].TrimEnd()=="Версия 0.3.7.1" && changes[5][0].TrimEnd()=="Версия 0.3.7" && changes[6][0].TrimEnd()=="Версия 0.3.6" && changes[7][0].TrimEnd()=="Версия 0.3.5" && changes[8][0].TrimEnd()=="Версия 0.3.4" && changes[9][0].TrimEnd()=="Версия 0.3.3" && changes[10][0].TrimEnd()=="Версия 0.3.2" && changes[11][0].TrimEnd()=="Версия 0.3.1" && changes[12][0].TrimEnd()=="Версия 0.3" && changes[13][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[14][0].TrimEnd()=="Версия 0.2.5" && changes[15][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[16][0].TrimEnd()=="Версия 0.2.3" && changes[17][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[18][0].TrimEnd()=="Версия 0.2.1" && changes[19][0].TrimEnd()=="Версия 0.2" && changes[27][0].TrimEnd()=="Версия 0.1" &&
-            changes[27][1].Trim()=="Первая общедоступная версия игры",
+        var history="0.3.9.1 0.3.9 0.3.8.2 0.3.8.1 0.3.8 0.3.7.1 0.3.7 0.3.6 0.3.5 0.3.4 0.3.3 0.3.2 0.3.1 0.3 0.2.6 0.2.5 0.2.4 0.2.3 0.2.2 0.2.1 0.2 0.1.3.4 0.1.3.3 0.1.3.2 0.1.3.1 0.1.3 0.1.2 0.1.1 0.1".Split(' ');
+        Check(changes.Length>=history.Length && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes.Skip(changes.Length-history.Length).Select(c=>c[0].TrimEnd()).SequenceEqual(history.Select(v=>"Версия "+v)) &&
+            changes.Last()[1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -596,7 +595,10 @@ static class AutopilotLaneSmoke {
         Check(new SpeechSettings()[SpeechGroup.Surroundings]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Administration]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Road]==SpeechChannel.Nvda,"surroundings and boundaries default to NVDA independently of road announcements");
     }
     static void CheckRoadService() {
-        foreach(var spec in TransitSpec.All.Where(s=>s.Mode=="bus" || s.Mode=="trolleybus")) {
+        var minibus=TransitSpec.All.Single(s=>s.Mode=="share_taxi");
+        Check(!minibus.Rail && minibus.Limit==90 && minibus.Capacity==20 && minibus.Zone==5 &&
+            minibus.Warning==150 && minibus.Dwell==4 && minibus.Accel==2 && minibus.Brake==3,"minibus road profile");
+        foreach(var spec in TransitSpec.All.Where(s=>!s.Rail)) {
             foreach(var kind in new[]{ControlKind.Signal,ControlKind.Pedestrian,ControlKind.Railway}) {
                 var w=new World {Location=new MapLocation(0,0,111195),Start=new Spot {Y=-40}};
                 var a=new Spot();var b=new Spot {Y=200};
@@ -622,6 +624,12 @@ static class AutopilotLaneSmoke {
                     Check(j.Speed<=60/3.6+.01,"service speed cap");
                 }
                 Check(stopped && arrived && j.Lane==2 && service.AtCurb,"service stops and reaches curb "+kind+" "+j.Lane+" "+service.Remaining);
+                if(spec==minibus) {
+                    var legacy=new TransitRun {Index=1,Distance=55,Speed=5,Power=true,Exits=new int[2]};
+                    var converted=new TransitRoad(w,legacy,path,spec,new Drive(w));
+                    Check(converted.Available && legacy.RoadSaved && legacy.RoadWay==802 &&
+                        Math.Abs(converted.Car.Y-39)<1 && legacy.Speed==5 && converted.Car.Route!=null,"legacy minibus resume");
+                }
                 var resume=new TransitRoad(w,j,path,spec,new Drive(w));
                 Check(resume.Available && resume.AtCurb && Math.Abs(resume.Car.Y-drive.Y)<.1,"service resume");
             }
@@ -666,7 +674,7 @@ static class AutopilotLaneSmoke {
         var shuttle=new TransitRoad(restricted,new TransitRun{Index=1,Power=true,Exits=new int[2]},route,TransitSpec.All[0],publicDrive);
         Check(shuttle.Available && publicDrive.Route!=null && publicDrive.Route.Roads.Last().WayId==102 &&
             publicDrive.Choices(publicDrive.Lane).Count==1 && new Drive(restricted).Choices(publicDrive.Lane).Count==0,"dedicated vehicle access is isolated");
-        Console.WriteLine("PASS bus and trolleybus controls, stop lanes, deviations, navigation and resume");
+        Console.WriteLine("PASS bus, minibus and trolleybus controls, stop lanes, deviations, navigation and resume");
     }
 
     static void CheckCruiseControls() {
@@ -944,7 +952,7 @@ static class AutopilotLaneSmoke {
 
     static void CheckAudioArchive(string game) {
         var archive=AudioArchive.Open(Path.Combine(game,"Audio"));
-        Check(archive!=null && archive.Names.Count()==177 && archive.Names.Contains("transit-trolley-regen") && archive.Names.Contains("transit-trolley-fan") && archive.Names.Contains("transit-trolley-off") && !archive.Names.Contains("transit-bus") && archive.Names.Contains("transit-bus-idle") && archive.Names.Contains("transit-bus-off") && archive.Names.Contains("transit-diesel-off"),"all compressed clips available");
+        Check(archive!=null && archive.Names.Count()==186 && archive.Names.Contains("transit-tram-bell") && archive.Names.Contains("transit-tram-open") && archive.Names.Contains("transit-tram-close") && archive.Names.Contains("transit-tram-curve") && Enumerable.Range(0,3).All(i=>archive.Names.Contains("transit-tram-joint"+i)) && archive.Names.Contains("transit-tram-fan") && archive.Names.Contains("transit-tram-off") && archive.Names.Contains("transit-trolley-regen") && archive.Names.Contains("transit-trolley-fan") && archive.Names.Contains("transit-trolley-off") && !archive.Names.Contains("transit-bus") && archive.Names.Contains("transit-bus-idle") && archive.Names.Contains("transit-bus-off") && archive.Names.Contains("transit-diesel-off"),"all compressed clips available");
         foreach(string clip in archive.Names.Where(n=>n.StartsWith("transit-")))
             Check(archive.Read(clip,1,30).Any(x=>Math.Abs((int)x)>500),"transit recording "+clip);
         for(int i=0;i<10;i++) Check(archive.Read("traffic-"+i,1,30).Any(x=>Math.Abs((int)x)>1500),"traffic recording "+i);
@@ -1170,7 +1178,7 @@ static class AutopilotLaneSmoke {
         Check(nets.Length==2&&nets.Single(g=>g.Key=="B").Count()==2&&nets.Sum(g=>g.Count())==3,"network groups and aliases");
         Check(GameWindow.TransitGroups(sample,1).Single().Count()==2&&GameWindow.TransitGroups(sample,2).Single().Single()==sample[3],"separate operators and unassigned lines");
         Check(TransitSpec.All.Select(s=>s.PowerSound(true)).Distinct().Count()==7&&TransitSpec.All.All(s=>s.PowerSound(true)!=Cue.EngineStart),"distinct startup");
-        Check(TransitSpec.All.Where(s=>s.Rail).All(s=>s.PowerSound(false)==(s.Mode=="subway"?Cue.MetroOff:Cue.PowerOff)),"electric shutdown");
+        Check(TransitSpec.All.Where(s=>s.Rail).All(s=>s.PowerSound(false)==(s.Mode=="subway"?Cue.MetroOff:s.Mode=="tram"?Cue.TramOff:Cue.PowerOff)),"electric shutdown");
         var map=new World {Location=new MapLocation(0,0,111195)};
         Edge(map,new Spot(),new Spot{X=200},51,1,null,null);
         map.Start=map.Junctions[0];
@@ -2430,6 +2438,73 @@ static class AutopilotLaneSmoke {
             mix.Render(a,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
             reference.Render(b,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
         };
+        foreach(double bend in new[]{0d,4d,15d,45d,-45d}) {
+            var track=new TransitPath();
+            track.Add(new TransitStop {Lat=-.001,Lon=0});
+            track.Add(new TransitStop {Lat=0,Lon=0});
+            track.Add(new TransitStop {Lat=.001,Lon=.001*Math.Tan(bend*Math.PI/180)});
+            float curve=track.TramCurve(track.Meters[1],track.Points[1]);
+            Check(Math.Abs(bend)<6?curve==0:Math.Abs(bend)>21?curve==1:curve>0 && curve<1,"tram curve angle");
+            Check(track.TramCurve(20,track.Position(20))==0,"straight before bend");
+        }
+        mix.Vehicle=reference.Vehicle=4;
+        mix.TramCurve=1;
+        render();
+        Check(a.SequenceEqual(b),"no wheel squeal when stopped");
+        mix.Motion=reference.Motion=8;
+        for(int i=0;i<10;i++) {render();if(i==2)Check(!a.SequenceEqual(b),"moving tram on curve");}
+        mix.TramCurve=0;
+        for(int i=0;i<3;i++)render();
+        Check(a.SequenceEqual(b),"tram squeal fades on straight");
+        mix=new AudioMix(Path.Combine(game,"Audio"));
+        reference=new AudioMix(Path.Combine(game,"Audio"));
+        var tram=TransitSpec.All.Single(s=>s.Mode=="tram");
+        Check(tram.HornSound==Cue.TramBell && TransitSpec.All.Where(s=>s!=tram).All(s=>
+            s.HornSound==(s.Mode=="subway"?Cue.MetroHorn:s.Rail?Cue.RailBell:Cue.Horn)),"tram-only horn");
+        mix.Play(tram.HornSound,0,true);
+        reference.Play(Cue.RailBell,0,true);
+        render();
+        Check(a.Any(x=>Math.Abs((int)x)>100) && b.Any(x=>x!=0) && !a.SequenceEqual(b),"tram bell distinct from crossing");
+        for(int i=0;i<3;i++)render();
+        foreach(bool opening in new[]{true,false}) {
+            var cue=tram.DoorSound(opening);
+            Check(cue==(opening?Cue.TramOpen:Cue.TramClose) &&
+                TransitSpec.All.Where(s=>s!=tram).All(s=>s.DoorSound(opening)!=cue),"dedicated tram door sounds");
+            mix.Play(cue,-1);
+            reference.Play(cue,1);
+            render();
+            Check(a.Any(x=>x!=0) && a.Where((x,i)=>i%2==1).All(x=>x==0) &&
+                b.Where((x,i)=>i%2==0).All(x=>x==0) &&
+                a.Where((x,i)=>i%2==0).SequenceEqual(b.Where((x,i)=>i%2==1)),"tram doors follow platform side");
+            for(int i=0;i<5;i++)render();
+        }
+        mix.Play(Cue.TramOpen,1);
+        render();
+        mix.Play(Cue.TramClose,-1);
+        render();
+        Check(a.Skip(2000).Where((x,i)=>i%2==1).All(x=>x==0),"accelerated closing fades opening");
+        mix=new AudioMix(Path.Combine(game,"Audio"));
+        reference=new AudioMix(Path.Combine(game,"Audio"));
+        foreach(bool start in new[]{false,true}) {
+            mix.Play(tram.PowerSound(!start),0);
+            render();
+            mix.Play(tram.PowerSound(start),0);
+            reference=new AudioMix(Path.Combine(game,"Audio"));
+            reference.Play(tram.PowerSound(start),0);
+            render();
+            Check(a.Skip(1000).SequenceEqual(b.Skip(1000)) && b.Any(x=>Math.Abs((int)x)>100),"tram power interruption");
+        }
+        mix.Vehicle=4;
+        for(int i=0;i<10;i++)render();
+        for(int i=0;i<30;i++) {
+            render();
+            Check(a.Any(x=>Math.Abs((int)x)>50) && a.All(x=>Math.Abs((int)x)<6000),"tram ventilation at rest");
+        }
+        mix.Vehicle=0;
+        render();
+        Check(a.Skip(a.Length-2000).All(x=>Math.Abs((int)x)<5),"tram ventilation fades after power off");
+        mix=new AudioMix(Path.Combine(game,"Audio"));
+        reference=new AudioMix(Path.Combine(game,"Audio"));
         mix.Play(Cue.TrolleyOn,0);
         render();
         mix.Play(Cue.TrolleyOff,0);
@@ -2450,14 +2525,32 @@ static class AutopilotLaneSmoke {
         mix.Vehicle=0;
         render();
         Check(a.Skip(a.Length-2000).All(x=>Math.Abs((int)x)<5),"trolley fan fades after power off");
-        mix.Vehicle=3;
+        mix.Vehicle=4;
         mix.Motion=14;
         Func<float,double> energy=acceleration=>{
             mix.TrolleyAcceleration=acceleration;
             for(int i=0;i<4;i++)render();
             return a.Sum(x=>(double)x*x);
         };
+        mix.Motion=6;
+        for(int i=0;i<9;i++)render();
+        Check(mix.TramJointCount==4,"tram joint every six metres");
+        mix.Motion=12;
+        for(int i=0;i<4;i++)render();
+        Check(mix.TramJointCount==8,"tram cadence follows speed");
+        mix.Motion=0;
+        for(int i=0;i<4;i++)render();
+        Check(mix.TramJointCount==8,"no new tram joints at rest");
+        mix.Motion=14;
+        double tramDrive=energy(1.3f), tramCoast=energy(-.18f), tramBrake=energy(-2.3f);
+        Check(tramDrive>tramCoast && tramBrake>tramCoast,"tram traction and braking distinct from coasting");
+        mix.Motion=0;
+        energy(0);
+        Check(a.All(x=>Math.Abs((int)x)<6000),"tram idle after braking");
+        mix.Vehicle=3;
+        mix.Motion=14;
         double drive=energy(1.3f), coast=energy(-.18f), braking=energy(-2.3f);
+        Check(mix.TramJointCount==0,"tram joints reset outside tram");
         Check(drive>coast*1.1 && braking>coast*1.1,"trolley traction and regeneration distinct from coasting");
         mix.Motion=0;
         Check(energy(0)<coast,"trolley returns to ventilation at rest");

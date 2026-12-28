@@ -368,14 +368,14 @@ namespace AudioDrive {
             }
             SaveTripTime();
         }
-        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. Автобус и троллейбус: стрелки влево и вправо выбирают поворот. F3 — развилка. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
+        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
         bool TransitScreen(TransitRun j,TransitLine line,TransitPath path,TransitSpec spec,bool taxi) {
             using(var f=new Form {Text="Аудиодороги",KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
             using(var ticker=new Timer {Interval=25})
             using(var informer=new TransitInformer(sound))
             using(var interruption=new SapiInterruption(informer.Quiet)) {
                 bool hasWindows=taxi||spec.Mode!="subway";
-                bool onRoad=!taxi && (spec.Mode=="bus" || spec.Mode=="trolleybus");
+                bool onRoad=!taxi && !spec.Rail;
                 var observer=new Drive(world,onRoad);
                 var service=onRoad?new TransitRoad(world,j,path,spec,observer):null;
                 if(onRoad && !service.Available) {
@@ -502,7 +502,7 @@ namespace AudioDrive {
                     float side=path.Side[j.Index];
                     if(j.Doors) {
                         if(!j.Ready){sound.Play(Cue.SteeringRejected,0,true);return;}
-                        sound.Play(spec.Mode=="subway"?Cue.MetroClose:spec.Rail?Cue.RailClose:Cue.TransitClose,side);
+                        sound.Play(spec.DoorSound(false),side);
                         j.Doors=false;j.DoorLock=spec.Rail?5:1.8;
                         if(j.Last)j.Finished=true;else {
                             j.Next(false);
@@ -517,7 +517,7 @@ namespace AudioDrive {
                         int leaving=j.Exits[j.Index],total=j.Boarded;
                         if(j.Power&&j.DoorLock<=0)j.Open(line,spec,delta());
                         if(!j.Doors){sound.Play(Cue.SteeringRejected,0,true);return;}
-                        sound.Play(spec.Mode=="subway"?Cue.MetroOpen:spec.Rail?Cue.RailOpen:Cue.TransitOpen,side);
+                        sound.Play(spec.DoorSound(true),side);
                         if(speechSettings.TransitCounts)say("Вышло "+leaving+". Вошло "+(j.Boarded-total));
                         if(spec.Mode=="subway") {
                             if(leaving>0)sound.Play(Cue.MetroExit,side,delayMs:1200);
@@ -572,8 +572,8 @@ namespace AudioDrive {
                     bool wasLost=onRoad && service.Detached;
                     bool stopped=onRoad?service.Step(dt,pressed.Contains(Keys.W),pressed.Contains(Keys.S),level):j.Move(spec,remain,dt,pressed.Contains(Keys.W),pressed.Contains(Keys.S),level,limit());
                     if(spec.Mode=="subway" && previousSpeed==0 && j.Speed>0)sound.Play(Cue.MetroRelease);
-                    if(previousSpeed<.1&&j.Speed>=.1&&(spec.Mode=="tram"||spec.Mode=="light_rail"))sound.Play(Cue.Traction);
-                    if(previousSpeed>=2&&j.Speed<2&&spec.Mode!="share_taxi"&&spec.Mode!="subway")sound.Play(spec.Rail?Cue.RailBrake:Cue.AirBrake);
+                    if(previousSpeed<.1&&j.Speed>=.1&&spec.Mode=="light_rail")sound.Play(Cue.Traction);
+                    if(previousSpeed>=2&&j.Speed<2&&spec.Mode!="share_taxi"&&spec.Mode!="subway"&&spec.Mode!="tram")sound.Play(spec.Rail?Cue.RailBrake:Cue.AirBrake);
                     if(onRoad) {
                         if(j.Index>0 && j.DoorLock<=0)roadEvents(dt);
                         if(!wasLost && service.Detached){j.Auto=false;tripTime.SetRate(0);say(lost);}
@@ -705,7 +705,7 @@ namespace AudioDrive {
                                 case Keys.F7:say(next());break;
                                 case Keys.F6:say((j.Power?"Питание включено. ":"Питание отключено. ")+(j.Doors?j.Ready?"Посадка завершена.":"Идёт посадка.":"Двери закрыты."));break;
                                 case Keys.F10:say("В салоне "+j.Onboard+" из "+j.Capacity+". Свободно "+(j.Capacity-j.Onboard)+". На следующей остановке выходят "+(j.Doors&&!j.Last?j.Exits[j.Index+1]:j.Exits[j.Index])+". Всего перевезено "+j.Boarded);break;
-                                case Keys.H:sound.Play(spec.Mode=="subway"?Cue.MetroHorn:spec.Rail?Cue.RailBell:Cue.Horn,0,true);break;
+                                case Keys.H:sound.Play(spec.HornSound,0,true);break;
                                 case Keys.P:if(onRoad && !j.Auto && service.Detached && !j.Doors){say(lost);break;}j.Auto=!j.Auto;if(j.Auto&&!j.Power){j.Power=true;sound.Play(spec.PowerSound(true));}say(j.Auto?"Автопилот. "+levels[speechSettings.TransitLevel]:"Автопилот выключен.");break;
                                 case Keys.W:case Keys.S:
                                     if(!j.Doors&&j.Auto&&!(speechSettings.TransitLevel==0&&j.Notified))j.Auto=false;
@@ -784,7 +784,9 @@ namespace AudioDrive {
                             sound.MetroPassingSide=observer.SingleTrack?0:(leftTraffic?1:-1);
                             if(elapsed>0)sound.MetroAcceleration=(float)((j.Speed-speedBeforeTick)/elapsed);
                         }
-                        if(!taxi && spec.Mode=="trolleybus" && elapsed>0)
+                        sound.TramCurve=!taxi && spec.Mode=="tram" && j.Power && j.Speed>0
+                            ? path.TramCurve(meters,transitPosition) : 0;
+                        if(!taxi && (spec.Mode=="trolleybus" || spec.Mode=="tram") && elapsed>0)
                             sound.TrolleyAcceleration=(float)((j.Speed-speedBeforeTick)/elapsed);
                         if(!taxi && spec.Mode=="bus")
                             sound.BusThrottle=j.Speed<=0 || j.Speed<speedBeforeTick ? 0f :

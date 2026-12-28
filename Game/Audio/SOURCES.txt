@@ -315,7 +315,11 @@ close - 13FPanska_Sychra_Petr https://freesound.org/s/379374/ CC0
 rail-close - wlabarron https://freesound.org/s/510932/ CC0
 steps - tim.kahn https://freesound.org/s/869990/ CC BY 4.0
 taxi - supersnd https://freesound.org/s/700502/ CC0
-tram - The_Runner_01 https://freesound.org/s/580641/ CC0
+transit-tram-joint0/1/2 - Zabuhailo, tram_crossing_railroad_rails_2.wav https://freesound.org/people/Zabuhailo/sounds/167667/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (edited excerpts, filtering and fades)
+transit-tram-curve - Garuda1982, tram curve scratching metal sound effect https://freesound.org/people/Garuda1982/sounds/565057/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (excerpt, filtering and fades)
+transit-tram-open/close - Zabuhailo, creakingTramDoor.wav https://freesound.org/people/Zabuhailo/sounds/168867/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (two excerpts, filtering, fades and normalization)
+transit-tram-bell - bajko, tram_bell_ride_door.wav https://freesound.org/people/bajko/sounds/128308/ CC0 (excerpt, filtering and fades)
+tram - AppleCorey https://freesound.org/s/693444/ CC0 (Melbourne tram, filtered traction and braking)
 light - The_Runner_01 https://freesound.org/s/580641/ CC0
 mono - richwise https://freesound.org/s/469598/ CC0
 Trolleybus traction and braking (filtered excerpts) - ramas26 https://freesound.org/s/165258/ CC0
@@ -332,6 +336,8 @@ chungus43A https://freesound.org/s/721813/
 okpato123 https://freesound.org/s/801435/
 iamaviolin https://freesound.org/s/439499/
 tt_runscript https://freesound.org/s/807384/
+Tram idle ambience - pushkin, 01 room tone low frequency hvac.flac https://freesound.org/s/215293/ (CC0, filtered, trimmed and level adjusted).
+Tram power on/off - Vent fan by xenognosis https://freesound.org/s/137248/ and contactor by tt_runscript https://freesound.org/s/807384/ (CC0, mixed, retimed and filtered).
 xdrav https://freesound.org/s/112844/
 Mxsmanic https://freesound.org/s/139663/
 Mihacappy https://freesound.org/s/828151/
