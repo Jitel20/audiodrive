@@ -1733,6 +1733,34 @@ static class AutopilotLaneSmoke {
         Check(cleared!=null && cleared.Clearance=="BR","border clearance survives checkpoint");
         for(int i=0;i<1000 && car.X<60;i++) car.Tick(0.03,true,false,false);
         Check(car.X>=60,"cleared border permits continued driving");
+
+        var routes=new World {Location=map.Location,Start=new Spot {X=-300}};
+        var fork=new Spot {X=-200};
+        var merge=new Spot {X=200};
+        var destination=new Spot {X=300};
+        var leftCheckpoint=new Spot {X=-90,Y=80};
+        var rightCheckpoint=new Spot {X=90,Y=80,Tags=new Dictionary<string,string>{{"barrier","border_control"}}};
+        var approach=Edge(routes,routes.Start,fork,300,1);
+        var ordinary=Edge(routes,fork,merge,301,1);
+        Edge(routes,fork,leftCheckpoint,302,1);
+        var markedCrossing=Edge(routes,leftCheckpoint,rightCheckpoint,303,1);
+        Edge(routes,rightCheckpoint,merge,304,1);
+        Edge(routes,merge,destination,305,1);
+        foreach(int side in new[]{-1,1}) {
+            var polygon=new[]{new GeoPoint {X=0,Y=-200},new GeoPoint {X=side*400,Y=-200},
+                new GeoPoint {X=side*400,Y=200},new GeoPoint {X=0,Y=200},new GeoPoint {X=0,Y=-200}};
+            routes.Administration.Add(new AdministrativeArea(side<0?"Italy":"Brazil",2,new[]{polygon},new GeoPoint[0][],side<0?"IT":"BR"));
+        }
+        routes.Index();
+        var options=RoutePlan.Alternatives(routes,approach,0,destination,null,0,172);
+        Check(options.Length==2 && options[0].Roads.Contains(markedCrossing) && options[1].Roads.Contains(ordinary),
+            "fastest prefers a checkpoint while shortest can cross on an ordinary road");
+        Check(options[0].EstimatedSeconds-options[1].EstimatedSeconds<180,
+            "checkpoint preference is not included in the stated ETA");
+        markedCrossing.Allowed=false;
+        options=RoutePlan.Alternatives(routes,approach,0,destination,null,0,172);
+        Check(options.Length==2 && options.All(plan=>plan.Roads.Contains(ordinary)),
+            "unmarked crossing remains usable when the checkpoint road is closed");
         Check(CountryAccess.Effective(new DriverProfile {Country="VA"},"IT").Status==CountryStatus.Citizen,"Italy and Vatican share citizenship");
         var embassy=new Spot {Tags=new Dictionary<string,string>{{"office","diplomatic"},{"country","VA"}}};
         Check(PermitPlaces.DiplomaticCountry(embassy)=="IT","diplomatic sending country normalized");

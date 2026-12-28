@@ -362,6 +362,48 @@ namespace AudioDrive {
                 lockedLanes.Count<100 && lockedLanes.Add(road);road=Drive.NextLockedLaneRoad(road,startLane)) {}
             return lockedLanes;
         }
+        // Prefer a mapped checkpoint when the added driving time is modest.
+        // The extra cost affects route selection only, never the ETA.
+        sealed class CheckpointPreference {
+            readonly World world;
+            readonly Dictionary<Spot,string> countries=new Dictionary<Spot,string>();
+            internal CheckpointPreference(World world) { this.world=world; }
+            string Country(Spot point) {
+                string country;
+                if(!countries.TryGetValue(point,out country))
+                    countries.Add(point,country=CountryAccess.At(world,point.X,point.Y));
+                return country;
+            }
+            static bool Marked(Spot point) {
+                return MapLocation.Tag(point.Tags,"barrier")=="border_control" ||
+                    MapLocation.Tag(point.Tags,"amenity")=="border_control";
+            }
+            internal double Penalty(Road road,double start,double end) {
+                if(road.Ferry!=null || end<=start) return 0;
+                var from=road.Back.To;
+                var to=road.To;
+                string first=Country(from),last=Country(to);
+                if(first==null || last==null || first==last || Marked(from) || Marked(to)) return 0;
+                if(start>0 && CountryAccess.At(world,from.X+(to.X-from.X)*start/road.Length,
+                    from.Y+(to.Y-from.Y)*start/road.Length)!=first) return 0;
+                if(end<road.Length && CountryAccess.At(world,from.X+(to.X-from.X)*end/road.Length,
+                    from.Y+(to.Y-from.Y)*end/road.Length)!=last) return 0;
+                foreach(var point in world.RoadsNear((from.X+to.X)/2,(from.Y+to.Y)/2,road.Length/2+300))
+                    if(Marked(point) && Math.Min(Square(point,from.X,from.Y),Square(point,to.X,to.Y))<=300*300 &&
+                        point.Roads.Any(exit=>exit.WayId==road.WayId && road.WayId!=0)) return 0;
+                return 180;
+            }
+            internal bool HasUnmarkedCrossing(RoutePlan plan,Road current,double offset,CancellationToken cancel) {
+                for(int i=0;i<plan.Roads.Length;i++) {
+                    cancel.ThrowIfCancellationRequested();
+                    var road=plan.Roads[i];
+                    double start=i==0 ? (road==current ? offset : road.Length-offset) : 0;
+                    double end=i==plan.Roads.Length-1 ? plan.DestinationOffset : road.Length;
+                    if(Penalty(road,start,end)>0) return true;
+                }
+                return false;
+            }
+        }
         static RoutePlan Prepared(World world,Road current,double offset,Spot address,TurnState turnState,int startLane,RouteMode mode,
             double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,List<Target> targets,HashSet<Road> lockedLanes,string country,bool compareAccess) {
             cancel.ThrowIfCancellationRequested();
@@ -371,7 +413,17 @@ namespace AudioDrive {
             var preferred=compareAccess ? targets : targets.Where(target=>target.DistanceSquared<=(nearest+0.05)*(nearest+0.05)).ToList();
             Func<List<Target>,RoutePlan> search=goals=>{
                 var result=FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,null);
-                if(country==null || result==null || TaxiService.StaysInCountry(world,result,country,current,offset)) return result;
+                if(result==null) return null;
+                if(country==null) {
+                    if(mode==RouteMode.Fastest && compareAccess && world.Administration.Select(area=>area.CountryCode).Where(code=>code!="").Distinct().Take(2).Count()==2) {
+                        var preference=new CheckpointPreference(world);
+                        if(preference.HasUnmarkedCrossing(result,current,offset,cancel))
+                            return FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,
+                                cancel,avoidTolls,avoidFerries,compareAccess,null,preference)??result;
+                    }
+                    return result;
+                }
+                if(TaxiService.StaysInCountry(world,result,country,current,offset)) return result;
                 // Only pay the per-edge boundary lookup cost after a cross-border result.
                 return FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,
                     (road,start,end)=>TaxiService.InCountry(world,road,country,start,end));
@@ -442,16 +494,16 @@ namespace AudioDrive {
             return seen.Count>=probeLimit;
         }
         static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
-            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted) {
+            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted,CheckpointPreference checkpoint=null) {
             var pages=current.To.Pages;
             using(pages==null ? null : pages.Search())
-                return Search(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,permitted);
+                return Search(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,permitted,checkpoint);
         }
         static bool UseBounds(Road current,Spot address) {
             return current.To.Pages!=null && Square(current.To,address.X,address.Y)>=25000.0*25000;
         }
         static RoutePlan Search(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
-            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted) {
+            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted,CheckpointPreference checkpoint=null) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             double[] bounds=null;
             var pages=current.To.Pages;
@@ -487,6 +539,9 @@ namespace AudioDrive {
             Action<Spot,double,Road,TurnState,Entry,Target,double> visit=(p,cost,edge,turns,previous,target,arrival)=>{
                 double remaining=target!=null ? 0 : bounds!=null ? bounds[edge.CacheId] : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
                 if(double.IsPositiveInfinity(remaining) || cost+remaining>maxCost+0.001) return;
+                if(checkpoint!=null) cost+=checkpoint.Penalty(edge,previous!=null ? 0 : edge==current ? offset : current.Length-offset,
+                    target==null ? edge.Length : arrival);
+                if(cost+remaining>maxCost+0.001) return;
                 if(permitted!=null && !permitted(edge,previous!=null ? 0 : edge==current ? offset : current.Length-offset,target==null ? edge.Length : arrival)) return;
                 var key=Tuple.Create(edge,turns.Key,target!=null);
                 Entry old;

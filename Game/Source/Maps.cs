@@ -662,7 +662,7 @@ namespace AudioDrive {
                 nodes[id]=new GeoPoint {X=delta*lonScale,Y=(lat-lat0)*111195,LoweredKerb=RoadAccess.Lowered(tags)};
                 return;
             }
-            bool tagged=place!="" || searchName!="" || address!="" || locality || RoadToll.IsPoint(tags);
+            bool tagged=place!="" || searchName!="" || address!="" || locality || RoadToll.IsPoint(tags) || Get(tags,"barrier")=="border_control" || Get(tags,"amenity")=="border_control";
             var spot=new Spot { X=delta*lonScale,Y=(lat-lat0)*111195,Name=searchName=="" ? place : searchName,Address=address,Street=tagged ? Street(tags) : "",Voice=voice,
                 Tags=tagged ? new Dictionary<string,string>(tags) : null,
                 OsmId=tagged ? id : 0,OsmType=tagged ? "node" : null,
