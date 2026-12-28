@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -220,6 +220,7 @@ static class AutopilotLaneSmoke {
         CheckSpeechMenuSlider();
         CheckRadioCoverage(Path.GetDirectoryName(args[0]));
         CheckRadioReceptionRules();
+        CheckRadioModes();
         CheckAudioArchive(Path.GetDirectoryName(args[0]));
         CheckOrderPools();
         CheckRecovery();
@@ -883,7 +884,21 @@ static class AutopilotLaneSmoke {
                 belarus.Count(s=>s.Name=="Культура" && s.Url=="https://media2.datacenter.by/stream/kultura/stream")==64 &&
                 !belarus.Any(s=>s.Url=="https://stream2.datacenter.by/1kanal" || s.Url=="https://stream2.datacenter.by/kultura"),
                 "all Belarusian assignments for the First National Channel and Kultura use their replacement streams");
-            var russianRows=entries.Where(row=>row.Length==9 && row[7]=="RU").ToArray();
+            var estonianFm=entries.Where(row=>row.Length==8 && row[7]=="EE" && row[6]=="FM").Select(row=>new RadioStation(row)).ToArray();
+            Check(estonianFm.Length==236 && estonianFm.All(s=>s.Band==RadioBand.Fm) &&
+                estonianFm.Select(s=>s.City).Distinct().Count()==73 &&
+                estonianFm.Select(s=>s.Name).Distinct().Count()==39 &&
+                estonianFm.Count(s=>s.Url!="")==233,"Estonian FM transmitters and streams");
+            var estonianDab=entries.Where(row=>row.Length==11 && row[10]=="EE").Select(row=>new RadioStation(row)).ToArray();
+            Check(estonianDab.Length==289 && estonianDab.All(s=>s.Band==RadioBand.DabPlus) &&
+                estonianDab.GroupBy(s=>s.MultiplexKey).Count()==25 &&
+                estonianDab.GroupBy(s=>s.MultiplexKey).All(g=>g.Select(s=>s.Name).Distinct().Count()==(g.First().Multiplex=="2002"?1:12)) &&
+                estonianDab.Where(s=>s.Url!="").Select(s=>s.Name).Distinct().Count()==23,"Estonian DAB+ catalogue");
+            var amRows=entries.Where(row=>row[6]=="Mw" || row[6]=="Lw").ToArray();
+            Check(amRows.Length==11 && amRows.All(row=>row[6]=="Mw") && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
+                amRows.Count(row=>row[1]=="765" && row[5]!="")==8 &&
+                amRows.Count(row=>row[1]=="1485" || row[1]=="1584")==2,"FMscan AM catalogue");
+            var russianRows=entries.Where(row=>row.Length==9 && row[7]=="RU" && row[6]!="Mw" && row[6]!="Lw").ToArray();
             var russian=russianRows.Select(row=>new RadioStation(row)).ToArray();
             var expected=new Dictionary<string,int>{{"SP",45},{"LE",104},{"NO",46},{"TV",144},{"MV",54},{"MO",204},{"NN",150},{"SA",156},{"NS",116},{"KU",55},{"PR",207},{"BA",289},{"UD",171},
                 {"PS",63},{"SM",67},{"VL",137},{"CV",56},{"TS",197},{"SV",332},{"TY",179},{"OM",76},{"TL",62},{"OL",45},
@@ -891,7 +906,7 @@ static class AutopilotLaneSmoke {
             Check(russianRows.Length==9255 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
                 russian.Count(s=>s.Band==RadioBand.Oirt)==89 && russian.Count(s=>s.Band==RadioBand.Vhf)==59 && russian.Count(s=>s.Band==RadioBand.Fm)==9107 &&
                 russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524 &&
-                entries.Length==10017 && entries.All(row=>row.Length>=7),"all 89 Russian regions are present without duplicated stations");
+                entries.Length==10553 && entries.All(row=>row.Length>=7),"all 89 Russian regions are present without duplicated stations");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
         Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");
@@ -909,6 +924,44 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS radio catalogue, all Belarus transmitters, frequency bands, range, missing streams and failed connection.");
     }
 
+    static void CheckRadioModes() {
+        var lw=new RadioStation(new[]{"Site","198","LW","0","0","","Lw"});
+        var mw=new RadioStation(new[]{"Site","999","MW","0","0","","Mw"});
+        var dab=new RadioStation(new[]{"Site","220","DAB","0","0","https://example.invalid/radio","Dab","11D","Network","First"});
+        var other=new RadioStation(new[]{"Site","220","DAB","1","0","","DabPlus","11D","Network","Second"});
+        var secondService=new RadioStation(new[]{"Site","220","Music","0","0","","DabPlus","11D","Network","First"});
+        using(var radio=new RadioReceiver(Path.Combine(Path.GetTempPath(),"AudioDrive-radio-test-no-decoder"),
+            new[]{mw,lw,dab,other,secondService})) {
+            radio.ChangeMode(RadioMode.Am);
+            radio.Position(500/111.195,0,21);
+            Check(radio.Available().SequenceEqual(new[]{lw}),"AM daytime range");
+            radio.Position(500/111.195,0,22);
+            Check(radio.Available().Contains(mw),"AM nighttime begins at 22");
+            radio.Tune(mw);
+            radio.Position(500/111.195,0,5);
+            Check(radio.Available().Contains(mw),"AM nighttime lasts until 06");
+            radio.Position(500/111.195,0,6);
+            Check(!radio.Available().Contains(mw) && radio.TakeNotice()=="Сигнал потерян" &&
+                radio.TakeNotice()==null,"AM signal loss at 06 is reported once");
+            radio.Position(801/111.195,0,0);
+            Check(radio.Available().Length==0,"AM beyond 800 km");
+            radio.ChangeMode(RadioMode.Digital);
+            radio.Position(.5,0,12);
+            Check(radio.Available().Length==3 && Equals(dab.MultiplexKey,secondService.MultiplexKey) &&
+                !Equals(dab.MultiplexKey,other.MultiplexKey),"digital services group by physical transmitter");
+            radio.Tune(dab);
+            radio.Position(90/111.195,0);
+            Check(radio.Selected==dab && !radio.Available().Contains(dab) &&
+                !radio.Status.Contains("сигнал потерян"),"digital reception beyond scan radius");
+            radio.Position(101/111.195,0);
+            Check(radio.Selected==dab && radio.Status.Contains("сигнал потерян"),"digital receiver retains transmitter");
+            radio.Position(90/111.195,0);
+            Check(!radio.Status.Contains("сигнал потерян"),"digital resumes inside reception radius");
+            radio.ChangeMode(RadioMode.Am);
+            Check(radio.Selected==mw,"AM preset retained");
+        }
+        Console.WriteLine("PASS AM schedules, digital multiplexes and reception.");
+    }
     static void CheckRadioReceptionRules() {
         using(var receiver=new RadioReceiver(Path.Combine(Path.GetTempPath(),"AudioDrive-radio-test-no-decoder"))) {
             receiver.Position(55.75204,37.61781);

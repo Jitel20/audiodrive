@@ -8,17 +8,28 @@ using System.Threading;
 using System.Windows.Forms;
 
 namespace AudioDrive {
-    enum RadioBand { Oirt, Japan, Vhf, Fm }
+    enum RadioMode { Fm, Am, Digital }
+    enum RadioBand { Oirt, Japan, Vhf, Fm, Lw, Mw, Dab, DabPlus, Drm }
+
     sealed class RadioStation {
         internal readonly string Name,City,Url;
         internal readonly double Frequency,Latitude,Longitude;
         internal readonly RadioBand Band;
+        internal readonly string Block,Multiplex,Transmitter;
+        internal RadioMode Mode { get { return Band==RadioBand.Lw || Band==RadioBand.Mw ? RadioMode.Am :
+            Band>=RadioBand.Dab ? RadioMode.Digital : RadioMode.Fm; } }
+        internal string MultiplexLabel { get { return Block+", "+Multiplex+", "+Transmitter; } }
+        internal object MultiplexKey { get { return Tuple.Create(Block,Multiplex,Transmitter,Latitude,Longitude); } }
+
         internal RadioStation(string[] row) {
             City=row[0]; Frequency=double.Parse(row[1],CultureInfo.InvariantCulture); Name=row[2];
             Latitude=double.Parse(row[3],CultureInfo.InvariantCulture); Longitude=double.Parse(row[4],CultureInfo.InvariantCulture); Url=row[5].Trim();
             Band=Frequency<74.1 ? RadioBand.Oirt : Frequency<87.5 ? RadioBand.Japan : RadioBand.Fm;
             RadioBand explicitBand;
             if(row.Length>6 && Enum.TryParse(row[6],true,out explicitBand)) Band=explicitBand;
+            Block=row.Length>7?row[7]:Frequency.ToString(CultureInfo.InvariantCulture);
+            Multiplex=row.Length>8?row[8]:Name;
+            Transmitter=row.Length>9?row[9]:City;
         }
         internal double Distance(double latitude,double longitude) {
             double a=Latitude*Math.PI/180,b=latitude*Math.PI/180;
@@ -26,7 +37,7 @@ namespace AudioDrive {
             return 12742*Math.Asin(Math.Sqrt(Math.Min(1,x*x+Math.Cos(a)*Math.Cos(b)*y*y)));
         }
         internal string BandName { get { return Band==RadioBand.Oirt || Band==RadioBand.Vhf ? "УКВ" : Band==RadioBand.Japan ? "FM Япония" : "FM"; } }
-        internal string Description { get { return Frequency.ToString(Band==RadioBand.Oirt ? "0.00#" : "0.0##",CultureInfo.GetCultureInfo("ru-RU"))+" "+BandName+" — "+Name+", "+City; } }
+        internal string Description { get { return Mode==RadioMode.Digital ? Name+", "+Band+" — "+MultiplexLabel : Mode==RadioMode.Am ? Frequency.ToString("0.###",CultureInfo.GetCultureInfo("ru-RU"))+" кГц — "+Name+", "+City : Frequency.ToString(Band==RadioBand.Oirt ? "0.00#" : "0.0##",CultureInfo.GetCultureInfo("ru-RU"))+" "+BandName+" — "+Name+", "+City; } }
         public override string ToString() { return Description+(Url=="" ? ". Поток недоступен" : ""); }
     }
     sealed class RadioReceiver : IDisposable {
@@ -40,19 +51,50 @@ namespace AudioDrive {
         int staticIndex,tuneIndex;
         Process process;
         RadioStation selected;
-        bool enabled, disposed, connecting, positioned, connectionFailed, failureReported, failureNotice, receptionLost;
+        readonly RadioStation[] presets=new RadioStation[3];
+        int hour,humFrame;
+        internal RadioMode Mode { get; private set; }
+        internal RadioStation Selected { get { return selected; } }
+        internal static int AmRange(RadioBand band,int hour) {
+            return band==RadioBand.Lw ? 800 : hour>=6 && hour<22 ? 300 : 700;
+        }
+        double ListRange(RadioStation station) {
+            return station.Mode==RadioMode.Am ? AmRange(station.Band,hour) : HideWeakStations ? ClearRange : ScanRange;
+        }
+        bool OutOfRange(RadioStation station,double kilometres) {
+            if(station.Mode==RadioMode.Am)return kilometres>AmRange(station.Band,hour);
+            return station.Mode==RadioMode.Digital ? kilometres>ReceptionRange : kilometres>=ReceptionRange;
+        }
+        internal void ChangeMode(RadioMode mode) {
+            lock(sync) {
+                if(mode==Mode)return;
+                bool playing=enabled;
+                Stop();
+                Mode=mode;
+                selected=presets[(int)mode];
+                enabled=playing;
+                if(playing && positioned && selected!=null) {
+                    distance=selected.Distance(lat,lon);
+                    receptionLost=OutOfRange(selected,distance);
+                    retryAfter=DateTime.MinValue;
+                    if(!receptionLost)Start();
+                }
+            }
+        }
+
+        bool enabled, disposed, connecting, positioned, connectionFailed, failureReported, failureNotice, receptionLost, receptionNotice;
         DateTime retryAfter, connectionDeadline;
         int generation;
         double lat,lon,distance=100,noiseRemaining,noiseInterval,left,right,bassLeft,bassRight,radioGain;
         internal volatile float Volume=.35f;
         internal volatile bool HideWeakStations;
-        internal RadioReceiver(string root) {
+        internal RadioReceiver(string root,RadioStation[] catalogue=null) {
             staticSound=AudioMix.ReadWave(Path.Combine(root,"Audio"),"radio-static");
             tuneSound=AudioMix.ReadWave(Path.Combine(root,"Audio"),"radio-tune");
             tuneIndex=tuneSound==null ? 0 : tuneSound.Length;
             decoder=Updates.DecoderPath(root);
             string file=Path.Combine(root,"RadioStations.tsv");
-            latitudeBands=LoadStations(file).GroupBy(s=>(int)Math.Floor(s.Latitude)).ToDictionary(g=>g.Key,g=>g.ToArray());
+            latitudeBands=(catalogue??LoadStations(file)).GroupBy(s=>(int)Math.Floor(s.Latitude)).ToDictionary(g=>g.Key,g=>g.ToArray());
         }
         static RadioStation[] LoadStations(string file) {
             // The updater of older releases omitted new top-level files.
@@ -63,61 +105,68 @@ namespace AudioDrive {
             }
             return File.Exists(file) ? ParseStations(File.ReadAllText(file)) : new RadioStation[0];
         }
+        // Columns after the band are digital block, multiplex name and transmitter name.
+        // Coordinates identify the physical site. AM frequencies use kHz, FM frequencies use MHz.
         static RadioStation[] ParseStations(string text) {
             return text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)
                 .Where(line=>line[0]!='#').Select(line=>new RadioStation(line.Split('\t'))).ToArray();
         }
         internal RadioStation[] Available() {
-            double x,y;
-            lock(sync) { if(!positioned) return new RadioStation[0]; x=lat; y=lon; }
-            double range=HideWeakStations ? ClearRange : ScanRange;
-            // A 75 km circle spans less than one degree of latitude in either direction.
-            int band=(int)Math.Floor(x);
-            return Enumerable.Range(band-1,3).Where(latitudeBands.ContainsKey).SelectMany(i=>latitudeBands[i])
-                .Select(s=>new {Station=s,Distance=s.Distance(x,y)}).Where(p=>p.Distance<=range)
-                .GroupBy(p=>Tuple.Create(p.Station.Band,p.Station.Frequency)).Select(g=>g.OrderBy(p=>p.Distance).First().Station)
-                .OrderBy(s=>s.Frequency).ThenBy(s=>s.Band).ToArray();
+            lock(sync) {
+                if(!positioned)return new RadioStation[0];
+                int band=(int)Math.Floor(lat);
+                int span=Mode==RadioMode.Am?8:1;
+                var nearby=Enumerable.Range(band-span,2*span+1).Where(latitudeBands.ContainsKey)
+                    .SelectMany(i=>latitudeBands[i]).Where(s=>s.Mode==Mode)
+                    .Select(s=>new {Station=s,Distance=s.Distance(lat,lon)})
+                    .Where(p=>p.Distance<=ListRange(p.Station));
+                if(Mode==RadioMode.Fm)
+                    return nearby.GroupBy(p=>Tuple.Create(p.Station.Band,p.Station.Frequency))
+                        .Select(g=>g.OrderBy(p=>p.Distance).First().Station).OrderBy(s=>s.Frequency).ThenBy(s=>s.Band).ToArray();
+                return nearby.Select(p=>p.Station).OrderBy(s=>s.Frequency)
+                    .ThenBy(s=>s.Transmitter,StringComparer.Ordinal).ThenBy(s=>s.Name,StringComparer.Ordinal).ToArray();
+            }
         }
         internal string ListLabel(RadioStation station) {
             lock(sync) {
                 double range=station.Distance(lat,lon);
-                return station.ToString()+(positioned && range>ClearRange && range<=ScanRange ? ". Слабый сигнал" : "");
+                return station.ToString()+(positioned && station.Mode!=RadioMode.Am && range>ClearRange && range<=ScanRange ? ". Слабый сигнал" : "");
             }
         }
-        internal void Position(double latitude,double longitude) {
+        internal void Position(double latitude,double longitude,int gameHour=12) {
             lock(sync) {
                 if(double.IsNaN(latitude) || double.IsNaN(longitude) || Math.Abs(latitude)>90 || Math.Abs(longitude)>180) { ResetPosition(); return; }
-                positioned=true; lat=latitude; lon=longitude;
+                hour=gameHour; positioned=true; lat=latitude; lon=longitude;
                 if(selected==null) return;
                 distance=selected.Distance(lat,lon);
                 if(!enabled) return;
-                if(distance>=ReceptionRange) {
-                    if(!receptionLost) { StopProcess(); receptionLost=true; }
+                if(OutOfRange(selected,distance)) {
+                    if(!receptionLost) { StopProcess(); receptionLost=true; receptionNotice=Mode!=RadioMode.Fm; }
                     return;
                 }
                 if(receptionLost) {
-                    if(distance>ScanRange) return;
-                    receptionLost=false; retryAfter=DateTime.MinValue;
+                    if(selected.Mode==RadioMode.Fm && distance>ScanRange) return;
+                    receptionLost=receptionNotice=false; retryAfter=DateTime.MinValue;
                 }
                 if(process==null && !connecting && DateTime.UtcNow>=retryAfter) Start();
             }
         }
-        internal void ResetPosition() { lock(sync) { positioned=false; selected=null; distance=100; Stop(); } }
+        internal void ResetPosition() { lock(sync) { positioned=false; selected=null; Array.Clear(presets,0,presets.Length); distance=100; Stop(); } }
         internal string Status {
             get {
                 lock(sync) {
                     if(!enabled || selected==null) return "Радио выключено";
                     if(selected.Url=="") return selected.ToString();
-                    return selected.Description+"; "+(receptionLost || distance>=ReceptionRange ? "сигнал потерян" : connecting ? "подключение" : connectionFailed ? "Не удалось подключиться к потоку" : distance<=ClearRange ? "уверенный сигнал" : distance<=ScanRange ? "слабый сигнал" : "неустойчивый сигнал");
+                    return selected.Description+"; "+(receptionLost || OutOfRange(selected,distance) ? "сигнал потерян" : connecting ? "подключение" : connectionFailed ? "Не удалось подключиться к потоку" : selected.Mode==RadioMode.Am || distance<=ClearRange ? "уверенный сигнал" : distance<=ScanRange ? "слабый сигнал" : "неустойчивый сигнал");
                 }
             }
         }
         internal string Tune(RadioStation station) {
             lock(sync) {
-                if(!positioned) return "В этой точке нет известных FM-станций.";
+                if(!positioned) return "В этой точке нет известных станций в этом режиме.";
                 double candidateDistance=station.Distance(lat,lon);
-                if(candidateDistance>ScanRange) return "Станция вне зоны настройки.";
-                StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=station; distance=candidateDistance; enabled=true; receptionLost=false; retryAfter=DateTime.MinValue;
+                if(station.Mode!=Mode || candidateDistance>(Mode==RadioMode.Am ? AmRange(station.Band,hour) : ScanRange)) return "Станция вне зоны настройки.";
+                StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=presets[(int)Mode]=station; distance=candidateDistance; enabled=true; receptionLost=receptionNotice=false; retryAfter=DateTime.MinValue;
                 if(station.Url=="") return "Поток недоступен";
                 Start();
                 if(connectionFailed) { failureNotice=false; return "Не удалось подключиться к потоку"; }
@@ -127,7 +176,16 @@ namespace AudioDrive {
         internal string Step(int direction) {
             var list=Available();
             lock(sync) {
-                if(list.Length==0) return "В этой точке нет известных FM-станций.";
+                if(list.Length==0) return "В этой точке нет известных станций в этом режиме.";
+                if(Mode==RadioMode.Digital && selected!=null) {
+                    list=list.Where(s=>Equals(s.MultiplexKey,selected.MultiplexKey)).ToArray();
+                    if(list.Length==0)return "Мультиплекс вне зоны настройки.";
+                }
+                if(Mode!=RadioMode.Fm) {
+                    int index=Array.IndexOf(list,selected);
+                    if(index<0)return Tune(direction>0?list[0]:list[list.Length-1]);
+                    return Tune(list[(index+direction+list.Length)%list.Length]);
+                }
                 if(selected==null) return Tune(direction>0 ? list[0] : list[list.Length-1]);
                 var next=direction>0 ? list.FirstOrDefault(s=>CompareFrequency(s,selected)>0) : list.LastOrDefault(s=>CompareFrequency(s,selected)<0);
                 return Tune(next??(direction>0 ? list[0] : list[list.Length-1]));
@@ -140,11 +198,11 @@ namespace AudioDrive {
         internal string Toggle() {
             lock(sync) {
                 if(enabled) { Stop(); return Status; }
-                if(selected!=null && selected.Distance(lat,lon)<=ScanRange) return Tune(selected);
+                if(selected!=null && selected.Distance(lat,lon)<=(Mode==RadioMode.Am ? AmRange(selected.Band,hour) : ScanRange)) return Tune(selected);
             }
             return Step(1);
         }
-        internal void Stop() { lock(sync) { enabled=false; StopProcess(); } }
+        internal void Stop() { lock(sync) { enabled=receptionNotice=false; StopProcess(); } }
         void StopProcess() {
             generation++; connecting=false; samples.Clear(); left=right=bassLeft=bassRight=radioGain=0;
             connectionFailed=failureReported=failureNotice=false;
@@ -160,6 +218,7 @@ namespace AudioDrive {
                     bool reported=failureReported;
                     StopProcess(); failureReported=reported; FailConnection();
                 }
+                if(receptionNotice) { receptionNotice=false;return "Сигнал потерян"; }
                 if(!failureNotice) return null;
                 failureNotice=false;
                 return "Не удалось подключиться к потоку";
@@ -208,20 +267,26 @@ namespace AudioDrive {
         }
         internal void Mix(short[] output,bool speaking,bool muted,bool paused=false) {
             lock(sync) {
-                if(!enabled || disposed || receptionLost || distance>=ReceptionRange) return;
+                if(!enabled || disposed || receptionLost || selected==null || OutOfRange(selected,distance)) return;
                 Monitor.PulseAll(sync);
                 double gain=muted ? 0 : Volume*(speaking ? .22 : .65)*(paused ? .5 : 1);
                 for(int i=0;i+1<output.Length;i+=2) {
                     double l=0,r=0;
                     if(samples.Count>=2) { l=samples.Dequeue(); r=samples.Dequeue(); }
-                    if(distance>ClearRange && (l!=0 || r!=0 || samples.Count>0)) {
+                    if(Mode!=RadioMode.Am && distance>ClearRange && (l!=0 || r!=0 || samples.Count>0)) {
                         if(--noiseInterval<=0) { noiseRemaining=22050*(distance<=ScanRange ? .13 : .4); noiseInterval=22050*(distance<=ScanRange ? 9+random.NextDouble()*18 : 1+random.NextDouble()*4); }
                         if(noiseRemaining-->0) {
                             double duration=22050*(distance<=ScanRange ? .13 : .4);
                             double blend=Math.Min(1,Math.Max(0,Math.Min(duration-noiseRemaining,noiseRemaining)/220));
                             double noise=staticSound!=null && staticSound.Length>0 ? staticSound[(staticIndex++ & int.MaxValue)%staticSound.Length] : (random.NextDouble()-.5)*14000;
-                            l=l*(1-.65*blend)+noise*blend; r=r*(1-.65*blend)+noise*blend;
+                            if(Mode==RadioMode.Digital) { l*=1-blend; r*=1-blend; }
+                            else { l=l*(1-.65*blend)+noise*blend; r=r*(1-.65*blend)+noise*blend; }
                         }
+                    }
+                    if(Mode==RadioMode.Am && selected.Url!="" && !connecting && !connectionFailed) {
+                        double hum=85*Math.Sin(2*Math.PI*100*humFrame++/22050);
+                        if(humFrame==22050)humFrame=0;
+                        l+=hum; r+=hum;
                     }
                     if(tuneSound!=null && tuneIndex<tuneSound.Length) { double tune=tuneSound[tuneIndex++]; l=l*.4+tune; r=r*.4+tune; }
                     left+=(l*.88+r*.12-left)*.68; right+=(r*.88+l*.12-right)*.68;
@@ -234,37 +299,139 @@ namespace AudioDrive {
         }
         public void Dispose() { lock(sync) { disposed=true; Stop(); } }
     }
+    sealed class RadioScreen : Form {
+        internal readonly ListBox Frequencies=new MenuListBox { Dock=DockStyle.Fill,AccessibleName="Частоты и мультиплексы",TabIndex=0 };
+        readonly ListBox modes=new MenuListBox { Dock=DockStyle.Left,Width=170,AccessibleName="Режим радиоприёмника",TabIndex=1 };
+        internal static readonly string[] Names={"FM радио","AM радио","Цифровое радио"};
+        internal Action<int> ActivateRow;
+        internal Action<int> CopyStream;
+        internal Action<RadioMode> ActivateMode;
+        internal RadioScreen(RadioMode mode,IMenuSound feedback) {
+            Text="Аудиодороги";
+            AccessibleName="Радиоприёмник";
+            StartPosition=FormStartPosition.CenterParent;
+            Width=730;
+            Height=430;
+            modes.Items.AddRange(Names);
+            modes.SelectedIndex=(int)mode;
+            Controls.Add(Frequencies);
+            Controls.Add(modes);
+            ActiveControl=Frequencies;
+            Frequencies.DoubleClick+=(s,e)=>ActivateRow(Frequencies.SelectedIndex);
+            modes.DoubleClick+=(s,e)=>SelectMode(modes.SelectedIndex);
+            MenuFeedback.Bind(Frequencies,feedback);
+            MenuFeedback.Bind(modes,feedback);
+        }
+        void SelectMode(int index) {
+            if(index<0)return;
+            modes.SelectedIndex=index;
+            ActivateMode((RadioMode)index);
+            Frequencies.Focus();
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key>=Keys.D1 && key<=Keys.D3) { SelectMode(key-Keys.D1);return true; }
+            if(key>=Keys.NumPad1 && key<=Keys.NumPad3) { SelectMode(key-Keys.NumPad1);return true; }
+            if(key==Keys.Enter) {
+                if(modes.Focused)SelectMode(modes.SelectedIndex);
+                else ActivateRow(Frequencies.SelectedIndex);
+                return true;
+            }
+            if(key==(Keys.Control|Keys.S) && Frequencies.Focused) { CopyStream(Frequencies.SelectedIndex);return true; }
+            if(key==Keys.Escape) { Close();return true; }
+            return base.ProcessCmdKey(ref message,key);
+        }
+    }
     sealed partial class GameWindow {
         void RadioPosition() {
-            if(transitPosition!=null) {sound.Radio.Position(transitPosition.Lat,transitPosition.Lon);return;}
+            if(transitPosition!=null) {sound.Radio.Position(transitPosition.Lat,transitPosition.Lon,tripTime.Now.Hour);return;}
             if(car==null || world==null || world.Location==null) { sound.Radio.ResetPosition(); return; }
             var geo=world.Location.Geographic(car.X,car.Y);
-            sound.Radio.Position(geo.Item1,geo.Item2);
+            sound.Radio.Position(geo.Item1,geo.Item2,tripTime.Now.Hour);
         }
         void RadioMenu() {
             RadioPosition();
-            int selected=0;
-            while(trip!=null) {
-                var stations=sound.Radio.Available();
-                var rows=new object[]{sound.Radio.Status,"Включить или выключить радио",sound.Radio.HideWeakStations ?
-                    "Показать станции со слабым сигналом" : "Убрать станции со слабым сигналом"}.Concat(stations.Select(s=>(object)sound.Radio.ListLabel(s))).Concat(new object[]{"Назад"}).ToArray();
-                int choice;
-                using(var dialog=new ChoiceScreen("Радиоприёмник",rows,selected,trip,shortcut:(index,key)=>{
-                    if(!administratorMode || key!=(Keys.Control|Keys.S) || index<3 || index>=stations.Length+3) return false;
-                    var url=stations[index-3].Url;
-                    if(url=="") SpeakStatus("Поток недоступен",SpeechGroup.Requested);
-                    else try { Clipboard.SetText(url); SpeakStatus("Ссылка на поток скопирована.",SpeechGroup.Requested); }
-                    catch(System.Runtime.InteropServices.ExternalException) { SpeakStatus(url,SpeechGroup.Requested); }
-                    return true;
-                })) choice=dialog.ShowDialog(ActiveScreen)==DialogResult.OK ? dialog.Choice : -1;
-                if(choice<0 || choice==rows.Length-1) return;
-                selected=choice;
-                if(choice==1) Say(sound.Radio.Toggle(),true,SpeechGroup.Requested);
-                else if(choice==2) {
-                    sound.Radio.HideWeakStations=speechSettings.HideWeakRadioStations=!sound.Radio.HideWeakStations;
-                    SaveSpeechSettings();
-                }
-                else if(choice>=3) Say(sound.Radio.Tune(stations[choice-3]),true,SpeechGroup.Requested);
+            var radio=sound.Radio;
+            using(var dialog=new RadioScreen(radio.Mode,trip)) {
+                var entries=new List<RadioStation[]>();
+                var rows=new List<string>();
+                Action<string,RadioStation[]> add=(label,stations)=>{rows.Add(label);entries.Add(stations);};
+                Action refresh=()=>{
+                    rows.Clear();
+                    entries.Clear();
+                    add(radio.Status,null);
+                    add("Включить или выключить радио",null);
+                    add(radio.HideWeakStations?"Показать станции со слабым сигналом":"Убрать станции со слабым сигналом",null);
+                    var stations=radio.Available();
+                    if(radio.Mode==RadioMode.Digital) {
+                        foreach(var group in stations.GroupBy(s=>s.MultiplexKey)) {
+                            var first=group.First();
+                            string weak=radio.ListLabel(first).EndsWith(". Слабый сигнал")?". Слабый сигнал":"";
+                            add(first.MultiplexLabel+weak,group.ToArray());
+                        }
+                    } else if(radio.Mode==RadioMode.Am) {
+                        foreach(var band in new[]{RadioBand.Mw,RadioBand.Lw}) {
+                            add(band==RadioBand.Mw?"Средние волны":"Длинные волны",null);
+                            foreach(var station in stations.Where(s=>s.Band==band))
+                                add(radio.ListLabel(station),new[]{station});
+                        }
+                    } else {
+                        foreach(var station in stations)add(radio.ListLabel(station),new[]{station});
+                    }
+                    if(stations.Length==0)add("Здесь нет известных станций в этом режиме",null);
+                    add("Назад",null);
+                    var list=dialog.Frequencies;
+                    int tuned=entries.FindIndex(g=>g!=null && g.Contains(radio.Selected));
+                    list.BeginUpdate();
+                    try {
+                        list.Items.Clear();
+                        list.Items.AddRange(rows.ToArray());
+                        list.SelectedIndex=Math.Max(0,tuned);
+                    } finally { list.EndUpdate(); }
+                };
+                Action<RadioStation> copy=station=>{
+                    if(!administratorMode || station==null)return;
+                    if(station.Url=="")SpeakStatus("Поток недоступен",SpeechGroup.Requested);
+                    else try { Clipboard.SetText(station.Url); SpeakStatus("Ссылка на поток скопирована.",SpeechGroup.Requested); }
+                    catch(System.Runtime.InteropServices.ExternalException) { SpeakStatus(station.Url,SpeechGroup.Requested); }
+                };
+                dialog.ActivateMode=mode=>{
+                    radio.ChangeMode(mode);
+                    refresh();
+                    SpeakStatus(RadioScreen.Names[(int)mode]+". "+radio.Status,SpeechGroup.Requested);
+                };
+                dialog.CopyStream=index=>{
+                    if(index<0 || entries[index]==null)return;
+                    var group=entries[index];
+                    copy(group.Length==1?group[0]:group.FirstOrDefault(s=>s==radio.Selected));
+                };
+                dialog.ActivateRow=index=>{
+                    if(index<0)return;
+                    if(index==rows.Count-1){dialog.Close();return;}
+                    if(index==1){Say(radio.Toggle(),true,SpeechGroup.Requested);refresh();return;}
+                    if(index==2) {
+                        radio.HideWeakStations=speechSettings.HideWeakRadioStations=!radio.HideWeakStations;
+                        SaveSpeechSettings();
+                        refresh();
+                        return;
+                    }
+                    var group=entries[index];
+                    if(group==null)return;
+                    int choice=0;
+                    if(radio.Mode==RadioMode.Digital) {
+                        using(var services=new ChoiceScreen(group[0].MultiplexLabel,
+                            group.Select(s=>(object)radio.ListLabel(s)).ToArray(),Array.IndexOf(group,radio.Selected),trip,
+                            showHeading:false,shortcut:(i,key)=>{
+                                if(!administratorMode || key!=(Keys.Control|Keys.S))return false;
+                                copy(group[i]);return true;
+                            })) choice=services.ShowDialog(dialog)==DialogResult.OK?services.Choice:-1;
+                    }
+                    if(choice>=0) {
+                        Say(radio.Tune(group[choice]),true,SpeechGroup.Requested);
+                        refresh();
+                    }
+                };
+                refresh();
+                dialog.ShowDialog(ActiveScreen);
             }
         }
     }

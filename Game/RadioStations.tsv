@@ -10015,3 +10015,539 @@ Henichesk/KHFKRRT (KE)	106.6	Вести FM	46.166667	34.783333	https://icecast-v
 Bekhtery (KE)	106.8	Вести FM	46.250000	32.283333	https://icecast-vgtrk.cdnvideo.ru/vestifm_mp3_64kbps	FM	RU	HN
 Hola Prystan/Mali Kopani (KE)	107.6	jamming signal	46.433333	32.683333		FM	RU	HN
 Kherson/vul. Tyraspolska (KE)	107.6	Radio ROKS	46.650000	32.600000	http://online.radioroks.ua/RadioROKS_HD	FM	RU	HN
+Комсомольск-на-Амуре	765	Восток России	50.657569	136.906111	http://radiovostok.duckdns.org	Mw	RU	KH
+Хабаровск	765	Восток России	48.512222	135.117222	http://radiovostok.duckdns.org	Mw	RU	KH
+Чегдомын	765	Восток России	51.133333	133.050000	http://radiovostok.duckdns.org	Mw	RU	KH
+Богородское	765	Восток России	52.366667	140.450000	http://radiovostok.duckdns.org	Mw	RU	KH
+Николаевск-на-Амуре	765	Восток России	53.126150	140.858033	http://radiovostok.duckdns.org	Mw	RU	KH
+Ягодный	765	Восток России	51.066667	138.433333	http://radiovostok.duckdns.org	Mw	RU	KH
+Циммермановка	765	Восток России	51.338889	139.252778	http://radiovostok.duckdns.org	Mw	RU	KH
+Де-Кастри	765	Восток России	51.466667	140.766667	http://radiovostok.duckdns.org	Mw	RU	KH
+Дорковская	1485	Зелёный глаз	60.608367	40.563888		Mw	RU	VO
+Белореченск / Подгорный	1584	Чистая волна	44.766667	39.950000		Mw	RU	KD
+Valgjärve	180.064	ÄRIPÄEVA RAADIO	58.083333	26.666667	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	BIGfm	58.083333	26.666667	https://sc2.flamebox.org/bigfm-hd	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	KUKU	58.083333	26.666667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	POWER HIT RADIO	58.083333	26.666667	https://ice.leviracloud.eu/phr96-aac?	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	R2 ALTPOP	58.083333	26.666667	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	RAADIO TALLINN	58.083333	26.666667	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	RAADIO4	58.083333	26.666667	https://icecast.err.ee/raadio4.mp3	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	RADIO ECHO	58.083333	26.666667		DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	STAR FM	58.083333	26.666667	https://ice.leviracloud.eu/star320-mp3	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	STAR FM EESTI	58.083333	26.666667	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	VIKERRAADIO	58.083333	26.666667	http://icecast.err.ee/vikerraadio.mp3	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	180.064	XFM	58.083333	26.666667	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	5D	LEVIRA-R1	Valgjärve	EE
+Valgjärve	197.648	DUO COUNTRY	58.083333	26.666667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	DUO GOLD	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	DUO HiTMiX	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	DUO PARTY	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	DUO	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	ELMAR	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	ELMARI KULD	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	ELMARI TÕ	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	KIDZONE	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	MYHITS DANCE	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	MYHITS ROCK	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Valgjärve	197.648	MYHITS	58.083333	26.666667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	8B	LEVIRA-R3	Valgjärve	EE
+Tartu / Soinaste	180.064	ÄRIPÄEVA RAADIO	58.350000	26.700000	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	BIGfm	58.350000	26.700000	https://sc2.flamebox.org/bigfm-hd	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	KUKU	58.350000	26.700000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	POWER HIT RADIO	58.350000	26.700000	https://ice.leviracloud.eu/phr96-aac?	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	R2 ALTPOP	58.350000	26.700000	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	RAADIO TALLINN	58.350000	26.700000	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	RAADIO4	58.350000	26.700000	https://icecast.err.ee/raadio4.mp3	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	RADIO ECHO	58.350000	26.700000		DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	STAR FM	58.350000	26.700000	https://ice.leviracloud.eu/star320-mp3	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	STAR FM EESTI	58.350000	26.700000	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	VIKERRAADIO	58.350000	26.700000	http://icecast.err.ee/vikerraadio.mp3	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	180.064	XFM	58.350000	26.700000	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	5D	LEVIRA-R1	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	DUO COUNTRY	58.350000	26.700000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	DUO GOLD	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	DUO HiTMiX	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	DUO PARTY	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	DUO	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	ELMAR	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	ELMARI KULD	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	ELMARI TÕ	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	KIDZONE	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	MYHITS DANCE	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	MYHITS ROCK	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Tartu / Soinaste	197.648	MYHITS	58.350000	26.700000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	8B	LEVIRA-R3	Tartu / Soinaste	EE
+Pärnu / Tammiste	181.936	ÄRIPÄEVA RAADIO	58.366667	24.566667	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	BIGfm	58.366667	24.566667	https://sc2.flamebox.org/bigfm-hd	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	KUKU	58.366667	24.566667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	POWER HIT RADIO	58.366667	24.566667	https://ice.leviracloud.eu/phr96-aac?	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	R2 ALTPOP	58.366667	24.566667	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	RAADIO TALLINN	58.366667	24.566667	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	RAADIO4	58.366667	24.566667	https://icecast.err.ee/raadio4.mp3	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	RADIO ECHO	58.366667	24.566667		DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	STAR FM	58.366667	24.566667	https://ice.leviracloud.eu/star320-mp3	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	STAR FM EESTI	58.366667	24.566667	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	VIKERRAADIO	58.366667	24.566667	http://icecast.err.ee/vikerraadio.mp3	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	181.936	XFM	58.366667	24.566667	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	6A	LEVIRA-R1	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	DUO COUNTRY	58.366667	24.566667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	DUO GOLD	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	DUO HiTMiX	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	DUO PARTY	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	DUO	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	ELMAR	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	ELMARI KULD	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	ELMARI TÕ	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	KIDZONE	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	MYHITS DANCE	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	MYHITS ROCK	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Pärnu / Tammiste	215.072	MYHITS	58.366667	24.566667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	10D	LEVIRA-R3	Pärnu / Tammiste	EE
+Orissaare	188.928	ÄRIPÄEVA RAADIO	58.550000	23.050000	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	BIGfm	58.550000	23.050000	https://sc2.flamebox.org/bigfm-hd	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	KUKU	58.550000	23.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	POWER HIT RADIO	58.550000	23.050000	https://ice.leviracloud.eu/phr96-aac?	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	R2 ALTPOP	58.550000	23.050000	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	RAADIO TALLINN	58.550000	23.050000	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	RAADIO4	58.550000	23.050000	https://icecast.err.ee/raadio4.mp3	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	RADIO ECHO	58.550000	23.050000		DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	STAR FM	58.550000	23.050000	https://ice.leviracloud.eu/star320-mp3	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	STAR FM EESTI	58.550000	23.050000	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	VIKERRAADIO	58.550000	23.050000	http://icecast.err.ee/vikerraadio.mp3	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	188.928	XFM	58.550000	23.050000	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	7A	LEVIRA-R1	Orissaare	EE
+Orissaare	220.352	DUO COUNTRY	58.550000	23.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	DUO GOLD	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	DUO HiTMiX	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	DUO PARTY	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	DUO	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	ELMAR	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	ELMARI KULD	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	ELMARI TÕ	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	KIDZONE	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	MYHITS DANCE	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	MYHITS ROCK	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Orissaare	220.352	MYHITS	58.550000	23.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	11C	LEVIRA-R3	Orissaare	EE
+Koeru / Kapu	190.640	ÄRIPÄEVA RAADIO	58.966667	26.050000	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	BIGfm	58.966667	26.050000	https://sc2.flamebox.org/bigfm-hd	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	KUKU	58.966667	26.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	POWER HIT RADIO	58.966667	26.050000	https://ice.leviracloud.eu/phr96-aac?	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	R2 ALTPOP	58.966667	26.050000	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	RAADIO TALLINN	58.966667	26.050000	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	RAADIO4	58.966667	26.050000	https://icecast.err.ee/raadio4.mp3	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	RADIO ECHO	58.966667	26.050000		DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	STAR FM	58.966667	26.050000	https://ice.leviracloud.eu/star320-mp3	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	STAR FM EESTI	58.966667	26.050000	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	VIKERRAADIO	58.966667	26.050000	http://icecast.err.ee/vikerraadio.mp3	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	190.640	XFM	58.966667	26.050000	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	7B	LEVIRA-R1	Koeru / Kapu	EE
+Koeru / Kapu	204.640	DUO COUNTRY	58.966667	26.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	DUO GOLD	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	DUO HiTMiX	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	DUO PARTY	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	DUO	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	ELMAR	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	ELMARI KULD	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	ELMARI TÕ	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	KIDZONE	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	MYHITS DANCE	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	MYHITS ROCK	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Koeru / Kapu	204.640	MYHITS	58.966667	26.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	9B	LEVIRA-R3	Koeru / Kapu	EE
+Kohtla-Nõmme	190.640	ÄRIPÄEVA RAADIO	59.333333	27.183333	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	BIGfm	59.333333	27.183333	https://sc2.flamebox.org/bigfm-hd	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	KUKU	59.333333	27.183333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	POWER HIT RADIO	59.333333	27.183333	https://ice.leviracloud.eu/phr96-aac?	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	R2 ALTPOP	59.333333	27.183333	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	RAADIO TALLINN	59.333333	27.183333	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	RAADIO4	59.333333	27.183333	https://icecast.err.ee/raadio4.mp3	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	RADIO ECHO	59.333333	27.183333		DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	STAR FM	59.333333	27.183333	https://ice.leviracloud.eu/star320-mp3	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	STAR FM EESTI	59.333333	27.183333	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	VIKERRAADIO	59.333333	27.183333	http://icecast.err.ee/vikerraadio.mp3	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	190.640	XFM	59.333333	27.183333	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	7B	LEVIRA-R1	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	DUO COUNTRY	59.333333	27.183333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	DUO GOLD	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	DUO HiTMiX	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	DUO PARTY	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	DUO	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	ELMAR	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	ELMARI KULD	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	ELMARI TÕ	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	KIDZONE	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	MYHITS DANCE	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	MYHITS ROCK	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Kohtla-Nõmme	204.640	MYHITS	59.333333	27.183333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	9B	LEVIRA-R3	Kohtla-Nõmme	EE
+Uuemõisa / Haapsalu	190.640	ÄRIPÄEVA RAADIO	58.933333	23.583333	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	BIGfm	58.933333	23.583333	https://sc2.flamebox.org/bigfm-hd	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	KUKU	58.933333	23.583333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	POWER HIT RADIO	58.933333	23.583333	https://ice.leviracloud.eu/phr96-aac?	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	R2 ALTPOP	58.933333	23.583333	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	RAADIO TALLINN	58.933333	23.583333	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	RAADIO4	58.933333	23.583333	https://icecast.err.ee/raadio4.mp3	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	RADIO ECHO	58.933333	23.583333		DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	STAR FM	58.933333	23.583333	https://ice.leviracloud.eu/star320-mp3	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	STAR FM EESTI	58.933333	23.583333	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	VIKERRAADIO	58.933333	23.583333	http://icecast.err.ee/vikerraadio.mp3	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	190.640	XFM	58.933333	23.583333	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	7B	LEVIRA-R1	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	DUO COUNTRY	58.933333	23.583333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	DUO GOLD	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	DUO HiTMiX	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	DUO PARTY	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	DUO	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	ELMAR	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	ELMARI KULD	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	ELMARI TÕ	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	KIDZONE	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	MYHITS DANCE	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	MYHITS ROCK	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Uuemõisa / Haapsalu	215.072	MYHITS	58.933333	23.583333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	10D	LEVIRA-R3	Uuemõisa / Haapsalu	EE
+Tallinn / Teletorn	190.640	ÄRIPÄEVA RAADIO	59.466667	24.883333	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	BIGfm	59.466667	24.883333	https://sc2.flamebox.org/bigfm-hd	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	KUKU	59.466667	24.883333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	POWER HIT RADIO	59.466667	24.883333	https://ice.leviracloud.eu/phr96-aac?	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	R2 ALTPOP	59.466667	24.883333	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	RAADIO TALLINN	59.466667	24.883333	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	RAADIO4	59.466667	24.883333	https://icecast.err.ee/raadio4.mp3	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	RADIO ECHO	59.466667	24.883333		DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	STAR FM	59.466667	24.883333	https://ice.leviracloud.eu/star320-mp3	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	STAR FM EESTI	59.466667	24.883333	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	VIKERRAADIO	59.466667	24.883333	http://icecast.err.ee/vikerraadio.mp3	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	190.640	XFM	59.466667	24.883333	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	7B	LEVIRA-R1	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	DUO COUNTRY	59.466667	24.883333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	DUO GOLD	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	DUO HiTMiX	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	DUO PARTY	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	DUO	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	ELMAR	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	ELMARI KULD	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	ELMARI TÕ	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	KIDZONE	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	MYHITS DANCE	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	MYHITS ROCK	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Tallinn / Teletorn	215.072	MYHITS	59.466667	24.883333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	10D	LEVIRA-R3	Tallinn / Teletorn	EE
+Karitsa / Pauli	190.640	ÄRIPÄEVA RAADIO	59.283333	26.300000	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	BIGfm	59.283333	26.300000	https://sc2.flamebox.org/bigfm-hd	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	KUKU	59.283333	26.300000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	POWER HIT RADIO	59.283333	26.300000	https://ice.leviracloud.eu/phr96-aac?	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	R2 ALTPOP	59.283333	26.300000	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	RAADIO TALLINN	59.283333	26.300000	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	RAADIO4	59.283333	26.300000	https://icecast.err.ee/raadio4.mp3	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	RADIO ECHO	59.283333	26.300000		DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	STAR FM	59.283333	26.300000	https://ice.leviracloud.eu/star320-mp3	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	STAR FM EESTI	59.283333	26.300000	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	VIKERRAADIO	59.283333	26.300000	http://icecast.err.ee/vikerraadio.mp3	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	190.640	XFM	59.283333	26.300000	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	7B	LEVIRA-R1	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	DUO COUNTRY	59.283333	26.300000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	DUO GOLD	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	DUO HiTMiX	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	DUO PARTY	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	DUO	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	ELMAR	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	ELMARI KULD	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	ELMARI TÕ	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	KIDZONE	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	MYHITS DANCE	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	MYHITS ROCK	59.283333	26.300000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Karitsa / Pauli	204.640	MYHITS	59.283333	26.300000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	9B	LEVIRA-R3	Karitsa / Pauli	EE
+Pehka / Möldre	190.640	ÄRIPÄEVA RAADIO	59.483333	26.333333	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	BIGfm	59.483333	26.333333	https://sc2.flamebox.org/bigfm-hd	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	KUKU	59.483333	26.333333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	POWER HIT RADIO	59.483333	26.333333	https://ice.leviracloud.eu/phr96-aac?	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	R2 ALTPOP	59.483333	26.333333	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	RAADIO TALLINN	59.483333	26.333333	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	RAADIO4	59.483333	26.333333	https://icecast.err.ee/raadio4.mp3	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	RADIO ECHO	59.483333	26.333333		DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	STAR FM	59.483333	26.333333	https://ice.leviracloud.eu/star320-mp3	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	STAR FM EESTI	59.483333	26.333333	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	VIKERRAADIO	59.483333	26.333333	http://icecast.err.ee/vikerraadio.mp3	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Pehka / Möldre	190.640	XFM	59.483333	26.333333	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	7B	LEVIRA-R1	Pehka / Möldre	EE
+Viiratsi	180.064	ÄRIPÄEVA RAADIO	58.333333	25.600000	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	BIGfm	58.333333	25.600000	https://sc2.flamebox.org/bigfm-hd	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	KUKU	58.333333	25.600000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	POWER HIT RADIO	58.333333	25.600000	https://ice.leviracloud.eu/phr96-aac?	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	R2 ALTPOP	58.333333	25.600000	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	RAADIO TALLINN	58.333333	25.600000	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	RAADIO4	58.333333	25.600000	https://icecast.err.ee/raadio4.mp3	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	RADIO ECHO	58.333333	25.600000		DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	STAR FM	58.333333	25.600000	https://ice.leviracloud.eu/star320-mp3	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	STAR FM EESTI	58.333333	25.600000	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	VIKERRAADIO	58.333333	25.600000	http://icecast.err.ee/vikerraadio.mp3	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	180.064	XFM	58.333333	25.600000	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	5D	LEVIRA-R1	Viiratsi	EE
+Viiratsi	197.648	DUO COUNTRY	58.333333	25.600000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	DUO GOLD	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	DUO HiTMiX	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	DUO PARTY	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	DUO	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	ELMAR	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	ELMARI KULD	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	ELMARI TÕ	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	KIDZONE	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	MYHITS DANCE	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	MYHITS ROCK	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Viiratsi	197.648	MYHITS	58.333333	25.600000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	8B	LEVIRA-R3	Viiratsi	EE
+Koikse	215.072	DUO COUNTRY	58.950000	24.683333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	DUO GOLD	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	DUO HiTMiX	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	DUO PARTY	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	DUO	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	ELMAR	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	ELMARI KULD	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	ELMARI TÕ	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	KIDZONE	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	MYHITS DANCE	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	MYHITS ROCK	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Koikse	215.072	MYHITS	58.950000	24.683333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	10D	LEVIRA-R3	Koikse	EE
+Sauvere	188.928	ÄRIPÄEVA RAADIO	58.366667	22.316667	https://www.aripaev.ee/raadio/stream.mp3	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	BIGfm	58.366667	22.316667	https://sc2.flamebox.org/bigfm-hd	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	KUKU	58.366667	22.316667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	POWER HIT RADIO	58.366667	22.316667	https://ice.leviracloud.eu/phr96-aac?	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	R2 ALTPOP	58.366667	22.316667	http://icecast.err.ee/r2alternatiiv.opus	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	RAADIO TALLINN	58.366667	22.316667	http://icecast.err.ee/raadiotallinn.mp3	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	RAADIO4	58.366667	22.316667	https://icecast.err.ee/raadio4.mp3	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	RADIO ECHO	58.366667	22.316667		DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	STAR FM	58.366667	22.316667	https://ice.leviracloud.eu/star320-mp3	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	STAR FM EESTI	58.366667	22.316667	https://ice.leviracloud.eu/starFMEesti96-aac	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	VIKERRAADIO	58.366667	22.316667	http://icecast.err.ee/vikerraadio.mp3	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	188.928	XFM	58.366667	22.316667	https://sc2.treraadio.ee/xfm-tallinn	DabPlus	7A	LEVIRA-R1	Sauvere	EE
+Sauvere	220.352	DUO COUNTRY	58.366667	22.316667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/dc_duocountry.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	DUO GOLD	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuld.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	DUO HiTMiX	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/hitmix.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	DUO PARTY	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/duodance.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	DUO	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/radioduo.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	ELMAR	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	ELMARI KULD	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmarikuld.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	ELMARI TÕ	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmaritantsuohtu.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	KIDZONE	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/kidzone.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	MYHITS DANCE	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/md_mhdance.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	MYHITS ROCK	58.366667	22.316667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/MHR_myhitsrock.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Sauvere	220.352	MYHITS	58.366667	22.316667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	DabPlus	11C	LEVIRA-R3	Sauvere	EE
+Tallinn area	209.936	HOBOE RADIO	59.416667	24.700000		DabPlus	10A	2002	Tallinn area	EE
+Sooaluste/Kehtna Telia mast (Rap)	87.7	Sky Plus	58.900000	24.816667	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Viiratsi/Telia mast (Vil)	87.8	Rock FM	58.350000	25.633333	https://stream.skymedia.ee/live/rrock	FM	EE
+Männamaa/Levira mast (Hii)	87.8	Big FM	58.816667	22.616667	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Himma/Telia mast (Plv)	88	Retro FM (Retro FM Võru)	57.966667	27.050000		FM	EE
+Kapu/Koeru Levira saatejaam (Jae)	88.1	Star FM	58.966667	26.050000	https://ice.leviracloud.eu/star96-aac	FM	EE
+Kohtla-Järve/Ahtme/Tele2 mast (Ida)	88.2	Pereraadio (Tartu)	59.316667	27.433333	http://icecast.pereraadio.ee:8000/Tartu	FM	EE
+Kõmsi/Telia mast (Pae)	88.2	Retro FM	58.616667	23.616667	https://stream.skymedia.ee/live/RETRO	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	88.3	Relax FM	59.466667	24.883333	https://stream.relaxfm.ee/relax	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	88.5	Raadio Elmar	58.350000	26.700000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Karitsa/Pauli/Levira mast (L-V)	88.5	Star FM Eesti	59.283333	26.300000	https://ice.leviracloud.eu/starFMEesti96-aac	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	88.6	Raadio 7	58.366667	24.566667	https://stream.skymedia.ee/live/R7	FM	EE
+Komsi/Kanariku/Puka Tele2 mast (Val)	88.7	Pereraadio (Tartu)	58.050000	26.233333	http://icecast.pereraadio.ee:8000/Tartu	FM	EE
+Kärdla/Telia mast, Leigri väljak 9a (Hii)	88.7	Kuressaare Pereraadio	58.983333	22.716667	http://icecast.pereraadio.ee:8000/Kuressaare	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	88.8	Rock FM	59.466667	24.883333	https://stream.skymedia.ee/live/rrock	FM	EE
+Pada/Tele2 mast (L-V)	88.9	Pereraadio (Tartu)	59.416667	26.700000	http://icecast.pereraadio.ee:8000/Tartu	FM	EE
+Rõõmu (Tar)	89	Pereraadio (Tartu)	58.366667	26.766667	http://icecast.pereraadio.ee:8000/Tartu	FM	EE
+Vanamõisa/Telia mast (Saa)	89	Kuressaare Pereraadio	58.233333	22.666667	http://icecast.pereraadio.ee:8000/Kuressaare	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	89	Star FM	59.366667	28.183333	https://ice.leviracloud.eu/star96-aac	FM	EE
+Kabala/Tamme Telia mast (Rap)	89.1	Klassikaraadio	58.916667	24.633333	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Camp Tapa (L-V)	89.2	BFBS Radio 2	59.233333	25.950000	https://listen-ssvcbfbs.sharp-stream.com/ssvcbfbs2.mp3	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	89.3	Star FM	58.333333	25.600000	https://ice.leviracloud.eu/star96-aac	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	89.4	Klassikaraadio	59.366667	28.183333	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Linnamäe (Lae)	89.4	Kuressaare Pereraadio	58.983333	23.716667	http://icecast.pereraadio.ee:8000/Kuressaare	FM	EE
+Maidla/Telia mast (Ida)	89.5	Super Radio	59.333333	27.016667	https://stream.skymedia.ee/live/RR_AAC	FM	EE
+Tallinn/Oleviste kirik, Lai tn. 50 (Har)	89.6	Pereraadio (Tallinn)	59.433333	24.733333	http://icecast.pereraadio.ee:8000/Tallinn	FM	EE
+Sauvere/Levira mast (Saa)	89.6	Star FM Eesti	58.366667	22.316667	https://ice.leviracloud.eu/starFMEesti96-aac	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	89.7	Power Hit Radio	58.350000	26.700000	https://ice.leviracloud.eu/phr96-aac?	FM	EE
+Karitsa/Pauli/Levira mast (L-V)	89.8	MyHits	59.283333	26.300000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	89.9	Raadio Kuku	58.366667	24.566667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	FM	EE
+Käina/Telia mast, Spordi tn. 4 (Hii)	90.1	Raadio Kadi	58.816667	22.766667	https://edge06.cdn.bitflip.ee:8888/kadi	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	90.2	Cool FM	59.466667	24.883333	http://94.130.105.20/listen/coolfm/radio.mp3	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	90.3	Klassikaraadio	58.350000	26.700000	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	90.4	Klassikaraadio	59.333333	27.183333	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Rohuküla/Telia mast (Lae)	90.4	Rock FM	58.900000	23.416667	https://stream.skymedia.ee/live/rrock	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	90.5	Klassikaraadio	58.333333	25.600000	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Saia/Toodangu/Aste Telia mast (Saa)	90.5	Raadio Kadi	58.333333	22.450000	https://edge06.cdn.bitflip.ee:8888/kadi	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	90.6	Super Radio	59.466667	24.883333	https://stream.skymedia.ee/live/RR_AAC	FM	EE
+Killinge/Telia mast (Val)	90.8	Rock FM	57.950000	26.166667	https://stream.skymedia.ee/live/rrock	FM	EE
+Põltsamaa/Levira saatejaam (Jog)	90.9	Big FM	58.633333	25.966667	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	91	MyHits	58.366667	24.566667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	91	Raadio Elmar	59.333333	27.183333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Pikareinu/Valgjärve Levira mast (Plv)	91.2	Raadio Elmar	58.083333	26.666667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Männamaa/Levira mast (Hii)	91.2	Vikerraadio	58.816667	22.616667	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Raikküla/Telia mast (Rap)	91.3	Big FM	58.933333	24.733333	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Kuressaare/Telia mast, Pikk tn. 75A (Saa)	91.5	Raadio Elmar	58.266667	22.483333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	91.5	Raadio Elmar	59.466667	24.883333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Kapu/Koeru Levira saatejaam (Jae)	91.7	Raadio Elmar	58.966667	26.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Dirhami (Lae)	91.7	Vikerraadio	59.200000	23.500000	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Parksepa/Telia mast (Voe)	91.8	Big FM	57.883333	26.983333	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	91.9	Äripäeva Raadio	58.366667	24.566667	https://www.aripaev.ee/raadio/stream.mp3	FM	EE
+Tüükri (L-V)	92	Relax FM	59.433333	26.750000	https://stream.relaxfm.ee/relax	FM	EE
+Rõõmu (Tar)	92.1	Raadio 7	58.366667	26.766667	https://stream.skymedia.ee/live/R7	FM	EE
+Lõupõllu/Sõrve Levira mast (Saa)	92.1	Vikerraadio	58.033333	22.116667	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Karitsa/Pauli/Levira mast (L-V)	92.2	Star FM	59.283333	26.300000	https://ice.leviracloud.eu/star96-aac	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	92.2	Raadio Elmar	58.933333	23.583333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Parksepa/Telia mast (Voe)	92.3	MyHits	57.883333	26.983333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Sillamäe (Ida)	92.3	Vikerraadio	59.383333	27.766667	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Viiratsi/Telia mast (Vil)	92.4	Relax FM	58.350000	25.633333	https://stream.relaxfm.ee/relax	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	92.4	Äripäeva Raadio	59.466667	24.883333	https://www.aripaev.ee/raadio/stream.mp3	FM	EE
+Valga/Võru tn. 116 (Val)	92.5	Raadio 4	57.750000	26.066667	https://icecast.err.ee/raadio4.mp3	FM	EE
+Karitsa/Pauli/Levira mast (L-V)	92.5	Power Hit Radio	59.283333	26.300000	https://ice.leviracloud.eu/phr96-aac?	FM	EE
+Särevere/Telia mast (Jae)	92.6	Sky Plus	58.783333	25.416667	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Saia/Toodangu/Aste Telia mast (Saa)	92.6	Relax FM	58.333333	22.450000	https://stream.relaxfm.ee/relax	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	92.7	Big FM	58.366667	24.566667	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	92.9	Big FM	58.350000	26.700000	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	92.9	Star FM	58.933333	23.583333	https://ice.leviracloud.eu/star96-aac	FM	EE
+Kohtla-Järve/Järve/Telia mast, Olevi tn. 1 (Ida)	93	Retro FM	59.400000	27.266667	https://stream.skymedia.ee/live/RETRO	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	93.1	Raadio Elmar	58.333333	25.600000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	93.2	Kiss FM	59.466667	24.883333	https://stream.skymedia.ee/live/KISS	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	93.2	Power Hit Radio	59.366667	28.183333	https://ice.leviracloud.eu/phr96-aac?	FM	EE
+Kuressaare/Telia mast, Pikk tn. 75A (Saa)	93.3	Star FM	58.266667	22.483333	https://ice.leviracloud.eu/star96-aac	FM	EE
+Kapu/Koeru Levira saatejaam (Jae)	93.4	Raadio 4	58.966667	26.050000	https://icecast.err.ee/raadio4.mp3	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	93.6	Raadio 4	58.933333	23.583333	https://icecast.err.ee/raadio4.mp3	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	93.6	Sky Plus	59.366667	28.183333	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	93.7	Star FM Eesti	58.333333	25.600000	https://ice.leviracloud.eu/starFMEesti96-aac	FM	EE
+Tallinn/Kristiine, Laki tn. 14A (Har)	93.7	SSS-Radio	59.416667	24.683333	https://uvn-67-97.tll01.zonevs.eu/sss-radio	FM	EE
+Holsta/Telia mast (Voe)	93.8	Sky Plus	57.766667	27.150000	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Võle/Jaani/Võle Telia mast (L-V)	93.8	Sky Radio	59.450000	26.216667	https://stream.skymedia.ee/live/SKY	FM	EE
+Are/Telia mast (Pae)	93.9	Rock FM	58.516667	24.566667	https://stream.skymedia.ee/live/rrock	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	94.1	Radio Maximum	58.350000	26.700000	https://stream.radiomaximum.ee/stream	FM	EE
+Pehka/Möldre/Levira mast (L-V)	94.2	Raadio 4	59.483333	26.333333	https://icecast.err.ee/raadio4.mp3	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	94.2	Big FM	58.933333	23.583333	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Sillamäe (Ida)	94.2	Raadio 4	59.383333	27.766667	https://icecast.err.ee/raadio4.mp3	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	94.4	Raadio 4	58.350000	26.700000	https://icecast.err.ee/raadio4.mp3	FM	EE
+Sauvere/Levira mast (Saa)	94.4	Big FM	58.366667	22.316667	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	94.5	Raadio 4	59.466667	24.883333	https://icecast.err.ee/raadio4.mp3	FM	EE
+Parksepa/Telia mast (Voe)	94.8	Star FM Eesti	57.883333	26.983333	https://ice.leviracloud.eu/starFMEesti96-aac	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	94.8	Raadio 4	58.366667	24.566667	https://icecast.err.ee/raadio4.mp3	FM	EE
+Peeterristi/Telia mast (Ida)	94.8	Relax FM	59.400000	28.066667	https://stream.relaxfm.ee/relax	FM	EE
+Camp Tapa (L-V)	94.9	BFBS Radio	59.233333	25.950000	https://listen-ssvcbfbs.sharp-stream.com/ssvcbfbs1.mp3	FM	EE
+Männamaa/Levira mast (Hii)	94.9	Klassikaraadio	58.816667	22.616667	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Kabala/Tamme Telia mast (Rap)	95.1	Raadio 4	58.916667	24.633333	https://icecast.err.ee/raadio4.mp3	FM	EE
+Rõõmu (Tar)	95.2	Sky Plus	58.366667	26.766667	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Rohuküla/Telia mast (Lae)	95.2	Retro FM	58.900000	23.416667	https://stream.skymedia.ee/live/RETRO	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	95.3	Raadio 4	59.333333	27.183333	https://icecast.err.ee/raadio4.mp3	FM	EE
+Kaarma (Saa)	95.4	Retro FM	58.333333	22.566667	https://stream.skymedia.ee/live/RETRO	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	95.4	Sky Plus	59.466667	24.883333	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	95.5	Raadio 4	58.333333	25.600000	https://icecast.err.ee/raadio4.mp3	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	95.6	Semeinoje Radio	59.366667	28.183333	http://icecast.pereraadio.ee:8000/Semeinoje	FM	EE
+Võrumõisa/Tele2 mast (Voe)	95.7	Pereraadio (Tartu)	57.850000	27.016667	http://icecast.pereraadio.ee:8000/Tartu	FM	EE
+Märjamaa/Välja tn. 3 (Rap)	95.7	Vikerraadio	58.900000	24.416667	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Põltsamaa/Levira saatejaam (Jog)	95.8	Star FM Eesti	58.633333	25.966667	https://ice.leviracloud.eu/starFMEesti96-aac	FM	EE
+Pehka/Möldre/Levira mast (L-V)	95.8	Raadio 2	59.483333	26.333333	https://icecast.err.ee/raadio2.mp3	FM	EE
+Sääse/Tamsalu Elisa mast (L-V)	96.1	Raadio 7	59.150000	26.116667	https://stream.skymedia.ee/live/R7	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	96.3	Raadio 2	58.350000	26.700000	https://icecast.err.ee/raadio2.mp3	FM	EE
+Vanamõisa/Telia mast (Saa)	96.3	Sky Plus	58.233333	22.666667	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	96.3	Radio Maximum	59.333333	27.183333	https://stream.radiomaximum.ee/stream	FM	EE
+Malda/Audru Telia mast (Pae)	96.4	Relax FM	58.400000	24.300000	https://stream.relaxfm.ee/relax	FM	EE
+Ruhnu (Saa)	96.4	Vikerraadio	57.800000	23.250000	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Lustivere/Telia mast (Jog)	96.5	Sky Plus	58.650000	26.083333	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Tiidu/Maasika/Sangaste Telia mast (Val)	96.6	Ruut FM	57.916667	26.283333	https://a1.asurahosting.com/listen/ruut_fm/radio.mp3	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	96.6	Star FM	59.466667	24.883333	https://ice.leviracloud.eu/star96-aac	FM	EE
+Malda/Audru Telia mast (Pae)	96.8	Sky Plus	58.400000	24.300000	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Holsta/Telia mast (Voe)	96.9	Relax FM	57.766667	27.150000	https://stream.relaxfm.ee/relax	FM	EE
+Sääre/Telia mast (Hii)	96.9	Sky Plus	58.950000	22.900000	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Karitsa/Pauli/Levira mast (L-V)	97	Big FM	59.283333	26.300000	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	97.2	MyHits	58.350000	26.700000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	97.2	MyHits	59.466667	24.883333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Kapu/Koeru Levira saatejaam (Jae)	97.4	MyHits	58.966667	26.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Sauvere/Levira mast (Saa)	97.4	MyHits	58.366667	22.316667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	97.5	Pereraadio (Tartu)	58.366667	24.566667	http://icecast.pereraadio.ee:8000/Tartu	FM	EE
+Rohuküla/Telia mast (Lae)	97.6	Sky Plus	58.900000	23.416667	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	97.7	Äripäeva Raadio	58.350000	26.700000	https://www.aripaev.ee/raadio/stream.mp3	FM	EE
+Tüükri (L-V)	97.7	Rock FM	59.433333	26.750000	https://stream.skymedia.ee/live/rrock	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	97.8	Retro FM	59.466667	24.883333	https://stream.skymedia.ee/live/RETRO	FM	EE
+Viiratsi/Telia mast (Vil)	97.9	Retro FM	58.350000	25.633333	https://stream.skymedia.ee/live/RETRO	FM	EE
+Aadma/Telia mast (Hii)	97.9	Retro FM	58.800000	22.650000	https://stream.skymedia.ee/live/RETRO	FM	EE
+Varbola/Kükita/Telia mast (Rap)	98	Retro FM	59.016667	24.433333	https://stream.skymedia.ee/live/RETRO	FM	EE
+Särevere/Telia mast (Jae)	98.1	Retro FM	58.783333	25.416667	https://stream.skymedia.ee/live/RETRO	FM	EE
+Lõupõllu/Sõrve Levira mast (Saa)	98.1	Raadio 2	58.033333	22.116667	https://icecast.err.ee/raadio2.mp3	FM	EE
+Kohtla-Järve/Ahtme/Tele2 mast (Ida)	98.2	Semeinoje Radio	59.316667	27.433333	http://icecast.pereraadio.ee:8000/Semeinoje	FM	EE
+Himma/Telia mast (Plv)	98.3	Rock FM	57.966667	27.050000	https://stream.skymedia.ee/live/rrock	FM	EE
+Malda/Audru Telia mast (Pae)	98.3	Retro FM	58.400000	24.300000	https://stream.skymedia.ee/live/RETRO	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	98.4	Sky Radio	59.466667	24.883333	https://stream.skymedia.ee/live/SKY	FM	EE
+Rõõmu (Tar)	98.6	Retro FM	58.366667	26.766667	https://stream.skymedia.ee/live/RETRO	FM	EE
+Levalõpme/Kaldamasti/Liiva Elisa mast (Saa)	98.6	Raadio Kadi	58.600000	23.233333	https://edge06.cdn.bitflip.ee:8888/kadi	FM	EE
+Võle/Jaani/Võle Telia mast (L-V)	98.7	Retro FM	59.450000	26.216667	https://stream.skymedia.ee/live/RETRO	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	99	Raadio Elmar	58.366667	24.566667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Kolga/Tomi/Otepää Telia mast (Val)	99.1	Sky Plus	58.033333	26.466667	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Männamaa/Levira mast (Hii)	99.1	Raadio 2	58.816667	22.616667	https://icecast.err.ee/raadio2.mp3	FM	EE
+Assamalla/Telia mast (L-V)	99.2	Super Radio	59.216667	26.266667	https://stream.skymedia.ee/live/RR_AAC	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	99.3	Legendaarne Raadio	59.466667	24.883333	https://stream.skymedia.ee/live/Legendaarne	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	99.4	Star FM	58.350000	26.700000	https://ice.leviracloud.eu/star96-aac	FM	EE
+Kabala/Tamme Telia mast (Rap)	99.5	Raadio 2	58.916667	24.633333	https://icecast.err.ee/raadio2.mp3	FM	EE
+Karitsa/Pauli/Levira mast (L-V)	99.6	Radio Maximum	59.283333	26.300000	https://stream.radiomaximum.ee/stream	FM	EE
+Liiva/Telia mast (Saa)	99.6	Sky Plus	58.583333	23.233333	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Viiratsi/Telia mast (Vil)	99.7	Sky Plus	58.350000	25.633333	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	99.8	MyHits	58.933333	23.583333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Mõksi/Hannuste/Mõksi sidemast (Voe)	99.9	Raadio 4	57.750000	27.033333	https://icecast.err.ee/raadio4.mp3	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	100	Radio Maximum	59.466667	24.883333	https://stream.radiomaximum.ee/stream	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	100	Radio Maximum	59.366667	28.183333	https://stream.radiomaximum.ee/stream	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	100.2	Raadio Kuku	58.350000	26.700000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	100.3	Star FM	58.366667	24.566667	https://ice.leviracloud.eu/star96-aac	FM	EE
+Rampe/Tsirguliina Tele2 mast (Val)	100.4	Star FM Eesti	57.850000	26.216667	https://ice.leviracloud.eu/starFMEesti96-aac	FM	EE
+Männamaa/Levira mast (Hii)	100.4	Raadio Kuku	58.816667	22.616667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	100.4	MyHits	59.333333	27.183333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Kapu/Koeru Levira saatejaam (Jae)	100.5	Raadio Kuku	58.966667	26.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	FM	EE
+Kuressaare/Telia mast, Pikk tn. 75A (Saa)	100.6	Raadio Kuku	58.266667	22.483333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	FM	EE
+Põlva/Lao tn. 11 (Plv)	100.7	Kaguraadio	58.050000	27.083333	https://radio.vlevelscdn.net/radio/kaguraadio.stream/chunklist_w936127105.m3u8	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	100.7	Raadio Kuku	59.466667	24.883333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	100.8	Raadio Kuku	58.333333	25.600000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	100.9	XFM	58.933333	23.583333	https://sc2.treraadio.ee/xfm-tallinn	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	100.9	Raadio 4 (Eesti Raadio Narva stuudio)	59.366667	28.183333		FM	EE
+Paide/Telia mast, Pärnu tn. 13 (Jae)	101	Big FM	58.883333	25.550000	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Rõõmu (Tar)	101.2	Super Radio	58.366667	26.766667	https://stream.skymedia.ee/live/RR_AAC	FM	EE
+Männamaa/Levira mast (Hii)	101.2	Raadio Elmar	58.816667	22.616667	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Koikse (Rap)	101.3	Raadio Elmar	58.950000	24.683333	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Assamalla/Telia mast (L-V)	101.3	Sky Plus	59.216667	26.266667	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	101.6	Raadio 2	59.466667	24.883333	https://icecast.err.ee/raadio2.mp3	FM	EE
+Mõksi/Hannuste/Mõksi sidemast (Voe)	101.7	Ring FM	57.750000	27.033333	https://sc2.treraadio.ee/ringfm	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	101.7	Big FM	58.333333	25.600000	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Põltsamaa/Levira saatejaam (Jog)	101.9	Star FM	58.633333	25.966667	https://ice.leviracloud.eu/star96-aac	FM	EE
+Rampe/Tsirguliina Tele2 mast (Val)	102	Power Hit Radio	57.850000	26.216667	https://ice.leviracloud.eu/phr96-aac?	FM	EE
+Orissaare/Orissaare Levira RTJ, Kuivastu mnt. 1 (Saa)	102	Raadio Elmar	58.550000	23.050000	https://router.euddn.net/8103046e16b71d15d692b57c187875c7/elmar.aac	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	102.1	Power Hit Radio	59.466667	24.883333	https://ice.leviracloud.eu/phr96-aac?	FM	EE
+Kohtla-Järve/Järve/Telia mast, Olevi tn. 1 (Ida)	102.1	Sky Radio	59.400000	27.266667	https://stream.skymedia.ee/live/SKY	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	102.3	Raadio 2	58.366667	24.566667	https://icecast.err.ee/raadio2.mp3	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	102.3	Raadio 2	59.366667	28.183333	https://icecast.err.ee/raadio2.mp3	FM	EE
+Pikareinu/Valgjärve Levira mast (Plv)	102.4	Relax FM	58.083333	26.666667	https://stream.relaxfm.ee/relax	FM	EE
+Haavakase/Telia mast (Saa)	102.5	Retro FM	58.483333	23.033333	https://stream.skymedia.ee/live/RETRO	FM	EE
+Kapu/Koeru Levira saatejaam (Jae)	102.6	Raadio 2	58.966667	26.050000	https://icecast.err.ee/raadio2.mp3	FM	EE
+Rampe/Tsirguliina Tele2 mast (Val)	102.8	Star FM	57.850000	26.216667	https://ice.leviracloud.eu/star96-aac	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	102.9	Raadio 2	59.333333	27.183333	https://icecast.err.ee/raadio2.mp3	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	102.9	Raadio 2	58.933333	23.583333	https://icecast.err.ee/raadio2.mp3	FM	EE
+Sirgu/Telia mast (Tar)	103	Relax FM	58.366667	26.900000	https://stream.relaxfm.ee/relax	FM	EE
+Sauvere/Levira mast (Saa)	103.1	Raadio 2	58.366667	22.316667	https://icecast.err.ee/raadio2.mp3	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	103.1	Raadio 7	59.466667	24.883333	https://stream.skymedia.ee/live/R7	FM	EE
+Peeterristi/Telia mast (Ida)	103.1	Rock FM Narva	59.400000	28.066667		FM	EE
+Parksepa/Telia mast (Voe)	103.2	Star FM	57.883333	26.983333	https://ice.leviracloud.eu/star96-aac	FM	EE
+Koikse (Rap)	103.2	Raadio Kuku	58.950000	24.683333	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/kuku_low.mp3	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	103.3	Raadio 2	58.333333	25.600000	https://icecast.err.ee/raadio2.mp3	FM	EE
+Maidla/Telia mast (Ida)	103.3	Sky Plus	59.333333	27.016667	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Orissaare/Orissaare Levira RTJ, Kuivastu mnt. 1 (Saa)	103.4	Raadio 2	58.550000	23.050000	https://icecast.err.ee/raadio2.mp3	FM	EE
+Tallinn/Kesklinn/Maakri, Tornimäe tn. 3 (Har)	103.5	Raadio Tallinn	59.416667	24.750000	http://icecast.err.ee/raadiotallinn.mp3	FM	EE
+Pikareinu/Valgjärve Levira mast (Plv)	103.6	Raadio 2	58.083333	26.666667	https://icecast.err.ee/raadio2.mp3	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	103.6	Super Radio	59.366667	28.183333	https://stream.skymedia.ee/live/RR_AAC	FM	EE
+Lõupõllu/Sõrve Levira mast (Saa)	103.7	Klassikaraadio	58.033333	22.116667	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	103.8	Star FM Eesti	58.933333	23.583333	https://ice.leviracloud.eu/starFMEesti96-aac	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	103.9	Power Hit Radio	58.366667	24.566667	https://ice.leviracloud.eu/phr96-aac?	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	104.1	Vikerraadio	59.466667	24.883333	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Rõõmu (Tar)	104.2	Rock FM	58.366667	26.766667	https://stream.skymedia.ee/live/rrock	FM	EE
+Pehka/Möldre/Levira mast (L-V)	104.5	Klassikaraadio	59.483333	26.333333	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Orissaare/Orissaare Levira RTJ, Kuivastu mnt. 1 (Saa)	104.6	MyHits	58.550000	23.050000	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	104.7	Ring FM	58.350000	26.700000	https://sc2.treraadio.ee/ringfm	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	104.7	Vikerraadio	59.366667	28.183333	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	104.8	Vikerraadio	58.366667	24.566667	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	104.9	XFM	59.466667	24.883333	https://sc2.treraadio.ee/xfm-tallinn	FM	EE
+Männamaa/Levira mast (Hii)	104.9	MyHits	58.816667	22.616667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Kapu/Koeru Levira saatejaam (Jae)	105.1	Vikerraadio	58.966667	26.050000	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Rampe/Tsirguliina Tele2 mast (Val)	105.3	MyHits	57.850000	26.216667	http://router.euddn.net/8103046e16b71d15d692b57c187875c7/myhits.aac	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	105.3	Vikerraadio	58.933333	23.583333	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	105.4	Vikerraadio	59.333333	27.183333	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	105.4	Power Hit Radio	58.333333	25.600000	https://ice.leviracloud.eu/phr96-aac?	FM	EE
+Sauvere/Levira mast (Saa)	105.6	Vikerraadio	58.366667	22.316667	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Pikareinu/Valgjärve Levira mast (Plv)	105.7	Klassikaraadio	58.083333	26.666667	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	105.8	Big FM	59.466667	24.883333	https://sc2.flamebox.org/bigfm-hd	FM	EE
+Orissaare/Orissaare Levira RTJ, Kuivastu mnt. 1 (Saa)	105.9	Vikerraadio	58.550000	23.050000	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Pehka/Möldre/Levira mast (L-V)	106	Vikerraadio	59.483333	26.333333	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Pikareinu/Valgjärve Levira mast (Plv)	106.1	Vikerraadio	58.083333	26.666667	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Uuemõisa/Haapsalu Levira RTJ, Masti tn. 4 (Lae)	106.3	Klassikaraadio	58.933333	23.583333	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	106.3	Star FM	59.333333	27.183333	https://ice.leviracloud.eu/star96-aac	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	106.6	Klassikaraadio	59.466667	24.883333	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	106.7	Vikerraadio	58.350000	26.700000	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Päri/Lemmiküla Telia mast (Lae)	106.8	Sky Plus	58.833333	24.033333	https://skymedia-live.bitflip.ee/SKYPLUS	FM	EE
+Kohtla-Nõmme/Kohtla-Nõmme Levira saatejaam, Karikakra tn. 28 (Ida)	106.9	Power Hit Radio	59.333333	27.183333	https://ice.leviracloud.eu/phr96-aac?	FM	EE
+Viiratsi/Viljandi Levira mast (Vil)	107	Vikerraadio	58.333333	25.600000	http://icecast.err.ee/vikerraadiokorge.mp3	FM	EE
+Sauvere/Levira mast (Saa)	107	Klassikaraadio	58.366667	22.316667	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Tallinn/Pirita/Tallinna Teletorn (Levira), Kloostrimetsa tee 58A (Har)	107.1	Star FM Eesti	59.466667	24.883333	https://ice.leviracloud.eu/starFMEesti96-aac	FM	EE
+Sirgu/Telia mast (Tar)	107.2	Sky Radio	58.366667	26.900000	https://stream.skymedia.ee/live/SKY	FM	EE
+Männamaa/Levira mast (Hii)	107.2	Star FM	58.816667	22.616667	https://ice.leviracloud.eu/star96-aac	FM	EE
+Pärnu/Tammiste/Pärnu Levira RTJ, Tammiste tee 12 (Pae)	107.3	Klassikaraadio	58.366667	24.566667	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Vanamõisa/Telia mast (Saa)	107.5	Rock FM	58.233333	22.666667	https://stream.skymedia.ee/live/rrock	FM	EE
+Kapu/Koeru Levira saatejaam (Jae)	107.6	Klassikaraadio	58.966667	26.050000	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	107.8	XFM	58.350000	26.700000	https://sc2.treraadio.ee/xfm-tallinn	FM	EE
+Orissaare/Orissaare Levira RTJ, Kuivastu mnt. 1 (Saa)	107.8	Klassikaraadio	58.550000	23.050000	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
+Narva/Narva Telemast, Hariduse tn. 18 (Ida)	107.9	Sky Radio	59.366667	28.183333	https://stream.skymedia.ee/live/SKY	FM	EE
+Tartu/Pajukurmu (Tar)	1035	Radio Eli	58.417778	27.100111	http://icecast.pereraadio.ee:8000/RadioEli	Mw	EE
