@@ -1079,7 +1079,7 @@ namespace AudioDrive {
                         }),"Навигатор",cancel);
                     if(IsDisposed) return;
                     var options=result.Item1;
-                    if(options.Length==0) message=routeCountry==null ? "Маршрут не найден. Нет доступного по дорогам подъезда в радиусе 50 метров от выбранной точки." : "В пределах страны заказа доступный маршрут не найден.";
+                    if(options.Length==0) message=routeCountry==null ? "Маршрут не найден. На включённых картах нет разрешённого проезда к цели или к месту в пределах 50 метров от неё. Проверьте, загружены ли карты возможного объезда." : "В пределах страны заказа доступный маршрут не найден.";
                     else {
                         int chosen=ChoiceScreen.Choose(ActiveScreen,result.Item2 ? "Маршрут с выбранными исключениями не найден. Выберите маршрут" : "Навигатор. Выберите маршрут",
                             options.Select(RouteSummary).Concat(new[]{"Назад"}).ToArray());

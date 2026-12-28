@@ -330,9 +330,17 @@ namespace AudioDrive {
             var targets=Targets(world,address,MaxApproachDistance);
             if(targets.Count==0) return new RoutePlan[0];
             var locked=LockedRoads(current,lane);
-            return new[]{RouteMode.Fastest,RouteMode.Shortest}
-                .Select(mode=>Prepared(world,current,offset,address,turns,lane,mode,maxSpeed,double.PositiveInfinity,cancel,avoidTolls,avoidFerries,targets,locked,country,true))
-                .Where(plan=>plan!=null).ToArray();
+            var pages=current.To.Pages;
+            // Keep shared routing data alive across both searches and release
+            // temporary road pages only once the menu alternatives are ready.
+            using(pages==null ? null : pages.Search()) {
+                var index=UseBounds(current,address) ? pages.Bounds(cancel) : null;
+                var plans=new[]{RouteMode.Fastest,RouteMode.Shortest}
+                    .Select(mode=>Prepared(world,current,offset,address,turns,lane,mode,maxSpeed,double.PositiveInfinity,cancel,avoidTolls,avoidFerries,targets,locked,country,true))
+                    .Where(plan=>plan!=null).ToArray();
+                GC.KeepAlive(index);
+                return plans;
+            }
         }
         public static RoutePlan Build(World world,Road current,double offset,Spot address,TurnState turnState=null,int startLane=0,
             IEnumerable<Spot> approachNodes=null,RouteMode mode=RouteMode.Existing,double maxSpeed=180,
@@ -378,7 +386,7 @@ namespace AudioDrive {
             }
             return plan;
         }
-        static double TravelSpeed(Road road,double maxSpeed) {
+        internal static double TravelSpeed(Road road,double maxSpeed) {
             if(road.Ferry!=null) return road.Length/road.Ferry.Seconds;
             double speed=Math.Min(maxSpeed,road.Rules.Standard.Kph);
             if(Drive.AdvisoryKph(road)>0) speed=Math.Min(speed,Drive.AdvisoryKph(road));
@@ -428,10 +436,18 @@ namespace AudioDrive {
             using(pages==null ? null : pages.Search())
                 return Search(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,permitted);
         }
+        static bool UseBounds(Road current,Spot address) {
+            return current.To.Pages!=null && Square(current.To,address.X,address.Y)>=25000.0*25000;
+        }
         static RoutePlan Search(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
             HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
-            if(!MayReach(current,reverse,targets)) return null;
+            double[] bounds=null;
+            var pages=current.To.Pages;
+            if(mode!=RouteMode.Existing && UseBounds(current,address)) {
+                var graph=pages.Bounds(cancel);
+                bounds=graph.Calculate(targets.SelectMany(t=>new[]{t.Edge.Back.To.Ordinal,t.Edge.To.Ordinal}),mode==RouteMode.Fastest,cancel);
+            } else if(!MayReach(current,reverse,targets)) return null;
             var starts=new HashSet<Road>(); LocalGroup(current,starts);
             var destinations=new HashSet<Road>();
             var goalRoads=new Dictionary<Road,Target>();
@@ -451,8 +467,8 @@ namespace AudioDrive {
             var best=new Dictionary<Tuple<Road,string,bool>,Entry>();
             long order=0;
             Action<Spot,double,Road,TurnState,Entry,Target,double> visit=(p,cost,edge,turns,previous,target,arrival)=>{
-                double remaining=target!=null ? 0 : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
-                if(cost+remaining>maxCost+0.001) return;
+                double remaining=target!=null ? 0 : bounds!=null ? bounds[p.Ordinal] : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
+                if(double.IsPositiveInfinity(remaining) || cost+remaining>maxCost+0.001) return;
                 if(permitted!=null && !permitted(edge,previous!=null ? 0 : edge==current ? offset : current.Length-offset,target==null ? edge.Length : arrival)) return;
                 var key=Tuple.Create(edge,turns.Key,target!=null);
                 Entry old;

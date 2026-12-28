@@ -391,6 +391,25 @@ static class AutopilotLaneSmoke {
         Check(RoutePlan.Build(map,start,25,target,mode:RouteMode.Shortest,maxCost:1174)==null &&
             RoutePlan.Build(map,start,25,target,mode:RouteMode.Shortest,maxCost:1175)!=null,
             "distance-limited searches stop at the bound and accept arrivals exactly at the limit");
+        var far=end;
+        for(int i=1;i<=175;i++) {
+            var step=new Spot {Y=1200+i*2000};
+            Edge(map,far,step,200+i,1);
+            far=step;
+        }
+        var island=new Spot {X=5000,Y=351200};
+        Edge(map,island,new Spot {X=5100,Y=island.Y},500,1);
+        map.Index();
+        var reference=RoutePlan.Alternatives(map,start,25,far,null,0,180);
+        var path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"long-route.bin");
+        WorldCache.Save(path,map);
+        var cached=WorldCache.Load(path);
+        var first=cached.Start.Roads.First();
+        var actual=RoutePlan.Alternatives(cached,first,25,far,null,0,180);
+        Check(actual.Length==2 && reference.Length==2 && actual[0].Meters>actual[1].Meters,"long route alternatives");
+        for(int i=0;i<2;i++) Check(actual[i].Roads.Select(e=>e.WayId).SequenceEqual(reference[i].Roads.Select(e=>e.WayId))
+            && actual[i].EstimatedSeconds==reference[i].EstimatedSeconds,"indexed 350 km path matches original search");
+        Check(RoutePlan.Alternatives(cached,first,25,island,null,0,180).Length==0,"isolated destination across a gap");
     }
     static void CheckRoadExtras(string game) {
         string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"road-extras.osm");
@@ -1072,6 +1091,8 @@ static class AutopilotLaneSmoke {
             held.Connections.ContainsKey(held.To.Roads.First(r=>r.Allowed)),"preserve live edges after eviction");
         var route=RoutePlan.Build(ready,held,0,ready.Junctions.Last());
         Check(route!=null && route.Roads.Length==85 && Math.Abs(route.Meters-178500)<1,"route across 85 tiles");
+        var variants=RoutePlan.Alternatives(ready,held,0,ready.Junctions.Last(),null,0,172);
+        Check(variants.Length==2 && variants.All(r=>Math.Abs(r.Meters-178500)<1 && r.Roads.SequenceEqual(route.Roads)),"long indexed paths match full graph");
         Check(pages.Resident<=48,"route calculation releases temporary pages");
         var car=new Drive(ready);
         car.SetRoute(route);

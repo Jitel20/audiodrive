@@ -67,6 +67,7 @@ RoadScene.cs
 Roadside.cs
 RoadTagStore.cs
 RoadToll.cs
+RouteBounds.cs
 Screens.cs
 Skills.cs
 SkillsUi.cs
