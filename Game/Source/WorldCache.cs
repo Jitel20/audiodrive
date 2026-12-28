@@ -415,22 +415,36 @@ namespace AudioDrive {
             }
             batch.Clear();
         }
-        internal static void Save(string path,World world,Action<string> progress=null,int workerCap=4) {
-            string temporary=GameData.CacheTemporary(path);
-            var nodes=world.Junctions;
-            var cells=new SortedDictionary<long,List<int>>();
-            int serial=0;
+        // Sort once per occupied cell. Keep the original node order inside each
+        // cell so routing IDs and reusable tile contents remain deterministic.
+        static List<int>[] GroupCells(List<Spot> nodes) {
+            var cells=new Dictionary<long,List<int>>(World.GridComparer);
+            long previous=0;
+            List<int> list=null;
             for(int i=0;i<nodes.Count;i++) {
                 var p=nodes[i];
                 if(p.Pages!=null) throw new InvalidDataException("Already paged");
                 p.Ordinal=i;
                 long key=((long)Math.Floor(p.X/2000)<<32) | (uint)(int)Math.Floor(p.Y/2000);
-                List<int> list;
-                if(!cells.TryGetValue(key,out list)) cells.Add(key,list=new List<int>());
+                if(list==null || key!=previous) {
+                    if(!cells.TryGetValue(key,out list)) cells.Add(key,list=new List<int>());
+                    previous=key;
+                }
                 list.Add(i);
             }
+            var keys=cells.Keys.ToArray();
+            Array.Sort(keys);
+            var ordered=new List<int>[keys.Length];
+            for(int i=0;i<keys.Length;i++) ordered[i]=cells[keys[i]];
+            return ordered;
+        }
+        internal static void Save(string path,World world,Action<string> progress=null,int workerCap=4) {
+            string temporary=GameData.CacheTemporary(path);
+            var nodes=world.Junctions;
+            int serial=0;
+            var cells=GroupCells(nodes);
             // Adjacent roads share routing pages even when OSM node ids are unrelated.
-            foreach(var cell in cells.Values) foreach(int ordinal in cell) {
+            foreach(var cell in cells) foreach(int ordinal in cell) {
                 var link=nodes[ordinal].Link;
                 if(link!=null) {
                     link.Owner.Assign(link.Index,checked(serial+1));
@@ -445,10 +459,10 @@ namespace AudioDrive {
                 using(var output=new BinaryWriter(stream)) {
                     output.Write(Magic); output.Write(0L); output.Write(new byte[32]);
                     if(progress!=null) progress("Рассчитываю разрешённые переходы между дорогами…");
-                    RouteBounds.Write(output,cells.Values.SelectMany(cell=>cell).Select(i=>nodes[i]),serial);
+                    RouteBounds.Write(output,cells.SelectMany(cell=>cell).Select(i=>nodes[i]),serial);
                     var batch=new List<Tile>();
                     int workers=Math.Max(1,Math.Min(workerCap,Workers(Environment.ProcessorCount,AvailableMiB()))),done=0,last=-1;
-                    foreach(var cell in cells.Values) for(int start=0;start<cell.Count;start+=512) {
+                    foreach(var cell in cells) for(int start=0;start<cell.Count;start+=512) {
                         int id=offsets.Count+batch.Count+1;
                         int count=Math.Min(512,cell.Count-start);
                         for(int i=start;i<start+count;i++) nodes[cell[i]].Page=id;
@@ -470,7 +484,7 @@ namespace AudioDrive {
                     foreach(long offset in offsets) output.Write(offset);
                     hashes.WriteTo(stream);
                     if(progress!=null && prior.Reused>0) progress("Повторно использовано дорожных блоков: "+prior.Reused+".");
-                    cells.Clear();
+                    Array.Clear(cells,0,cells.Length);
                     using(var compressed=new GZipStream(stream,CompressionLevel.Fastest,true))
                     using(var header=new BinaryWriter(new BufferedStream(compressed,1048576))) {
                         var codec=new WorldCache(header);
