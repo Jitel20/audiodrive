@@ -11514,3 +11514,340 @@ Inari (la)	252	Arctic 252	68.962500	26.965833		Lw	FI
 Kaarina (vs)	1242	ZoomRock FM	60.399722	22.296111		Mw	FI
 Raasepori (uu)	1485	RealMix Radio	60.000556	23.254722		Mw	FI
 Virrat (pi)	1602	Scandinavian Weekend Radio	62.377861	23.623556	http://kuuntele.radioverkko.fi:8000/live	Mw	FI
+Rinkuškiai/LRTC Biržų RRS (Bir)	87.5	LRT Klasika	56.216667	24.716667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	87.5	Relax FM	55.766667	21.083333	https://stream4.radijas.lt/relaxfm	FM	LT
+Marijampolė/LRTC Marijampolės RRS, Marių g. 7 (Mar)	87.6	Power Hit Radio	54.516667	23.350000	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Kurmaičiai, Mažeikių g. 45 (Maz)	87.6	Pūkas	56.316667	22.266667	http://212.95.45.82:8000/stream	FM	LT
+Raseiniai/LRTC Raseinių RRS, Vilniaus g. 1A (Ras)	87.7	LRT Opus	55.350000	23.133333	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Rokiškis/LRTC Rokiškio RRS, Panevėžio g. 7E (Rok)	87.7	Relax FM	55.933333	25.583333	https://stream4.radijas.lt/relaxfm	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	87.8	Rock FM	54.683333	25.200000	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	87.9	Power Hit Radio	55.683333	24.383333	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Jurbarkas/LRTC Jurbarko RRS, Mokyklos g. 3 (Jur)	87.9	Relax FM	55.083333	22.766667	https://stream4.radijas.lt/relaxfm	FM	LT
+Truikiai/LRTC Plungės RRS, Bokšto g. 4 (Plu)	88	LRT Radijas	55.933333	21.866667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Kukliai/LRTC Lazdijų RRS, Veisiejų g. 19 (Laz)	88	LRT Radijas	54.183333	23.566667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Kaunas/LRTC Kauno RRS, Vaižganto g. 13C (Kau)	88.1	XFM	54.883333	23.933333	http://88.119.151.74:8001/xfm	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	88.2	ZIP FM	55.850000	23.150000	https://stream1.zipfm.lt/zipfm128.mp3	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	88.3	Relax FM	55.500000	25.566667	https://stream4.radijas.lt/relaxfm	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	88.3	Power Hit Radio	54.383333	24.000000	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Vilnius/Jočionys/Vilniaus TE-3 kaminas, Jočionių g. 13 (Vil)	88.5	Radio3	54.666667	25.150000	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Skratiškiai (Bir)	88.5	XFM	56.183333	24.783333	http://88.119.151.74:8001/xfm	FM	LT
+Plunksnės/LRTC Laukuvos RRS (Sil)	88.5	LRT Radijas	55.566667	22.333333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Palanga/Vanagupė, Vytauto g. 155 (Pal)	88.7	Pūkas	55.933333	21.066667	http://212.95.45.82:8000/stream	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	88.8	XXL FM	55.850000	23.150000	http://91.211.246.42:8000/XXL-FM	FM	LT
+Šilmeižiai (Slt)	88.9	Laluna	55.350000	21.533333	http://radio.m-1.fm/laluna/mp3	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	89	LRT Radijas	54.683333	25.200000	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Marijampolė/Gamyklų g. 4 (Mar)	89.1	Radio3	54.566667	23.366667	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Rimkai/Industrijos g. 2 (Klp)	89.1	Radio3	55.666667	21.216667	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Mažeikiai/LRTC Mažeikių RRS, Žemaitijos g. 36 (Maz)	89.2	Power Hit Radio	56.300000	22.333333	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Utena/UAB Utenos Šilumos Tinklai kaminas, Pramonės g. 11 (Ute)	89.3	Radio3	55.483333	25.633333	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	89.3	Relax FM	55.250000	22.250000	https://stream4.radijas.lt/relaxfm	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	89.3	LRT Opus	54.383333	24.000000	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Radikiai/LRTC Joniškio RRS (Jon)	89.4	LRT Radijas	56.200000	23.566667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Truikiai/LRTC Plungės RRS, Bokšto g. 4 (Plu)	89.4	Marijos Radijas	55.933333	21.866667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Pagrandžiai (Rok)	89.5	Pūkas-2	55.933333	25.550000	http://217.20.120.23:8000/stream	FM	LT
+Raseiniai/LRTC Raseinių RRS, Vilniaus g. 1A (Ras)	89.5	Relax FM	55.350000	23.133333	https://stream4.radijas.lt/relaxfm	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	89.6	Radiocentras	54.683333	25.200000	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	89.7	Power Hit Radio	55.850000	23.150000	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Neringa/Nida/LRTC Nidos RRS, Taikos g. 34 (Ner)	89.8	Relax FM	55.300000	20.983333	https://stream4.radijas.lt/relaxfm	FM	LT
+Antakalnis II/LRTC Ukmergės RRS (Ukm)	89.9	Radio R	55.216667	24.816667	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Mažeikiai/LRTC Mažeikių RRS, Žemaitijos g. 36 (Maz)	89.9	LRT Opus	56.300000	22.333333	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Perkūnai (Klp)	90.1	Pūkas-2	55.733333	21.500000	http://217.20.120.23:8000/stream	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	90.3	Rock FM	54.800000	23.783333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Rinkuškiai/LRTC Biržų RRS (Bir)	90.4	Relax FM	56.216667	24.716667	https://stream4.radijas.lt/relaxfm	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	90.5	LRT Opus	55.850000	23.150000	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	90.6	Radio R	55.766667	21.083333	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Vilnius/AB Spauda, Laisvės pr. 60 (Vil)	90.7	Radio Fiesta	54.700000	25.216667	https://stream2.radiofiesta.lt/rfs128.mp3	FM	LT
+Raseiniai/LRTC Raseinių RRS, Vilniaus g. 1A (Ras)	90.7	M1	55.350000	23.133333	https://stream.m-1.fm/m1/mp3	FM	LT
+Marijampolė/LRTC Marijampolės RRS, Marių g. 7 (Mar)	90.8	LRT Klasika	54.516667	23.350000	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Ūta, Baltijos kelio g. 10 (Pnv)	90.8	Pūkas-2	55.783333	24.366667	http://217.20.120.23:8000/stream	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	90.9	Radio R	55.500000	25.566667	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Truikiai/LRTC Plungės RRS, Bokšto g. 4 (Plu)	90.9	Relax FM	55.933333	21.866667	https://stream4.radijas.lt/relaxfm	FM	LT
+Kaunas/LRTC Kauno RRS, Vaižganto g. 13C (Kau)	91	Power Hit Radio	54.883333	23.933333	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Tauragė/Paberžių g. 16 (Tau)	91.1	Pūkas-2	55.233333	22.283333	http://217.20.120.23:8000/stream	FM	LT
+Tryškiai/LRTC Tryškių RRS, Bokšto g. 4 (Tel)	91.2	Radiocentras	56.050000	22.583333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Raseiniai/Žemaičių g. 9 (Ras)	91.3	Radio3	55.383333	23.116667	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Marijampolė/LRTC Marijampolės RRS, Marių g. 7 (Mar)	91.4	Marijos Radijas	54.516667	23.350000	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Klaipėda/Pilsotas, Kuosu g. 20 (Kla)	91.4	XFM	55.683333	21.133333	http://88.119.151.74:8001/xfm	FM	LT
+Pagrandžiai (Rok)	91.4	Pūkas	55.933333	25.550000	http://212.95.45.82:8000/stream	FM	LT
+Vaitkūnai (Ukm)	91.5	Radio3	55.200000	24.800000	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Jurbarkas/LRTC Jurbarko RRS, Mokyklos g. 3 (Jur)	91.6	LRT Radijas	55.083333	22.766667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Skuodas/LRTC Skuodo RRS, Vytauto g. 20 (Sku)	91.6	Marijos Radijas	56.250000	21.516667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Druskininkai/LRTC Druskininkų RRS, Gardino g. 91 (Dru)	91.7	LRT Opus	53.983333	23.983333	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Kėdainiai/LRTC Kėdainių RRS, Pramonės g. 9-d (Ked)	91.7	Relax FM	55.250000	23.983333	https://stream4.radijas.lt/relaxfm	FM	LT
+Ignalina/LRTC Ignalinos RRS, Bokšto g. 1 (Ign)	91.8	LRT Opus	55.333333	26.166667	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	91.8	Marijos Radijas	55.850000	23.150000	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Kaunas/LRTC Kauno RRS, Vaižganto g. 13C (Kau)	91.9	Geras FM	54.883333	23.933333	http://stream.goldfm.lt/gerasfm.aac	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	91.9	LRT Opus	55.766667	21.083333	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Panevėžys/Respublikos g. 58B (Pan)	92	Rock FM	55.733333	24.350000	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Neringa/Nida/LRTC Nidos RRS, Taikos g. 34 (Ner)	92.1	Marijos Radijas	55.300000	20.983333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	92.2	Radiocentras	55.850000	23.150000	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	92.2	M1 Plius	54.383333	24.000000	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Utena/UAB Utenos Šilumos Tinklai kaminas, Pramonės g. 11 (Ute)	92.3	Žinių Radijas	55.483333	25.633333	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	92.3	Marijos Radijas	55.250000	22.250000	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Kaunas/Šaldytuvų g. 37 (Kau)	92.4	Pūkas-2	54.866667	23.933333	http://217.20.120.23:8000/stream	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	92.5	ZIP FM	55.766667	21.083333	https://stream1.zipfm.lt/zipfm128.mp3	FM	LT
+Ignalina/LRTC Ignalinos RRS, Bokšto g. 1 (Ign)	92.5	Relax FM	55.333333	26.166667	https://stream4.radijas.lt/relaxfm	FM	LT
+Rokiškis/LRTC Rokiškio RRS, Panevėžio g. 7E (Rok)	92.6	LRT Opus	55.933333	25.583333	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Druskininkai/AB Druskininkų Šilumos Tinklai, Pramonės g. 7 (Dru)	92.7	Gold FM	53.983333	23.983333	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Mažeikiai/LRTC Mažeikių RRS, Žemaitijos g. 36 (Maz)	92.7	Marijos Radijas	56.300000	22.333333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Dovydiškiai (Ked)	92.8	M1	55.433333	23.650000	https://stream.m-1.fm/m1/mp3	FM	LT
+Telšiai/LRTC Telšių RRS, Plungės g. 78A (Tel)	93	LRT Radijas	55.966667	22.200000	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	93.1	Marijos Radijas	54.683333	25.200000	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Visaginas/LRTC Visagino RTS, Taikos pr.1 (Vis)	93.2	Relax FM	55.600000	26.416667	https://stream4.radijas.lt/relaxfm	FM	LT
+Dembava, Šiltnamių g. 5 (Pnv)	93.2	Radio3	55.716667	24.400000	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Mažeikiai/LRTC Mažeikių RRS, Žemaitijos g. 36 (Maz)	93.3	LRT Radijas	56.300000	22.333333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Kėdainiai/LRTC Kėdainių RRS, Pramonės g. 9-d (Ked)	93.3	LRT Radijas	55.250000	23.983333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Marijampolė/Gamyklų g. 4 (Mar)	93.4	Žinių Radijas	54.566667	23.366667	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Radikiai/LRTC Joniškio RRS (Jon)	93.4	Relax FM	56.200000	23.566667	https://stream4.radijas.lt/relaxfm	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	93.5	Gold FM	55.500000	25.566667	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Plunksnės/LRTC Laukuvos RRS (Sil)	93.5	LRT Klasika	55.566667	22.333333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Kaunas/LRTC Kauno RRS, Vaižganto g. 13C (Kau)	93.6	Radio Fiesta	54.883333	23.933333	https://stream2.radiofiesta.lt/rfs128.mp3	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	93.7	LRT Opus	55.683333	24.383333	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Kukliai/LRTC Lazdijų RRS, Veisiejų g. 19 (Laz)	93.7	LRT Klasika	54.183333	23.566667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Rimkai/Industrijos g. 2 (Klp)	93.7	Easy FM	55.666667	21.216667	https://netradio.ziniur.lt/easyfm.mp3	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	93.9	Power Hit Radio	55.500000	25.566667	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Šilmeižiai (Slt)	93.9	LRT Radijas	55.350000	21.533333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Lelionys (Alt)	94	Pūkas	54.400000	24.150000	http://212.95.45.82:8000/stream	FM	LT
+Telšiai/LRTC Telšių RRS, Plungės g. 78A (Tel)	94.1	Žinių Radijas	55.966667	22.200000	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Liktėnai (Ras)	94.2	Pūkas	55.333333	23.383333	http://212.95.45.82:8000/stream	FM	LT
+Vilnius/Saulėtekis, Saulėtekio al. 6 (Vil)	94.2	Start FM	54.716667	25.316667	https://eteris.startfm.lt/startfm.mp3	FM	LT
+Druskininkai/LRTC Druskininkų RRS, Gardino g. 91 (Dru)	94.3	Relax FM	53.983333	23.983333	https://stream4.radijas.lt/relaxfm	FM	LT
+Panevėžys/Respublikos g. 58B (Pan)	94.3	Relax FM	55.733333	24.350000	https://stream4.radijas.lt/relaxfm	FM	LT
+Šilmeižiai (Slt)	94.3	Relax FM	55.350000	21.533333	https://stream4.radijas.lt/relaxfm	FM	LT
+Radikiai/LRTC Joniškio RRS (Jon)	94.4	LRT Klasika	56.200000	23.566667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Palanga/Šventoji, Jūros g. 51-c (Pal)	94.4	Gold FM	56.016667	21.066667	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Kaunas/Radastų g. 2 (Kau)	94.4	Mano FM	54.900000	23.916667	http://stream.manofm.lt/listen?	FM	LT
+Alytus/Pramonės g. 9 (Aly)	94.5	Radio3	54.416667	24.000000	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Telšiai, Mažoji Kalno g. 6-a (Tel)	94.5	Pūkas-2	55.966667	22.233333	http://217.20.120.23:8000/stream	FM	LT
+Vaitkuškis (Ukm)	94.6	Pūkas	55.200000	24.783333	http://212.95.45.82:8000/stream	FM	LT
+Raseiniai/Maironio g. 74 (Ras)	94.7	Pūkas-2	55.383333	23.116667	http://217.20.120.23:8000/stream	FM	LT
+Daukšiai, Mokyklos g. 33 (Mar)	94.8	Pūkas	54.483333	23.566667	http://212.95.45.82:8000/stream	FM	LT
+Radikiai/LRTC Joniškio RRS (Jon)	94.8	Marijos Radijas	56.200000	23.566667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	94.9	Laluna	55.766667	21.083333	http://radio.m-1.fm/laluna/mp3	FM	LT
+Viešintos/LRTC Anykščių RTS, Televizijos g. 16 (Any)	95	Marijos Radijas	55.683333	24.966667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Kėdainiai/LRTC Kėdainių RRS, Pramonės g. 9-d (Ked)	95.2	Radiocentras	55.250000	23.983333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	95.3	Žinių Radijas	54.383333	24.000000	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Sudmantai/Žiedo g. 2 (Klp)	95.3	XXL FM	55.700000	21.200000	http://91.211.246.42:8000/XXL-FM	FM	LT
+Ignalina/LRTC Ignalinos RRS, Bokšto g. 1 (Ign)	95.4	Žinių Radijas	55.333333	26.166667	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Paliepkalnė (Tel)	95.4	Pūkas	56.100000	22.316667	http://212.95.45.82:8000/stream	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	95.5	BBC WS	54.683333	25.200000	https://stream.live.vc.bbcmedia.co.uk/bbc_world_service	FM	LT
+Volai (Ras)	95.5	Gold FM	55.316667	23.183333	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Rokiškis/LRTC Rokiškio RRS, Panevėžio g. 7E (Rok)	95.6	Radijo stotis Lietus	55.933333	25.583333	https://stream.m-1.fm/lietus/mp3	FM	LT
+Šiauliai/AB Šiaulių Energija kaminas, Pramonės g. 10 (Sia)	95.7	Pūkas	55.900000	23.300000	http://212.95.45.82:8000/stream	FM	LT
+Kaunas/Šaldytuvų g. 37 (Kau)	95.7	Marijos Radijas	54.866667	23.933333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Joneliškės, Vyturio g. 16 (Ute)	95.8	Pūkas	55.466667	25.583333	http://212.95.45.82:8000/stream	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	95.9	Power Hit Radio	54.683333	25.200000	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	95.9	Power Hit Radio	55.250000	22.250000	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Rinkuškiai/LRTC Biržų RRS (Bir)	96	Žinių Radijas	56.216667	24.716667	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Neringa/Nida/LRTC Nidos RRS, Taikos g. 34 (Ner)	96	Pūkas	55.300000	20.983333	http://212.95.45.82:8000/stream	FM	LT
+Šiauliai/ŠU Socialinių mokslų fak., Architektų g. 1 (Sia)	96.1	Easy FM	55.900000	23.233333	https://netradio.ziniur.lt/easyfm.mp3	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	96.2	LRT Klasika	54.800000	23.783333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Klaipėda/Vėtrungės Pasažas, Taikos pr. 28 (Kla)	96.2	Europos Hitų Radijas (European Hit Radio) (Klaipėda)	55.683333	21.133333	https://stream.ehr.lt:8443/ehr	FM	LT
+Rokiškis/LRTC Rokiškio RRS, Panevėžio g. 7E (Rok)	96.3	LRT Radijas	55.933333	25.583333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	96.4	Relax FM	54.683333	25.200000	https://stream4.radijas.lt/relaxfm	FM	LT
+Mažeikiai/LRTC Mažeikių RRS, Žemaitijos g. 36 (Maz)	96.4	Žinių Radijas	56.300000	22.333333	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	96.5	M1 Plius	55.250000	22.250000	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Panevėžys/AB Panevėžio Energija kaminas, Senamiesčio g. 113 (Pan)	96.6	Pulsas	55.733333	24.366667	https://pulsas.lt/stream	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	96.7	Power Hit Radio	55.766667	21.083333	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Telšiai/Mažeikių g. 16-b (Tel)	96.8	XXL FM	55.983333	22.250000	http://91.211.246.42:8000/XXL-FM	FM	LT
+Kėdainiai/LRTC Kėdainių RRS, Pramonės g. 9-d (Ked)	96.9	Power Hit Radio	55.250000	23.983333	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Šilmeižiai (Slt)	96.9	Marijos Radijas	55.350000	21.533333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	97	Žinių Radijas	55.850000	23.150000	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Kaunas/Radastų g. 2 (Kau)	97.1	Easy FM	54.900000	23.916667	https://netradio.ziniur.lt/easyfm.mp3	FM	LT
+Druskininkai/AB Druskininkų Šilumos Tinklai, Pramonės g. 7 (Dru)	97.2	FM99	53.983333	23.983333	https://securestream.casthost.net:8617/fm99	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	97.3	Žinių Radijas	54.683333	25.200000	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Kaušėnai (Plu)	97.3	Radijo stotis Lietus	55.916667	21.783333	https://stream.m-1.fm/lietus/mp3	FM	LT
+Neringa/Nida/LRTC Nidos RRS, Taikos g. 34 (Ner)	97.3	LRT Opus	55.300000	20.983333	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Šiauliai/AB Šiaulių Energija kaminas, Pramonės g. 10 (Sia)	97.4	Pūkas-2	55.900000	23.300000	http://217.20.120.23:8000/stream	FM	LT
+Rokiškis/LRTC Rokiškio RRS, Panevėžio g. 7E (Rok)	97.5	LRT Klasika	55.933333	25.583333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	97.6	M1 Plius	54.800000	23.783333	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	97.7	Marijos Radijas	55.500000	25.566667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Truikiai/LRTC Plungės RRS, Bokšto g. 4 (Plu)	97.7	Radiocentras	55.933333	21.866667	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Šiauliai/AB Šiaulių Energija kaminas, Pramonės g. 10 (Sia)	97.8	RS2	55.900000	23.300000	https://rs2online.eu/;	FM	LT
+Visaginas/LRTC Visagino RTS, Taikos pr.1 (Vis)	97.9	Radijo stotis Lietus	55.600000	26.416667	https://stream.m-1.fm/lietus/mp3	FM	LT
+Vilnius/Vilniaus Baltupių progimnazija, Didlaukio g. 23 (Vil)	97.9	Baltupių Radijas	54.716667	25.266667		FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	98	LRT Opus	54.800000	23.783333	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Rinkuškiai/LRTC Biržų RRS (Bir)	98.2	Marijos Radijas	56.216667	24.716667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Tauragė/Paberžių g. 16 (Tau)	98.2	Tauragės Radijas	55.233333	22.283333	http://stream.tauragesradijas.lt:8000/tr1	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	98.3	LRT Opus	54.683333	25.200000	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	98.3	M1 Plius	55.766667	21.083333	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Karlos (Vis)	98.3	Radio R	55.566667	26.466667	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Kaunas/LRTC Kauno RRS, Vaižganto g. 13C (Kau)	98.5	Relax FM	54.883333	23.933333	https://stream4.radijas.lt/relaxfm	FM	LT
+Šiauliai/ŠU Socialinių mokslų fak., Architektų g. 1 (Sia)	98.5	Radio3	55.900000	23.233333	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	98.7	M1 Plius	55.500000	25.566667	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	98.8	LRT Radijas	55.250000	22.250000	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Antakalnis II/LRTC Ukmergės RRS (Ukm)	98.9	Gold FM	55.216667	24.816667	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Alytus/Pramonės g. 1-a (Aly)	99	FM99	54.416667	24.016667	https://securestream.casthost.net:8617/fm99	FM	LT
+Ignalina/LRTC Ignalinos RRS, Bokšto g. 1 (Ign)	99	Marijos Radijas	55.333333	26.166667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	99	Jazz FM	55.766667	21.083333	https://wowzaott1.penki.lt/jazzfm/jazzfm.stream/playlist.m3u8	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	99.1	ZIP FM	55.683333	24.383333	https://stream1.zipfm.lt/zipfm128.mp3	FM	LT
+Raseiniai/LRTC Raseinių RRS, Vilniaus g. 1A (Ras)	99.2	LRT Klasika	55.350000	23.133333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Vilnius/AB Spauda, Laisvės pr. 60 (Vil)	99.3	Jazz FM	54.700000	25.216667	https://wowzaott1.penki.lt/jazzfm/jazzfm.stream/playlist.m3u8	FM	LT
+Stačkūnai (Bir)	99.3	Pūkas	56.233333	24.816667	http://212.95.45.82:8000/stream	FM	LT
+Skuodas/LRTC Skuodo RRS, Vytauto g. 20 (Sku)	99.3	LRT Radijas	56.250000	21.516667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Šiauliai/Šiaulių senasis TV bokštas, Tilžės g. 9 (Sia)	99.4	Radijo klubas	55.900000	23.266667	http://didzdvaris.vinlita.lt:8009/stream.aac	FM	LT
+Varėna/LRTC Varėnos RRS, Pramonės g. 4-a (Var)	99.5	Gold FM	54.200000	24.583333	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Vaitkuškis (Ukm)	99.5	Radiocentras	55.200000	24.783333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Kaušėnai (Plu)	99.5	XXL FM	55.916667	21.783333	http://91.211.246.42:8000/XXL-FM	FM	LT
+Ignalina/LRTC Ignalinos RRS, Bokšto g. 1 (Ign)	99.6	LRT Klasika	55.333333	26.166667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	99.7	Europos Hitų Radijas (European Hit Radio) (Vilnius)	54.683333	25.200000	https://stream.ehr.lt:8443/ehr	FM	LT
+Taurai, Balskų g. 10 (Tau)	99.7	XXL FM	55.233333	22.233333	http://91.211.246.42:8000/XXL-FM	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	99.8	Radijas Kelyje (Klaipėda)	55.766667	21.083333	http://212.95.45.82:8024/stream	FM	LT
+Rinkuškiai/LRTC Biržų RRS (Bir)	99.8	M1	56.216667	24.716667	https://stream.m-1.fm/m1/mp3	FM	LT
+Raseiniai/LRTC Raseinių RRS, Vilniaus g. 1A (Ras)	99.9	Radiocentras	55.350000	23.133333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Anykščiai/Janydžiai, Janydžių g. 33 (Any)	99.9	Power Hit Radio	55.516667	25.133333	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Druskininkai/LRTC Druskininkų RRS, Gardino g. 91 (Dru)	100	Žinių Radijas	53.983333	23.983333	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Rokiškis/LRTC Rokiškio RRS, Panevėžio g. 7E (Rok)	100	Radiocentras	55.933333	25.583333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Kėdainiai/LRTC Kėdainių RRS, Pramonės g. 9-d (Ked)	100	LRT Klasika	55.250000	23.983333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Telšiai/LRTC Telšių RRS, Plungės g. 78A (Tel)	100	Power Hit Radio	55.966667	22.200000	https://ice.leviracloud.eu/phr192-mp3	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	100.1	ZIP FM	54.683333	25.200000	https://stream1.zipfm.lt/zipfm128.mp3	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	100.2	M1 Plius	55.683333	24.383333	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Marijampolė/Gamyklų g. 4 (Mar)	100.2	Kapsai	54.566667	23.366667	http://91.211.246.42:8000/Kapsai-HD	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	100.2	Rock FM	55.766667	21.083333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Varėna/LRTC Varėnos RRS, Pramonės g. 4-a (Var)	100.3	Marijos Radijas	54.200000	24.583333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Jurbarkas/LRTC Jurbarko RRS, Mokyklos g. 3 (Jur)	100.3	Marijos Radijas	55.083333	22.766667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Visaginas/LRTC Visagino RTS, Taikos pr.1 (Vis)	100.4	LRT Klasika	55.600000	26.416667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Kaunas/LRTC Kauno RRS, Vaižganto g. 13C (Kau)	100.4	Radio R	54.883333	23.933333	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Mažeikiai/Sodų g. 13 (Maz)	100.4	Mažeikių Aidas	56.300000	22.316667	http://maidas.kli.lt:8000/admin.mp3	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	100.5	M1 Plius	55.850000	23.150000	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Vilnius/Viršuliškės/Viršuliškių skg. 34 (Vil)	100.5	Super FM	54.700000	25.200000	http://82.140.131.217:8000/superfm.mp3	FM	LT
+Antakalnis II/LRTC Ukmergės RRS (Ukm)	100.6	Žinių Radijas	55.216667	24.816667	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Varėna/LRTC Varėnos RRS, Pramonės g. 4-a (Var)	100.7	LRT Radijas	54.200000	24.583333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Raseiniai/LRTC Raseinių RRS, Vilniaus g. 1A (Ras)	100.7	LRT Radijas	55.350000	23.133333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Rinkuškiai/LRTC Biržų RRS (Bir)	100.8	LRT Radijas	56.216667	24.716667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Marijampolė/LRTC Marijampolės RRS, Marių g. 7 (Mar)	100.8	ZIP FM	54.516667	23.350000	https://stream1.zipfm.lt/zipfm128.mp3	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	100.8	M1 Dance	55.766667	21.083333	https://radio.m-1.fm/m-1dance/aac	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	100.9	LRT Radijas	55.850000	23.150000	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Vilnius/Jočionys/Vilniaus TE-3 kaminas, Jočionių g. 13 (Vil)	100.9	Pūkas-2	54.666667	25.150000	http://217.20.120.23:8000/stream	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	101	Radiocentras	55.500000	25.566667	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Jurbarkas/LRTC Jurbarko RRS, Mokyklos g. 3 (Jur)	101	LRT Klasika	55.083333	22.766667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	101.1	Radiocentras	54.383333	24.000000	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Telšiai/LRTC Telšių RRS, Plungės g. 78A (Tel)	101.1	Marijos Radijas	55.966667	22.200000	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Jonava/Achema, Jonalaukis 1 (Jnv)	101.3	Radiocentras	55.066667	24.316667	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Varėna/LRTC Varėnos RRS, Pramonės g. 4-a (Var)	101.3	Radio R	54.200000	24.583333	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	101.4	Radiocentras	55.683333	24.383333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Vilnius/Jočionys/Vilniaus TE-3 kaminas, Jočionių g. 13 (Vil)	101.5	Easy FM	54.666667	25.150000	https://netradio.ziniur.lt/easyfm.mp3	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	101.5	Radiocentras	55.766667	21.083333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Druskininkai/LRTC Druskininkų RRS, Gardino g. 91 (Dru)	101.6	Radiocentras	53.983333	23.983333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Tauragė/Paberžių g. 16 (Tau)	101.6	Pūkas	55.233333	22.283333	http://212.95.45.82:8000/stream	FM	LT
+Antakalnis II/LRTC Ukmergės RRS (Ukm)	101.7	LRT Klasika	55.216667	24.816667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	101.7	Relax FM	55.850000	23.150000	https://stream4.radijas.lt/relaxfm	FM	LT
+Marijampolė/LRTC Marijampolės RRS, Marių g. 7 (Mar)	101.8	Radiocentras	54.516667	23.350000	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Mažeikiai/LRTC Mažeikių RRS, Žemaitijos g. 36 (Maz)	101.8	LRT Klasika	56.300000	22.333333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Viešintos/LRTC Anykščių RTS, Televizijos g. 16 (Any)	101.9	LRT Radijas	55.683333	24.966667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	101.9	Geras FM	54.683333	25.200000	http://stream.goldfm.lt/gerasfm.aac	FM	LT
+Karlos (Vis)	102	Pūkas	55.566667	26.466667	http://212.95.45.82:8000/stream	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	102.1	LRT Radijas	54.800000	23.783333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Šiauliai/Šiaulių senasis TV bokštas, Tilžės g. 9 (Sia)	102.1	XFM	55.900000	23.266667	http://88.119.151.74:8001/xfm	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	102.2	Žinių Radijas	55.766667	21.083333	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Druskininkai/LRTC Druskininkų RRS, Gardino g. 91 (Dru)	102.3	LRT Radijas	53.983333	23.983333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Ūta, Baltijos kelio g. 10 (Pnv)	102.3	Pūkas	55.783333	24.366667	http://212.95.45.82:8000/stream	FM	LT
+Kybartai/J.Basanavičiaus g. 123-a (Vlk)	102.4	LRT Radijas	54.633333	22.783333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Antakalnis II/LRTC Ukmergės RRS (Ukm)	102.4	Radijo stotis Lietus	55.216667	24.816667	https://stream.m-1.fm/lietus/mp3	FM	LT
+Kaunas/Radastų g. 2 (Kau)	102.5	Europos Hitų Radijas (European Hit Radio) (Kaunas)	54.900000	23.916667	https://stream.ehr.lt:8443/ehr	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	102.6	Gold FM	54.683333	25.200000	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Igariai (Sku)	102.6	Pūkas	56.150000	21.533333	http://212.95.45.82:8000/stream	FM	LT
+Ignalina/LRTC Ignalinos RRS, Bokšto g. 1 (Ign)	102.7	Radiocentras	55.333333	26.166667	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	102.7	Radiocentras	55.250000	22.250000	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	102.8	LRT Radijas	55.766667	21.083333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Antakalnis II/LRTC Ukmergės RRS (Ukm)	102.8	LRT Radijas	55.216667	24.816667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	102.8	LRT Klasika	54.383333	24.000000	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Visaginas/LRTC Visagino RTS, Taikos pr.1 (Vis)	102.9	LRT Radijas	55.600000	26.416667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Kaunas/Draugystės g. 19 (Kau)	102.9	Tau	54.900000	24.000000	http://radijas.tau.lt:8000/stream	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	103	Radijo stotis Lietus	55.683333	24.383333	https://stream.m-1.fm/lietus/mp3	FM	LT
+Tryškiai/LRTC Tryškių RRS, Bokšto g. 4 (Tel)	103	Radijo stotis Lietus	56.050000	22.583333	https://stream.m-1.fm/lietus/mp3	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	103.1	Radijo stotis Lietus	54.683333	25.200000	https://stream.m-1.fm/lietus/mp3	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	103.1	Radijo stotis Lietus	55.250000	22.250000	https://stream.m-1.fm/lietus/mp3	FM	LT
+Rinkuškiai/LRTC Biržų RRS (Bir)	103.3	Radijo stotis Lietus	56.216667	24.716667	https://stream.m-1.fm/lietus/mp3	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	103.3	Radijo stotis Lietus	54.383333	24.000000	https://stream.m-1.fm/lietus/mp3	FM	LT
+Neringa/Nida/LRTC Nidos RRS, Taikos g. 34 (Ner)	103.3	LRT Klasika	55.300000	20.983333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	103.4	LRT Klasika	55.850000	23.150000	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	103.4	Radijo stotis Lietus	55.500000	25.566667	https://stream.m-1.fm/lietus/mp3	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	103.5	Radijo stotis Lietus	54.800000	23.783333	https://stream.m-1.fm/lietus/mp3	FM	LT
+Skuodas/LRTC Skuodo RRS, Vytauto g. 20 (Sku)	103.5	LRT Klasika	56.250000	21.516667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Tauragė/Paberžių g. 16 (Tau)	103.6	Gold FM	55.233333	22.283333	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Druskininkai/LRTC Druskininkų RRS, Gardino g. 91 (Dru)	103.7	LRT Klasika	53.983333	23.983333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Visaginas/LRTC Visagino RTS, Taikos pr.1 (Vis)	103.7	Žinių Radijas	55.600000	26.416667	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Panevėžys/Respublikos g. 58B (Pan)	103.7	Radio R	55.733333	24.350000	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	103.7	Radijo stotis Lietus	55.766667	21.083333	https://stream.m-1.fm/lietus/mp3	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	103.8	Znad Wilii	54.683333	25.200000	https://plays.zw.lt/zw128	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	103.9	Radijo stotis Lietus	55.850000	23.150000	https://stream.m-1.fm/lietus/mp3	FM	LT
+Marijampolė/Gamyklų g. 4 (Mar)	103.9	Gold FM	54.566667	23.366667	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Utena, Maironio g. 18 (Ute)	103.9	Utenos Radijas	55.500000	25.583333	https://gyvai.ursrv.eu/stream	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	104.1	ZIP FM	54.800000	23.783333	https://stream1.zipfm.lt/zipfm128.mp3	FM	LT
+Klaipėda/Pilsotas, Kuosu g. 20 (Kla)	104.1	Gold FM	55.683333	21.133333	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Ignalina/LRTC Ignalinos RRS, Bokšto g. 1 (Ign)	104.2	LRT Radijas	55.333333	26.166667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	104.2	LRT Opus	55.250000	22.250000	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Vilnius/AB Spauda, Laisvės pr. 60 (Vil)	104.3	Vilnius FM	54.700000	25.216667	https://stream.vilniusfm.lt/stream	FM	LT
+Marijampolė/LRTC Marijampolės RRS, Marių g. 7 (Mar)	104.3	M1 Plius	54.516667	23.350000	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Šiauliai/Šiaulių senasis TV bokštas, Tilžės g. 9 (Sia)	104.3	Gold FM	55.900000	23.266667	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Viešintos/LRTC Anykščių RTS, Televizijos g. 16 (Any)	104.4	LRT Klasika	55.683333	24.966667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Šaltiniai (Sal)	104.4	Radio R	54.200000	25.633333	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Kaunas/LRTC Kauno RRS, Vaižganto g. 13C (Kau)	104.5	Gold FM	54.883333	23.933333	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Plungė/UAB Žemaitijos Grūdai, Salantų g. 16 (Plu)	104.5	Radio3	55.916667	21.816667	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	104.6	LRT Radijas	54.383333	24.000000	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	104.7	XFM	54.683333	25.200000	http://88.119.151.74:8001/xfm	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	104.8	Žinių Radijas	55.250000	22.250000	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Panevėžys/AB Panevėžio Energija kaminas, Senamiesčio g. 113 (Pan)	104.8	Gold FM	55.733333	24.366667	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Smalninkai/LRTC Kalvarijos RRS (Kal)	104.8	LRT Radijas	54.383333	23.216667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	104.9	Žinių Radijas	54.800000	23.783333	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	105	ZIP FM	55.500000	25.566667	https://stream1.zipfm.lt/zipfm128.mp3	FM	LT
+Truikiai/LRTC Plungės RRS, Bokšto g. 4 (Plu)	105	LRT Klasika	55.933333	21.866667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	105.1	LRT Klasika	54.683333	25.200000	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Raseiniai/LRTC Raseinių RRS, Vilniaus g. 1A (Ras)	105.2	Marijos Radijas	55.350000	23.133333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Marijampolė/LRTC Marijampolės RRS, Marių g. 7 (Mar)	105.2	LRT Radijas	54.516667	23.350000	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	105.3	LRT Klasika	55.766667	21.083333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Varėna/LRTC Varėnos RRS, Pramonės g. 4-a (Var)	105.3	LRT Klasika	54.200000	24.583333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	105.3	LRT Klasika	55.683333	24.383333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Visaginas/LRTC Visagino RTS, Taikos pr.1 (Vis)	105.4	Marijos Radijas	55.600000	26.416667	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Kaunas/Radastų g. 2 (Kau)	105.4	Radio3	54.900000	23.916667	https://stream.rcs.revma.com/8cwskd80zxcwv	FM	LT
+Rinkuškiai/LRTC Biržų RRS (Bir)	105.5	Radiocentras	56.216667	24.716667	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Šilmeižiai (Slt)	105.5	LRT Klasika	55.350000	21.533333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	105.6	Radio R	54.683333	25.200000	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Mažeikiai/LRTC Mažeikių RRS, Žemaitijos g. 36 (Maz)	105.6	Mažeikiai.FM	56.300000	22.333333	http://91.211.246.42:8000/Mazeikiai	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	105.7	ZIP FM	55.250000	22.250000	https://stream1.zipfm.lt/zipfm128.mp3	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	105.8	Radio R	55.850000	23.150000	https://stream1.relaxfm.lt/rrb128.mp3	FM	LT
+Rokiškis/LRTC Rokiškio RRS, Panevėžio g. 7E (Rok)	105.8	Marijos Radijas	55.933333	25.583333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Ignalina/LRTC Ignalinos RRS, Bokšto g. 1 (Ign)	105.9	M1	55.333333	26.166667	https://stream.m-1.fm/m1/mp3	FM	LT
+Kaunas/LRTC Kauno RRS, Vaižganto g. 13C (Kau)	105.9	Radijas Kelyje (Kaunas)	54.883333	23.933333	http://212.95.45.82:8014/stream	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	106	M1	55.683333	24.383333	https://stream.m-1.fm/m1/mp3	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	106	M1	54.383333	24.000000	https://stream.m-1.fm/m1/mp3	FM	LT
+Tryškiai/LRTC Tryškių RRS, Bokšto g. 4 (Tel)	106	M1	56.050000	22.583333	https://stream.m-1.fm/m1/mp3	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	106	Marijos Radijas	55.766667	21.083333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Kėdainiai/LRTC Kėdainių RRS, Pramonės g. 9-d (Ked)	106.1	XFM	55.250000	23.983333	http://88.119.151.74:8001/xfm	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	106.2	M1 Plius	54.683333	25.200000	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	106.2	M1	55.250000	22.250000	https://stream.m-1.fm/m1/mp3	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	106.3	M1	55.500000	25.566667	https://stream.m-1.fm/m1/mp3	FM	LT
+Marijampolė/LRTC Marijampolės RRS, Marių g. 7 (Mar)	106.3	M1	54.516667	23.350000	https://stream.m-1.fm/m1/mp3	FM	LT
+Bubiai/LRTC Šiaulių RTS, Bokšto g. 2A (Siu)	106.3	M1	55.850000	23.150000	https://stream.m-1.fm/m1/mp3	FM	LT
+Šaltiniai (Sal)	106.4	LRT Klasika	54.200000	25.633333	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Raseiniai/LRTC Raseinių RRS, Vilniaus g. 1A (Ras)	106.4	M1 Plius	55.350000	23.133333	http://radio.m-1.fm/m1plius/mp3	FM	LT
+Viešintos/LRTC Anykščių RTS, Televizijos g. 16 (Any)	106.5	LRT Opus	55.683333	24.966667	https://stream-live.lrt.lt/opus/master.m3u8	FM	LT
+Druskininkai/LRTC Druskininkų RRS, Gardino g. 91 (Dru)	106.5	M1	53.983333	23.983333	https://stream.m-1.fm/m1/mp3	FM	LT
+Klaipėda/Giruliai/LRTC Klaipėdos RTS, Vasarotojų g. 2B (Kla)	106.5	M1	55.766667	21.083333	https://stream.m-1.fm/m1/mp3	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	106.6	M1	54.800000	23.783333	https://stream.m-1.fm/m1/mp3	FM	LT
+Plunksnės/LRTC Laukuvos RRS (Sil)	106.7	Marijos Radijas	55.566667	22.333333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Vilnius/LRTC Vilniaus RTS, Sausio 13-osios g. 10 (Vil)	106.8	M1	54.683333	25.200000	https://stream.m-1.fm/m1/mp3	FM	LT
+Neringa/Nida/LRTC Nidos RRS, Taikos g. 34 (Ner)	106.8	LRT Radijas	55.300000	20.983333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Karlos (Vis)	106.8	Gold FM	55.566667	26.466667	https://stream.goldfm.lt/goldfm.mp3	FM	LT
+Mažeikiai/LRTC Mažeikių RRS, Žemaitijos g. 36 (Maz)	106.8	Relax FM	56.300000	22.333333	https://stream4.radijas.lt/relaxfm	FM	LT
+Panevėžys/AB Panevėžio Energija kaminas, Senamiesčio g. 113 (Pan)	106.9	XFM	55.733333	24.366667	http://88.119.151.74:8001/xfm	FM	LT
+Telšiai/LRTC Telšių RRS, Plungės g. 78A (Tel)	107	LRT Klasika	55.966667	22.200000	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Juragiai/LRTC Juragių RTS, Virbališkių g. 54 (Kan)	107.1	Radiocentras	54.800000	23.783333	https://stream2.rockfm.lt/crf128.mp3	FM	LT
+Varėna/LRTC Varėnos RRS, Pramonės g. 4-a (Var)	107.1	Pūkas	54.200000	24.583333	http://212.95.45.82:8000/stream	FM	LT
+Šaltiniai (Sal)	107.2	LRT Radijas	54.200000	25.633333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Vilnius/Jočionys/Vilniaus TE-3 kaminas, Jočionių g. 13 (Vil)	107.3	Pūkas	54.666667	25.150000	http://212.95.45.82:8000/stream	FM	LT
+Stačkūnai (Bir)	107.3	Pulsas	56.233333	24.816667	https://pulsas.lt/stream	FM	LT
+Visbutai/LRTC Tauragės RTS (Tau)	107.4	LRT Klasika	55.250000	22.250000	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	107.4	LRT Radijas	55.500000	25.566667	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Alytus/Likiškiai/LRTC Alytaus RRS, Aukštakalnio g. 7 (Aly)	107.4	Marijos Radijas	54.383333	24.000000	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	107.5	LRT Radijas	55.683333	24.383333	https://stream-live.lrt.lt/radijas/master.m3u8	FM	LT
+Druskininkai/LRTC Druskininkų RRS, Gardino g. 91 (Dru)	107.6	Marijos Radijas	53.983333	23.983333	http://stream.marijosradijas.lt:8001/marijosradijas.mp3	FM	LT
+Kaunas/Šaldytuvų g. 37 (Kau)	107.6	Pūkas	54.866667	23.933333	http://212.95.45.82:8000/stream	FM	LT
+Vilnius/AB Spauda, Laisvės pr. 60 (Vil)	107.7	Radijas Kelyje (Vilnius)	54.700000	25.216667	https://solid55.streamupsolutions.com/proxy/ugeiluxh/stream	FM	LT
+Perkūnai (Klp)	107.8	Pūkas	55.733333	21.500000	http://212.95.45.82:8000/stream	FM	LT
+Utena/Naujasodis, LRTC Utenos RRS, Gaspariškių g. 2A (Ute)	107.8	LRT Klasika	55.500000	25.566667	https://stream-live.lrt.lt/klasika/master.m3u8	FM	LT
+Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	107.9	Žinių Radijas	55.683333	24.383333	http://netradio.ziniur.lt:8000/ziniur.mp3	FM	LT
+Kaunas/Sitkūnai (Kau)	666	Radio Signal	55.043611	23.807778	https://stream1.unknownclient.com/radio-signal.mp3	Mw	LT
+Viešintos (Ute)	1386	Radio Baltic Waves International	55.694511	24.982211		Mw	LT
+Kaunas/Sitkūnai (Kau)	1557	Radio Lenta	55.045606	23.809422	https://stream1.unknownclient.com/radio-lenta.mp3	Mw	LT
