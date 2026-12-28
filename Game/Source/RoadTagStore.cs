@@ -24,7 +24,7 @@ namespace AudioDrive {
                 }
                 return;
             } catch(IOException) {} catch(InvalidDataException) {}
-            temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            temporary=GameData.CacheTemporary(path);
             writer=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536));
             writer.Write(Magic); writer.Write(0L); writer.Write(0);
         }

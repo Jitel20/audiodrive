@@ -23,6 +23,7 @@ namespace AudioDrive {
             catch(InvalidDataException) { result.groups.Clear(); }
             catch(IOException) { result.groups.Clear(); }
             catch(ArgumentException) { result.groups.Clear(); }
+            catch(FormatException) { result.groups.Clear(); }
             result.Build();
             result.ReadHeader();
             return result;
@@ -32,13 +33,20 @@ namespace AudioDrive {
                 if(reader.ReadInt32()!=Magic) throw new InvalidDataException("Place index version");
                 int count=reader.ReadInt32();
                 if(count<0 || count>10000000) throw new InvalidDataException("Place index count");
+                long start=-1,next=-1;
                 for(int i=0;i<count;i++) {
                     string key=reader.ReadString();
                     long offset=reader.ReadInt64(); int length=reader.ReadInt32();
                     if(offset<8 || length<0 || offset>reader.BaseStream.Length-(long)length*EntrySize)
                         throw new InvalidDataException("Place index bounds");
+                    if(i==0) start=offset;
+                    else if(next!=offset) throw new InvalidDataException("Index gap or overlap");
+                    next=offset+(long)length*EntrySize;
                     groups.Add(key,Tuple.Create(offset,length));
                 }
+                if(count==0 ? reader.BaseStream.Length!=8 :
+                    start!=reader.BaseStream.Position || next!=reader.BaseStream.Length)
+                    throw new InvalidDataException("Incomplete index directory");
             }
         }
         static IEnumerable<string> Keys(Spot point) {
@@ -70,35 +78,17 @@ namespace AudioDrive {
                 MapLocation.Tag(point.Tags,"public_transport")=="station") yield return "metro";
         }
         void Build() {
-            var entries=new Dictionary<string,List<Entry>>(StringComparer.Ordinal);
-            foreach(var record in places.Records()) {
-                var point=record.Item2;
-                foreach(string key in Keys(point).Distinct()) {
-                    List<Entry> group;
-                    if(!entries.TryGetValue(key,out group)) entries.Add(key,group=new List<Entry>());
-                    group.Add(new Entry {X=point.X,Y=point.Y,Offset=record.Item1});
+            using(var entries=new IndexBuilder<Entry>(path,StringComparer.Ordinal,
+                (writer,e)=>{ writer.Write(e.X); writer.Write(e.Y); writer.Write(e.Offset); },
+                reader=>new Entry {X=reader.ReadDouble(),Y=reader.ReadDouble(),Offset=reader.ReadInt64()},
+                (a,b)=>a.X!=b.X ? a.X.CompareTo(b.X) : a.Offset.CompareTo(b.Offset),524288)) {
+                foreach(var record in places.Records()) {
+                    var point=record.Item2;
+                    foreach(string key in Keys(point).Distinct())
+                        entries.Add(key,new Entry {X=point.X,Y=point.Y,Offset=record.Item1});
                 }
+                entries.Save(Magic,EntrySize);
             }
-            string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try {
-                using(var writer=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,1048576))) {
-                    writer.Write(Magic); writer.Write(entries.Count);
-                    var positions=new List<long>();
-                    foreach(var group in entries) {
-                        writer.Write(group.Key); positions.Add(writer.BaseStream.Position);
-                        writer.Write(0L); writer.Write(group.Value.Count);
-                    }
-                    var offsets=new List<long>();
-                    foreach(var group in entries) {
-                        offsets.Add(writer.BaseStream.Position);
-                        foreach(var entry in group.Value.OrderBy(e=>e.X)) {
-                            writer.Write(entry.X); writer.Write(entry.Y); writer.Write(entry.Offset);
-                        }
-                    }
-                    for(int i=0;i<positions.Count;i++) { writer.BaseStream.Position=positions[i]; writer.Write(offsets[i]); }
-                }
-                if(File.Exists(path)) File.Replace(temporary,path,null); else File.Move(temporary,path);
-            } finally { if(File.Exists(temporary)) File.Delete(temporary); }
         }
         internal IEnumerable<KeyValuePair<string,string>> LandmarkCategories() {
             foreach(string key in groups.Keys.Where(key=>key.StartsWith("osm:",StringComparison.Ordinal))) {

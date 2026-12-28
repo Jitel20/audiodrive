@@ -33,7 +33,7 @@ namespace AudioDrive {
         public static void GroupReversibleRoads(World world) {
             long group=0;
             var pending=new Queue<Road>();
-            foreach(var point in world.Junctions) foreach(var start in point.Roads) {
+            foreach(var point in world.Junctions) if(point.Link==null) foreach(var start in point.Roads) {
                 if(start.ReversibleGroup!=0 || !Reversible(start) || !start.Allowed || !start.Back.Allowed) continue;
                 group++;
                 Assign(start,group,start.MappedForward,pending);

@@ -10,71 +10,171 @@ namespace AudioDrive {
     internal sealed class RouteBounds {
         const byte Toll=64, Ferry=128;
         struct Segment { internal int Start; internal float Meters,Seconds; }
-        readonly Segment[] roads;
-        readonly int[] incoming;
-        readonly byte[] flags;
-        internal static void Write(BinaryWriter output,List<Spot> nodes,int count) {
+        const int Shift=11,Width=1<<Shift,Mask=Width-1;
+        readonly int count;
+        readonly string path;
+        readonly long[] offsets;
+        static int BlockCount(int n) { return n==0 ? 0 : ((n-1)>>Shift)+1; }
+        internal static void Write(BinaryWriter output,IEnumerable<Spot> nodes,int count) {
             long header=output.BaseStream.Position;
             output.Write(0L); output.Write(count);
-            int total=0;
+            var directory=new long[BlockCount(count)+1];
+            foreach(long value in directory) output.Write(value);
+            int index=0;
             var turns=new List<int>();
             var info=new List<byte>();
-            foreach(var p in nodes) foreach(var r in p.Roads) {
-                turns.Clear(); info.Clear();
-                if(r.Allowed) foreach(var link in p.Roads) {
-                    var from=link.Back;
-                    if(from.Back==r || !RoadLinks.Legal(from,r) || !RoutePlan.ConnectedLanes(from,r)) continue;
-                    if(from.Turns!=null && from.Turns.TrueForAll(t=>t.Exits.Length==1) &&
-                        TurnState.Empty.Advance(from,r)==null) continue;
-                    int delay=(int)RoutePlan.TransitionSeconds(from,r);
-                    if(RoadToll.At(from,r)!=null || r.Toll!=null && from.Toll==null) delay|=Toll;
-                    if(r.Ferry!=null) delay|=Ferry;
-                    turns.Add(from.CacheId); info.Add((byte)delay);
+            foreach(var p in nodes) {
+                var outgoing=p.ImportEdges(null);
+                foreach(var r in outgoing) {
+                    if((index&Mask)==0) directory[index>>Shift]=output.BaseStream.Position;
+                    if(++index!=r.CacheId) throw new InvalidDataException("Routing id order");
+                    turns.Clear(); info.Clear();
+                    if(r.Allowed) foreach(var link in outgoing) {
+                        var from=link.Back;
+                        if(from.Back==r || !RoadLinks.Legal(from,r) || !RoutePlan.ConnectedLanes(from,r)) continue;
+                        if(from.Turns!=null && from.Turns.TrueForAll(t=>t.Exits.Length==1) &&
+                            TurnState.Empty.Advance(from,r)==null) continue;
+                        int delay=(int)RoutePlan.TransitionSeconds(from,r);
+                        if(RoadToll.At(from,r)!=null || r.Toll!=null && from.Toll==null) delay|=Toll;
+                        if(r.Ferry!=null) delay|=Ferry;
+                        turns.Add(from.CacheId); info.Add((byte)delay);
+                    }
+                    double meters=r.Ferry==null?r.Length:r.Ferry.Meters;
+                    double seconds=r.Allowed?r.Length/RoutePlan.TravelSpeed(r,double.MaxValue):0;
+                    // Round down, preserving a lower bound after conversion to float.
+                    output.Write((float)(meters*0.9999999));
+                    output.Write((float)(seconds*0.9999999));
+                    output.Write(turns.Count);
+                    for(int i=0;i<turns.Count;i++) { output.Write(turns[i]); output.Write(info[i]); }
                 }
-                double meters=r.Ferry==null?r.Length:r.Ferry.Meters;
-                double seconds=r.Allowed?r.Length/RoutePlan.TravelSpeed(r,double.MaxValue):0;
-                // Round down, preserving a lower bound after conversion to float.
-                output.Write((float)(meters*0.9999999));
-                output.Write((float)(seconds*0.9999999));
-                output.Write(turns.Count);
-                for(int i=0;i<turns.Count;i++) { output.Write(turns[i]); output.Write(info[i]); }
-                total=checked(total+turns.Count);
             }
             long end=output.BaseStream.Position;
             output.BaseStream.Position=header;
             output.Write(end-header-8);
+            directory[directory.Length-1]=end;
+            output.Write(count);
+            foreach(long value in directory) output.Write(value);
             output.BaseStream.Position=end;
         }
-        internal RouteBounds(BinaryReader input,CancellationToken cancel) {
-            long size=input.ReadInt64();
-            int count=input.ReadInt32();
-            long bytes=size-4-count*12L;
-            if(count<0 || count>int.MaxValue-2 || bytes<0 || bytes%5!=0 || bytes/5>int.MaxValue ||
-                size>input.BaseStream.Length-input.BaseStream.Position+4)
+        internal RouteBounds(string path,BinaryReader input,CancellationToken cancel,int pageLimit=2048) {
+            cancel.ThrowIfCancellationRequested();
+            this.path=path;
+            long size=input.ReadInt64(),start=input.BaseStream.Position;
+            count=input.ReadInt32();
+            if(count<0 || count>int.MaxValue-2 || size>input.BaseStream.Length-start ||
+                size<4+8L*(BlockCount(count)+1)+count*12L)
                 throw new InvalidDataException("Routing index size");
-            roads=new Segment[count+2];
-            incoming=new int[bytes/5]; flags=new byte[incoming.Length];
-            int pos=0;
-            for(int i=1;i<=count;i++) {
-                if((i&4095)==0) cancel.ThrowIfCancellationRequested();
-                roads[i]=new Segment {Start=pos,Meters=input.ReadSingle(),Seconds=input.ReadSingle()};
-                int degree=input.ReadInt32();
-                if(degree<0 || degree>incoming.Length-pos) throw new InvalidDataException("Routing degree");
-                for(int j=0;j<degree;j++,pos++) {
-                    int from=input.ReadInt32();
-                    if(from<1 || from>count) throw new InvalidDataException("Routing segment");
-                    incoming[pos]=from; flags[pos]=input.ReadByte();
+            offsets=new long[BlockCount(count)+1];
+            long expected=input.BaseStream.Position+offsets.Length*8L;
+            for(int i=0;i<offsets.Length;i++) {
+                long pos=input.ReadInt64();
+                if((i==0 ? pos!=expected : pos<=offsets[i-1]) || pos>start+size)
+                    throw new InvalidDataException("Routing directory");
+                offsets[i]=pos;
+            }
+            if(offsets[offsets.Length-1]!=start+size) throw new InvalidDataException("Routing extent");
+            blocks=new Block[offsets.Length-1];
+            limit=Math.Max(1,pageLimit);
+        }
+        sealed class Block {
+            internal Segment[] Roads;
+            internal int[] Incoming;
+            internal byte[] Flags;
+            internal LinkedListNode<int> Node;
+        }
+        readonly Block[] blocks;
+        readonly LinkedList<int> recent=new LinkedList<int>();
+        readonly int limit;
+        internal int Resident { get { lock(recent) return recent.Count; } }
+        Block Load(int id,BinaryReader input) {
+            lock(recent) {
+                var block=blocks[id];
+                if(block!=null) {
+                    if(recent.First!=block.Node) { recent.Remove(block.Node); recent.AddFirst(block.Node); }
+                    return block;
+                }
+                int length=Math.Min(Width,count-(id<<Shift));
+                long bytes=offsets[id+1]-offsets[id]-length*12L;
+                if(bytes<0 || bytes%5!=0 || bytes/5>int.MaxValue) throw new InvalidDataException("Routing page");
+                block=new Block {Roads=new Segment[length+1],Incoming=new int[bytes/5],Flags=new byte[bytes/5]};
+                input.BaseStream.Position=offsets[id];
+                int pos=0;
+                for(int i=0;i<length;i++) {
+                    block.Roads[i]=new Segment {Start=pos,Meters=input.ReadSingle(),Seconds=input.ReadSingle()};
+                    int degree=input.ReadInt32();
+                    if(degree<0 || degree>block.Incoming.Length-pos) throw new InvalidDataException("Routing degree");
+                    for(int j=0;j<degree;j++,pos++) {
+                        int from=input.ReadInt32();
+                        if(from<1 || from>count) throw new InvalidDataException("Routing segment");
+                        block.Incoming[pos]=from; block.Flags[pos]=input.ReadByte();
+                    }
+                }
+                if(pos!=block.Incoming.Length) throw new InvalidDataException("Routing arc count");
+                block.Roads[length].Start=pos;
+                block.Node=recent.AddFirst(id);
+                blocks[id]=block;
+                if(recent.Count>limit) { blocks[recent.Last.Value]=null; recent.RemoveLast(); }
+                return block;
+            }
+        }
+        // Allocate labels only for touched tiles, without a graph-sized array.
+        internal sealed class Estimate {
+            readonly double[][] costs;
+            readonly bool fastest;
+            internal double Frontier=double.PositiveInfinity;
+            internal int Visits;
+            internal Estimate(int count,bool fastest) {
+                costs=new double[BlockCount(count)][];
+                this.fastest=fastest;
+            }
+            internal double this[int id] {
+                get {
+                    var page=costs[(id-1)>>Shift];
+                    return page==null ? double.PositiveInfinity : page[(id-1)&Mask];
+                }
+                set {
+                    int key=(id-1)>>Shift;
+                    var page=costs[key];
+                    if(page==null) {
+                        costs[key]=page=new double[Width];
+                        for(int i=0;i<Width;i++) page[i]=double.PositiveInfinity;
+                    }
+                    page[(id-1)&Mask]=value;
                 }
             }
-            if(pos!=incoming.Length) throw new InvalidDataException("Routing arc count");
-            roads[count+1].Start=pos;
+            internal double Remaining(Road edge) {
+                // No unsettled label is final. Use the settled frontier as a lower
+                // bound even on detours rejected by the simplified reverse graph.
+                double total=Math.Min(this[edge.CacheId],Frontier);
+                double weight=fastest ? edge.Length/RoutePlan.TravelSpeed(edge,double.MaxValue)
+                    : edge.Ferry==null ? edge.Length : edge.Ferry.Meters;
+                return Math.Max(0,total-(float)(weight*0.9999999));
+            }
         }
-        internal double[] Calculate(Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,CancellationToken cancel) {
-            int n=roads.Length;
-            var cost=new double[n];
-            for(int i=0;i<n;i++) cost[i]=double.PositiveInfinity;
+        sealed class Positions {
+            readonly int[][] pages;
+            internal Positions(int count) { pages=new int[BlockCount(count)][]; }
+            internal int this[int id] {
+                get { var page=pages[(id-1)>>Shift]; return page==null ? 0 : page[(id-1)&Mask]; }
+                set {
+                    int key=(id-1)>>Shift;
+                    var page=pages[key]??(pages[key]=new int[Width]);
+                    page[(id-1)&Mask]=value;
+                }
+            }
+        }
+        internal Estimate Calculate(Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
+            CancellationToken cancel,int start=0,int reverse=0) {
+            cancel.ThrowIfCancellationRequested();
+            using(var input=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,32768)))
+                return Search(input,goals,fastest,avoidTolls,avoidFerries,cancel,start,reverse);
+        }
+        Estimate Search(BinaryReader input,Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
+            CancellationToken cancel,int start,int reverse) {
+            int n=count+2;
+            var cost=new Estimate(count,fastest);
             var heap=new int[Math.Min(n,Math.Max(4096,goals.Count+1))];
-            var position=new int[n]; int size=0;
+            var position=new Positions(count); int size=0;
             foreach(var goal in goals) {
                 int k=++size;
                 cost[goal.Key]=goal.Value;
@@ -86,7 +186,12 @@ namespace AudioDrive {
             int visits=0,exclude=(avoidTolls?Toll:0)|(avoidFerries?Ferry:0);
             while(size>0) {
                 if((++visits&1023)==0) cancel.ThrowIfCancellationRequested();
-                int v=heap[1],last=heap[size--],k=1;
+                int v=heap[1];
+                if(v==start || v==reverse) {
+                    cost.Frontier=cost[v];
+                    break;
+                }
+                int last=heap[size--],k=1;
                 while(k*2<=size) {
                     int child=k*2;
                     if(child<size && cost[heap[child+1]]<cost[heap[child]]) child++;
@@ -94,10 +199,14 @@ namespace AudioDrive {
                     heap[k]=heap[child]; position[heap[k]]=k; k=child;
                 }
                 heap[k]=last; position[last]=k; position[v]=0;
-                for(int j=roads[v].Start;j<roads[v+1].Start;j++) {
-                    if((flags[j]&exclude)!=0) continue;
-                    int u=incoming[j];
-                    double next=cost[v]+(fastest?roads[u].Seconds+(flags[j]&63):roads[u].Meters);
+                int page=(v-1)>>Shift,local=(v-1)&Mask;
+                var block=Load(page,input);
+                for(int j=block.Roads[local].Start;j<block.Roads[local+1].Start;j++) {
+                    int flags=block.Flags[j];
+                    if((flags&exclude)!=0) continue;
+                    int u=block.Incoming[j],other=(u-1)>>Shift;
+                    var road=(other==page ? block : Load(other,input)).Roads[(u-1)&Mask];
+                    double next=cost[v]+(fastest?road.Seconds+(flags&63):road.Meters);
                     if(next>=cost[u]) continue;
                     cost[u]=next;
                     k=position[u];
@@ -111,11 +220,7 @@ namespace AudioDrive {
                     heap[k]=u; position[u]=k;
                 }
             }
-            // A* already paid for the incoming segment.
-            for(int i=1;i<n-1;i++) {
-                if((i&16383)==0) cancel.ThrowIfCancellationRequested();
-                cost[i]=Math.Max(0,cost[i]-(fastest?roads[i].Seconds:roads[i].Meters));
-            }
+            cost.Visits=visits;
             return cost;
         }
     }

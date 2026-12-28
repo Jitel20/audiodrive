@@ -20,6 +20,7 @@ namespace AudioDrive {
             catch(InvalidDataException) { result.groups.Clear(); }
             catch(IOException) { result.groups.Clear(); }
             catch(ArgumentException) { result.groups.Clear(); }
+            catch(FormatException) { result.groups.Clear(); }
             result.Build(world);
             result.ReadHeader();
             return result;
@@ -29,13 +30,20 @@ namespace AudioDrive {
                 if(reader.ReadInt32()!=Magic) throw new InvalidDataException("Text index version");
                 int count=reader.ReadInt32();
                 if(count<0 || count>10000000) throw new InvalidDataException("Text index count");
+                long start=-1,next=-1;
                 for(int i=0;i<count;i++) {
                     string key=reader.ReadString();
                     long offset=reader.ReadInt64(); int length=reader.ReadInt32();
                     if(offset<8 || length<0 || offset>reader.BaseStream.Length-(long)length*8)
                         throw new InvalidDataException("Text index bounds");
+                    if(i==0) start=offset;
+                    else if(next!=offset) throw new InvalidDataException("Index gap or overlap");
+                    next=offset+(long)length*8;
                     groups.Add(key,Tuple.Create(offset,length));
                 }
+                if(count==0 ? reader.BaseStream.Length!=8 :
+                    start!=reader.BaseStream.Position || next!=reader.BaseStream.Length)
+                    throw new InvalidDataException("Incomplete index directory");
             }
         }
         static bool WordCharacter(char value) {
@@ -64,64 +72,64 @@ namespace AudioDrive {
             keys.UnionWith(prefixes);
         }
         void Build(World world) {
-            var entries=new Dictionary<string,List<long>>(StringComparer.OrdinalIgnoreCase);
-            var streets=new Dictionary<string,string[]>(StringComparer.Ordinal);
-            var keys=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var wordCache=new Dictionary<string,string[]>(StringComparer.Ordinal);
-            foreach(var record in store.Records()) {
-                var point=record.Item2;
-                keys.Clear();
-                AddWords(keys,point.Name,wordCache); AddWords(keys,point.Address,wordCache);
-                if(point.Tags!=null) foreach(var tag in point.Tags)
-                    if(MapNames.IsName(tag.Key) || MapNames.IsAddressPart(tag.Key)) AddWords(keys,tag.Value,wordCache);
-                if(point.Street!="") {
-                    string[] aliases;
-                    if(!streets.TryGetValue(point.Street,out aliases)) {
-                        List<StreetNames> names;
-                        var prefixes=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                        if(world.StreetAliases.TryGetValue(RoutePlan.StreetKey(point.Street),out names))
-                            foreach(var street in names) foreach(string name in street.Names) AddWords(prefixes,name,wordCache);
-                        streets.Add(point.Street,aliases=prefixes.ToArray());
+            using(var entries=new IndexBuilder<long>(path,StringComparer.OrdinalIgnoreCase,
+                (writer,value)=>writer.Write(value),reader=>reader.ReadInt64(),null,1048576)) {
+                var streets=new Dictionary<string,string[]>(StringComparer.Ordinal);
+                var keys=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var wordCache=new Dictionary<string,string[]>(StringComparer.Ordinal);
+                foreach(var record in store.Records()) {
+                    var point=record.Item2;
+                    keys.Clear();
+                    AddWords(keys,point.Name,wordCache); AddWords(keys,point.Address,wordCache);
+                    if(point.Tags!=null) foreach(var tag in point.Tags)
+                        if(MapNames.IsName(tag.Key) || MapNames.IsAddressPart(tag.Key)) AddWords(keys,tag.Value,wordCache);
+                    if(point.Street!="") {
+                        string[] aliases;
+                        if(!streets.TryGetValue(point.Street,out aliases)) {
+                            List<StreetNames> names;
+                            var prefixes=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            if(world.StreetAliases.TryGetValue(RoutePlan.StreetKey(point.Street),out names))
+                                foreach(var street in names) foreach(string name in street.Names) AddWords(prefixes,name,wordCache);
+                            if(streets.Count>=16384) streets.Clear();
+                            streets.Add(point.Street,aliases=prefixes.ToArray());
+                        }
+                        keys.UnionWith(aliases);
                     }
-                    keys.UnionWith(aliases);
+                    foreach(string key in keys) entries.Add(key,record.Item1);
                 }
-                foreach(string key in keys) {
-                    List<long> group;
-                    if(!entries.TryGetValue(key,out group)) entries.Add(key,group=new List<long>());
-                    group.Add(record.Item1);
-                }
+                entries.Save(Magic,8);
             }
-            string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-            try {
-                using(var writer=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,1048576))) {
-                    writer.Write(Magic); writer.Write(entries.Count);
-                    var positions=new List<long>();
-                    foreach(var group in entries) {
-                        writer.Write(group.Key); positions.Add(writer.BaseStream.Position);
-                        writer.Write(0L); writer.Write(group.Value.Count);
-                    }
-                    var offsets=new List<long>();
-                    foreach(var group in entries) {
-                        offsets.Add(writer.BaseStream.Position);
-                        foreach(long item in group.Value) writer.Write(item);
-                    }
-                    for(int i=0;i<positions.Count;i++) { writer.BaseStream.Position=positions[i]; writer.Write(offsets[i]); }
-                }
-                if(File.Exists(path)) File.Replace(temporary,path,null); else File.Move(temporary,path);
-            } finally { if(File.Exists(temporary)) File.Delete(temporary); }
         }
         internal IEnumerable<Spot> Candidates(string[] words) {
             // Short queries use the sequential index to preserve all matching possibilities.
             var prefixes=words.Where(word=>word.Length>=3 && word.Take(3).All(WordCharacter)).Select(word=>word.Substring(0,3))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if(prefixes.Length==0) return store.All();
-            Tuple<long,int> best=null;
+            var lists=new List<Tuple<long,int>>();
             foreach(string key in prefixes) {
                 Tuple<long,int> group;
                 if(!groups.TryGetValue(key,out group)) return Enumerable.Empty<Spot>();
-                if(best==null || group.Item2<best.Item2) best=group;
+                lists.Add(group);
             }
-            return store.ReadAt(Offsets(best));
+            // All prefixes are necessary. Avoid opening an unbounded number of
+            // streams or scanning a huge list to test a handful of rare hits.
+            var ordered=lists.OrderBy(g=>g.Item2).Take(4).ToArray();
+            IEnumerable<long> hits=Offsets(ordered[0]);
+            for(int i=1;i<ordered.Length && ordered[i].Item2<=32L*ordered[0].Item2;i++)
+                hits=IntersectSorted(hits,Offsets(ordered[i]));
+            return store.ReadAt(hits);
+        }
+        static IEnumerable<long> IntersectSorted(IEnumerable<long> left,IEnumerable<long> right) {
+            using(var other=right.GetEnumerator()) {
+                long current=-1;
+                foreach(long offset in left) {
+                    while(current<offset) {
+                        if(!other.MoveNext()) yield break;
+                        current=other.Current;
+                    }
+                    if(current==offset) yield return offset;
+                }
+            }
         }
         internal IEnumerable<Spot> RandomCandidates(string[] words,Random random,int limit) {
             var prefixes=words.Where(word=>word.Length>=3 && word.Take(3).All(WordCharacter))

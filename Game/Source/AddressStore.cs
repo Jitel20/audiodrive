@@ -32,7 +32,7 @@ namespace AudioDrive {
                     return path+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+label+"|"+side;
                 });
                 string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(MapNames.CacheKey+"\n"+string.Join("\n",versions)))).Replace("-","");
-                return Path.Combine(folder,"addresses-v8-"+key+".bin");
+                return Path.Combine(folder,"addresses-v9-"+key+".bin");
             }
         }
 
@@ -57,7 +57,7 @@ namespace AudioDrive {
                 } catch(InvalidDataException) { cells.Clear(); }
                   catch(IOException) { cells.Clear(); }
             }
-            temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            temporary=GameData.CacheTemporary(path);
             writer=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536));
             writer.Write(0L);
             writer.Write(0d); writer.Write(0d);
@@ -132,21 +132,26 @@ namespace AudioDrive {
                 while(input.BaseStream.Position<end) { input.ReadInt64(); yield return Read(input); }
             }
         }
+        static IEnumerable<Spot> ReadCell(BinaryReader input,long offset) {
+            while(offset!=0) {
+                input.BaseStream.Position=offset;
+                long previous=input.ReadInt64();
+                if(previous!=0 && (previous<HeaderSize || previous>=offset)) throw new InvalidDataException("Address cell chain");
+                offset=previous;
+                yield return Read(input);
+            }
+        }
         public IEnumerable<Spot> Around(double x,double y,double radius) {
-            using(var input=Open(path)) {
+            BinaryReader input=null;
+            try {
                 for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
                     for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
                         long offset;
                         if(!cells.TryGetValue(World.GridKey(i,j),out offset)) continue;
-                        while(offset!=0) {
-                            input.BaseStream.Position=offset;
-                            long previous=input.ReadInt64();
-                            if(previous!=0 && (previous<HeaderSize || previous>=offset)) throw new InvalidDataException();
-                            offset=previous;
-                            yield return Read(input);
-                        }
+                        if(input==null) input=Open(path);
+                        foreach(var point in ReadCell(input,offset)) yield return point;
                     }
-            }
+            } finally { if(input!=null) input.Dispose(); }
         }
         internal IEnumerable<Spot> RandomAddresses(Random random,double? x=null,double? y=null,double radius=0) {
             var offsets=new List<long>();
@@ -161,13 +166,7 @@ namespace AudioDrive {
                 for(int i=0;i<offsets.Count;i++) {
                     int index=random.Next(i,offsets.Count);
                     long offset=offsets[index]; offsets[index]=offsets[i];
-                    var cell=new List<Spot>();
-                    while(offset!=0) {
-                        input.BaseStream.Position=offset;
-                        long previous=input.ReadInt64();
-                        if(previous!=0 && (previous<HeaderSize || previous>=offset)) throw new InvalidDataException("Address cell chain");
-                        offset=previous; cell.Add(Read(input));
-                    }
+                    var cell=ReadCell(input,offset).ToList();
                     for(int j=0;j<cell.Count;j++) {
                         int pick=random.Next(j,cell.Count);
                         var point=cell[pick]; cell[pick]=cell[j];
@@ -184,16 +183,21 @@ namespace AudioDrive {
             if(radius>1000) return Around(x,y,radius);
             lock(recent) {
                 var result=new List<Spot>();
-                for(int i=Cell(x-radius);i<=Cell(x+radius);i++) for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
-                    long key=World.GridKey(i,j);
-                    Spot[] group;
-                    if(!recent.TryGetValue(key,out group)) {
-                        group=Around(i*250+125,j*250+125,124.99).ToArray();
-                        if(recent.Count>=256) recent.Remove(recentOrder.Dequeue());
-                        recent.Add(key,group); recentOrder.Enqueue(key);
+                BinaryReader input=null;
+                try {
+                    for(int i=Cell(x-radius);i<=Cell(x+radius);i++) for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
+                        long key=World.GridKey(i,j),offset;
+                        Spot[] group;
+                        if(!recent.TryGetValue(key,out group)) {
+                            if(!cells.TryGetValue(key,out offset)) continue;
+                            if(input==null) input=Open(path);
+                            group=ReadCell(input,offset).ToArray();
+                            if(recent.Count>=256) recent.Remove(recentOrder.Dequeue());
+                            recent.Add(key,group); recentOrder.Enqueue(key);
+                        }
+                        result.AddRange(group);
                     }
-                    result.AddRange(group);
-                }
+                } finally { if(input!=null) input.Dispose(); }
                 return result;
             }
         }

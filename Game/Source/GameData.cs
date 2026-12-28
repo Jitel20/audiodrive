@@ -10,8 +10,12 @@ namespace AudioDrive {
 
     static class GameData {
         static readonly Regex Temporary=new Regex(@"\.[a-f0-9]{32}\.(tmp|part)$",RegexOptions.IgnoreCase);
-        static readonly Regex CacheFile=new Regex(@"^(?:region-v[0-9]+-[a-f0-9]+-[0-2]\.bin(?:\.gz)?|addresses-v[0-9]+-[a-f0-9]+\.bin(?:\.map-v[0-9]+\.gz(?:\.world-v[0-9]+\.(?:bin|gz))?|\.places-v[0-9]+\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|\.text-v[0-9]+\.bin|\.(?:barriers|tracks|acoustic|roads|road-tags)-v[0-9]+\.bin)?)$",RegexOptions.IgnoreCase);
+        static readonly Regex CacheFile=new Regex(@"^(?:(?:ways|seams)-v[0-9]+-[a-f0-9]+\.bin\.gz|region-v[0-9]+-[a-f0-9]+-[0-2]\.bin(?:\.gz)?|addresses-v[0-9]+-[a-f0-9]+\.bin(?:\.map-v[0-9]+\.gz(?:\.world-v[0-9]+\.(?:bin|gz))?|\.places-v[0-9]+\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|\.text-v[0-9]+\.bin|\.(?:barriers|tracks|acoustic|roads|road-tags)-v[0-9]+\.bin)?)$",RegexOptions.IgnoreCase);
 
+        static readonly Regex CacheScratch=new Regex(@"^ad-cache-[a-f0-9]{32}\.tmp$",RegexOptions.IgnoreCase);
+        internal static string CacheTemporary(string target) {
+            return Path.Combine(Path.GetDirectoryName(target),"ad-cache-"+Guid.NewGuid().ToString("N")+".tmp");
+        }
         internal static string[] Clear(string root,DataCategory category) {
             var errors=new List<string>();
             if((category&DataCategory.Profiles)!=0)
@@ -31,8 +35,15 @@ namespace AudioDrive {
                     },errors);
             }
             if((category&DataCategory.MapCache)!=0)
-                ClearFiles(Path.Combine(root,"MapCache"),name=>CacheFile.IsMatch(Temporary.Replace(name,"")),errors);
+                ClearFiles(Path.Combine(root,"MapCache"),name=>CacheScratch.IsMatch(name) || CacheFile.IsMatch(Temporary.Replace(name,"")),errors);
             return errors.ToArray();
+        }
+
+        internal static void RemoveLegacyIndexes(string root) {
+            ClearFiles(Path.Combine(root,"MapCache"),name=>{
+                string file=Temporary.Replace(name,"");
+                return CacheFile.IsMatch(file) && Regex.IsMatch(file,@"^(?:addresses-v[0-8]|region-v[0-4])-",RegexOptions.IgnoreCase);
+            },new List<string>());
         }
 
         // Only expire whole inactive index families. Regional imports can still be reused.

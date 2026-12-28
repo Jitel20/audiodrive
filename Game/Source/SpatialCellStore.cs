@@ -34,7 +34,7 @@ namespace AudioDrive {
             }
         }
         internal static void Save(string path,Dictionary<long,List<T>> cells,Action<BinaryWriter,T> write) {
-            string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            string temporary=GameData.CacheTemporary(path);
             try {
                 using(var output=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,1048576))) {
                     bool shared=!typeof(T).IsValueType;

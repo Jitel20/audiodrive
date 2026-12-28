@@ -14,8 +14,8 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v23.gz";
-        const int Magic=0x41445745;
+        internal const string Suffix=".world-v29.gz";
+        const int Magic=0x4144574B;
         sealed class Identity : IEqualityComparer<object> {
             public new bool Equals(object a,object b) { return ReferenceEquals(a,b); }
             public int GetHashCode(object value) { return RuntimeHelpers.GetHashCode(value); }
@@ -61,7 +61,7 @@ namespace AudioDrive {
                 if(!type.IsValueType) { CompileFields(shape); shape.Create=Constructor(type); }
                 foreach(var field in shape.Fields) add(field.FieldType);
             };
-            add(typeof(World)); add(typeof(Spot)); add(typeof(Spot[]));
+            add(typeof(World)); add(typeof(Spot)); add(typeof(Spot[])); add(typeof(List<Road>)); add(typeof(MapImport.Way));
             return types.Values.OrderBy(shape=>shape.Type.FullName,StringComparer.Ordinal).ToArray();
         }
         static Func<object> Constructor(Type type) {
@@ -124,23 +124,51 @@ namespace AudioDrive {
         // are independent gzip members. A road may also occur in the adjacent tile
         // through Back, a lane connection or a turn restriction.
         bool page;
+        // Snapshot-specific references are consumed in the same traversal order
+        // as the portable road objects. Delta coding keeps adjacent ids small.
+        BinaryWriter referencesOut;
+        BinaryReader referencesIn;
+        int lastNode,lastRoad;
+        void WriteRef(int value,ref int last) {
+            MapImport.Delta(referencesOut,value,last);
+            last=value;
+        }
+        int ReadRef(ref int last) {
+            long value=MapImport.Delta(referencesIn,last);
+            if(value<0 || value>int.MaxValue) throw new InvalidDataException("Tile reference");
+            return last=(int)value;
+        }
         Pages pages;
         readonly Dictionary<int,object> aliases=new Dictionary<int,object>();
         void FlushObjects() {
             while(pending.Count!=0) WriteBody(pending.Dequeue());
             writer.Write(Magic);
         }
-        void FinishObjects() {
+        void FinishObjects(bool requireEnd=true) {
             for(int i=0;i<objects.Count;i++) ReadBody(objects[i]);
-            if(reader.ReadInt32()!=Magic || reader.BaseStream.ReadByte()!=-1)
+            if(reader.ReadInt32()!=Magic || (requireEnd && reader.BaseStream.ReadByte()!=-1))
                 throw new InvalidDataException("Map cache truncated");
             foreach(var finish in deferred) finish();
         }
+        internal static void WriteWays(BinaryWriter writer,List<MapImport.Way> batch) {
+            var codec=new WorldCache(writer);
+            writer.Write(batch.Count);
+            foreach(var way in batch) codec.Write(typeof(MapImport.Way),way);
+            codec.FlushObjects();
+        }
+        internal static MapImport.Way[] ReadWays(BinaryReader reader,int count) {
+            if(count<1 || count>512) throw new InvalidDataException("Regional batch size");
+            var codec=new WorldCache(reader);
+            var result=new MapImport.Way[count];
+            for(int i=0;i<count;i++) result[i]=(MapImport.Way)codec.Read(typeof(MapImport.Way));
+            codec.FinishObjects(false);
+            return result;
+        }
         internal sealed class Pages {
-            const int Limit=48;
+            int Limit=48;
             // Pathfinding may alternate between many dense tiles. Retain its current
             // frontier only for the lifetime of the search, not for the entire trip.
-            const int SearchLimit=320;
+            int SearchLimit=320;
             int searches;
             sealed class SearchScope : IDisposable {
                 readonly Pages owner;
@@ -183,8 +211,9 @@ namespace AudioDrive {
                 if(result!=null) return result;
                 using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,262144))
                 using(var input=new BinaryReader(stream)) {
-                    stream.Position=offsets[offsets.Length-1]+4+8L*offsets.Length;
-                    result=new RouteBounds(input,cancel);
+                    stream.Position=44;
+                    ulong free=AvailableMiB();
+                    result=new RouteBounds(path,input,cancel,free<512 ? 256 : free<2048 ? 1024 : free<4096 ? 2048 : 4096);
                     bounds=new WeakReference(result);
                     return result;
                 }
@@ -198,6 +227,11 @@ namespace AudioDrive {
                     LinkedListNode<Block> node;
                     if(resident.TryGetValue(point.Page,out node)) recent.Remove(node);
                     else {
+                        if((misses&63)==0) {
+                            ulong free=AvailableMiB();
+                            Limit=free<512 ? 12 : free<1024 ? 24 : 48;
+                            SearchLimit=free<512 ? 48 : free<1024 ? 96 : free<2048 ? 160 : 320;
+                        }
                         var data=LoadBlock(point.Page);
                         node=new LinkedListNode<Block>(data);
                         resident.Add(data.Id,node);
@@ -217,18 +251,22 @@ namespace AudioDrive {
                     bytes=input.ReadBytes((int)size);
                     if(bytes.Length!=size) throw new EndOfStreamException();
                 }
-                using(var gz=new GZipStream(new MemoryStream(bytes,false),CompressionMode.Decompress))
+                int packed=BitConverter.ToInt32(bytes,0);
+                if(packed<=0 || packed>bytes.Length-4) throw new InvalidDataException("Tile data length");
+                using(var refs=new BinaryReader(new MemoryStream(bytes,4+packed,bytes.Length-4-packed,false)))
+                using(var gz=new GZipStream(new MemoryStream(bytes,4,packed,false),CompressionMode.Decompress))
                 using(var input=new BinaryReader(new BufferedStream(gz,32768))) {
-                    var codec=new WorldCache(input) {page=true,pages=this};
+                    var codec=new WorldCache(input) {page=true,pages=this,referencesIn=refs};
                     var block=new Block {Id=id};
                     int count=codec.Count();
-                    if(count<1 || count>512 || input.ReadInt32()!=id) throw new InvalidDataException("Road page");
+                    if(count<1 || count>512) throw new InvalidDataException("Road page");
                     for(int i=0;i<count;i++) {
-                        int ordinal=input.ReadInt32();
+                        int ordinal=codec.ReadRef(ref codec.lastNode);
                         if(ordinal<0 || ordinal>=Nodes.Count || Nodes[ordinal].Page!=id) throw new InvalidDataException("Road node");
                         block.Lists.Add(ordinal,(List<Road>)codec.Read(typeof(List<Road>)));
                     }
                     codec.FinishObjects();
+                    if(refs.BaseStream.Position!=refs.BaseStream.Length) throw new InvalidDataException("Unused tile references");
                     // Never replace a road still held by a drive, route, or another tile.
                     foreach(var edge in codec.objects.OfType<Road>()) if(Existing(edge.CacheId)==null)
                         roads[edge.CacheId]=new WeakReference(edge);
@@ -236,8 +274,149 @@ namespace AudioDrive {
                 }
             }
         }
-        internal static void Save(string path,World world) {
-            string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct MemoryInfo {
+            internal uint Size,Load;
+            internal ulong Physical,Available,PageFile,FreePageFile,Virtual,FreeVirtual,Extended;
+        }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool GlobalMemoryStatusEx(ref MemoryInfo info);
+        static ulong AvailableMiB() {
+            var info=new MemoryInfo { Size=(uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(MemoryInfo)) };
+            return GlobalMemoryStatusEx(ref info) ? info.Available>>20 : 1024;
+        }
+        internal static int Workers(int processors,ulong available) {
+            return Math.Max(1,Math.Min(processors-1,available<1024 ? 1 : available<4096 ? 2 : 4));
+        }
+        sealed class PreviousTiles : IDisposable {
+            readonly Dictionary<string,int> entries=new Dictionary<string,int>(StringComparer.Ordinal);
+            BinaryReader source;
+            internal int Reused;
+            internal PreviousTiles(string path) {
+                if(!path.EndsWith(Suffix,StringComparison.OrdinalIgnoreCase)) return;
+                try {
+                    var previous=new DirectoryInfo(Path.GetDirectoryName(path)).GetFiles("*"+Suffix)
+                        .Where(f=>!string.Equals(f.FullName,path,StringComparison.OrdinalIgnoreCase))
+                        .OrderByDescending(f=>f.LastWriteTimeUtc).FirstOrDefault();
+                    if(previous==null) return;
+                    source=new BinaryReader(previous.OpenRead());
+                    var stream=source.BaseStream;
+                    if(source.ReadInt32()!=Magic) return;
+                    long directory=source.ReadInt64();
+                    if(directory<44 || directory>=stream.Length) return;
+                    stream.Position=44;
+                    long routing=source.ReadInt64();
+                    if(routing<4 || routing>directory-52) return;
+                    stream.Position=directory;
+                    int count=source.ReadInt32();
+                    if(count<2 || count*72L-64>stream.Length-stream.Position ||
+                        count>Math.Min(1000000L,(long)AvailableMiB()*512)) return;
+                    var positions=new long[count];
+                    for(int i=0;i<count;i++) {
+                        positions[i]=source.ReadInt64();
+                        if(positions[i]>directory || (i==0 ? positions[i]!=52+routing : positions[i]<=positions[i-1])) return;
+                    }
+                    if(positions[count-1]!=directory) return;
+                    // Each payload is independently verified before copying.
+                    checks=new byte[count-1][];
+                    for(int i=0;i<count-1;i++) {
+                        string key=Convert.ToBase64String(source.ReadBytes(32));
+                        entries[key]=i;
+                        checks[i]=source.ReadBytes(32);
+                    }
+                    offsets=positions;
+                } catch(IOException) { entries.Clear(); }
+                  catch(UnauthorizedAccessException) { entries.Clear(); }
+            }
+            byte[][] checks;
+            long[] offsets;
+            internal byte[] Find(byte[] key) {
+                int index;
+                if(offsets==null || !entries.TryGetValue(Convert.ToBase64String(key),out index)) return null;
+                lock(source) {
+                    try {
+                        byte[] check=checks[index];
+                        source.BaseStream.Position=offsets[index];
+                        int length=source.ReadInt32();
+                        if(length<=0 || length>67108864 || length>offsets[index+1]-offsets[index]-4) return null;
+                        byte[] data=source.ReadBytes(length);
+                        if(data.Length!=length || !Digest(key,data).SequenceEqual(check)) return null;
+                        Reused++;
+                        return data;
+                    } catch(IOException) { return null; }
+                }
+            }
+            public void Dispose() { if(source!=null) source.Dispose(); }
+        }
+        static byte[] Digest(byte[] key,byte[] packed) {
+            using(var hash=System.Security.Cryptography.SHA256.Create()) {
+                hash.TransformBlock(key,0,key.Length,null,0);
+                hash.TransformBlock(packed,0,packed.Length,null,0);
+                hash.TransformFinalBlock(packed,0,0);
+                return hash.Hash;
+            }
+        }
+        sealed class Tile {
+            internal List<int> Cell;
+            internal int Start;
+            internal byte[] Key,Packed,Refs;
+            internal void Encode(List<Spot> nodes,PreviousTiles prior) {
+                int count=Math.Min(512,Cell.Count-Start);
+                using(var raw=new MemoryStream())
+                using(var refs=new MemoryStream())
+                using(var block=new BinaryWriter(raw))
+                using(var references=new BinaryWriter(refs)) {
+                    var codec=new WorldCache(block) {page=true,referencesOut=references};
+                    var pairs=new Dictionary<int,Road>();
+                    codec.WriteCount(count);
+                    for(int i=Start;i<Start+count;i++) {
+                        int ordinal=Cell[i];
+                        codec.WriteRef(ordinal,ref codec.lastNode);
+                        codec.Write(typeof(List<Road>),nodes[ordinal].ImportEdges(pairs));
+                    }
+                    codec.FlushObjects();
+                    Refs=refs.ToArray();
+                    using(var hash=System.Security.Cryptography.SHA256.Create())
+                        Key=hash.ComputeHash(raw.GetBuffer(),0,(int)raw.Length);
+                    Packed=prior.Find(Key);
+                    if(Packed!=null) return;
+                    using(var data=new MemoryStream()) {
+                        using(var gz=new GZipStream(data,CompressionLevel.Fastest,true)) raw.WriteTo(gz);
+                        Packed=data.ToArray();
+                    }
+                }
+            }
+        }
+        static void FlushTiles(List<Tile> batch,List<Spot> nodes,List<long> offsets,BinaryWriter output,int workers,
+            PreviousTiles prior,MemoryStream hashes) {
+            if(batch.Count==0) return;
+            if(workers==1 || batch.Count==1) foreach(var tile in batch) tile.Encode(nodes,prior);
+            else {
+                try {
+                    System.Threading.Tasks.Parallel.ForEach(batch,new System.Threading.Tasks.ParallelOptions {
+                        MaxDegreeOfParallelism=workers
+                    },tile=>tile.Encode(nodes,prior));
+                } catch(AggregateException error) {
+                    var causes=error.Flatten().InnerExceptions;
+                    if(causes.All(e=>e is IOException || e is InvalidDataException))
+                        throw new InvalidDataException("Ошибка записи блока карты.",error);
+                    throw;
+                }
+            }
+            foreach(var tile in batch) {
+                offsets.Add(output.BaseStream.Position);
+                output.Write(tile.Packed.Length); output.Write(tile.Packed); output.Write(tile.Refs);
+                hashes.Write(tile.Key,0,32);
+                hashes.Write(Digest(tile.Key,tile.Packed),0,32);
+                // The routing directory is complete and every worker has finished.
+                // Other tiles reference endpoints by ordinal, never via their lists.
+                int end=Math.Min(tile.Start+512,tile.Cell.Count);
+                for(int i=tile.Start;i<end;i++) nodes[tile.Cell[i]].ReleaseImportedRoads();
+            }
+            batch.Clear();
+        }
+        internal static void Save(string path,World world,Action<string> progress=null,int workerCap=4) {
+            string temporary=GameData.CacheTemporary(path);
             var nodes=world.Junctions;
             var cells=new SortedDictionary<long,List<int>>();
             int serial=0;
@@ -245,39 +424,53 @@ namespace AudioDrive {
                 var p=nodes[i];
                 if(p.Pages!=null) throw new InvalidDataException("Already paged");
                 p.Ordinal=i;
-                foreach(var edge in p.Roads) edge.CacheId=++serial;
                 long key=((long)Math.Floor(p.X/2000)<<32) | (uint)(int)Math.Floor(p.Y/2000);
                 List<int> list;
                 if(!cells.TryGetValue(key,out list)) cells.Add(key,list=new List<int>());
                 list.Add(i);
             }
+            // Adjacent roads share routing pages even when OSM node ids are unrelated.
+            foreach(var cell in cells.Values) foreach(int ordinal in cell) {
+                var link=nodes[ordinal].Link;
+                if(link!=null) {
+                    link.Owner.Assign(link.Index,checked(serial+1));
+                    serial=checked(serial+2);
+                } else foreach(var edge in nodes[ordinal].Roads) edge.CacheId=checked(++serial);
+            }
             var offsets=new List<long>();
             try {
+                using(var prior=new PreviousTiles(path))
+                using(var hashes=new MemoryStream())
                 using(var stream=new FileStream(temporary,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,1048576))
                 using(var output=new BinaryWriter(stream)) {
                     output.Write(Magic); output.Write(0L); output.Write(new byte[32]);
+                    if(progress!=null) progress("Рассчитываю разрешённые переходы между дорогами…");
+                    RouteBounds.Write(output,cells.Values.SelectMany(cell=>cell).Select(i=>nodes[i]),serial);
+                    var batch=new List<Tile>();
+                    int workers=Math.Max(1,Math.Min(workerCap,Workers(Environment.ProcessorCount,AvailableMiB()))),done=0,last=-1;
                     foreach(var cell in cells.Values) for(int start=0;start<cell.Count;start+=512) {
-                        offsets.Add(stream.Position);
+                        int id=offsets.Count+batch.Count+1;
                         int count=Math.Min(512,cell.Count-start);
-                        using(var gz=new GZipStream(stream,CompressionLevel.Fastest,true))
-                        using(var block=new BinaryWriter(new BufferedStream(gz,32768))) {
-                            var codec=new WorldCache(block) {page=true};
-                            codec.WriteCount(count); block.Write(offsets.Count);
-                            for(int i=start;i<start+count;i++) {
-                                int ordinal=cell[i];
-                                nodes[ordinal].Page=offsets.Count;
-                                block.Write(ordinal);
-                                codec.Write(typeof(List<Road>),nodes[ordinal].Roads);
-                            }
-                            codec.FlushObjects();
+                        for(int i=start;i<start+count;i++) nodes[cell[i]].Page=id;
+                        batch.Add(new Tile {Cell=cell,Start=start});
+                        done+=count;
+                        if(batch.Count<workers*2 && done<nodes.Count) continue;
+                        FlushTiles(batch,nodes,offsets,output,workers,prior,hashes);
+                        int percent=(int)(100L*done/nodes.Count);
+                        if(percent!=last) {
+                            if(progress!=null) progress("Запись дорожных блоков. "+percent+" процентов.");
+                            workers=Math.Max(1,Math.Min(workerCap,Workers(Environment.ProcessorCount,AvailableMiB())));
+                            last=percent;
                         }
                     }
-                    cells.Clear();
+                    if(progress!=null) progress("Записываю указатель дорожных блоков и проверяю кеш…");
                     long directory=stream.Position;
                     offsets.Add(directory);
                     output.Write(offsets.Count);
                     foreach(long offset in offsets) output.Write(offset);
-                    RouteBounds.Write(output,nodes,serial);
+                    hashes.WriteTo(stream);
+                    if(progress!=null && prior.Reused>0) progress("Повторно использовано дорожных блоков: "+prior.Reused+".");
+                    cells.Clear();
                     using(var compressed=new GZipStream(stream,CompressionLevel.Fastest,true))
                     using(var header=new BinaryWriter(new BufferedStream(compressed,1048576))) {
                         var codec=new WorldCache(header);
@@ -303,6 +496,9 @@ namespace AudioDrive {
                 var expected=input.ReadBytes(32);
                 using(var hash=System.Security.Cryptography.SHA256.Create())
                     if(!hash.ComputeHash(stream).SequenceEqual(expected)) throw new InvalidDataException("Road cache checksum");
+                stream.Position=44;
+                long routingSize=input.ReadInt64();
+                if(routingSize<4 || routingSize>directory-52) throw new InvalidDataException("Routing index");
                 stream.Position=directory;
                 int count=input.ReadInt32();
                 if(count<1 || count>10000000 || count*8L>stream.Length-stream.Position) throw new InvalidDataException("Page count");
@@ -313,10 +509,8 @@ namespace AudioDrive {
                     if(next<=previous || next>directory) throw new InvalidDataException("Road offset");
                     offsets[i]=previous=next;
                 }
-                if(previous!=directory || offsets[0]!=44) throw new InvalidDataException("Road extent");
-                long routingSize=input.ReadInt64();
-                if(routingSize<4 || routingSize>=stream.Length-stream.Position) throw new InvalidDataException("Routing index");
-                stream.Position+=routingSize;
+                if(previous!=directory || offsets[0]!=52+routingSize) throw new InvalidDataException("Road extent");
+                stream.Position+=64L*(count-1);
                 using(var compressed=new GZipStream(stream,CompressionMode.Decompress))
                 using(var reader=new BinaryReader(new BufferedStream(compressed,1048576))) {
                     var codec=new WorldCache(reader);
@@ -359,14 +553,14 @@ namespace AudioDrive {
             if(value==null) { writer.Write(0); return; }
             int id;
             if(!page && type==typeof(List<Road>)) { writer.Write(0); return; }
-            if(page && type==typeof(Spot)) { writer.Write(((Spot)value).Ordinal+1); return; }
+            if(page && type==typeof(Spot)) { writer.Write(1); WriteRef(((Spot)value).Ordinal,ref lastNode); return; }
             if(written.TryGetValue(value,out id)) { writer.Write(id); return; }
             id=written.Count+1;
             written.Add(value,id); pending.Enqueue(value);
             writer.Write(-id);
             int shapeId; if(!ids.TryGetValue(value.GetType(),out shapeId)) throw new InvalidDataException("Unsupported cached object: "+value.GetType());
             writer.Write(shapeId);
-            if(page && value is Road) writer.Write(((Road)value).CacheId);
+            if(page && value is Road) WriteRef(((Road)value).CacheId,ref lastRoad);
             var array=value as Array;
             if(array!=null) WriteCount(array.Length);
             else if(value is ICollection) WriteCount(((ICollection)value).Count);
@@ -386,8 +580,9 @@ namespace AudioDrive {
             int id=reader.ReadInt32();
             if(id==0) return null;
             if(page && type==typeof(Spot)) {
-                if(id<1 || id>pages.Nodes.Count) throw new InvalidDataException("Road endpoint");
-                return pages.Nodes[id-1];
+                int ordinal=ReadRef(ref lastNode);
+                if(id!=1 || ordinal>=pages.Nodes.Count) throw new InvalidDataException("Road endpoint");
+                return pages.Nodes[ordinal];
             }
             if(id>0) {
                 object canonical;
@@ -410,7 +605,7 @@ namespace AudioDrive {
             objects.Add(result);
             if(page && result is Road) {
                 var edge=(Road)result;
-                edge.CacheId=reader.ReadInt32();
+                edge.CacheId=ReadRef(ref lastRoad);
                 if(edge.CacheId<=0) throw new InvalidDataException("Invalid road identifier");
                 var existing=pages.Existing(edge.CacheId);
                 if(existing!=null) { aliases.Add(-id,existing); return existing; }

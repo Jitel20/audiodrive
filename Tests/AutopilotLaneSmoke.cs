@@ -190,6 +190,8 @@ static class AutopilotLaneSmoke {
         CheckTransitMapAndAudio();
         CheckDiskAddresses(args[0]);
         CheckPreparedMap(args[0]);
+        CheckRegionSeams();
+        CheckGeometrySpill();
         CheckDriverProfiles(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"));
         var mapCatalog=new MapManager(Path.GetDirectoryName(args[0]));
         foreach(var countryRow in File.ReadLines(Path.Combine(Path.GetDirectoryName(args[0]),"Countries.tsv"))) {
@@ -225,6 +227,10 @@ static class AutopilotLaneSmoke {
         CheckOrderPools();
         CheckRecovery();
         CheckPaging();
+        CheckRoutingTiles();
+        CheckTileReuse();
+        CheckStreamingSave();
+        CheckCompactRuns();
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
         PhoneData.Migrate(legacyPhone);
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
@@ -1096,6 +1102,156 @@ static class AutopilotLaneSmoke {
         }
         Console.WriteLine("PASS authenticated compressed audio, exact catalogue and stereo decoding.");
     }
+    static void CheckCompactRuns() {
+        string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"runs")).FullName;
+        string file=Path.Combine(root,"line.osm");
+        using(var writer=new StreamWriter(file)) {
+            writer.WriteLine("<osm version='0.6'>");
+            for(int i=1;i<=610;i++) writer.WriteLine("<node id='{0}' lat='{1}' lon='{2}'/>",i,
+                (i*0.0006).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ((i%7)*0.00001).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            writer.WriteLine("<node id='701' lat='0.027' lon='0.002'/>");
+            writer.WriteLine("<node id='702' lat='0.128' lon='0.0001'><tag k='highway' v='speed_camera'/></node>");
+            writer.Write("<way id='800'>");
+            for(int i=1;i<=610;i++) writer.Write("<nd ref='{0}'/>",i);
+            writer.WriteLine("<tag k='highway' v='primary'/><tag k='lanes' v='4'/><tag k='maxspeed' v='80'/></way>");
+            writer.WriteLine("<way id='801'><nd ref='45'/><nd ref='701'/><tag k='highway' v='secondary'/></way></osm>");
+        }
+        var messages=new List<string>();
+        string a=Path.Combine(root,"plain.bin"),b=Path.Combine(root,"compact.bin");
+        var plain=MapImport.Load(new[]{file},0,0,_=>{},addressIndex:a);
+        var compact=MapImport.Load(new[]{file},0,0,messages.Add,addressIndex:b,spoolThreshold:0);
+        Check(messages.Any(m=>m.StartsWith("Уплотнено")) && compact.Junctions.Count==611,"compact long chain enabled");
+        string suffix=MapImport.PreparedMapSuffix+WorldCache.Suffix;
+        Check(File.ReadAllBytes(a+suffix).SequenceEqual(File.ReadAllBytes(b+suffix)),"compact and full graph produce identical bytes");
+        var reopened=WorldCache.Load(b+suffix); reopened.UseSpatialDisk(b,false);
+        foreach(var world in new[]{plain,compact,reopened}) {
+            var start=world.Junctions.OrderBy(n=>n.Y).First().Roads.Single();
+            var end=world.Junctions.OrderByDescending(n=>n.Y).First();
+            var routes=RoutePlan.Alternatives(world,start,0,end,null,0,172);
+            Check(routes.Length==2 && routes.All(plan=>plan.Roads.Length==609 &&
+                plan.Roads.All(e=>e.Back.Back==e && e.To.Roads.Contains(e.Back)) &&
+                plan.Roads.Any(e=>e.Cameras!=null)),"compact chain lane, camera and reverse references");
+            var branch=world.Junctions.OrderByDescending(n=>n.X).First();
+            Check(RoutePlan.Build(world,start,0,branch).Roads.Last().WayId==801,"late intersection expands chain");
+        }
+        Console.WriteLine("PASS compact road chains, late branch, camera and identical 40 km routing snapshots.");
+    }
+    static void CheckStreamingSave() {
+        var folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"write-check")).FullName;
+        string path=Path.Combine(folder,"test"+WorldCache.Suffix);
+        var graph=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+        var last=graph.Start;
+        for(int i=1;i<=48;i++) {
+            var point=new Spot {X=i*2200};
+            var road=Edge(graph,last,point,200+i,1);
+            if(i==25) {
+                road.AxisStart=0.75; road.AxisEnd=-0.25;
+                road.ReversibleGroup=44;
+                road.Cameras=new List<SpeedCamera>{new SpeedCamera {Id=345,Offset=31}};
+                point.ExitSign="Junction"; point.ExitRef="55"; point.Gate=EntranceGate.Timed;
+                point.ChokeWidth=3.7; point.Voice=PlaceVoice.School; point.VoiceRadius=70;
+            }
+            last=point;
+        }
+        graph.Index();
+        bool partial=false;
+        WorldCache.Save(path,graph,message=>{
+            if(message.StartsWith("Запись дорожных блоков.") && !graph.Start.HasRoads && last.HasRoads) partial=true;
+        },1);
+        Check(partial && graph.Start.HasRoads && last.HasRoads,"release early tiles and reattach complete snapshot");
+        var ready=WorldCache.Load(path);
+        var edge=ready.Junctions[24].Roads.Single(e=>e.WayId==225);
+        Check(edge.AxisStart==0.75 && edge.AxisEnd==-0.25 && edge.ReversibleGroup==44 &&
+            edge.Cameras.Single().Id==345 && edge.To.ExitSign=="Junction" && edge.To.ExitRef=="55" &&
+            edge.To.Gate==EntranceGate.Timed && edge.To.ChokeWidth==3.7 &&
+            edge.To.Voice==PlaceVoice.School && edge.To.VoiceRadius==70,"optional attributes persist");
+        string source=Path.Combine(folder,"road.osm");
+        File.WriteAllText(source,@"<osm version='0.6'><node id='1' lat='0' lon='0'/>
+            <node id='2' lat='0' lon='0.001'/><way id='9'><nd ref='1'/><nd ref='2'/>
+            <tag k='highway' v='primary'/></way></osm>");
+        string index=source+".bin";
+        bool failed=false;
+        var fallback=MapImport.Load(new[]{source},0,0,message=>{
+            if(!failed && message.StartsWith("Запись дорожных блоков.")) {
+                failed=true;
+                throw new IOException("Interrupted after releasing tiles");
+            }
+        },addressIndex:index);
+        Check(failed && fallback.Junctions.Count==2 && fallback.Junctions.All(n=>n.Roads.Count==1) &&
+            !File.Exists(index+MapImport.PreparedMapSuffix+WorldCache.Suffix) &&
+            !Directory.GetFiles(folder,"ad-cache-*.tmp").Any(),"no partially released map on write failure");
+        Console.WriteLine("PASS incremental road release, optional metadata and failed write recovery.");
+    }
+    static void CheckTileReuse() {
+        string dir=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"reuse")).FullName;
+        var messages=new List<string>();
+        for(int pass=0;pass<3;pass++) {
+            var graph=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+            if(pass!=0) Edge(graph,new Spot {X=-4000},new Spot {X=-3900},700,1);
+            var point=graph.Start;
+            for(int i=1;i<=32;i++) {
+                var next=new Spot {X=i*2100};
+                var edge=Edge(graph,point,next,100+i,1);
+                if(pass!=0 && i==13) edge.Allowed=false;
+                point=next;
+            }
+            graph.Index();
+            messages.Clear();
+            string path=Path.Combine(dir,"graph"+pass+WorldCache.Suffix);
+            WorldCache.Save(path,graph,messages.Add);
+            var ready=WorldCache.Load(path);
+            var current=ready.Start;
+            for(int i=1;i<=32;i++) {
+                var edge=current.Roads.Single(e=>e.WayId==100+i);
+                Check(edge.Allowed==(pass==0 || i!=13) && edge.To.X==i*2100 &&
+                    edge.To.Roads.Contains(edge.Back) && edge.Back.Back==edge,"relocated road and changed access");
+                current=edge.To;
+            }
+            if(pass==1) {
+                Check(messages.Any(m=>m.EndsWith("блоков: 31.")),"only two adjacent changed tiles rebuilt");
+                using(var stream=File.Open(path,FileMode.Open,FileAccess.ReadWrite)) {
+                    stream.Position=44;
+                    long firstPayload=56+new BinaryReader(stream).ReadInt64();
+                    stream.Position=firstPayload;
+                    int b=stream.ReadByte(); stream.Position=firstPayload; stream.WriteByte((byte)(b^1));
+                }
+                File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddSeconds(10));
+            }
+            if(pass==2) Check(messages.Any(m=>m.EndsWith("блоков: 33.")) &&
+                ready.Junctions[0].Roads.Single().WayId==700,"damaged source tile cannot propagate");
+        }
+        Console.WriteLine("PASS portable tiles, shifted road and node IDs, changed access and damaged prior snapshot.");
+    }
+    static void CheckRoutingTiles() {
+        var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+        var node=map.Start;
+        var chain=new List<Road>();
+        for(int i=1;i<=3000;i++) {
+            var next=new Spot {Y=i*100};
+            chain.Add(Edge(map,node,next,i,1));
+            node=next;
+        }
+        int count=0;
+        foreach(var point in map.Junctions) foreach(var edge in point.Roads) edge.CacheId=++count;
+        string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"route-tiles.bin");
+        using(var output=new BinaryWriter(File.Create(path))) RouteBounds.Write(output,map.Junctions,count);
+        RouteBounds index;
+        using(var input=new BinaryReader(File.OpenRead(path))) index=new RouteBounds(path,input,CancellationToken.None,1);
+        var goals=new Dictionary<int,double>{{chain.Last().CacheId,50}};
+        foreach(bool fastest in new[]{false,true}) {
+            var partial=index.Calculate(goals,fastest,false,false,CancellationToken.None,chain[2500].CacheId);
+            Check(index.Resident==1 && partial.Visits==500,"reverse search stops at the start road");
+            var full=index.Calculate(goals,fastest,false,false,CancellationToken.None);
+            Check(index.Resident==1 && full.Visits==3000,"reverse search crosses evicted tiles");
+            foreach(var edge in chain) {
+                Check(partial.Remaining(edge)<=full.Remaining(edge),"unsettled bounds never overestimate detours");
+                if(edge.WayId>2500) Check(partial.Remaining(edge)==full.Remaining(edge),"settled bounds match full search");
+            }
+            Check(double.IsPositiveInfinity(full.Remaining(chain[0].Back)),"unreachable direction");
+        }
+        Console.WriteLine("PASS reverse routing tiles, eviction, lower bounds and early stopping (500 of 3000).");
+    }
     static void CheckPaging() {
         var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
         var last=map.Start;
@@ -1172,6 +1328,11 @@ static class AutopilotLaneSmoke {
         foreach(var name in new[]{old,current}) { File.WriteAllText(name,"test"); File.SetLastWriteTimeUtc(name,DateTime.UtcNow.AddDays(-40)); }
         GameData.RetireIndexes(current);
         Check(File.Exists(current) && !File.Exists(old),"only unused expired indexes removed");
+        var keep=new[]{"addresses-v9-abc.bin","region-v5-abc-0.bin.gz","unknown.txt","region-v6-abc-0.bin.gz","test.osm"};
+        foreach(var name in keep.Concat(new[]{"region-v4-abc-0.bin.gz"})) File.WriteAllText(Path.Combine(cache,name),"test");
+        GameData.RemoveLegacyIndexes(folder);
+        Check(!File.Exists(current) && !File.Exists(Path.Combine(cache,"region-v4-abc-0.bin.gz")) &&
+            keep.All(name=>File.Exists(Path.Combine(cache,name))),"legacy cleanup only deletes known obsolete data");
         Console.WriteLine("PASS large saves, ordered background writes, recovery, backup rotation and stale cache cleanup.");
     }
     static void CheckOrderPools() {
@@ -1418,8 +1579,93 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS persistent address index, text search, nearby lookup and road snapping.");
     }
 
+    static void CheckGeometrySpill() {
+        var folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"geometry")).FullName;
+        string source=Path.Combine(folder,"sample.osm"),index=source+".bin";
+        File.WriteAllText(source,@"<osm version='0.6'>
+           <node id='1' lat='0' lon='0'/><node id='2' lat='0.001' lon='0'/>
+           <node id='3' lat='0.002' lon='0'/>
+           <node id='4' lat='-0.001' lon='0.00005'/><node id='5' lat='0.001' lon='0.00005'/>
+           <node id='6' lat='0.001' lon='0.0001'/><node id='7' lat='0.0005' lon='0.0001'/>
+           <node id='8' lat='0.0005' lon='0.00005'/>
+           <node id='9' lat='0' lon='0'><tag k='kerb' v='lowered'/></node>
+           <node id='10' lat='0.0001' lon='0'/>
+           <way id='20'><nd ref='9'/><nd ref='10'/><tag k='barrier' v='kerb'/></way>
+           <way id='21'><nd ref='4'/><nd ref='5'/><tag k='barrier' v='fence'/></way>
+           <way id='22'><nd ref='5'/><nd ref='6'/><nd ref='7'/><nd ref='8'/><nd ref='5'/>
+           <tag k='building' v='yes'/><tag k='addr:street' v='Forest'/><tag k='addr:housenumber' v='42'/></way>
+           <way id='23'><nd ref='1'/><nd ref='2'/><nd ref='3'/><tag k='highway' v='primary'/></way>
+           <way id='24'><nd ref='4'/><nd ref='88888'/><tag k='barrier' v='wall'/></way>
+           </osm>");
+        var original=MapImport.Load(source,0,0,_=>{});
+        var address=original.AllAddresses.Single();
+        double limit=original.Barriers.Limit(0,10,12,0,0);
+        Check(limit>0 && limit<1,"fixture fence");
+        for(int i=0;i<4;i++) {
+            var progress=new List<string>();
+            if(i==2) File.Delete(index);
+            var test=MapImport.Load(new[]{source},0,0,progress.Add,addressIndex:i==0 ? null : index,spoolThreshold:0);
+            var match=test.AllAddresses.Single();
+            Check(match.X==address.X && match.Y==address.Y && match.Address==address.Address &&
+                test.Barriers.Limit(0,10,12,0,0)==limit && test.Junctions.Count==3,
+                "geometry precision, missing nodes and shared vertices");
+            Check(test.Barriers.Limit(-1,0.25,2,0,0)==1 && test.Barriers.Limit(-1,3,2,0,0)<1,
+                "disk geometry preserves zero coordinates and lowered kerb");
+            Check(progress.Any(t=>t.Contains("геометрии на диске"))==(i!=3),"geometry spill and warm bypass");
+        }
+        Console.WriteLine("PASS disk-backed geometry, reference equality, missing vertices, rebuild and warm reopen.");
+    }
+    static void CheckRegionSeams() {
+        // Tiny uncompressed osm-cutter PBFs with the same synthetic id on both sides.
+        // West, matching east, overpass, distant end, unrelated parallel way.
+        var data=new[]{
+            "AAAADQoJT1NNSGVhZGVyGBQKEoIBD29zbS1jdXR0ZXIvdGVzdAAAAAsKB09TTURhdGEYVwpVCiIKAAoHaGlnaHdheQoLcmVzaWRlbnRpYWwKBWxheWVyCgEwEi8KBwjKAUAASAAKDQiCsJ3C3wFAAEignAEaFQj1AxICAQMaAgIEQgjKAbiuncLfAQ==",
+            "AAAADQoJT1NNSGVhZGVyGBQKEoIBD29zbS1jdXR0ZXIvdGVzdAAAAAsKB09TTURhdGEYXQpbCiIKAAoHaGlnaHdheQoLcmVzaWRlbnRpYWwKBWxheWVyCgEwEjUKDQiCsJ3C3wFAAEimnAEKCQjOAUAASMC4AhoZCPUDEgIBAxoCAgRCDIKwncLfAbOuncLfAQ==",
+            "AAAADQoJT1NNSGVhZGVyGBQKEoIBD29zbS1jdXR0ZXIvdGVzdAAAAAsKB09TTURhdGEYXQpbCiIKAAoHaGlnaHdheQoLcmVzaWRlbnRpYWwKBWxheWVyCgExEjUKDQiCsJ3C3wFAAEimnAEKCQjOAUAASMC4AhoZCPUDEgIBAxoCAgRCDIKwncLfAbOuncLfAQ==",
+            "AAAADQoJT1NNSGVhZGVyGBQKEoIBD29zbS1jdXR0ZXIvdGVzdAAAAAsKB09TTURhdGEYXQpbCiIKAAoHaGlnaHdheQoLcmVzaWRlbnRpYWwKBWxheWVyCgEwEjUKDQiCsJ3C3wFAAEiIpAEKCQjOAUAASMC4AhoZCPUDEgIBAxoCAgRCDIKwncLfAbOuncLfAQ==",
+            "AAAADQoJT1NNSGVhZGVyGBQKEoIBD29zbS1jdXR0ZXIvdGVzdAAAAAsKB09TTURhdGEYXQpbCiIKAAoHaGlnaHdheQoLcmVzaWRlbnRpYWwKBWxheWVyCgEwEjUKDQiCsJ3C3wFAAEimnAEKCQjOAUAASMC4AhoZCPYDEgIBAxoCAgRCDIKwncLfAbOuncLfAQ=="
+        };
+        var dir=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"seams")).FullName;
+        var files=data.Select((item,i)=>Path.Combine(dir,i+".pbf")).ToArray();
+        for(int i=0;i<data.Length;i++) File.WriteAllBytes(files[i],Convert.FromBase64String(data[i]));
+        for(int i=1;i<data.Length;i++) {
+            var world=MapImport.Load(new[]{files[0],files[i]},0,0,_=>{},addressIndex:Path.Combine(dir,"pair"+i+".bin"));
+            Check(world.Junctions.Count==(i==1 ? 3 : 4),"synthetic seam way, level and distance "+i);
+        }
+        var steps=new List<string>();
+        var reverse=MapImport.Load(new[]{files[1],files[0]},0,0,steps.Add,addressIndex:Path.Combine(dir,"reverse.bin"));
+        Check(reverse.Junctions.Count==3 && steps.Count(t=>t.Contains("дорожный слой"))==2,
+            "cached clipped ids are scoped after reversing source order");
+        string seam=Directory.GetFiles(dir,"seams-v1-*.bin.gz").First();
+        File.WriteAllText(seam,"bad");
+        steps.Clear();
+        var repaired=MapImport.Load(files,0,0,steps.Add,addressIndex:Path.Combine(dir,"all.bin"));
+        Check(steps.Any(t=>t.Contains("Восстанавливаю")) && new FileInfo(seam).Length>3 &&
+            repaired.Junctions.Count==6,"damaged seam rebuilt with other regional layers intact");
+        Console.WriteLine("PASS clipped PBFs, synthetic id collisions, different levels, parallel ways, distance, reorder and seam recovery.");
+    }
     static void CheckPreparedMap(string fixture) {
         string folder=AppDomain.CurrentDomain.BaseDirectory;
+        Check(WorldCache.Workers(1,8000)==1 && WorldCache.Workers(16,512)==1 &&
+            WorldCache.Workers(8,2048)==2 && WorldCache.Workers(16,8192)==4,"bounded worker policy");
+        var serialPath=Path.Combine(folder,"serial.bin");
+        var parallelPath=Path.Combine(folder,"parallel.bin");
+        var report=new List<string>();
+        foreach(var target in new[]{serialPath,parallelPath}) {
+            var graph=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+            var node=graph.Start;
+            for(int i=1;i<=35;i++) {
+                var next=new Spot {X=i*2200};
+                Edge(graph,node,next,1000+i,1);
+                node=next;
+            }
+            graph.Index();
+            WorldCache.Save(target,graph,report.Add,target==serialPath ? 1 : 4);
+            var restored=WorldCache.Load(target);
+            Check(restored.Junctions.Count==36 && restored.Junctions.Sum(n=>n.Roads.Count)>=35,"reopen all pages");
+        }
+        Check(report.Any(x=>x.Contains("100 процентов")) &&
+            File.ReadAllBytes(serialPath).SequenceEqual(File.ReadAllBytes(parallelPath)),"stable ordered block output");
         string source=Path.Combine(folder,"prepared-test.osm");
         string index=Path.Combine(folder,"prepared-addresses.bin");
         File.Copy(fixture,source);
@@ -1461,6 +1707,69 @@ static class AutopilotLaneSmoke {
         MapImport.Load(adjacent,0,0,regionalSteps.Add,addressIndex:borderIndex,spoolThreshold:0);
         Check(regionalSteps.Count(step=>step.Contains("кеш региона") && step.Contains("prepared-west"))==3,
             "changing the selection reuses all three independent region passes");
+        Check(!File.Exists(borderIndex+MapImport.PreparedMapSuffix),"no duplicate selection archive");
+        string third=Path.Combine(folder,"prepared-third.osm");
+        File.WriteAllText(third,@"<osm version='0.6'><node id='103' lat='0' lon='0.002'/><node id='104' lat='0' lon='0.003'/>
+            <way id='503'><nd ref='103'/><nd ref='104'/><tag k='highway' v='residential'/></way></osm>");
+        var triple=new[]{west,east,third};
+        var knownLayers=Directory.GetFiles(folder,"ways-v1-*.bin.gz");
+        string longFolder=Directory.CreateDirectory(Path.Combine(folder,new string('x',Math.Max(1,136-folder.Length)))).FullName;
+        string longIndex=AddressStore.CachePath(longFolder,adjacent,null);
+        MapImport.Load(adjacent,0,0,_=>{},addressIndex:longIndex,spoolThreshold:0);
+        Check(File.Exists(longIndex+MapImport.PreparedMapSuffix+WorldCache.Suffix) &&
+            Directory.GetFiles(Path.GetDirectoryName(longIndex),"region-v5-*.bin.gz").Length==6,"long cache paths retain all stages");
+        var existing=Directory.GetFiles(folder,"region-v5-*.bin.gz");
+        regionalSteps.Clear();
+        var expanded=MapImport.Load(triple,0,0,regionalSteps.Add,addressIndex:Path.Combine(folder,"three.bin"));
+        Check(regionalSteps.Count(step=>step.Contains("кеш региона"))==6 && expanded.Junctions.Count==4,
+            "adding C reuses six A+B passes");
+        Check(regionalSteps.Count(step=>step.Contains("дорожный слой"))==2,"A+B road attributes are reused");
+        string thirdLayer=Directory.GetFiles(folder,"ways-v1-*.bin.gz").Except(knownLayers).Single();
+        var added=Directory.GetFiles(folder,"region-v5-*.bin.gz").Except(existing).ToArray();
+        Check(added.Length==3,"only C generates regional files");
+        var damaged=added.Single(f=>f.EndsWith("-1.bin.gz"));
+        File.WriteAllText(damaged,"broken");
+        regionalSteps.Clear();
+        var fixedWorld=MapImport.Load(triple,0,0,regionalSteps.Add,addressIndex:Path.Combine(folder,"fixed.bin"));
+        Check(new FileInfo(damaged).Length>6 && fixedWorld.Junctions.Count==4 &&
+            regionalSteps.Any(step=>step.Contains("Восстанавливаю")),"repair individual region checkpoint");
+        var across=RoutePlan.Build(fixedWorld,fixedWorld.Junctions.OrderBy(x=>x.X).First().Roads.Single(),0,
+            fixedWorld.Junctions.OrderBy(x=>x.X).Last());
+        Check(across!=null && across.Roads.Select(x=>x.WayId).Distinct().SequenceEqual(new long[]{501,502,503}),
+            "repaired three-region route");
+        File.WriteAllText(thirdLayer,"damaged");
+        regionalSteps.Clear();
+        var reversed=MapImport.Load(triple.Reverse().ToArray(),0,0,regionalSteps.Add,addressIndex:Path.Combine(folder,"reversed.bin"));
+        var rebuilt=RoutePlan.Build(reversed,reversed.Junctions.OrderBy(x=>x.X).First().Roads.Single(),0,
+            reversed.Junctions.OrderBy(x=>x.X).Last());
+        Check(rebuilt!=null && rebuilt.Roads.Select(x=>x.WayId).SequenceEqual(across.Roads.Select(x=>x.WayId)) &&
+            regionalSteps.Any(step=>step.Contains("Восстанавливаю")) && new FileInfo(thirdLayer).Length>7,
+            "damaged layer repaired and file order remapped");
+        string restricted=Path.Combine(folder,"west-rule.osm");
+        File.WriteAllText(restricted,File.ReadAllText(west).Replace("</osm>",@"<relation id='1111'>
+            <member type='way' ref='501' role='from'/><member type='node' ref='102' role='via'/>
+            <member type='way' ref='502' role='to'/><tag k='type' v='restriction'/>
+            <tag k='restriction' v='no_straight_on'/></relation></osm>"));
+        regionalSteps.Clear();
+        var limited=MapImport.Load(new[]{restricted,east},0,0,regionalSteps.Add,addressIndex:Path.Combine(folder,"limited.bin"));
+        var inbound=limited.Junctions.OrderBy(x=>x.X).First().Roads.Single();
+        var outbound=inbound.To.Roads.Single(edge=>edge.WayId==502);
+        Check(regionalSteps.Count(step=>step.Contains("дорожный слой"))==1 &&
+            TurnState.Empty.Advance(inbound,outbound)==null,"cross-region restriction applied to reused layer");
+        string viaWay=Path.Combine(folder,"via-way.osm");
+        File.WriteAllText(viaWay,File.ReadAllText(west).Replace("</osm>",@"<relation id='1112'>
+            <member type='way' ref='501' role='from'/><member type='way' ref='502' role='via'/>
+            <member type='way' ref='503' role='to'/><tag k='type' v='restriction'/>
+            <tag k='restriction' v='no_straight_on'/></relation></osm>"));
+        for(int i=0;i<2;i++) {
+            var viaMap=MapImport.Load(new[]{viaWay,east,third},0,0,_=>{},addressIndex:Path.Combine(folder,"via-index.bin"));
+            var firstWay=viaMap.Junctions.OrderBy(x=>x.X).First().Roads.Single();
+            var middleWay=firstWay.To.Roads.Single(edge=>edge.WayId==502);
+            var finalWay=middleWay.To.Roads.Single(edge=>edge.WayId==503);
+            var started=TurnState.Empty.Advance(firstWay,middleWay);
+            Check(started!=null && started.Advance(middleWay,finalWay)==null,"three-region via-way turn restriction");
+        }
+        Console.WriteLine("PASS regional road layers, reuse, reordering, corruption recovery and cross-region restrictions.");
         File.Move(west,west+".bak"); File.Move(east,east+".bak");
         var border=MapImport.Load(adjacent,0,0,_=>{},addressIndex:borderIndex);
         var start=border.Junctions.OrderBy(point=>point.X).First().Roads.Single();
@@ -1487,6 +1796,43 @@ static class AutopilotLaneSmoke {
             reopened.Acoustics.Here(0,0,false)==Surrounding.Woodland &&
             reopened.RoadsNear(0,30,50).Any(node=>node.Roads.Any(edge=>edge.WayId==spatialRoad.WayId)),
             "disk spatial caches preserve barriers, rail audio, ambience and navigation approach indexes");
+        foreach(bool sorted in new[]{false,true}) {
+            string first=null;
+            foreach(int cap in new[]{5000,17}) {
+                string output=Path.Combine(folder,"spill-"+sorted+cap);
+                Comparison<long> order=sorted ? (Comparison<long>)((a,b)=>a.CompareTo(b)) : null;
+                using(var builder=new IndexBuilder<long>(output,StringComparer.Ordinal,
+                    (w,v)=>w.Write(v),reader=>reader.ReadInt64(),order,cap)) {
+                    for(int n=0;n<3021;n++) builder.Add(n%3==0 ? new string('ё',100) : "common",(n*173L)%419);
+                    builder.Save(123,8);
+                }
+                if(first==null) first=output;
+                else Check(File.ReadAllBytes(first).SequenceEqual(File.ReadAllBytes(output)),"spill merge equals in-memory index");
+            }
+        }
+        string searchPath=Path.Combine(folder,"search-multiple.bin");
+        using(var store=new AddressStore(searchPath)) {
+            var memory=new World();
+            for(int i=0;i<301;i++) {
+                var item=new Spot {X=i%11,Y=i%7,Address=(i%3==0 ? "Старая" : "Новая")+" "+
+                    (i%5==0 ? "Северная" : "Южная")+" "+i};
+                memory.AddAddress(item); store.Add(item);
+            }
+            store.Complete(0,0);
+            var indexed=new World {DiskAddresses=store};
+            indexed.AddressSearch=TextSearchIndex.Open(searchPath+TextSearchIndex.Suffix,store,indexed);
+            using(var file=File.OpenWrite(searchPath+TextSearchIndex.Suffix)) {
+                file.Position=4; file.Write(new byte[4],0,4);
+            }
+            indexed.AddressSearch=TextSearchIndex.Open(searchPath+TextSearchIndex.Suffix,store,indexed);
+            var expected=memory.Addresses.Where(x=>x.Address.StartsWith("Новая Южная"))
+                .OrderBy(x=>x.X*x.X+x.Y*x.Y).Select(x=>x.Address).ToArray();
+            Check(indexed.AddressSearch.Candidates(new[]{"новая","южная"}).Count()==expected.Length,
+                "multi-word postings intersect before reading addresses");
+            Check(RoutePlan.SearchStart(indexed,"Новая Южная").Select(x=>x.Address).SequenceEqual(expected.Take(70)) &&
+                RoutePlan.Search(indexed,"Новая Южная",0,0).Select(x=>x.Address).SequenceEqual(expected.Take(35)),
+                "bounded search preserves distance and stable tie order");
+        }
         string placePath=Path.Combine(folder,"places-test.bin");
         using(var places=new AddressStore(placePath)) {
             var shop=new Spot {X=10,Y=20,IndexKinds=1,Name="Пятёрочка",Tags=new Dictionary<string,string>{{"brand:wikidata","Q1768969"},{"shop","supermarket"}}};
@@ -1494,6 +1840,10 @@ static class AutopilotLaneSmoke {
             places.Add(new Spot {X=10,Y=30,IndexKinds=4,Entrance=true});
             places.Complete(0,0);
             var lookup=PlaceSearchIndex.Open(placePath+PlaceSearchIndex.Suffix,places);
+            using(var file=File.OpenWrite(placePath+PlaceSearchIndex.Suffix)) {
+                file.Position=4; file.Write(new byte[4],0,4);
+            }
+            lookup=PlaceSearchIndex.Open(placePath+PlaceSearchIndex.Suffix,places);
             Check(lookup.Near(new[]{"brand-id:Q1768969"},0,0,50).Single().Name==shop.Name &&
                 lookup.Near(new[]{"entrance"},0,0,50).Single().Entrance &&
                 !lookup.Near(new[]{"brand-id:Q1768969"},0,0,5).Any(),"disk app index retains tags and entrance points and filters the search radius");
@@ -2923,7 +3273,7 @@ static class AutopilotLaneSmoke {
         foreach(var file in files.Take(9)) File.WriteAllText(Path.Combine(root,file),"test");
         Check(GameData.Clear(root,DataCategory.All).Length==0 && files.Take(9).All(file=>!File.Exists(Path.Combine(root,file))) &&
             files.Skip(9).All(file=>File.Exists(Path.Combine(root,file))),"full cleanup preserves game files and unrelated files");
-        var newCaches=new[]{"addresses-v4-aaa.bin.places-v1.bin.types-v3.bin","addresses-v4-aaa.bin.text-v1.bin",
+        var newCaches=new[]{"seams-v1-abc.bin.gz","ways-v1-abc.bin.gz","ad-cache-1234567890abcdef1234567890abcdef.tmp","addresses-v4-aaa.bin.places-v1.bin.types-v3.bin","addresses-v4-aaa.bin.text-v1.bin",
             "addresses-v4-aaa.bin.places-v1.bin.text-v1.bin","addresses-v4-aaa.bin.map-v7.gz.world-v6.gz",
             "addresses-v4-aaa.bin.roads-v1.bin","addresses-v4-aaa.bin.acoustic-v1.bin","region-v2-aaa-1.bin.gz"};
         foreach(var file in newCaches) File.WriteAllText(Path.Combine(root,"MapCache",file),"test");

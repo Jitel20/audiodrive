@@ -128,6 +128,7 @@ namespace AudioDrive {
             UpdateHome();
             MenuFeedback.Bind(home,this);
             Shown+=async (s,e)=>{
+                await Task.Run(()=>GameData.RemoveLegacyIndexes(root));
                 await Task.Yield();
                 await CheckUpdates(false);
                 if(IsDisposed || Disposing) return;
@@ -375,7 +376,7 @@ namespace AudioDrive {
                     car=null;
                     SetBusy(true);
                     try {
-                        loaded=await LoadWithStatus("Загрузка карт. Файлов: "+files.Length+".",progress=>Task.Run(()=>{
+                        loaded=await LoadWithStatus("Загрузка карт. Файлов: "+files.Length+". Пробел — ход загрузки.",progress=>Task.Run(()=>{
                             var readable=files.ToList();
                             while(readable.Count>0) {
                                 try {
@@ -971,12 +972,12 @@ namespace AudioDrive {
                     status.CancelButton=cancel;
                     cancel.DialogResult=DialogResult.None;
                 }
-                if(title=="Навигатор" && cancellation!=null) {
+                if((title=="Навигатор" && cancellation!=null) || message.StartsWith("Загрузка карт.",StringComparison.Ordinal)) {
                     var elapsed=System.Diagnostics.Stopwatch.StartNew();
                     text.KeyDown+=(sender,e)=>{
                         if(e.KeyCode!=Keys.Space) return;
                         e.SuppressKeyPress=true;
-                        SpeakStatus((cancellation.IsCancellationRequested ? "Останавливаю поиск." : details.Text)+
+                        SpeakStatus((cancellation!=null && cancellation.IsCancellationRequested ? "Останавливаю поиск." : (details.Text.Length==0 ? message : details.Text))+
                             " Прошло секунд: "+(long)elapsed.Elapsed.TotalSeconds+".",SpeechGroup.Requested);
                     };
                 }

@@ -106,8 +106,26 @@ namespace AudioDrive {
             var search=new PointSearch(world,words);
             var matches=Matches(world,search,includeUnnamed,words);
             if(filter!=null) matches=matches.Where(result=>filter(result.Item1));
-            return matches.OrderByDescending(result=>result.Item2)
-                .ThenBy(result=>Square(result.Item1,x,y)).Take(limit).Select(result=>result.Item1);
+            return BestMatches(matches,x,y,limit);
+        }
+        // Stable insertion after equal scores preserves the original map order.
+        static IEnumerable<Spot> BestMatches(IEnumerable<Tuple<Spot,int>> matches,double x,double y,int limit) {
+            var best=new List<Tuple<Spot,int>>(limit+1);
+            foreach(var match in matches) {
+                double distance=Square(match.Item1,x,y);
+                int low=0,high=best.Count;
+                while(low<high) {
+                    int mid=(low+high)/2;
+                    var candidate=best[mid];
+                    if(candidate.Item2>match.Item2 || (candidate.Item2==match.Item2 &&
+                        Square(candidate.Item1,x,y).CompareTo(distance)<=0)) low=mid+1;
+                    else high=mid;
+                }
+                if(low>=limit) continue;
+                best.Insert(low,match);
+                if(best.Count>limit) best.RemoveAt(limit);
+            }
+            foreach(var result in best) yield return result.Item1;
         }
         static IEnumerable<Tuple<Spot,int>> Matches(World world,PointSearch search,bool includeUnnamed,string[] words) {
             var addresses=world.AddressSearch==null ? world.AllAddresses : world.AddressSearch.Candidates(words);
@@ -203,6 +221,7 @@ namespace AudioDrive {
                     List<StreetNames> recorded;
                     aliases=world.StreetAliases.TryGetValue(StreetKey(point.Street),out recorded)
                         ? recorded.Where(a=>a.Names.Any(n=>words.Any(w=>ContainsWord(n,w)))).ToList() : null;
+                    if(streets.Count>=16384) streets.Clear();
                     streets.Add(point.Street,aliases);
                 }
                 if(aliases==null) return 0;
@@ -505,7 +524,7 @@ namespace AudioDrive {
         static RoutePlan Search(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
             HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted,CheckpointPreference checkpoint=null) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
-            double[] bounds=null;
+            RouteBounds.Estimate bounds=null;
             var pages=current.To.Pages;
             bool indexed=mode!=RouteMode.Existing && UseBounds(current,address);
             if(!indexed && !MayReach(current,reverse,targets)) return null;
@@ -527,7 +546,7 @@ namespace AudioDrive {
                     double arrival=r==t.Edge?t.Offset:r.Length-t.Offset;
                     goals[r.CacheId]=weight(r,arrival)+endpoint(t);
                 }
-                bounds=pages.Bounds(cancel).Calculate(goals,mode==RouteMode.Fastest,avoidTolls,avoidFerries,cancel);
+                bounds=pages.Bounds(cancel).Calculate(goals,mode==RouteMode.Fastest,avoidTolls,avoidFerries,cancel,current.CacheId,reverse ? current.Back.CacheId : 0);
             }
             double minimumPenalty=targets.Min(t=>endpoint(t)-Math.Sqrt(t.DistanceSquared)*heuristicScale);
             var queue=new SortedSet<Entry>(Comparer<Entry>.Create((a,b)=>{
@@ -537,7 +556,7 @@ namespace AudioDrive {
             var best=new Dictionary<Tuple<Road,string,bool>,Entry>();
             long order=0;
             Action<Spot,double,Road,TurnState,Entry,Target,double> visit=(p,cost,edge,turns,previous,target,arrival)=>{
-                double remaining=target!=null ? 0 : bounds!=null ? bounds[edge.CacheId] : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
+                double remaining=target!=null ? 0 : bounds!=null ? bounds.Remaining(edge) : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
                 if(double.IsPositiveInfinity(remaining) || cost+remaining>maxCost+0.001) return;
                 if(checkpoint!=null) cost+=checkpoint.Penalty(edge,previous!=null ? 0 : edge==current ? offset : current.Length-offset,
                     target==null ? edge.Length : arrival);
