@@ -10551,3 +10551,966 @@ Tartu/Tartu Levira RTJ, Soinaste tn. 8A (Tar)	107.8	XFM	58.350000	26.700000	http
 Orissaare/Orissaare Levira RTJ, Kuivastu mnt. 1 (Saa)	107.8	Klassikaraadio	58.550000	23.050000	https://icecast.err.ee/klassikaraadio.mp3	FM	EE
 Narva/Narva Telemast, Hariduse tn. 18 (Ida)	107.9	Sky Radio	59.366667	28.183333	https://stream.skymedia.ee/live/SKY	FM	EE
 Tartu/Pajukurmu (Tar)	1035	Radio Eli	58.417778	27.100111	http://icecast.pereraadio.ee:8000/RadioEli	Mw	EE
+Lahti/Kolavankangas (ph)	87.6	Radio Nostalgia	60.950000	25.750000	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Taalintehdas/Kemiönsaari (vs)	87.6	YLE Vega (Åboland)	60.016667	22.500000	http://icecast.live.yle.fi/radio/YleVegaAboland/icecast.audio	FM	FI
+Valkeakoski/Kaskela-Pilvitie (pi)	87.6	Radio City (Tampere)	61.250000	24.050000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	87.6	YleX	62.200000	25.633333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Lapua/Simpsiö (ep)	87.6	Easy Hits	62.950000	22.950000	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kokkola/Pimjalo (kp)	87.6	YLE Radio Suomi (Kokkola)	63.783333	23.200000	https://icecast.live.yle.fi/radio/YleKokkola/icecast.audio	FM	FI
+Posio/Susivaara (la)	87.6	YLE Radio Yksi	66.000000	27.616667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Inari/Jänispää (la)	87.6	YLE Radio Yksi	69.566667	28.650000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Kotka/Karhula-Höyterintie (ky)	87.7	Iskelmä (Kotka)	60.516667	27.000000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Eurajoki/Korvenkulma (st)	87.7	YLE Radio Yksi	61.266667	21.700000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Kitee/Puhos-Lepikontie 7 (pk)	87.7	Järviradio	62.083333	29.933333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Iisalmi/Iimäki (ps)	87.7	YLE Radio Yksi	63.616667	27.066667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Raahe/Mestauskallio (pp)	87.7	NRJ Energy	64.666667	24.533333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Rovaniemi/Ounasvaara-Juhannuskallio, Hotelli (la)	87.7	Classic Hits	66.500000	25.783333	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Padasjoki (ph)	87.8	Radio Nova	61.333333	25.266667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Mikkeli/Majavesi (es)	87.8	Radio Dei	61.583333	27.450000		FM	FI
+Parkano (pi)	87.8	Radio Pooki	61.966667	23.116667	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Vaasa/Mustasaari (po)	87.8	YLE Radio Yksi	63.200000	21.516667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Sodankylä/Vuotso-Riestovaara (la)	87.8	YLE Radio Yksi	68.033333	27.133333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Espoo/Saunalahti (uu)	87.9	YLE Radio Yksi	60.166667	24.633333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Joensuu/Vestinkallio (pk)	87.9	SuomiRäp	62.583333	29.800000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	87.9	Järviradio	63.283333	25.633333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Pietarsaari - Jakobstad (po)	87.9	YLE Radio Suomi (Vaasa)	63.666667	22.700000	https://icecast.live.yle.fi/radio/YleVaasa/icecast.audio	FM	FI
+Suomussalmi/Ruukinkangas (ka)	87.9	Aito Iskelmä	64.866667	28.916667	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Ylitornio/Ainiovaara (la)	87.9	YLE Radio Yksi	66.300000	23.716667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Joutseno/Pappilankangas-Valtatie no 6 (ek)	88	YLE Radio Yksi	61.116667	28.533333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Lieto (vs)	88	Järviradio	60.483333	22.450000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Sastamala (pi)	88	Radio Suomipop	61.300000	22.900000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jyväskylä/Keljo (ks)	88	Top51	62.200000	25.700000	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Oulu/Isohalme (pp)	88	Radio Pooki	65.033333	25.833333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	88	Radio Kaleva	66.150000	29.150000	https://radiokaleva.digitacdn.net/radio/kaleva/master.m3u8	FM	FI
+Enontekiö/Kilpisjärvi-Käsivarrentie (la)	88	YLE Radio Yksi	69.033333	20.850000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Hämeenlinna/Hattelmala (kh)	88.1	Radio Classic	60.950000	24.483333	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	88.1	POPfm	62.733333	27.533333	https://popfm.fi/stream	FM	FI
+Utsjoki/Nuvvus-Nuvvos, Ailigas (la)	88.1	YLE Radio Yksi	69.800000	26.266667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Salo/Tupuri-Ylärinne (vs)	88.2	Radio City	60.383333	23.183333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Lahti/Kolavankangas (ph)	88.2	Top51	60.950000	25.750000	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Lapua/Simpsiö (ep)	88.2	YLE Radio Yksi	62.950000	22.950000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Pori/Luotsinmäki (st)	88.2	Iskelmä (Satakunta)	61.516667	21.766667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	88.2	YLE Radio Yksi	66.533333	25.566667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Naantali/Airismaa (vs)	88.3	Classic Hits	60.316667	21.950000	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tampere/Teisko (pi)	88.3	POPfm	61.650000	23.866667	https://popfm.fi/stream	FM	FI
+Iisalmi/Iimäki (ps)	88.3	Aito Iskelmä	63.616667	27.066667	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	88.3	Radio City (Oulu)	64.150000	25.250000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Porvoo/Kiiala (uu)	88.4	Radio Nostalgia	60.400000	25.616667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Hanko/Kasberget (uu)	88.4	YLE Radio Suomi (Helsinki)	59.833333	22.933333	https://icecast.live.yle.fi/radio/YleRS/icecast.audio	FM	FI
+Joensuu/Kiihtelysvaara-Oskolansalo, Oskolantie (pk)	88.4	YLE Radio Yksi	62.400000	30.500000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Äänekoski/Tärttävuori-Tarttamäentie (ks)	88.4	Top51	62.600000	25.666667	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Raahe/Rautaruukki (pp)	88.4	Radio Rock	64.650000	24.416667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Oulu/Äimärautio (pp)	88.4	Oulun Raviradio	64.983333	25.466667		FM	FI
+Inari/Tuulispäät (la)	88.4	YLE Radio Yksi	68.850000	27.116667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	88.5	YLE Radio Yksi	60.683333	27.033333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Janakkala/Alanko-Koljalantie (kh)	88.5	Radio Nostalgia	60.933333	24.616667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Uusikaupunki (vs)	88.5	Kasari	60.833333	21.383333	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Varkaus/Varkausmäki (ps)	88.5	Classic Hits	62.300000	27.916667	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Enontekiö/Karesuvanto-Lammaskoski (la)	88.5	YLE Radio Yksi	68.766667	21.333333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Helsinki/Länsi-Pasila (uu)	88.6	Classic Hits	60.200000	24.916667	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Sund/Finby-Fejansberg (ah)	88.6	SR P3	60.200000	20.133333	https://live1.sr.se/p3-mp3-96	FM	FI
+Forssa/Ypäjä (kh)	88.6	Radio City (Forssa)	60.800000	23.166667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	88.6	YLE Radio Yksi	63.283333	25.633333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Tervola/Törmävaara (la)	88.6	YLE Radio Yksi	66.116667	24.683333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Utsjoki/Nuorgam-Njallavarri (la)	88.6	YLE Radio Yksi	70.033333	27.616667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Lahti/Radiomäki (ph)	88.7	HitMix	60.966667	25.650000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tampere/Näsinneula (pi)	88.7	Groove FM	61.500000	23.733333	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Joensuu/Vestinkallio (pk)	88.7	Radio Nova	62.583333	29.800000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/Klemettilä (po)	88.7	Iskelmä (Vaasa)	63.083333	21.633333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Lohja/Joenlahti (uu)	88.8	NRJ Energy	60.283333	23.966667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Jämsä/Ahopelto (ks)	88.8	NRJ Energy	61.866667	25.200000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kruunupyy/Alaveteli (po)	88.8	POPfm	63.733333	23.500000	https://popfm.fi/stream	FM	FI
+Oulu/Polvikangas (pp)	88.8	Sea FM	65.033333	25.633333	https://s3.myradiostream.com/4976/listen.mp3	FM	FI
+Mikkeli/Majavesi (es)	88.9	YLE Radio Yksi	61.583333	27.450000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Hämeenlinna/Ahvenisto (kh)	88.9	Radio City (Hämeenlinna)	60.983333	24.400000		FM	FI
+Kristiinankaupunki/Lapväärtti (po)	88.9	YLE Radio Yksi	62.283333	21.633333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Helsinki/Länsi-Pasila (uu)	89	Radio Dei	60.200000	24.916667		FM	FI
+Kotka/Karhula-Höyterintie (ky)	89	Radio Nostalgia	60.516667	27.000000	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Turku/Metsämäki (vs)	89	Kasari	60.466667	22.333333	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	89	Tampereen Kiakkoradio	61.533333	23.600000	https://st.downtime.fi/kiakko-tappara.aac	FM	FI
+Jyväskylä/Keljo (ks)	89	Radio Patmos	62.200000	25.700000	https://s3.yesstreaming.net:7011/radio	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	89	YLE Radio Yksi	64.150000	25.250000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Lappeenranta/Mustola (ek)	89.1	YLE Radio Suomi (Lappeenranta)	61.050000	28.300000		FM	FI
+Sysmä/Nuoramoinen-Nissintie 1 (ph)	89.1	Loop	61.416667	25.916667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	89.1	Loop	62.733333	27.533333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Ulvila/Kylmäkorpi (st)	89.1	Radio Patmos	61.483333	21.933333	https://s3.yesstreaming.net:7011/radio	FM	FI
+Ähtäri/Isomäki (ep)	89.1	HitMix	62.433333	24.116667	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vaasa/Mustasaari (po)	89.1	Groove FM	63.200000	21.516667	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tammela/Torajärvi (kh)	89.2	YLE Radio Yksi	60.916667	23.900000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Taivalkoski/Metsäkylä-Metsäkyläntie 361 (pp)	89.2	YLE Radio Yksi	65.300000	28.350000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	89.3	Easy Hits	60.866667	26.700000	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Turku/Metsämäki (vs)	89.3	Radio Helsinki	60.466667	22.333333	https://stream.radiohelsinki.fi/stream	FM	FI
+Orivesi/Oriahde-Notkotie (pi)	89.3	Radio Rock	61.683333	24.333333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Siilinjärvi/Kuuslahti (ps)	89.3	Top51	63.150000	27.783333	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Kokkola/Kosila (kp)	89.3	Radio Pooki	63.816667	23.133333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Rovaniemi/Ounasvaara-Juhannuskallio, Hotelli (la)	89.3	Radio Kaleva	66.500000	25.783333	https://radiokaleva.digitacdn.net/radio/kaleva/master.m3u8	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	89.4	Easy Hits	60.116667	23.483333	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hyvinkää/Ridasjärvi (uu)	89.4	Kasari	60.633333	25.016667	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Pieksämäki/Pirttimäki-Kokkomäentie 68 (es)	89.4	YLE Radio Yksi	62.266667	27.133333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Pori/Luotsinmäki (st)	89.4	Radio Pori	61.516667	21.766667	https://streaming.radioplay.fi/fi_radiopori_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lapua/Simpsiö (ep)	89.4	Radio Dei	62.950000	22.950000		FM	FI
+Oulu/Isohalme (pp)	89.4	Iskelmä (Oulu)	65.033333	25.833333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Pernaja/Loviisa (uu)	89.5	YLE Radio Yksi	60.566667	25.900000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Lappeenranta/Tirilä (ek)	89.5	Radio Nostalgia	61.050000	28.266667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Sastamala (pi)	89.5	Radio City (Tampere)	61.300000	22.900000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	89.5	Radio Dei	62.283333	21.633333		FM	FI
+Iisalmi/Iimäki (ps)	89.5	Groove FM	63.616667	27.066667	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tervola/Törmävaara (la)	89.5	Radio Pooki	66.116667	24.683333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Utsjoki/Karigasniemi-Ailigas (la)	89.5	YLE Radio Yksi	69.416667	25.983333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Savonlinna/Ruunavuori (es)	89.6	Järviradio	61.816667	28.850000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Jämsä/Matkosvuori (ks)	89.6	Loop	61.850000	25.083333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tampere/Näsinneula (pi)	89.6	Basso	61.500000	23.733333	https://streaming.radioplay.fi/fi_bassoradio_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Joensuu/Repokallio (pk)	89.6	Top51	62.566667	29.816667	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Viitasaari/Savivuoren Näköt. (ks)	89.6	Järviradio	63.083333	25.833333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Vaasa/Mustasaari (po)	89.6	YleX	63.200000	21.516667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Helsinki/Pasila (uu)	89.7	Radio Helsinki	60.216667	24.916667	https://stream.radiohelsinki.fi/stream	FM	FI
+Lahti/Hollola (ph)	89.7	Radio Nova	61.000000	25.516667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Mikkeli/Majavesi (es)	89.7	Groove FM	61.583333	27.450000	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	89.7	Radio Nostalgia	62.900000	27.650000	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vimpeli (ep)	89.7	Järviradio	63.100000	23.816667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Turku/Kaarina (vs)	89.8	YLE Radio Yksi	60.366667	22.333333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Kokkola/Patamäki (kp)	89.8	HitMix	63.816667	23.083333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pudasjärvi (pp)	89.8	Radio Kaleva	65.316667	26.950000	https://radiokaleva.digitacdn.net/radio/kaleva/master.m3u8	FM	FI
+Ylitornio/Ainiovaara (la)	89.8	YleX	66.300000	23.716667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Janakkala/Tietty (kh)	89.9	Järviradio	60.800000	24.566667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	89.9	YLE Radio Yksi	62.200000	25.633333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Pori/Luotsinmäki (st)	89.9	Radio Nostalgia	61.516667	21.766667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Raahe/Mestauskallio (pp)	89.9	Radio Rock	64.666667	24.533333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Inari/Jänispää (la)	89.9	YleX	69.566667	28.650000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	90	Radio Rock	60.683333	27.033333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Helsinki/Pasila (uu)	90	Kasari	60.216667	24.916667	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Joroinen/Matkus (ps)	90	Radio Sandels	62.283333	27.633333	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Tampere/Näsinneula (pi)	90	NRJ Energy	61.500000	23.733333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Naantali/Airismaa (vs)	90.1	Radio Patmos	60.316667	21.950000	https://s3.yesstreaming.net:7011/radio	FM	FI
+Tammela/Torajärvi (kh)	90.1	Loop	60.916667	23.900000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lapua/Simpsiö (ep)	90.1	YleX	62.950000	22.950000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Sodankylä/Vuotso-Riestovaara (la)	90.1	YleX	68.033333	27.133333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Sysmä/Nuoramoinen-Nissintie 1 (ph)	90.2	Radio Nova	61.416667	25.916667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lieksa/Koli (pk)	90.2	YLE Radio Yksi	63.050000	29.766667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Pello/Ritavaara (la)	90.2	YLE Radio Yksi	66.783333	24.116667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Utsjoki/Nuvvus-Nuvvos, Ailigas (la)	90.2	YleX	69.800000	26.266667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Helsinki/Länsi-Pasila (uu)	90.3	HitMix	60.200000	24.916667	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	90.3	Classic Hits	60.866667	26.700000	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Valkeakoski/Kaskela-Pilvitie (pi)	90.3	Radio Classic	61.250000	24.050000	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Parkano (pi)	90.3	Radio 957	61.966667	23.116667	https://live-bauerfi.sharp-stream.com/fi_radio957_128.mp3	FM	FI
+Sievi/Ylivieska-Koriamäki, Ouluntie (pp)	90.3	YLE Radio Suomi (Kokkola)	64.000000	24.316667	https://icecast.live.yle.fi/radio/YleKokkola/icecast.audio	FM	FI
+Eurajoki/Korvenkulma (st)	90.4	Radio Nova	61.266667	21.700000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Joroinen/Ukonvuori (ps)	90.4	HitMix	62.266667	27.583333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lapua (ep)	90.4	Nooa FM	62.950000	22.950000	https://radiotaajuus.fi:9900/nooafm	FM	FI
+Oulu/Isohalme (pp)	90.4	YLE Radio Yksi	65.033333	25.833333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Lahti/Hollola (ph)	90.5	POPfm	61.000000	25.516667	https://popfm.fi/stream	FM	FI
+Turku/Metsämäki (vs)	90.5	Auran Aallot	60.466667	22.333333	https://live-bauerfi.sharp-stream.com/fi_auranaallot_128.mp3	FM	FI
+Lappeenranta/Tirilä (ek)	90.5	Järviradio	61.050000	28.266667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	90.5	YLE Radio Yksi	61.983333	29.250000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Pylkönmäki/Saarijärvi (ks)	90.5	Järviradio	62.616667	24.916667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Iisalmi/Iimäki (ps)	90.5	Iskelmä (Pohjois-Savo)	63.616667	27.066667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Vaasa/Klemettilä (po)	90.5	Loop	63.083333	21.633333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	90.5	Radio City (Rovaniemi)	66.533333	25.566667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Kuopio / Mökönpelto (ps)	90.6	Iskelmä (Pohjois-Savo)	62.850000	27.966667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Kotka/Mansikkavuori (ky)	90.7	SuomiRock	60.516667	26.983333	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Tampere/Teisko (pi)	90.7	YLE Radio Yksi	61.650000	23.866667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Evijärvi (ep)	90.7	YLE Radio Suomi (Kokkola)	63.350000	23.400000	https://icecast.live.yle.fi/radio/YleKokkola/icecast.audio	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	90.7	YLE Radio Yksi	66.150000	29.150000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Utsjoki/Kirkonkylä-Ailigas (la)	90.7	YLE Radio Yksi	69.883333	27.050000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Porvoo/Järnböle (uu)	90.8	YLE Radio Suomi (Helsinki)	60.416667	25.666667	https://icecast.live.yle.fi/radio/YleRS/icecast.audio	FM	FI
+Iisalmi/Iimäki (ps)	90.8	Radio Pooki	63.616667	27.066667	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	90.9	YLE Radio Yksi	60.116667	23.483333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Joutseno/Pappilankangas-Valtatie no 6 (ek)	90.9	YleX	61.116667	28.533333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Jyväskylä/Keljo (ks)	90.9	Radio Nostalgia	62.200000	25.700000	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Paljakka/Hyrynsalmi-Karpinvaara (ka)	90.9	Aito Iskelmä	64.716667	28.083333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Oulu/Hiukkavaara (pp)	90.9	Radio Helsinki	65.000000	25.616667	https://stream.radiohelsinki.fi/stream	FM	FI
+Enontekiö/Kilpisjärvi-Käsivarrentie (la)	90.9	YleX	69.033333	20.850000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Forssa/Ypäjä (kh)	91	SuomiRock	60.800000	23.166667	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	91	Järviradio	60.866667	26.700000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Hausjärvi/Erkylä-Hikiäntie 1016, linkkitorni (kh)	91	Radio Voima	60.700000	24.916667		FM	FI
+Kangasala/asema (pi)	91	Radio Suomipop	61.483333	23.966667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	91	YleX	62.283333	21.633333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Varkaus/Varkausmäki (ps)	91	Radio Suomipop	62.300000	27.916667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pelkosenniemi/Pyhätunturi-Kerontie (la)	91	YLE Radio Yksi	67.016667	27.200000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Helsinki/Länsi-Pasila (uu)	91.1	Easy Hits	60.200000	24.916667	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Uusikaupunki/Orivo (vs)	91.1	SuomiRäp	60.800000	21.466667	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	91.1	YleX	63.283333	25.633333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Lieksa/Koli (pk)	91.1	Radio Sandels	63.050000	29.766667	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Lahti/Radiomäki (ph)	91.2	Classic Hits	60.966667	25.650000	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hämeenkyrö (pi)	91.2	Radio Pooki	61.716667	23.133333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Vaasa/Klemettilä (po)	91.2	Kasari	63.083333	21.633333	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Tammela/Torajärvi (kh)	91.3	YleX	60.916667	23.900000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Sund/Finby-Fejansberg (ah)	91.3	Ålands Radio	60.200000	20.133333	https://stream.alandsradio.ax/stream.ogg	FM	FI
+Pori/Preiviiki (st)	91.3	Classic Hits	61.483333	21.583333	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jyväskylä/Keljo (ks)	91.3	Järviradio	62.200000	25.700000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	91.3	Radio Dei	61.983333	29.250000		FM	FI
+Teuva (ep)	91.3	Järviradio	62.416667	21.816667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Kajaani/Rouvankangas (ka)	91.3	Groove FM	64.200000	27.733333	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	91.4	POPfm	60.683333	27.033333	https://popfm.fi/stream	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	91.4	Radio Rock	60.116667	23.483333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kruunupyy/Alaveteli (po)	91.4	YLE Radio Yksi	63.733333	23.500000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Enontekiö/Karesuvanto-Lammaskoski (la)	91.4	YleX	68.766667	21.333333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Mänttä-Vilppula/Mäntänvuori (pi)	91.5	Radio SUN	62.000000	24.650000	http://st.downtime.fi/sun.mp3	FM	FI
+Seinäjoki/Jouppila-Jouppilanvuorenrinne 61 (ep)	91.5	Aito Iskelmä	62.766667	22.800000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Posio/Susivaara (la)	91.5	YleX	66.000000	27.616667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Inari/Kaunispää (la)	91.5	YLE Radio Suomi (Rovaniemi)	68.433333	27.433333	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Hyvinkää/Jokela (uu)	91.6	Aito Iskelmä	60.566667	24.983333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	91.6	YLE Radio Yksi	62.733333	27.533333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Tampere/Näsinneula (pi)	91.6	Kantriradio	61.500000	23.733333	https://aud-stream-kantriradio.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pori/keskusta (st)	91.6	Radio Nova	61.466667	21.800000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/Mustasaari (po)	91.6	Radio Rock	63.200000	21.516667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kolari/Ylläs-Tunturintie 84 (la)	91.6	NRJ Energy	67.566667	24.216667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	91.7	Aito Iskelmä	60.866667	26.700000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Parkano/Sopukallio (pi)	91.7	Radio SUN	62.000000	23.050000	http://st.downtime.fi/sun.mp3	FM	FI
+Loimaa/viljavarasto (vs)	91.8	Kasari	60.816667	23.066667	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	91.8	Aito Iskelmä	63.283333	25.633333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kokkola/Kuivakanto (kp)	91.8	Radio Sandels	63.783333	23.083333	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Raahe/Mestauskallio (pp)	91.8	YleX	64.666667	24.533333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Espoo/Saunalahti (uu)	91.9	YleX	60.166667	24.633333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Kangasala/asema (pi)	91.9	Radio Patmos	61.483333	23.966667	https://s3.yesstreaming.net:7011/radio	FM	FI
+Ähtäri/Isomäki (ep)	91.9	YLE Radio Yksi	62.433333	24.116667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Taivalkoski/Metsäkylä-Metsäkyläntie 361 (pp)	91.9	YleX	65.300000	28.350000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Eurajoki/Korvenkulma (st)	92	POPfm	61.266667	21.700000	https://popfm.fi/stream	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	92	Groove FM	62.200000	25.633333	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	92	Kasari	62.900000	27.650000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lieksa (pk)	92	Karjalainen Syke	63.316667	30.016667		FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	92	Radio Sandels	64.150000	25.250000	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Tornio/Kyläjoki (la)	92	Aito Iskelmä	65.816667	24.350000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Mikkeli/Majavesi (es)	92.1	YleX	61.583333	27.450000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Turku/Kaarina (vs)	92.2	Radio Pooki	60.366667	22.333333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Tampere/Näsinneula (pi)	92.2	Radio Classic	61.500000	23.733333	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	92.2	Radio Rock	63.283333	25.633333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kolari/Ylläs-Tunturintie 84 (la)	92.2	YLE Radio Yksi	67.566667	24.216667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Pernaja/Loviisa (uu)	92.3	YleX	60.566667	25.900000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	92.3	Radio Dei	60.116667	23.483333		FM	FI
+Hämeenlinna/Hattelmala (kh)	92.3	Radio Rock	60.950000	24.483333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Joensuu/Repokallio (pk)	92.3	Radio Helsinki	62.566667	29.816667	https://stream.radiohelsinki.fi/stream	FM	FI
+Jalasjärvi (ep)	92.3	Radio Suomipop	62.416667	22.700000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	92.3	YLE Radio Yksi	64.116667	28.250000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Kankaanpää/Lohikko-Keskineva (st)	92.4	Radio 957	61.833333	22.366667	https://live-bauerfi.sharp-stream.com/fi_radio957_128.mp3	FM	FI
+Helsinki/Länsi-Pasila (uu)	92.5	Radio Rock	60.200000	24.916667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	92.5	POPfm	62.200000	25.633333	https://popfm.fi/stream	FM	FI
+Vaasa/Klemettilä (po)	92.5	Radio Patmos	63.083333	21.633333	https://s3.yesstreaming.net:7011/radio	FM	FI
+Raahe/Mestauskallio (pp)	92.5	Iskelmä (Oulu)	64.666667	24.533333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Turku/Kaarina (vs)	92.6	YleX	60.366667	22.333333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Tervola/Törmävaara (la)	92.6	YleX	66.116667	24.683333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	92.7	Radio Nostalgia	61.533333	23.600000	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Varkaus/Varkausmäki (ps)	92.7	Groove FM	62.300000	27.916667	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kannus/Korvenkylä (kp)	92.7	Järviradio	64.016667	24.000000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	92.8	YleX	60.683333	27.033333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Jokioinen/Jänhijoki (kh)	92.8	Järviradio	60.866667	23.450000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Jämsä/Matkosvuori (ks)	92.8	Radio Keskisuomalainen	61.850000	25.083333		FM	FI
+Kontiolahti/Pyytivaara (pk)	92.8	Karjalainen Syke	62.733333	29.900000		FM	FI
+Iisalmi/Iimäki (ps)	92.8	YleX	63.616667	27.066667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	92.8	YleX	66.150000	29.150000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Inari/Tuulispäät (la)	92.8	YleX	68.850000	27.116667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Helsinki/Pasila (uu)	92.9	Radio Classic	60.216667	24.916667	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Ikaalinen/Teiharju (pi)	92.9	Radio City (Tampere)	61.766667	23.000000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Rauma (st)	92.9	Top51	61.150000	21.500000	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Äänekoski/Noropohja (ks)	92.9	SuomiRäp	62.550000	25.733333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Lestijärvi/Syrinharju-Ivo Sähköasema (kp)	92.9	Radio Suomipop	63.550000	24.550000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Raahe/Mestauskallio (pp)	92.9	Loop	64.666667	24.533333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Mikkeli/Majavesi (es)	93	Radio Rock	61.583333	27.450000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Huittinen/Kännölä-Kännönvuoti (st)	93	HitMix	61.183333	22.716667	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	93	Radio City	62.900000	27.650000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	93.1	YleX	60.116667	23.483333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Sund/Finby-Fejansberg (ah)	93.1	YLE Vega (Åboland)	60.200000	20.133333	http://icecast.live.yle.fi/radio/YleVegaAboland/icecast.audio	FM	FI
+Lapua/Simpsiö (ep)	93.1	YLE Radio Suomi (Seinäjoki)	62.950000	22.950000	https://icecast.live.yle.fi/radio/YleSeinajoki/icecast.audio	FM	FI
+Utsjoki/Kirkonkylä-Ailigas (la)	93.1	YleX	69.883333	27.050000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Lahti/Hollola (ph)	93.2	YLE Radio Yksi	61.000000	25.516667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Oulu/Isohalme (pp)	93.2	YleX	65.033333	25.833333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Rauma (st)	93.3	Radio Ramona	61.150000	21.500000		FM	FI
+Pieksämäki/Kontiovuori (es)	93.3	Iskelmä	62.416667	27.450000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Sastamala (pi)	93.4	Groove FM	61.300000	22.900000	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lieksa/Koli (pk)	93.4	YleX	63.050000	29.766667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	93.4	Radio City	62.283333	21.633333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Haapavesi/Korkattivuori (pp)	93.4	NRJ Energy	64.183333	25.516667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/Museigatan (po)	93.4	Kantriradio	63.100000	21.600000	https://aud-stream-kantriradio.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	93.4	Radio Dei	66.533333	25.566667		FM	FI
+Utsjoki/Karigasniemi-Ailigas (la)	93.4	YleX	69.416667	25.983333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Porvoo/Kiiala (uu)	93.5	NRJ Energy	60.400000	25.616667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Salo/Tupuri-Ylärinne (vs)	93.5	Auran Aallot (Salo)	60.383333	23.183333	https://live-bauerfi.sharp-stream.com/fi_auranaallot_128.mp3	FM	FI
+Lappeenranta/Mustola (ek)	93.5	Iskelmä (Lappeenranta)	61.050000	28.300000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Hämeenlinna/Hattelmala (kh)	93.5	Classic Hits	60.950000	24.483333	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Sysmä/Nuoramoinen-Nissintie 1 (ph)	93.5	Radio Rock	61.416667	25.916667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Iisalmi/Iimäki (ps)	93.5	Savon Aallot	63.616667	27.066667		FM	FI
+Savonlinna/Ruunavuori (es)	93.6	Kasari	61.816667	28.850000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	93.6	Aito Iskelmä	62.900000	27.650000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lapua/Simpsiö (ep)	93.6	Radio Patmos	62.950000	22.950000	https://s3.yesstreaming.net:7011/radio	FM	FI
+Tampere/Teisko (pi)	93.7	YleX	61.650000	23.866667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	93.7	Radio Rock	64.150000	25.250000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	93.8	NRJ Energy	60.866667	26.700000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Raahe/Rautaruukki (pp)	93.8	YLE Radio Suomi (Oulu)	64.650000	24.416667	https://icecast.live.yle.fi/radio/YleOulu/icecast.audio	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	93.9	YleX	62.733333	27.533333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Rauma/Monna (st)	93.9	NRJ Energy	61.100000	21.566667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/Klemettilä (po)	93.9	NRJ Energy	63.083333	21.633333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Utsjoki/Nuorgam-Njallavarri (la)	93.9	YleX	70.033333	27.616667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Espoo/Saunalahti (uu)	94	YLE Radio Suomi (Helsinki)	60.166667	24.633333	https://icecast.live.yle.fi/radio/YleRS/icecast.audio	FM	FI
+Mikkelil/Tuukkalanvuori (es)	94	Iskelmä (Mikkeli)	61.616667	27.250000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Kruunupyy/Alaveteli (po)	94	YleX	63.733333	23.500000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Oulu/Isohalme (pp)	94	Classic Hits	65.033333	25.833333	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	94	YleX	66.533333	25.566667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	94.1	Radio Dei	62.200000	25.633333		FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	94.1	Kasari	61.533333	23.600000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Savonlinna/Kaikuvuori (es)	94.1	Iskelmä (Savonlinna)	61.866667	28.866667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Enontekiö/Kuttanen-Käsivarrentie 2143 (la)	94.1	YLE Radio Yksi	68.400000	22.833333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Lahti/Hollola (ph)	94.2	Radio Rock	61.000000	25.516667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Joutseno/Pappilankangas-Valtatie no 6 (ek)	94.2	SuomiRäp	61.116667	28.533333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	94.2	YLE Radio Suomi (Vaasa)	62.283333	21.633333	https://icecast.live.yle.fi/radio/YleVaasa/icecast.audio	FM	FI
+Turku/Kaarina (vs)	94.3	YLE Radio Suomi (Turku)	60.366667	22.333333	https://icecast.live.yle.fi/radio/YleTurku/icecast.audio	FM	FI
+Joroinen/Matkus (ps)	94.3	Järviradio	62.283333	27.633333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	94.3	YleX	64.116667	28.250000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	94.3	Radio Kaleva	64.150000	25.250000	https://radiokaleva.digitacdn.net/radio/kaleva/master.m3u8	FM	FI
+Oulu/Hiukkavaara (pp)	94.3	Radio Nostalgia	65.000000	25.616667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Sodankylä/Vuotso-Riestovaara (la)	94.3	YLE Radio Suomi (Rovaniemi)	68.033333	27.133333	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Hyvinkää/Ridasjärvi (uu)	94.4	Finest FM	60.633333	25.016667	https://shoutcast.finestfm.fi/;	FM	FI
+Valkeakoski/Kaskela-Pilvitie (pi)	94.4	SuomiRäp	61.250000	24.050000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	94.4	Radio Patmos	61.983333	29.250000	https://s3.yesstreaming.net:7011/radio	FM	FI
+Jämsä/Matkosvuori (ks)	94.4	SuomiRäp	61.850000	25.083333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Utsjoki/Nuvvus-Nuvvos, Ailigas (la)	94.4	YLE Radio Suomi (Rovaniemi)	69.800000	26.266667	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Hämeenkyrö (pi)	94.5	Radio 957 (Pirkanmaa)	61.716667	23.133333	https://live-bauerfi.sharp-stream.com/fi_radio957_128.mp3	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	94.5	Radio Sandels	66.150000	29.150000	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Mikkeli/Majavesi (es)	94.6	YLE Radio Suomi (Mikkeli)	61.583333	27.450000	https://icecast.live.yle.fi/radio/YleMikkeli/icecast.audio	FM	FI
+Jokioinen (vs)	94.6	Radio Nova	60.833333	23.383333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Ähtäri/Isomäki (ep)	94.6	YleX	62.433333	24.116667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Pedersöre (po)	94.6	Järviradio	63.616667	22.900000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Rovaniemi/Ounasvaara-Juhannuskallio, Hotelli (la)	94.6	HitMix	66.500000	25.783333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hausjärvi/Erkylä-Hikiäntie 1016, linkkitorni (kh)	94.7	Loop	60.700000	24.916667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lieksa/Koli (pk)	94.7	Radio Suomipop	63.050000	29.766667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	94.7	POPfm	63.283333	25.633333	https://popfm.fi/stream	FM	FI
+Oulu/Polvikangas (pp)	94.7	Radio Sandels	65.033333	25.633333	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Ylitornio/Ainiovaara (la)	94.7	YLE Radio Suomi (Kemi)	66.300000	23.716667	https://icecast.live.yle.fi/radio/YleKemi/icecast.audio	FM	FI
+Kotka/Mansikkavuori (ky)	94.8	Easy Hits	60.516667	26.983333	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Eurajoki/Korvenkulma (st)	94.8	YLE Radio Suomi (Pori)	61.266667	21.700000	https://icecast.live.yle.fi/radio/YlePori/icecast.audio	FM	FI
+Lappeenranta/Vesitorni (ek)	94.8	Radio Suomipop	61.033333	28.250000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	94.8	Radio Classic	62.900000	27.650000	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/Mustasaari (po)	94.8	YLE Radio Suomi (Vaasa)	63.200000	21.516667	https://icecast.live.yle.fi/radio/YleVaasa/icecast.audio	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	94.8	Loop	64.116667	28.250000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Raahe/Mestauskallio (pp)	94.8	Radio Pooki	64.666667	24.533333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Helsinki/Pasila (uu)	94.9	SuomiRäp	60.216667	24.916667	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Sysmä/Nuoramoinen-Nissintie 1 (ph)	94.9	Radio Voima	61.416667	25.916667		FM	FI
+Joensuu/Kiihtelysvaara-Oskolansalo, Oskolantie (pk)	94.9	YleX	62.400000	30.500000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Kruunupyy/Alaveteli (po)	94.9	HitMix	63.733333	23.500000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pernaja/Loviisa (uu)	95	YLE Radio Suomi (Helsinki)	60.566667	25.900000	https://icecast.live.yle.fi/radio/YleRS/icecast.audio	FM	FI
+Sund/Finby-Fejansberg (ah)	95	SR P1	60.200000	20.133333	https://live1.sr.se/p1-mp3-96	FM	FI
+Valkeakoski/Kaskela-Pilvitie (pi)	95	Iskelmä (Tampere)	61.250000	24.050000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Mikkelil/Tuukkalanvuori (es)	95	Kasari	61.616667	27.250000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Haapajärvi/Koivuhaka-Karjosuontie 2, sähköasema (pp)	95	Radio Pooki	63.750000	25.333333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Oulu/Polvikangas (pp)	95	Radio Kaleva	65.033333	25.633333	https://radiokaleva.digitacdn.net/radio/kaleva/master.m3u8	FM	FI
+Tornio/Kyläjoki (la)	95	Iskelmä (Ankkuri)	65.816667	24.350000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	95.1	Iskelmä (Uusimaa)	60.116667	23.483333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	95.1	Radio Suomipop	62.200000	25.633333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Parikkala/Intsilä (ek)	95.1	YLE Radio Suomi (Lappeenranta)	61.600000	29.683333		FM	FI
+Iisalmi/Iimäki (ps)	95.1	Classic Hits	63.616667	27.066667	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	95.1	YLE Radio Suomi (Oulu)	66.150000	29.150000	https://icecast.live.yle.fi/radio/YleOulu/icecast.audio	FM	FI
+Helsinki/Pasila (uu)	95.2	Aito Iskelmä	60.216667	24.916667	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hämeenlinna/Ahvenisto (kh)	95.2	Kasari	60.983333	24.400000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lapua/Simpsiö (ep)	95.2	YLE X3M	62.950000	22.950000	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Raahe/Mestauskallio (pp)	95.2	Radio Dei	64.666667	24.533333		FM	FI
+Hanko/Kasberget (uu)	95.3	Loop	59.833333	22.933333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Mellilä/Loimaa-Keltakankere, Huovintie 335 (vs)	95.3	Auran Aallot	60.766667	22.883333	https://live-bauerfi.sharp-stream.com/fi_auranaallot_128.mp3	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	95.3	Aito Iskelmä	61.533333	23.600000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pieksämäki/Pirttimäki-Kokkomäentie 68 (es)	95.3	YleX	62.266667	27.133333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Kolari/Ylläs-Tunturintie 84 (la)	95.3	YleX	67.566667	24.216667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Mänttä-Vilppula/Vessari (pi)	95.4	Iskelmä (Tampere)	61.933333	24.500000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Pori (st)	95.4	Järviradio	61.583333	21.683333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	95.4	Radio Keskisuomalainen	63.283333	25.633333		FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	95.4	Aito Iskelmä	64.116667	28.250000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lahti/Hollola (ph)	95.5	YleX	61.000000	25.516667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Sievi/Ylivieska-Koriamäki, Ouluntie (pp)	95.5	Radio Pooki	64.000000	24.316667	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Oulu/Polvikangas (pp)	95.5	Top51	65.033333	25.633333	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Lohja/Joenlahti (uu)	95.6	SuomiRock	60.283333	23.966667	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	95.6	Top51	62.900000	27.650000	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Iisalmi/Iimäki (ps)	95.6	Loop	63.616667	27.066667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vaasa/Klemettilä (po)	95.6	Top51	63.083333	21.633333	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Tervola/Törmävaara (la)	95.6	YLE Radio Suomi (Kemi)	66.116667	24.683333	https://icecast.live.yle.fi/radio/YleKemi/icecast.audio	FM	FI
+Hanko/Kasberget (uu)	95.7	NRJ Energy	59.833333	22.933333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Hyvinkää/Jokela (uu)	95.7	Radio Rock	60.566667	24.983333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kangasala/Lorunkorpi (pi)	95.7	Radio 957 (Tampere)	61.450000	23.900000	https://live-bauerfi.sharp-stream.com/fi_radio957_128.mp3	FM	FI
+Eurajoki/Korvenkulma (st)	95.7	Radio Dei	61.266667	21.700000		FM	FI
+Lieksa/Koli (pk)	95.7	SuomiRäp	63.050000	29.766667	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Seinäjoki/Jouppila-Jouppilanvuorenrinne 61 (ep)	95.7	NRJ Energy	62.766667	22.800000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kajaani/Rouvankangas (ka)	95.7	Aito Iskelmä	64.200000	27.733333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Raahe/Mestauskallio (pp)	95.7	Radio Kaleva	64.666667	24.533333	https://radiokaleva.digitacdn.net/radio/kaleva/master.m3u8	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	95.8	Radio Voima	60.866667	26.700000		FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	95.8	YleX	61.983333	29.250000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Oulu/Isohalme (pp)	95.8	Radio Rock	65.033333	25.833333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Porvoo/Bjurböle (uu)	95.9	YLE Vega (Östnyland)	60.316667	25.716667	https://icecast.live.yle.fi/radio/YleVegaOstnyland/icecast.audio	FM	FI
+Turku/Kaarina (vs)	95.9	HitMix	60.366667	22.333333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Mariehamn/Lotsberget (ah)	95.9	Steel FM	60.083333	19.933333	https://ice31.securenetsystems.net/STEELFM	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	95.9	Radio Keskisuomalainen	62.200000	25.633333		FM	FI
+Parkano/Hoseus (pi)	95.9	POPfm	62.250000	22.916667	https://popfm.fi/stream	FM	FI
+Perho/Limakonkallio (kp)	95.9	YLE Radio Suomi (Kokkola)	63.200000	24.450000	https://icecast.live.yle.fi/radio/YleKokkola/icecast.audio	FM	FI
+Tammela/Torajärvi (kh)	96	YLE Radio Suomi (Hämeenlinna)	60.916667	23.900000	https://icecast.live.yle.fi/radio/YleHameenlinna/icecast.audio	FM	FI
+Joutseno/Pappilankangas-Valtatie no 6 (ek)	96	Radio Dei	61.116667	28.533333		FM	FI
+Pietarsaari - Jakobstad (po)	96	YLE Radio Suomi (Kokkola)	63.666667	22.700000	https://icecast.live.yle.fi/radio/YleKokkola/icecast.audio	FM	FI
+Ii/Myllykangas (pp)	96	Radio Kaleva	65.533333	25.250000	https://radiokaleva.digitacdn.net/radio/kaleva/master.m3u8	FM	FI
+Rovaniemi/Ounasvaara-Juhannuskallio, Hotelli (la)	96	Radio Pooki	66.500000	25.783333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Enontekiö/Kilpisjärvi-Käsivarrentie (la)	96	YLE Radio Suomi (Rovaniemi)	69.033333	20.850000	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Lohja/Lempola (uu)	96.1	YLE Radio Suomi (Helsinki)	60.266667	24.116667	https://icecast.live.yle.fi/radio/YleRS/icecast.audio	FM	FI
+Sysmä/Nuoramoinen-Nissintie 1 (ph)	96.1	NRJ Energy	61.416667	25.916667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	96.1	POPfm	62.283333	21.633333	https://popfm.fi/stream	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	96.1	YleX	64.150000	25.250000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Espoo/Saunalahti (uu)	96.2	Iskelmä (Helsinki)	60.166667	24.633333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	96.2	Radio Dei	60.683333	27.033333		FM	FI
+Hanko/Kasberget (uu)	96.2	SuomiRäp	59.833333	22.933333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Uusikaupunki (vs)	96.2	Iskelmä (Turku)	60.833333	21.383333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Juva (es)	96.2	HitMix	61.816667	27.866667	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jyväskylä/Laajavuori (ks)	96.2	Radio Classic	62.250000	25.666667	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lapua/Simpsiö (ep)	96.2	Loop	62.950000	22.950000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tervola/Törmävaara (la)	96.2	Radio Suomipop	66.116667	24.683333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Salo/Tupuri-Ylärinne (vs)	96.3	SuomiRock	60.383333	23.183333	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Hämeenlinna/Ahvenisto (kh)	96.3	SuomiRock	60.983333	24.400000	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Ikaalinen/Teiharju (pi)	96.3	Radio SUN	61.766667	23.000000	http://st.downtime.fi/sun.mp3	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	96.3	Radio Suomipop	64.116667	28.250000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Porvoo/Järnböle (uu)	96.4	YLE Radio Yksi	60.416667	25.666667	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Mikkeli/Majavesi (es)	96.4	Easy Hits	61.583333	27.450000	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Joensuu/Repokallio (pk)	96.4	Radio Nostalgia	62.566667	29.816667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Oulu/Isohalme (pp)	96.4	Radio Suomipop	65.033333	25.833333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lohja/Lempola (uu)	96.5	Loop	60.266667	24.116667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lappeenranta/Tirilä (ek)	96.5	NRJ Energy	61.050000	28.266667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Eurajoki/Korvenkulma (st)	96.5	Radio Rock	61.266667	21.700000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pieksämäki/Kontiovuori (es)	96.5	NRJ Energy	62.416667	27.450000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Iisalmi/Iimäki (ps)	96.5	YLE Radio Suomi (Kuopio)	63.616667	27.066667	https://icecast.live.yle.fi/radio/YleKuopio/icecast.audio	FM	FI
+Lahti/Kolavankangas (ph)	96.6	NRJ Energy	60.950000	25.750000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Ähtäri/Isomäki (ep)	96.6	YLE Radio Suomi (Seinäjoki)	62.433333	24.116667	https://icecast.live.yle.fi/radio/YleSeinajoki/icecast.audio	FM	FI
+Turku/Kaarina (vs)	96.7	POPfm	60.366667	22.333333	https://popfm.fi/stream	FM	FI
+Valkeakoski/Kaskela-Pilvitie (pi)	96.7	Radio SUN	61.250000	24.050000	http://st.downtime.fi/sun.mp3	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	96.7	Radio Suomipop	61.983333	29.250000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	96.7	Groove FM	62.900000	27.650000	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vaasa/Mustasaari (po)	96.7	Easy Hits	63.200000	21.516667	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kokkola/Patamäki (kp)	96.7	Järviradio	63.816667	23.083333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	96.7	YLE Radio Suomi (Rovaniemi)	66.533333	25.566667	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Helsinki/Pasila (uu)	96.8	NRJ Energy	60.216667	24.916667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	96.8	HitMix	62.200000	25.633333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	96.8	SuomiRäp	64.150000	25.250000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Utsjoki/Karigasniemi-Ailigas (la)	96.8	YLE Radio Suomi (Rovaniemi)	69.416667	25.983333	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	96.9	YLE Radio Suomi (Kotka)	60.683333	27.033333	https://icecast.live.yle.fi/radio/YleKotka/icecast.audio	FM	FI
+Hämeenkyrö (pi)	96.9	Iskelmä (Kankaanpää-Hämeenkyrö)	61.716667	23.133333		FM	FI
+Lapua/Simpsiö (ep)	96.9	Groove FM	62.950000	22.950000	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	97	YLE Radio Suomi (Helsinki)	60.116667	23.483333	https://icecast.live.yle.fi/radio/YleRS/icecast.audio	FM	FI
+Ulvila/Kylmäkorpi (st)	97	YleX	61.483333	21.933333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	97	YLE Radio Suomi (Jyväskylä)	63.283333	25.633333	https://icecast.live.yle.fi/radio/YleJKL/icecast.audio	FM	FI
+Pello/Ritavaara (la)	97	YleX	66.783333	24.116667	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Lahti/Kolavankangas (ph)	97.1	SuomiRock	60.950000	25.750000	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Sund/Finby-Fejansberg (ah)	97.1	SR P2	60.200000	20.133333	https://live1.sr.se/p2-mp3-96	FM	FI
+Tampere/Sorila (pi)	97.2	Radio City (Tampere)	61.566667	23.966667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Savitaipale/Myttiömäki-Mikkelintie (ek)	97.2	YLE Radio Suomi (Lappeenranta)	61.200000	27.516667		FM	FI
+Kristiinankaupunki/Lapväärtti (po)	97.2	YLE Radio Suomi (Pori)	62.283333	21.633333	https://icecast.live.yle.fi/radio/YlePori/icecast.audio	FM	FI
+Joensuu/Kiihtelysvaara-Oskolansalo, Oskolantie (pk)	97.2	YLE Radio Suomi (Joensuu)	62.400000	30.500000	https://icecast.live.yle.fi/radio/YleJoensuu/icecast.audio	FM	FI
+Kuopio / Mökönpelto (ps)	97.2	Radio Helsinki	62.850000	27.966667	https://stream.radiohelsinki.fi/stream	FM	FI
+Rovaniemi/Ounasvaara-Juhannuskallio, Hotelli (la)	97.2	Iskelmä (Rovaniemi)	66.500000	25.783333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Enontekiö/Kuttanen-Käsivarrentie 2143 (la)	97.2	YleX	68.400000	22.833333	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Salo/Tupuri-Ylärinne (vs)	97.3	Radio Nostalgia	60.383333	23.183333	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Janakkala/Alanko-Koljalantie (kh)	97.3	NRJ Energy	60.933333	24.616667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Eura (st)	97.3	Radio Ramona	61.066667	22.066667		FM	FI
+Jyväskylä/Keljo (ks)	97.3	NRJ Energy	62.200000	25.700000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/Mustasaari (po)	97.3	YLE X3M	63.200000	21.516667	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Oulu/Isohalme (pp)	97.3	YLE Radio Suomi (Oulu)	65.033333	25.833333	https://icecast.live.yle.fi/radio/YleOulu/icecast.audio	FM	FI
+Lappeenranta/Tirilä (ek)	97.4	Kasari	61.050000	28.266667	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Pieksämäki/Pirttimäki-Kokkomäentie 68 (es)	97.4	YLE Radio Suomi (Mikkeli)	62.266667	27.133333	https://icecast.live.yle.fi/radio/YleMikkeli/icecast.audio	FM	FI
+Inari/Jänispää (la)	97.4	YLE Radio Suomi (Rovaniemi)	69.566667	28.650000	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Espoo/Saunalahti (uu)	97.5	YLE Mondo	60.166667	24.633333		FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	97.5	SuomiRock	60.866667	26.700000	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	97.5	SuomiRock	61.533333	23.600000	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Köyliö/Vuorenmaa (vs)	97.5	Auran Aallot	61.050000	22.466667	https://live-bauerfi.sharp-stream.com/fi_auranaallot_128.mp3	FM	FI
+Lapua/Simpsiö (ep)	97.5	POPfm	62.950000	22.950000	https://popfm.fi/stream	FM	FI
+Iisalmi/Iimäki (ps)	97.5	NRJ Energy	63.616667	27.066667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Turku/Kaarina (vs)	97.6	Radio Rock	60.366667	22.333333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Mikkelil/Tuukkalanvuori (es)	97.6	Järviradio	61.616667	27.250000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Pori/Luotsinmäki (st)	97.6	Radio Helsinki	61.516667	21.766667	https://stream.radiohelsinki.fi/stream	FM	FI
+Kruunupyy/Alaveteli (po)	97.6	YLE Radio Suomi (Kokkola)	63.733333	23.500000	https://icecast.live.yle.fi/radio/YleKokkola/icecast.audio	FM	FI
+Pelkosenniemi/Pyhätunturi-Kerontie (la)	97.6	YleX	67.016667	27.200000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Kotka/Mansikkavuori (ky)	97.7	HitMix	60.516667	26.983333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hämeenlinna/Hattelmala (kh)	97.7	Easy Hits	60.950000	24.483333	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lappeenranta/Mustola (ek)	97.7	Aito Iskelmä	61.050000	28.300000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	97.7	YLE Radio Suomi (Joensuu)	61.983333	29.250000	https://icecast.live.yle.fi/radio/YleJoensuu/icecast.audio	FM	FI
+Sastamala (pi)	97.7	Iskelmä (Sastamala-Huittinen)	61.300000	22.900000		FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	97.7	Radio Rock	62.200000	25.633333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Teuva (ep)	97.7	Radio Vaasa	62.416667	21.816667		FM	FI
+Utsjoki/Nuorgam-Njallavarri (la)	97.7	YLE Radio Suomi (Rovaniemi)	70.033333	27.616667	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Ähtäri/Isomäki (ep)	97.8	Groove FM	62.433333	24.116667	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lahti/Hollola (ph)	97.9	YLE Radio Suomi (Lahti)	61.000000	25.516667	https://icecast.live.yle.fi/radio/YleLahti/icecast.audio	FM	FI
+Joensuu/Repokallio (pk)	97.9	Classic Hits	62.566667	29.816667	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Raahe/Rautaruukki (pp)	97.9	Iskelmä (Oulu)	64.650000	24.416667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Kokemäki (st)	98	Radio Pori	61.250000	22.350000	https://streaming.radioplay.fi/fi_radiopori_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/Mustasaari (po)	98	Aito Iskelmä	63.200000	21.516667	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Luoto (po)	98	Radio LFF	63.750000	22.733333	https://lff.radiotaajuus.fi:9042/lff	FM	FI
+Espoo/Saunalahti (uu)	98.1	Radio Suomipop	60.166667	24.633333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	98.1	YLE Radio Suomi (Kuopio)	62.733333	27.533333	https://icecast.live.yle.fi/radio/YleKuopio/icecast.audio	FM	FI
+Oulu/Isohalme (pp)	98.1	HitMix	65.033333	25.833333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kolari/Ylläs-Tunturintie 84 (la)	98.1	YLE Radio Suomi (Rovaniemi)	67.566667	24.216667	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Turku/Kaarina (vs)	98.2	YLE X3M	60.366667	22.333333	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Hämeenlinna/Hattelmala (kh)	98.2	YLE Radio Yksi	60.950000	24.483333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Lapua/Simpsiö (ep)	98.2	HitMix	62.950000	22.950000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pernaja/Loviisa (uu)	98.3	YLE Vega (Östnyland)	60.566667	25.900000	https://icecast.live.yle.fi/radio/YleVegaOstnyland/icecast.audio	FM	FI
+Isojoki/lauhanvuori (ep)	98.3	Järviradio	62.150000	22.166667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Äänekoski/Noropohja (ks)	98.3	Loop	62.550000	25.733333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tohmajärvi (pk)	98.3	YLE Radio Suomi (Joensuu)	62.200000	30.566667	https://icecast.live.yle.fi/radio/YleJoensuu/icecast.audio	FM	FI
+Rovaniemi/Rensseliaapa (la)	98.3	Sea FM	66.433333	25.766667	https://s3.myradiostream.com/4976/listen.mp3	FM	FI
+Tornio/Kyläjoki (la)	98.3	Loop	65.816667	24.350000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tampere/Näsinneula (pi)	98.4	Radio Moreeni	61.500000	23.733333	https://moreenistream.tuni.fi/moreeni.mp3	FM	FI
+Ähtäri/Isomäki (ep)	98.4	NRJ Energy	62.433333	24.116667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	98.4	YLE Radio Suomi (Oulu)	64.150000	25.250000	https://icecast.live.yle.fi/radio/YleOulu/icecast.audio	FM	FI
+Vaasa/Klemettilä (po)	98.4	Radio Nostalgia	63.083333	21.633333	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Joutseno/Pappilankangas-Valtatie no 6 (ek)	98.5	YLE Radio Suomi (Lappeenranta)	61.116667	28.533333		FM	FI
+Helsinki/Pasila (uu)	98.5	Finest FM	60.216667	24.916667	https://shoutcast.finestfm.fi/;	FM	FI
+Forssa/Ypäjä (kh)	98.5	Iskelmä (Forssa)	60.800000	23.166667		FM	FI
+Nilsiä/Tahko-Tahkomäki (ps)	98.5	Radio Sandels	63.283333	28.000000	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Pietarsaari - Jakobstad (po)	98.5	YLE Vega (Österbotten)	63.666667	22.700000	https://icecast.live.yle.fi/radio/YleVegaOsterbotten/icecast.audio	FM	FI
+Lahti/Radiomäki (ph)	98.6	Radio Voima	60.966667	25.650000		FM	FI
+Kristiinankaupunki/Lapväärtti (po)	98.6	YLE X3M	62.283333	21.633333	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Posio/Susivaara (la)	98.6	YLE Radio Suomi (Rovaniemi)	66.000000	27.616667	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Turku/Kaarina (vs)	98.7	Basso	60.366667	22.333333	https://streaming.radioplay.fi/fi_bassoradio_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Pori/Luotsinmäki (st)	98.7	NRJ Energy	61.516667	21.766667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Joroinen/Ukonvuori (ps)	98.7	Aito Iskelmä	62.266667	27.583333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Joensuu/Repokallio (pk)	98.7	Kasari	62.566667	29.816667	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	98.7	SuomiRäp	63.283333	25.633333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Oulu/Isohalme (pp)	98.7	Aito Iskelmä	65.033333	25.833333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Enontekiö/Karesuvanto-Lammaskoski (la)	98.7	YLE Radio Suomi (Rovaniemi)	68.766667	21.333333	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	98.8	Radio Dei	61.533333	23.600000		FM	FI
+Kruunupyy/Alaveteli (po)	98.8	Radio Nova	63.733333	23.500000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/keskusta (po)	98.8	Radio Dei	63.083333	21.616667		FM	FI
+Tornio/Kyläjoki (la)	98.8	Radio Rock	65.816667	24.350000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Rovaniemi/Hangasniemi (la)	98.8	SuomiRock	66.583333	25.433333	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Inari/Tuulispäät (la)	98.8	YLE Radio Suomi (Rovaniemi)	68.850000	27.116667	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Espoo/Saunalahti (uu)	98.9	YLE X3M	60.166667	24.633333	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Mikkelil/Tuukkalanvuori (es)	98.9	SuomiRock	61.616667	27.250000	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	98.9	YLE Radio Suomi (Kajaani)	64.116667	28.250000	https://icecast.live.yle.fi/radio/YleKajaani/icecast.audio	FM	FI
+Raahe/Mestauskallio (pp)	98.9	Aito Iskelmä	64.666667	24.533333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	99	HitMix	60.866667	26.700000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Turku/Metsämäki (vs)	99	Top51	60.466667	22.333333	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Parkano/Sopukallio (pi)	99	Iskelmä (Pirkanmaa)	62.000000	23.050000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Lohja/Sammatti (uu)	99.1	Radio City	60.366667	23.766667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Loviisa (uu)	99.1	YLE Radio Suomi (Helsinki)	60.450000	26.166667	https://icecast.live.yle.fi/radio/YleRS/icecast.audio	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	99.1	YLE Radio Suomi (Mikkeli)	61.983333	29.250000	https://icecast.live.yle.fi/radio/YleMikkeli/icecast.audio	FM	FI
+Kangasala/Lorunkorpi (pi)	99.1	Top51	61.450000	23.900000	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Seinäjoki/Jouppila-Jouppilanvuorenrinne 61 (ep)	99.1	Järviradio	62.766667	22.800000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Lestijärvi/Syrinharju-Ivo Sähköasema (kp)	99.1	Järviradio	63.550000	24.550000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Kokkola/vesitorni (kp)	99.1	Loop	63.833333	23.116667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Oulu/Hiukkavaara (pp)	99.1	NRJ Energy	65.000000	25.616667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Hämeenlinna/Hattelmala (kh)	99.2	YLE Radio Suomi (Hämeenlinna)	60.950000	24.483333	https://icecast.live.yle.fi/radio/YleHameenlinna/icecast.audio	FM	FI
+Loimaa/viljavarasto (vs)	99.2	YLE Radio Suomi (Turku)	60.816667	23.066667	https://icecast.live.yle.fi/radio/YleTurku/icecast.audio	FM	FI
+Taivalkoski/Metsäkylä-Metsäkyläntie 361 (pp)	99.2	YLE Radio Suomi (Oulu)	65.300000	28.350000	https://icecast.live.yle.fi/radio/YleOulu/icecast.audio	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	99.3	YLE Radio Suomi (Jyväskylä)	62.200000	25.633333	https://icecast.live.yle.fi/radio/YleJKL/icecast.audio	FM	FI
+Espoo/Saunalahti (uu)	99.4	SuomiRock (Helsinki)	60.166667	24.633333	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Eurajoki/Korvenkulma (st)	99.4	YLE X3M	61.266667	21.700000	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Iisalmi/Iimäki (ps)	99.4	HitMix	63.616667	27.066667	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Utsjoki/Kirkonkylä-Ailigas (la)	99.4	YLE Radio Suomi (Rovaniemi)	69.883333	27.050000	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	99.5	YLE Vega (Östnyland)	60.683333	27.033333	https://icecast.live.yle.fi/radio/YleVegaOstnyland/icecast.audio	FM	FI
+Turku/Kaarina (vs)	99.5	SuomiRock	60.366667	22.333333	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Kangasala/Lorunkorpi (pi)	99.5	Radio Pooki	61.450000	23.900000	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Vaasa/Mustasaari (po)	99.5	Radio Vaasa	63.200000	21.516667		FM	FI
+Haapavesi/Korkattivuori (pp)	99.5	Radio Nostalgia	64.183333	25.516667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	99.5	Aito Iskelmä	66.533333	25.566667	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hausjärvi/Erkylä-Hikiäntie 1016, linkkitorni (kh)	99.6	Radio City	60.700000	24.916667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Lieksa/Koli (pk)	99.6	YLE Radio Suomi (Joensuu)	63.050000	29.766667	https://icecast.live.yle.fi/radio/YleJoensuu/icecast.audio	FM	FI
+Parkano (pi)	99.6	Järviradio (Pirkanmaa)	61.966667	23.116667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Oulu/Isohalme (pp)	99.6	Radio Classic	65.033333	25.833333	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Enontekiö/Kuttanen-Käsivarrentie 2143 (la)	99.6	YLE Radio Suomi (Rovaniemi)	68.400000	22.833333	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	99.7	YLE Vega (Västnyland)	60.116667	23.483333	https://icecast.live.yle.fi/radio/YleVegaVastnyland/icecast.audio	FM	FI
+Lahti/Kolavankangas (ph)	99.7	Radio Helsinki	60.950000	25.750000	https://stream.radiohelsinki.fi/stream	FM	FI
+Jyväskylä/Laajavuori (ks)	99.7	SuomiRäp	62.250000	25.666667	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Rauma (st)	99.7	Classic Hits	61.150000	21.500000	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kruunupyy/Alaveteli (po)	99.7	YLE X3M	63.733333	23.500000	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Pello/Ritavaara (la)	99.7	YLE Radio Suomi (Rovaniemi)	66.783333	24.116667	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Porvoo/Kiiala (uu)	99.8	Iskelmä	60.400000	25.616667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Kuopio / Mökönpelto (ps)	99.8	Radio Pooki	62.850000	27.966667	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Kotka/Mansikkavuori (ky)	99.9	Radio Tempo	60.516667	26.983333		FM	FI
+Tampere/Teisko (pi)	99.9	YLE Radio Suomi (Tampere)	61.650000	23.866667	https://icecast.live.yle.fi/radio/YleTampere/icecast.audio	FM	FI
+Pelkosenniemi/Pyhätunturi-Kerontie (la)	99.9	YLE Radio Suomi (Rovaniemi)	67.016667	27.200000	https://icecast.live.yle.fi/radio/YleRovaniemi/icecast.audio	FM	FI
+Helsinki/Santahamina (uu)	100	Top51	60.133333	25.016667	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Mikkeli/Majavesi (es)	100	Aito Iskelmä	61.583333	27.450000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Savonlinna/Ruunavuori (es)	100	Radio Rock	61.816667	28.850000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Ulvila/Kylmäkorpi (st)	100	Aito Iskelmä	61.483333	21.933333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	100	Radio Dei	64.116667	28.250000		FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	100.1	Iskelmä (Kouvola)	60.866667	26.700000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Turku/Metsämäki (vs)	100.1	Iskelmä (Turku)	60.466667	22.333333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	100.1	Classic Hits	62.200000	25.633333	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Alajärvi/keskusta (ep)	100.1	Järviradio	63.000000	23.800000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	100.1	Iskelmä (Oulu)	64.150000	25.250000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Keminmaa/Liedakkala (la)	100.1	Radio Sandels	65.866667	24.583333	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	100.2	SuomiRäp	60.116667	23.483333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Hämeenlinna/Hattelmala (kh)	100.2	Radio Nova	60.950000	24.483333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lappeenranta/Mustola (ek)	100.2	Loop	61.050000	28.300000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	100.2	YLE Vega (Huvudstadsregionen)	62.733333	27.533333	https://icecast.live.yle.fi/radio/YleVega/icecast.audio	FM	FI
+Parkano/Sopukallio (pi)	100.2	Radio Suomipop	62.000000	23.050000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Helsinki/Pasila (uu)	100.3	Lähiradio	60.216667	24.916667		FM	FI
+Kotka/Mansikkavuori (ky)	100.3	Classic Hits	60.516667	26.983333	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Sund/Finby-Fejansberg (ah)	100.3	YLE Radio Suomi (Turku)	60.200000	20.133333	https://icecast.live.yle.fi/radio/YleTurku/icecast.audio	FM	FI
+Jämsä/Matkosvuori (ks)	100.3	Iskelmä (Jyväskylä)	61.850000	25.083333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Kokkola/Kuivakanto (kp)	100.3	Radio Vaasa	63.783333	23.083333		FM	FI
+Oulu/Isohalme (pp)	100.3	YLE Vega (Österbotten)	65.033333	25.833333	https://icecast.live.yle.fi/radio/YleVegaOsterbotten/icecast.audio	FM	FI
+Joensuu/Kiihtelysvaara-Oskolansalo, Oskolantie (pk)	100.4	POPfm	62.400000	30.500000	https://popfm.fi/stream	FM	FI
+Ulvila/Kylmäkorpi (st)	100.4	HitMix	61.483333	21.933333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lapua/Simpsiö (ep)	100.4	Radio Rock	62.950000	22.950000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lohja/Joenlahti (uu)	100.5	Radio Nostalgia	60.283333	23.966667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Turku/Metsämäki (vs)	100.5	Radio Nostalgia	60.466667	22.333333	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Mikkeli/Majavesi (es)	100.5	SuomiRäp	61.583333	27.450000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Tampere/Näsinneula (pi)	100.5	Radio Musa	61.500000	23.733333		FM	FI
+Äänekoski/Tärttävuori-Tarttamäentie (ks)	100.5	SuomiRock	62.600000	25.666667	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Kajaani/Tuuliposti (ka)	100.5	SuomiRock	64.066667	27.683333	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Nivala/Kirkonkylä-Maitotie 3 (pp)	100.5	Radio Pooki	63.916667	24.950000	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Tornio/Kyläjoki (la)	100.5	Radio Dei	65.816667	24.350000		FM	FI
+Lahti/Hollola (ph)	100.6	YLE Vega (Östnyland)	61.000000	25.516667	https://icecast.live.yle.fi/radio/YleVegaOstnyland/icecast.audio	FM	FI
+Joutseno/Pappilankangas-Valtatie no 6 (ek)	100.7	POPfm	61.116667	28.533333	https://popfm.fi/stream	FM	FI
+Kokemäki/Kankaantausta (st)	100.7	Radio Nova	61.216667	22.466667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kankaanpää/Lohikko-Keskineva (st)	100.7	Aito Iskelmä	61.833333	22.366667	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vaasa/Klemettilä (po)	100.7	Radio City (Vaasa)	63.083333	21.633333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Raahe/Mestauskallio (pp)	100.7	Radio City (Oulu)	64.666667	24.533333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Kotka/Mansikkavuori (ky)	100.8	Aito Iskelmä	60.516667	26.983333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	100.8	YLE Vega (Österbotten)	63.283333	25.633333	https://icecast.live.yle.fi/radio/YleVegaOsterbotten/icecast.audio	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	100.8	Radio Nova	66.150000	29.150000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Utsjoki/Karigasniemi-Ailigas (la)	100.8	YLE Sámi Radio	69.416667	25.983333	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Uusikaupunki (vs)	100.9	Auran Aallot	60.833333	21.383333	https://live-bauerfi.sharp-stream.com/fi_auranaallot_128.mp3	FM	FI
+Mikkeli/Majavesi (es)	100.9	Loop	61.583333	27.450000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tampere/Näsinneula (pi)	100.9	Radio Rock	61.500000	23.733333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	100.9	Radio Rock	62.733333	27.533333	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	100.9	Loop	62.283333	21.633333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Keminmaa/Liedakkala (la)	100.9	Sea FM	65.866667	24.583333	https://s3.myradiostream.com/4976/listen.mp3	FM	FI
+Turku/Kaarina (vs)	101	Aito Iskelmä	60.366667	22.333333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	101	Loop	62.200000	25.633333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pori/Luotsinmäki (st)	101	Kasari	61.516667	21.766667	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Nurmes/Vinkervaara (pk)	101	Karjalainen Syke	63.533333	29.083333		FM	FI
+Vaasa/Mustasaari (po)	101	YLE Vega (Österbotten)	63.200000	21.516667	https://icecast.live.yle.fi/radio/YleVegaOsterbotten/icecast.audio	FM	FI
+Kalajoki/Rautila (pp)	101	Radio Pooki	64.116667	23.666667	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Oulu/Polvikangas (pp)	101	Kasari	65.033333	25.633333	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Espoo/Saunalahti (uu)	101.1	YLE Vega (Huvudstadsregionen)	60.166667	24.633333	https://icecast.live.yle.fi/radio/YleVega/icecast.audio	FM	FI
+Alajärvi/Lehtimäki (ep)	101.1	Aito Iskelmä	62.833333	23.933333	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Nivala/Pyssymäki (pp)	101.1	Järviradio	63.883333	24.883333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Rovaniemi/Hangasniemi (la)	101.1	NRJ Energy	66.583333	25.433333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Sastamala (pi)	101.2	SuomiRäp	61.300000	22.900000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Tampere/Teisko (pi)	101.2	Basso	61.650000	23.866667	https://streaming.radioplay.fi/fi_bassoradio_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Joensuu/Vestinkallio (pk)	101.2	YLE Radio Yksi	62.583333	29.800000	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	101.2	POPfm	64.116667	28.250000	https://popfm.fi/stream	FM	FI
+Raahe/Rautaruukki (pp)	101.2	SuomiRäp	64.650000	24.416667	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Enontekiö/Karesuvanto-Lammaskoski (la)	101.2	YLE Sámi Radio	68.766667	21.333333	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Utsjoki/Nuorgam-Njallavarri (la)	101.2	YLE Sámi Radio	70.033333	27.616667	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	101.3	Radio Nostalgia	60.866667	26.700000	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Sysmä/Nuoramoinen-Nissintie 1 (ph)	101.3	Radio City	61.416667	25.916667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Pieksämäki/Pirttimäki-Kokkomäentie 68 (es)	101.3	Radio City	62.266667	27.133333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	101.3	SuomiRock	63.283333	25.633333	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Kokkola/Pimjalo (kp)	101.3	Radio Patmos	63.783333	23.200000	https://s3.yesstreaming.net:7011/radio	FM	FI
+Sodankylä/Vuotso-Riestovaara (la)	101.3	YLE Sámi Radio	68.033333	27.133333	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Turku/Kaarina (vs)	101.4	YLE Vega (Åboland)	60.366667	22.333333	http://icecast.live.yle.fi/radio/YleVegaAboland/icecast.audio	FM	FI
+Helsinki/Pasila (uu)	101.4	Radio City	60.216667	24.916667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Savonlinna/Ruunavuori (es)	101.4	Groove FM	61.816667	28.850000	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Oulu/Isohalme (pp)	101.4	Basso	65.033333	25.833333	https://streaming.radioplay.fi/fi_bassoradio_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kotka/Karhula-Höyterintie (ky)	101.5	NRJ Energy	60.516667	27.000000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lahti/Radiomäki (ph)	101.5	Easy Hits	60.966667	25.650000	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Imatra/Tuulikallio-Vesitornikatu 16 (ky)	101.5	Radio Suomipop	61.200000	28.766667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lapua/Simpsiö (ep)	101.5	YLE Vega (Österbotten)	62.950000	22.950000	https://icecast.live.yle.fi/radio/YleVegaOsterbotten/icecast.audio	FM	FI
+Kontiolahti/Pyytivaara (pk)	101.5	Järviradio	62.733333	29.900000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	101.6	Basso	62.200000	25.633333	https://streaming.radioplay.fi/fi_bassoradio_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	101.6	NRJ Energy	62.900000	27.650000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Tervola/Törmävaara (la)	101.6	POPfm	66.116667	24.683333	https://popfm.fi/stream	FM	FI
+Hämeenlinna/Ahvenisto (kh)	101.7	Iskelmä (Janne)	60.983333	24.400000		FM	FI
+Eurajoki/Korvenkulma (st)	101.7	Loop	61.266667	21.700000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	101.7	NRJ Energy	63.283333	25.633333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Outokumpu/Raivionmäki-Kaivosmiehenpolku, rikastamo (pk)	101.7	Karjalainen Syke	62.716667	29.000000		FM	FI
+Kajaani/Tuuliposti (ka)	101.7	NRJ Energy	64.066667	27.683333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Utsjoki/Nuvvus-Nuvvos, Ailigas (la)	101.7	YLE Sámi Radio	69.800000	26.266667	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Järvenpää/Haarajoki-Pihtikallio (uu)	101.8	Loop	60.500000	25.116667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Mikkeli/Majavesi (es)	101.8	POPfm	61.583333	27.450000	https://popfm.fi/stream	FM	FI
+Jomala/Östanträsk-Svinryggen (ah)	101.8	Mix Megapol (101,8 Åland)	60.133333	19.800000	https://live-bauerse-fm.sharp-stream.com/mixmegapol_instream_se_mp3	FM	FI
+Seinäjoki/Jouppila-Jouppilanvuorenrinne 61 (ep)	101.8	Kasari	62.766667	22.800000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	101.8	HitMix	66.150000	29.150000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hanko/Kasberget (uu)	101.9	YLE Vega (Västnyland)	59.833333	22.933333	https://icecast.live.yle.fi/radio/YleVegaVastnyland/icecast.audio	FM	FI
+Turku/Metsämäki (vs)	101.9	SuomiRäp	60.466667	22.333333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Joensuu/Vestinkallio (pk)	101.9	Loop	62.583333	29.800000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	101.9	POPfm	64.150000	25.250000	https://popfm.fi/stream	FM	FI
+Inari/Tuulispäät (la)	101.9	YLE Sámi Radio	68.850000	27.116667	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Lahti/Radiomäki (ph)	102	Radio City (Lahti)	60.966667	25.650000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	102	Classic Hits	62.900000	27.650000	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vaasa/Klemettilä (po)	102	Radio Suomipop	63.083333	21.633333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Oulu/Isohalme (pp)	102	Radio Patmos	65.033333	25.833333	https://s3.yesstreaming.net:7011/radio	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	102	SuomiRäp	66.533333	25.566667	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Tampere/Teisko (pi)	102.1	YLE Vega (Huvudstadsregionen)	61.650000	23.866667	https://icecast.live.yle.fi/radio/YleVega/icecast.audio	FM	FI
+Lappeenranta/Mustola (ek)	102.1	Radio Pooki	61.050000	28.300000	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Kajaani/Tuuliposti (ka)	102.1	Radio City (Oulu)	64.066667	27.683333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Pernaja/Loviisa (uu)	102.2	YLE X3M	60.566667	25.900000	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Salo/Tupuri-Ylärinne (vs)	102.2	NRJ Energy	60.383333	23.183333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Pieksämäki/Pirttimäki-Kokkomäentie 68 (es)	102.2	Groove FM	62.266667	27.133333	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kitee/Puhos-Lepikontie 7 (pk)	102.2	Karjalainen Syke	62.083333	29.933333		FM	FI
+Alajärvi/Lehtimäki (ep)	102.2	NRJ Energy	62.833333	23.933333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Taivalkoski/Metsäkylä-Metsäkyläntie 361 (pp)	102.2	Radio Kaleva	65.300000	28.350000	https://radiokaleva.digitacdn.net/radio/kaleva/master.m3u8	FM	FI
+Enontekiö/Kuttanen-Käsivarrentie 2143 (la)	102.2	YLE Sámi Radio	68.400000	22.833333	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Sund/Finby-Fejansberg (ah)	102.3	SR P4 Stockholm	60.200000	20.133333	https://live1.sr.se/p4sth-mp3-96	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	102.3	Radio Suomipop	63.283333	25.633333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Helsinki/Pasila (uu)	102.4	Loop	60.216667	24.916667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lahti/Hollola (ph)	102.4	Loop	61.000000	25.516667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Turku/Kaarina (vs)	102.4	Loop	60.366667	22.333333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Nokia/Linnavuori (pi)	102.4	Sea FM	61.500000	23.500000	https://s3.myradiostream.com/4976/listen.mp3	FM	FI
+Lieksa/Koli (pk)	102.4	YLE Vega (Huvudstadsregionen)	63.050000	29.766667	https://icecast.live.yle.fi/radio/YleVega/icecast.audio	FM	FI
+Pori/Luotsinmäki (st)	102.4	Top51	61.516667	21.766667	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Pelkosenniemi/Pyhätunturi-Kerontie (la)	102.4	POPfm	67.016667	27.200000	https://popfm.fi/stream	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	102.5	YLE X3M	60.116667	23.483333	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Imatra/Tuulikallio-Vesitornikatu 16 (ek)	102.5	NRJ Energy	61.183333	28.750000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	102.5	Radio City (Jyväskylä)	62.200000	25.633333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Iisalmi/Iimäki (ps)	102.5	Kasari	63.616667	27.066667	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Raahe/Mestauskallio (pp)	102.5	YLE Radio Suomi (Oulu)	64.666667	24.533333	https://icecast.live.yle.fi/radio/YleOulu/icecast.audio	FM	FI
+Hyvinkää/Ridasjärvi (uu)	102.6	SuomiRock	60.633333	25.016667	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Loimaa/viljavarasto (vs)	102.6	Easy Hits	60.816667	23.066667	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	102.6	YLE Vega (Österbotten)	62.283333	21.633333	https://icecast.live.yle.fi/radio/YleVegaOsterbotten/icecast.audio	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	102.6	Radio Patmos	62.733333	27.533333	https://s3.yesstreaming.net:7011/radio	FM	FI
+Oulu/Hiukkavaara (pp)	102.6	SuomiRock	65.000000	25.616667	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Utsjoki/Kirkonkylä-Ailigas (la)	102.6	YLE Sámi Radio	69.883333	27.050000	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	102.7	SuomiRäp	60.683333	27.033333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Kruunupyy/Alaveteli (po)	102.7	YLE Vega (Österbotten)	63.733333	23.500000	https://icecast.live.yle.fi/radio/YleVegaOsterbotten/icecast.audio	FM	FI
+Helsinki/Länsi-Pasila (uu)	102.8	Groove FM	60.200000	24.916667	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Valkeakoski/Kaskela-Pilvitie (pi)	102.8	NRJ Energy	61.250000	24.050000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Äänekoski/Tärttävuori-Tarttamäentie (ks)	102.8	Järviradio	62.600000	25.666667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Varkaus/Varkausmäki (ps)	102.8	Loop	62.300000	27.916667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kajaani/Rouvankangas (ka)	102.8	SuomiRäp	64.200000	27.733333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Salo/Tupuri-Ylärinne (vs)	102.9	Järviradio	60.383333	23.183333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Kuopio / Mökönpelto (ps)	102.9	Järviradio	62.850000	27.966667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Joensuu/Vestinkallio (pk)	102.9	Radio Suomipop	62.583333	29.800000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lahti/Radiomäki (ph)	103	Aito Iskelmä	60.966667	25.650000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Eurajoki/Korvenkulma (st)	103	YLE Vega (Åboland)	61.266667	21.700000	http://icecast.live.yle.fi/radio/YleVegaAboland/icecast.audio	FM	FI
+Mäntyharju/Pertunmaa (es)	103	Radio Nova	61.516667	26.616667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Pieksämäki/Pirttimäki-Kokkomäentie 68 (es)	103	Radio Suomipop	62.266667	27.133333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vaasa/Klemettilä (po)	103	Järviradio	63.083333	21.633333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Sievi/Ylivieska-Koriamäki, Ouluntie (pp)	103	SuomiRäp	64.000000	24.316667	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	103	YLE Sámi Radio	66.533333	25.566667	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Helsinki/Hanasaari (uu)	103.1	Järviradio	60.183333	24.966667	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	103.1	SuomiRäp	61.533333	23.600000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Iisalmi/Iimäki (ps)	103.1	Radio City	63.616667	27.066667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Oulu/Isohalme (pp)	103.1	Radio City (Oulu)	65.033333	25.833333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	103.2	Radio Suomipop	60.116667	23.483333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	103.2	POPfm	61.983333	29.250000	https://popfm.fi/stream	FM	FI
+Kankaanpää/Lohikko-Keskineva (st)	103.2	Groove FM	61.833333	22.366667	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuusamo/Säynäjävaara (pp)	103.2	NRJ Energy	65.933333	29.100000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	103.3	Radio Suomipop	60.683333	27.033333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tammela/Torajärvi (kh)	103.3	Radio Suomipop	60.916667	23.900000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Ruovesi/Mustajärvi-Pappilankulma (pi)	103.3	Radio 957	62.000000	24.066667	https://live-bauerfi.sharp-stream.com/fi_radio957_128.mp3	FM	FI
+Juuka/Pihlajavaara (pk)	103.3	Karjalainen Syke	63.116667	29.383333		FM	FI
+Lapua/Simpsiö (ep)	103.3	Radio Suomipop	62.950000	22.950000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	103.3	Radio Pooki	64.150000	25.250000	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	103.3	Radio Suomipop	66.533333	25.566667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Inari/Jänispää (la)	103.3	YLE Sámi Radio	69.566667	28.650000	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Hyvinkää/Jokela (uu)	103.4	Radio Classic	60.566667	24.983333	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Turku/Kaarina (vs)	103.4	Radio Suomipop	60.366667	22.333333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kokkola/Patamäki (kp)	103.4	Radio Nova	63.816667	23.083333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	103.5	YLE Vega (Huvudstadsregionen)	62.200000	25.633333	https://icecast.live.yle.fi/radio/YleVega/icecast.audio	FM	FI
+Eurajoki/Korvenkulma (st)	103.5	YleX	61.266667	21.700000	https://icecast.live.yle.fi/radio/YleX/icecast.audio	FM	FI
+Oulu/Isohalme (pp)	103.5	Easy Hits	65.033333	25.833333	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pelkosenniemi/Pyhätunturi-Kerontie (la)	103.5	HitMix	67.016667	27.200000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jokioinen (vs)	103.6	SuomiRäp	60.833333	23.383333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Parkano/Sopukallio (pi)	103.6	Aito Iskelmä	62.000000	23.050000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Taivalkoski/Metsäkylä-Metsäkyläntie 361 (pp)	103.6	YLE Radio Suomi (Kajaani)	65.300000	28.350000	https://icecast.live.yle.fi/radio/YleKajaani/icecast.audio	FM	FI
+Espoo/Saunalahti (uu)	103.7	POPfm	60.166667	24.633333	https://popfm.fi/stream	FM	FI
+Joensuu/Vestinkallio (pk)	103.7	Radio Rock	62.583333	29.800000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Seinäjoki/Jouppila-Jouppilanvuorenrinne 61 (ep)	103.7	Radio City	62.766667	22.800000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Kaustinen/Puhkionkallio (kp)	103.7	Järviradio	63.533333	23.683333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Tornio/Kyläjoki (la)	103.7	YLE Radio Suomi (Kemi)	65.816667	24.350000	https://icecast.live.yle.fi/radio/YleKemi/icecast.audio	FM	FI
+Enontekiö/Kilpisjärvi-Käsivarrentie (la)	103.7	YLE Sámi Radio	69.033333	20.850000	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Joutseno/Pappilankangas-Valtatie no 6 (ek)	103.8	Radio Nova	61.116667	28.533333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lahti/Kolavankangas (ph)	103.8	Kasari	60.950000	25.750000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Tampere/Sorila (pi)	103.8	Iskelmä (Tampere)	61.566667	23.966667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Tampere/keskusta (pi)	103.8	Iskelmä (Tampere)	61.483333	23.750000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	103.8	Easy Hits	62.900000	27.650000	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kolari/Ylläs-Tunturintie 84 (la)	103.8	YLE Sámi Radio	67.566667	24.216667	https://icecast.live.yle.fi/radio/YleSami/icecast.audio	FM	FI
+Turku/Kaarina (vs)	103.9	Radio Nova	60.366667	22.333333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Alajärvi/Lehtimäki (ep)	103.9	HitMix	62.833333	23.933333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hyvinkää/Ridasjärvi (uu)	104	NRJ Energy	60.633333	25.016667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	104	Radio City (Kouvola)	60.866667	26.700000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Varkaus/Varkausmäki (ps)	104	Top51	62.300000	27.916667	https://stream-redirect.bauermedia.fi/top51/top51_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein	FM	FI
+Jyväskylä/Laajavuori (ks)	104	Aito Iskelmä	62.250000	25.666667	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Parkano/Sopukallio (pi)	104	Groove FM	62.000000	23.050000	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Ulvila/Kylmäkorpi (st)	104.1	Easy Hits	61.483333	21.933333	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lapua/Simpsiö (ep)	104.1	Classic Hits	62.950000	22.950000	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	104.1	Radio Nova	64.150000	25.250000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lieto (vs)	104.2	Sea FM	60.483333	22.450000	https://s3.myradiostream.com/4976/listen.mp3	FM	FI
+Mikkelil/Tuukkalanvuori (es)	104.2	Radio City	61.616667	27.250000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	104.2	Radio City	61.983333	29.250000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	104.2	Radio Rock	61.533333	23.600000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	104.3	Radio Classic	60.116667	23.483333	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lappeenranta/Mustola (ek)	104.3	Radio Patmos	61.050000	28.300000	https://s3.yesstreaming.net:7011/radio	FM	FI
+Mariehamn/Lotsberget (ah)	104.3	YLE X3M	60.083333	19.933333	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Lieksa/Koli (pk)	104.3	Radio Nova	63.050000	29.766667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kruunupyy/Alaveteli (po)	104.3	Groove FM	63.733333	23.500000	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	104.3	POPfm	66.150000	29.150000	https://popfm.fi/stream	FM	FI
+Lahti/Hollola (ph)	104.4	Radio Suomipop	61.000000	25.516667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vaasa/Mustasaari (po)	104.4	SuomiRäp	63.200000	21.516667	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Kajaani/Rouvankangas (ka)	104.4	HitMix	64.200000	27.733333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Oulu/Polvikangas (pp)	104.4	YLE Radio Yksi	65.033333	25.633333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Hanko/Kasberget (uu)	104.5	Radio Suomipop	59.833333	22.933333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Eurajoki/Korvenkulma (st)	104.5	Radio City	61.266667	21.700000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Jyväskylä/Laajavuori (ks)	104.5	Easy Hits	62.250000	25.666667	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Seinäjoki/Jouppila-Jouppilanvuorenrinne 61 (ep)	104.5	Iskelmä (Seinäjoki)	62.766667	22.800000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	104.5	Loop	63.283333	25.633333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Suomussalmi/Ruukinkangas (ka)	104.5	NRJ Energy	64.866667	28.916667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	104.5	Kasari	66.533333	25.566667	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Helsinki/Länsi-Pasila (uu)	104.6	Basso	60.200000	24.916667	https://streaming.radioplay.fi/fi_bassoradio_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Turku/Metsämäki (vs)	104.6	NRJ Energy	60.466667	22.333333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	104.6	Radio Sandels	62.900000	27.650000	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Sievi/Ylivieska-Koriamäki, Ouluntie (pp)	104.6	Radio Suomipop	64.000000	24.316667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tampere/Teisko (pi)	104.7	Radio Nova	61.650000	23.866667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Joensuu/Vestinkallio (pk)	104.7	Aito Iskelmä	62.583333	29.800000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Iisalmi/Iimäki (ps)	104.7	Radio Rock	63.616667	27.066667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lohja (uu)	104.8	Radio Rock	60.283333	24.200000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Porvoo/Järnböle (uu)	104.8	Radio Rock	60.416667	25.666667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Mikkeli/Majavesi (es)	104.8	Radio Suomipop	61.583333	27.450000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jyväskylä/Keljo (ks)	104.8	Radio Pooki	62.200000	25.700000	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Ulvila/Kylmäkorpi (st)	104.8	Radio Classic	61.483333	21.933333	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Oulu/Isohalme (pp)	104.8	Radio Nova	65.033333	25.833333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	104.9	Loop	60.683333	27.033333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hausjärvi/Erkylä-Hikiäntie 1016, linkkitorni (kh)	104.9	Iskelmä (Hyvinkää)	60.700000	24.916667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Loimaa/viljavarasto (vs)	104.9	Radio Rock	60.816667	23.066667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Sund/Finby-Fejansberg (ah)	104.9	YLE X3M	60.200000	20.133333	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Ähtäri/Isomäki (ep)	104.9	Radio Suomipop	62.433333	24.116667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kuopio / Mökönpelto (ps)	104.9	Savon Aallot	62.850000	27.966667		FM	FI
+Lapua/Simpsiö (ep)	104.9	Radio Pooki	62.950000	22.950000	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Kokkola/Kosila (kp)	104.9	NRJ Energy	63.816667	23.133333	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Helsinki/Hanasaari (uu)	105	Järviradio Puhe	60.183333	24.966667	https://jarviradio.radiotaajuus.fi:9000/jrpuhe	FM	FI
+Lahti/Radiomäki (ph)	105	SuomiRäp	60.966667	25.650000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Lappeenranta/Mustola (ek)	105	Radio Rock	61.050000	28.300000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Taivalkoski/Metsäkylä-Metsäkyläntie 361 (pp)	105	Radio Nova	65.300000	28.350000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Rauma (st)	105.1	HitMix	61.150000	21.500000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	105.1	Radio Nova	63.283333	25.633333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	105.1	Groove FM	62.283333	21.633333	https://aud-stream-groove.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	105.1	Loop	66.533333	25.566667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pernaja/Loviisa (uu)	105.2	Loop	60.566667	25.900000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Salo/Isokylä (vs)	105.2	SuomiRäp (Turku)	60.416667	23.150000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Savonlinna/Kaikuvuori (es)	105.2	NRJ Energy	61.866667	28.866667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Hammarland/Hellesby-Högberg (ah)	105.2	YLE X3M	60.183333	19.733333	https://icecast.live.yle.fi/radio/YleX3M/icecast.audio	FM	FI
+Tampere/Näsinneula (pi)	105.2	Easy Hits	61.500000	23.733333	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jyväskylä/Keljo (ks)	105.2	Radio Helsinki	62.200000	25.700000	https://stream.radiohelsinki.fi/stream	FM	FI
+Vaasa/Mustasaari (po)	105.2	POPfm	63.200000	21.516667	https://popfm.fi/stream	FM	FI
+Kajaani/Tuuliposti (ka)	105.2	Iskelmä (Kajaani)	64.066667	27.683333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Tornio/Kyläjoki (la)	105.2	SuomiRäp	65.816667	24.350000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	105.3	Kasari	60.866667	26.700000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Imatra/Tuulikallio-Vesitornikatu 16 (ek)	105.3	Iskelmä (Lappeenranta)	61.183333	28.750000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Kankaanpää/Lohikko-Keskineva (st)	105.3	Iskelmä (Kankaanpää-Hämeenkyrö)	61.833333	22.366667		FM	FI
+Mänttä-Vilppula/Mäntänvuori (pi)	105.3	YLE Radio Suomi (Tampere)	62.000000	24.650000	https://icecast.live.yle.fi/radio/YleTampere/icecast.audio	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	105.3	Radio Suomipop	62.900000	27.650000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kruunupyy/Alaveteli (po)	105.3	Radio Suomipop	63.733333	23.500000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Raahe/Rautaruukki (pp)	105.3	Radio Nova	64.650000	24.416667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Tammela/Torajärvi (kh)	105.4	POPfm	60.916667	23.900000	https://popfm.fi/stream	FM	FI
+Mikkeli/Majavesi (es)	105.4	Radio Patmos	61.583333	27.450000	https://s3.yesstreaming.net:7011/radio	FM	FI
+Joensuu/Vestinkallio (pk)	105.4	Easy Hits	62.583333	29.800000	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lapua/Simpsiö (ep)	105.4	SuomiRäp	62.950000	22.950000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Iisalmi/Iimäki (ps)	105.4	Radio Patmos	63.616667	27.066667	https://s3.yesstreaming.net:7011/radio	FM	FI
+Oulu/Isohalme (pp)	105.4	SuomiRäp	65.033333	25.833333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Helsinki/Pasila (uu)	105.5	Radio Nostalgia	60.216667	24.916667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Lohja/Virkkala (uu)	105.5	Iskelmä (Uusimaa)	60.166667	23.983333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Turku/Metsämäki (vs)	105.5	Radio City (Turku)	60.466667	22.333333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Varkaus/Varkausmäki (ps)	105.5	NRJ Energy	62.300000	27.916667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Ähtäri/Isomäki (ep)	105.5	Loop	62.433333	24.116667	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	105.5	Radio Nova	66.533333	25.566667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Hyvinkää/Ridasjärvi (uu)	105.6	Radio Nostalgia	60.633333	25.016667	https://streaming.radioplay.fi/fi_nostalgia_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	105.6	Loop	61.533333	23.600000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	105.6	Radio Suomipop	64.150000	25.250000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Anjalankoski/Kouvola-Liikkala, Sopasenpolku 40 (ky)	105.7	Radio Nova	60.683333	27.033333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Uusikaupunki (vs)	105.7	Radio City (Turku)	60.833333	21.383333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Kristiinankaupunki/Lapväärtti (po)	105.7	HitMix	62.283333	21.633333	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	105.7	Radio Nova	64.116667	28.250000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Salo/Isokylä (vs)	105.8	YLE Radio Suomi (Turku)	60.416667	23.150000	https://icecast.live.yle.fi/radio/YleTurku/icecast.audio	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	105.8	Radio Nova	62.200000	25.633333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Vaasa/Mustasaari (po)	105.8	HitMix	63.200000	21.516667	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Raahe/Mestauskallio (pp)	105.8	Radio Suomipop	64.666667	24.533333	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pelkosenniemi/Pyhätunturi-Kerontie (la)	105.8	Radio Nova	67.016667	27.200000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Hämeenlinna/Hattelmala (kh)	105.9	SuomiRäp	60.950000	24.483333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Jalasjärvi (ep)	105.9	HitMix	62.416667	22.700000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kruunupyy/Alaveteli (po)	105.9	Radio Dei	63.733333	23.500000		FM	FI
+Oulu/Polvikangas (pp)	105.9	Radio Mega	65.033333	25.633333	https://streaming.radioplay.fi/fi_radiomega_128.mp3	FM	FI
+Eurajoki/Korvenkulma (st)	106	Radio Suomipop	61.266667	21.700000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lahti/Kolavankangas (ph)	106	Iskelmä	60.950000	25.750000	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Joensuu/Repokallio (pk)	106	Radio City	62.566667	29.816667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Tornio/Kyläjoki (la)	106	Radio Suomipop	65.816667	24.350000	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Tampere/Teisko (pi)	106.1	HitMix	61.650000	23.866667	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Savonlinna/Ruunavuori (es)	106.1	Aito Iskelmä	61.816667	28.850000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Teuva (ep)	106.1	NRJ Energy	62.416667	21.816667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	106.1	Radio Dei	62.900000	27.650000		FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	106.1	Loop	64.150000	25.250000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Espoo/Saunalahti (uu)	106.2	Radio Nova	60.166667	24.633333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Oulu/Isohalme (pp)	106.2	Loop	65.033333	25.833333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pelkosenniemi/Pyhätunturi (la)	106.2	NRJ Energy	67.016667	27.216667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Mikkeli/Majavesi (es)	106.3	NRJ Energy	61.583333	27.450000	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Iisalmi/Iimäki (ps)	106.3	Radio Sandels	63.616667	27.066667	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Kokkola/vesitorni (kp)	106.3	Radio Suomipop	63.833333	23.116667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	106.3	Radio Rock	66.533333	25.566667	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Inari/Kaunispää (la)	106.3	Radio Nova	68.433333	27.433333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Turku/Kaarina (vs)	106.4	Easy Hits	60.366667	22.333333	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kotka/Mansikkavuori (ky)	106.4	Radio City (Kotka)	60.516667	26.983333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Lahti/Hollola (ph)	106.4	Radio Dei	61.000000	25.516667		FM	FI
+Jyväskylä/Keljo (ks)	106.4	SuomiRock	62.200000	25.700000	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Pori/Luotsinmäki (st)	106.4	SuomiRock	61.516667	21.766667	https://live-bauerfi.sharp-stream.com/fi_suomirock_128.mp3	FM	FI
+Lieksa/Koli (pk)	106.4	POPfm	63.050000	29.766667	https://popfm.fi/stream	FM	FI
+Tornio/Kyläjoki (la)	106.4	Radio City (Oulu)	65.816667	24.350000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Hämeenlinna/Hattelmala (kh)	106.5	Radio Dei	60.950000	24.483333		FM	FI
+Lappeenranta/Mustola (ek)	106.5	Radio City (Lappeenranta)	61.050000	28.300000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Lapua/Simpsiö (ep)	106.5	Radio Nova	62.950000	22.950000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Taivalkoski/Metsäkylä-Metsäkyläntie 361 (pp)	106.5	POPfm	65.300000	28.350000	https://popfm.fi/stream	FM	FI
+Raahe/Mestauskallio (pp)	106.5	YLE Radio Yksi	64.666667	24.533333	https://icecast.live.yle.fi/radio/YleRadio1/icecast.audio	FM	FI
+Loviisa (uu)	106.7	Iskelmä	60.450000	26.166667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Karkkila/Kovelonkulma (uu)	106.7	NRJ Energy	60.566667	24.116667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kuopio/Vehmasmäki-Möykkylänmäentie (ps)	106.7	Radio Nova	62.733333	27.533333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Rauma (st)	106.7	Easy Hits	61.150000	21.500000	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kankaanpää/Lohikko-Keskineva (st)	106.7	Radio SUN	61.833333	22.366667	http://st.downtime.fi/sun.mp3	FM	FI
+Turku/Kaarina (vs)	106.8	Radio Classic	60.366667	22.333333	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Sysmä/Nuoramoinen-Nissintie 1 (ph)	106.8	Aito Iskelmä	61.416667	25.916667	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	106.8	Radio Helsinki	61.533333	23.600000	https://stream.radiohelsinki.fi/stream	FM	FI
+Rovaniemi/Vennivaara-Vennivarantie (la)	106.8	Easy Hits	66.533333	25.566667	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Helsinki/Länsi-Pasila (uu)	106.9	Radio Pooki	60.200000	24.916667	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Mikkeli/Majavesi (es)	106.9	Radio Nova	61.583333	27.450000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Ähtäri/Isomäki (ep)	106.9	Radio City	62.433333	24.116667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Joensuu/Vestinkallio (pk)	106.9	YLE Radio Suomi (Joensuu)	62.583333	29.800000	https://icecast.live.yle.fi/radio/YleJoensuu/icecast.audio	FM	FI
+Pori/keskusta (st)	106.9	YLE Radio Suomi (Pori)	61.466667	21.800000	https://icecast.live.yle.fi/radio/YlePori/icecast.audio	FM	FI
+Uusikaarlepyy (po)	106.9	YLE Radio Suomi (Vaasa)	63.400000	22.333333	https://icecast.live.yle.fi/radio/YleVaasa/icecast.audio	FM	FI
+Oulu/Isohalme (pp)	106.9	Radio Dei	65.033333	25.833333		FM	FI
+Fiskars/Raasepori-Fiskari, Flacsjöntie (uu)	107	Loop	60.116667	23.483333	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Sastamala (pi)	107	Easy Hits	61.300000	22.900000	https://aud-stream-easyhits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	107	Iskelmä (Jyväskylä)	63.283333	25.633333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	107	HitMix	64.116667	28.250000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Raahe/Mestauskallio (pp)	107	SuomiRäp	64.666667	24.533333	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Kittilä (la)	107	HitMix	67.783333	24.800000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lappeenranta/Mustola (ek)	107.1	Classic Hits	61.050000	28.300000	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hämeenlinna/Lammi (kh)	107.1	YLE Radio Suomi (Hämeenlinna)	61.116667	24.916667	https://icecast.live.yle.fi/radio/YleHameenlinna/icecast.audio	FM	FI
+Jyväskylä/Taka-Keljo Ronsuntaipaleentie (ks)	107.1	Iskelmä (Jyväskylä)	62.200000	25.633333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Kangasala/asema (pi)	107.1	Classic Hits	61.483333	23.966667	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	107.1	HitMix	61.983333	29.250000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Uusikaupunki/Orivo (vs)	107.1	YLE Radio Suomi (Turku)	60.800000	21.466667	https://icecast.live.yle.fi/radio/YleTurku/icecast.audio	FM	FI
+Kuusamo/Ruka-Vuosselintie (pp)	107.1	SuomiRäp (Oulu)	66.150000	29.150000	https://live-bauerfi.sharp-stream.com/fi_suomirap_128.mp3	FM	FI
+Kotka/Mansikkavuori (ky)	107.2	Radio Pooki	60.516667	26.983333	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Lohja/Lempola (uu)	107.2	Radio Dei	60.266667	24.116667		FM	FI
+Mariehamn/Lotsberget (ah)	107.2	Rockklassiker (Åland)	60.083333	19.933333	https://live-bauerse-fm.sharp-stream.com/rockklassiker_instream_se_mp3	FM	FI
+Kruunupyy/Alaveteli (po)	107.2	Radio City	63.733333	23.500000	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Turku/Kaarina (vs)	107.3	Radio Dei	60.366667	22.333333		FM	FI
+Iisalmi/Iimäki (ps)	107.3	Radio Suomipop	63.616667	27.066667	https://aud-stream-suomipop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Lahti/Hollola (ph)	107.4	Radio Classic	61.000000	25.516667	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Nokia/Linnavuori (pi)	107.4	Järviradio	61.500000	23.500000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Joroinen/Ukonvuori (ps)	107.4	Savon Aallot	62.266667	27.583333		FM	FI
+Lieksa/Koli (pk)	107.4	Radio Dei	63.050000	29.766667		FM	FI
+Seinäjoki/Jouppila-Jouppilanvuorenrinne 61 (ep)	107.4	Radio Classic	62.766667	22.800000	https://streaming.radioplay.fi/fi_classic_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Haapavesi/Haapovuori-Mastontie (pp)	107.4	Radio Dei	64.150000	25.250000		FM	FI
+Oulu/Polvikangas (pp)	107.4	Järviradio	65.033333	25.633333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Tammela/Torajärvi (kh)	107.5	Radio Rock	60.916667	23.900000	https://aud-stream-radiorock.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Hanko/Kasberget (uu)	107.5	Iskelmä (Uusimaa)	59.833333	22.933333	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Mikkeli/Majavesi (es)	107.5	HitMix	61.583333	27.450000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Jämsä/Kivimäki (ks)	107.5	Järviradio	61.916667	24.533333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Pihtipudas/Ilosvuori-Viitasaarentie (ks)	107.5	Radio City (Jyväskylä)	63.283333	25.633333	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Vuokatti/Sotkamo-Vuokatinvaara, Maantie 8741 (ka)	107.5	Radio Sandels	64.116667	28.250000	https://radiosandels.radiotaajuus.fi:9050/radio	FM	FI
+Tervola/Törmävaara (la)	107.5	Radio Nova	66.116667	24.683333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Porvoo/Bjurböle (uu)	107.6	Radio Pooki	60.316667	25.716667	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Lappeenranta/Mustola (ek)	107.6	Karjalainen Syke	61.050000	28.300000		FM	FI
+Kristiinankaupunki/Lapväärtti (po)	107.6	Radio Nova	62.283333	21.633333	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kuopio/Puijo-Puijontie, näkötorni (ps)	107.6	HitMix	62.900000	27.650000	https://aud-stream-hitmix.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Salo/Isokylä (vs)	107.7	Loop	60.416667	23.150000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kouvola/Palomäki-Vuorikatu (ky)	107.7	Loop	60.866667	26.700000	https://aud-stream-loop.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kerimäki/Yläkuona-Yläkuonantie (es)	107.7	Radio Nova	61.983333	29.250000	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Rauma/Vermuntila (st)	107.7	Järviradio	61.000000	21.550000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Sievi/Ylivieska-Koriamäki, Ouluntie (pp)	107.7	Iskelmä (Oulu)	64.000000	24.316667	https://live-bauerfi.sharp-stream.com/fi_iskelma_128.mp3	FM	FI
+Oulu/Isohalme (pp)	107.7	POPfm	65.033333	25.833333	https://popfm.fi/stream	FM	FI
+Hausjärvi/Erkylä-Hikiäntie 1016, linkkitorni (kh)	107.8	YLE Radio Suomi (Hämeenlinna)	60.700000	24.916667	https://icecast.live.yle.fi/radio/YleHameenlinna/icecast.audio	FM	FI
+Ylöjärvi/Soppeenmäki-Mastontie (pi)	107.8	Radio SUN	61.533333	23.600000	http://st.downtime.fi/sun.mp3	FM	FI
+Jyväskylä/Keljo (ks)	107.8	Kasari	62.200000	25.700000	https://streaming.radioplay.fi/fi_kasari_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Kokkola/Pimjalo (kp)	107.8	Aito Iskelmä	63.783333	23.200000	https://aud-stream-aitoiskelma.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Rovaniemi/Ounasvaara-Juhannuskallio, Hotelli (la)	107.8	Radio Patmos	66.500000	25.783333	https://s3.yesstreaming.net:7011/radio	FM	FI
+Asikkala (ph)	107.9	Järviradio	61.116667	25.800000	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Forssa/Ypäjä (kh)	107.9	NRJ Energy	60.800000	23.166667	https://streaming.radioplay.fi/fi_nrj_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Porvoo/Järnböle (uu)	107.9	Radio City	60.416667	25.666667	https://live-bauerfi.sharp-stream.com/fi_radiocity_128.mp3	FM	FI
+Nakkila / Pakkalankallio (st)	107.9	Radio Pooki	61.383333	21.850000	https://live-bauerfi.sharp-stream.com/fi_radiopooki_128.mp3	FM	FI
+Alajärvi/Lehtimäki (ep)	107.9	Järviradio	62.833333	23.933333	https://jarviradio.radiotaajuus.fi:9000/jr	FM	FI
+Iisalmi/Iimäki (ps)	107.9	POPfm	63.616667	27.066667	https://popfm.fi/stream	FM	FI
+Vaasa/Klemettilä (po)	107.9	Classic Hits	63.083333	21.633333	https://aud-stream-classichits.nm-elemental.nelonenmedia.fi/playlist.m3u8	FM	FI
+Kolari/Ylläs-Tunturintie 84 (la)	107.9	Radio Nova	67.566667	24.216667	https://streaming.radioplay.fi/fi_radionova_64.aac?aw_0_1st.bauer_loggedin=false&aw_0_1st.playerid=BMUK_tunein&aw_0_1st.skey=1701171117	FM	FI
+Inari (la)	252	Arctic 252	68.962500	26.965833		Lw	FI
+Kaarina (vs)	1242	ZoomRock FM	60.399722	22.296111		Mw	FI
+Raasepori (uu)	1485	RealMix Radio	60.000556	23.254722		Mw	FI
+Virrat (pi)	1602	Scandinavian Weekend Radio	62.377861	23.623556	http://kuuntele.radioverkko.fi:8000/live	Mw	FI

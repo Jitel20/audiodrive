@@ -925,9 +925,20 @@ static class AutopilotLaneSmoke {
                 estonianDab.GroupBy(s=>s.MultiplexKey).All(g=>g.Select(s=>s.Name).Distinct().Count()==(g.First().Multiplex=="2002"?1:12)) &&
                 estonianDab.Where(s=>s.Url!="").Select(s=>s.Name).Distinct().Count()==23,"Estonian DAB+ catalogue");
             var amRows=entries.Where(row=>row[6]=="Mw" || row[6]=="Lw").ToArray();
-            Check(amRows.Length==11 && amRows.All(row=>row[6]=="Mw") && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
+            Check(amRows.Length==15 && amRows.Count(row=>row[6]=="Lw")==1 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
                 amRows.Count(row=>row[1]=="765" && row[5]!="")==8 &&
-                amRows.Count(row=>row[1]=="1485" || row[1]=="1584")==2,"FMscan AM catalogue");
+                amRows.Count(row=>row[7]=="RU" && (row[1]=="1485" || row[1]=="1584"))==2,"FMscan AM catalogue");
+            var finnish=entries.Where(row=>row.Length==8 && row[7]=="FI").Select(row=>new RadioStation(row)).ToArray();
+            var finnishFm=finnish.Where(s=>s.Band==RadioBand.Fm).ToArray();
+            Check(finnish.Length==963 && finnishFm.Length==959 && finnishFm.Select(s=>s.City).Distinct().Count()==217 &&
+                finnishFm.Count(s=>s.Url!="")==897 &&
+                finnishFm.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==959 &&
+                finnishFm.Any(s=>s.Distance(60.17,24.94)<50) && finnishFm.Any(s=>s.Distance(60.10,19.94)<50),
+                "Finnish FM catalogue and local reception including Aland");
+            Check(finnish.Where(s=>s.Band==RadioBand.Mw).Select(s=>s.Frequency).OrderBy(f=>f).SequenceEqual(new[]{1242.0,1485.0,1602.0}) &&
+                finnish.Single(s=>s.Band==RadioBand.Lw).Frequency==252 &&
+                finnish.Single(s=>s.Frequency==1602 && s.Band==RadioBand.Mw).Url!="",
+                "Finnish medium and long wave catalogue");
             var russianRows=entries.Where(row=>row.Length==9 && row[7]=="RU" && row[6]!="Mw" && row[6]!="Lw").ToArray();
             var russian=russianRows.Select(row=>new RadioStation(row)).ToArray();
             var expected=new Dictionary<string,int>{{"SP",45},{"LE",104},{"NO",46},{"TV",144},{"MV",54},{"MO",204},{"NN",150},{"SA",156},{"NS",116},{"KU",55},{"PR",207},{"BA",289},{"UD",171},
@@ -936,7 +947,7 @@ static class AutopilotLaneSmoke {
             Check(russianRows.Length==9255 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
                 russian.Count(s=>s.Band==RadioBand.Oirt)==89 && russian.Count(s=>s.Band==RadioBand.Vhf)==59 && russian.Count(s=>s.Band==RadioBand.Fm)==9107 &&
                 russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524 &&
-                entries.Length==10553 && entries.All(row=>row.Length>=7),"all 89 Russian regions are present without duplicated stations");
+                entries.Length==11516 && entries.All(row=>row.Length>=7),"all 89 Russian regions are present without duplicated stations");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
         Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");
