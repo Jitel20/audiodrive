@@ -261,6 +261,24 @@ namespace AudioDrive {
             }
             return targets;
         }
+        internal static Tuple<Road,double> ServiceStart(World w,Spot point,long way,double heading) {
+            var candidates=Targets(w,point,35);
+            Road selected=null;
+            double score=double.PositiveInfinity,offset=0;
+            foreach(var item in candidates)foreach(var edge in new[]{item.Edge,item.Edge.Back}) {
+                if(!edge.Allowed)continue;
+                double at=edge==item.Edge?item.Offset:edge.Length-item.Offset;
+                double cost=Math.Sqrt(item.DistanceSquared)+Math.Abs(Drive.Angle(edge.Angle-heading))*4+
+                    (way!=0 && edge.WayId!=way ? 15 : 0)+(at>edge.Length-.05?1:0);
+                if(cost<score){score=cost;selected=edge;offset=at;}
+            }
+            return selected==null?null:Tuple.Create(selected,offset);
+        }
+        internal static RoutePlan ServicePlan(Spot goal,List<Road> edges,double end,double start,TurnState turns) {
+            return new RoutePlan(goal,edges.ToArray(),end,new Target(),turns) {
+                Meters=edges.Sum(e=>e.Length)-edges.Last().Length+end-start
+            };
+        }
         public static Tuple<Road,double> StartAt(World world,Spot address,Func<double,double,bool> allowed=null) {
             var target=Targets(world,address,50,true,allowed).FirstOrDefault()??
                 Targets(world,address,500,true,allowed).FirstOrDefault()??

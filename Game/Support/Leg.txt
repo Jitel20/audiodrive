@@ -712,17 +712,17 @@ open - 13FPanska_Sychra_Petr https://freesound.org/s/379372/ CC0
 close - 13FPanska_Sychra_Petr https://freesound.org/s/379374/ CC0
 rail-close - wlabarron https://freesound.org/s/510932/ CC0
 steps - tim.kahn https://freesound.org/s/869990/ CC BY 4.0
-bus - joao44 https://freesound.org/s/781059/ CC0
 taxi - supersnd https://freesound.org/s/700502/ CC0
 tram - The_Runner_01 https://freesound.org/s/580641/ CC0
 light - The_Runner_01 https://freesound.org/s/580641/ CC0
 mono - richwise https://freesound.org/s/469598/ CC0
-trolley - ramas26 https://freesound.org/s/165258/ CC0
+Trolleybus traction and braking (filtered excerpts) - ramas26 https://freesound.org/s/165258/ CC0
 idle - Mihacappy https://freesound.org/s/803762/ CC0
 
 Transport effects 0.3.1. Freesound, CC0 https://creativecommons.org/publicdomain/zero/1.0/
 Edited excerpts, layers, mono conversion, normalization and fades.
 roboroo https://freesound.org/s/436793/
+Bus engine (interior), 13FPanska_Sychra_Petr, CC0 https://freesound.org/s/379386/ https://freesound.org/s/379389/ https://freesound.org/s/379376/
 joeffl https://freesound.org/s/842194/
 maciejadach https://freesound.org/s/571320/
 MBPL https://freesound.org/s/668826/
@@ -734,6 +734,8 @@ xdrav https://freesound.org/s/112844/
 Mxsmanic https://freesound.org/s/139663/
 Mihacappy https://freesound.org/s/828151/
 ldezem https://freesound.org/s/386140/
+
+Trolleybus power on/off and ventilation loop - Electric Fan Switch On / Off by nebulousflynn https://freesound.org/s/220937/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ and contactor by tt_runscript https://freesound.org/s/807384/ CC0. Edited, mixed, filtered, normalized and converted to mono.
 
 Window opening and closing - wesleywestmusic, https://freesound.org/s/644426/ CC0 https://creativecommons.org/publicdomain/zero/1.0/ (two excerpts, mono conversion and fades).
 

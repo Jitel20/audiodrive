@@ -143,7 +143,7 @@ namespace AudioDrive {
             return true;
         }
         void ObserveTolls() {
-            if(!hasTolls) return;
+            if(!hasTolls || Service!=null) return;
             UpcomingToll=null; TollApproach=null; UpcomingTollKey=null;
             if(!Reverse && !Arrived) {
                 var road=Lane;
@@ -169,7 +169,7 @@ namespace AudioDrive {
             announcedToll=UpcomingTollKey;
         }
         RoadToll ActiveTollAt(Road from,Road to) {
-            return TollJourney!=null && from.Toll!=null ? null : RoadToll.At(from,to);
+            return Service!=null || TollJourney!=null && from.Toll!=null ? null : RoadToll.At(from,to);
         }
         bool TollBlocks(Road from,Road to) {
             var toll=ActiveTollAt(from,to);

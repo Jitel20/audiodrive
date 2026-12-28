@@ -9,7 +9,8 @@ namespace AudioDrive {
         internal readonly double Accel,Brake;
         internal Cue PowerSound(bool on) {
             if(!on && Mode=="subway")return Cue.MetroOff;
-            if(!on)return Mode=="bus"||Mode=="share_taxi"?Cue.DieselOff:Cue.PowerOff;
+            if(!on && Mode=="trolleybus")return Cue.TrolleyOff;
+            if(!on)return Mode=="bus"?Cue.BusOff:Mode=="share_taxi"?Cue.DieselOff:Cue.PowerOff;
             switch(Mode) {
                 case "bus":return Cue.BusOn;
                 case "share_taxi":return Cue.TaxiOn;
@@ -179,7 +180,273 @@ namespace AudioDrive {
             return At.Last()-At[0]>10;
         }
     }
+    // A road service keeps its scheduled stops even when the driver takes a detour.
+    sealed class TransitRoad {
+        readonly World world;
+        readonly TransitRun job;
+        readonly TransitPath path;
+        readonly TransitSpec spec;
+        internal readonly Drive Car;
+        int target=-1;
+        double left,atTravel;
+        internal int Shift,Turn;
+        internal bool Detached {get{return Car.OffRoute || (job.Index>0 && !job.Doors && Car.Route==null && target==job.Index);}}
+        internal double Remaining {get{return left-(Car.Travel-atTravel);}}
+        internal int Lanes {get{return Math.Max(1,Car.Lane.Rules.Toward);}}
+        internal int Limit {get{return (int)Math.Min(spec.Limit,Car.SpeedLimit.Kph);}}
+        internal bool AtCurb {get{return Car.AtServiceCurb;}}
+        internal TransitStop Position() {
+            var geo=world.Location.Geographic(Car.X,Car.Y);
+            return new TransitStop {Lat=geo.Item1,Lon=geo.Item2};
+        }
+        Spot Point(double meters) {
+            var p=path.Position(meters);
+            return world.Location.Point(p.Lat,p.Lon);
+        }
+        static int Level(Dictionary<string,string> tags) {
+            if(tags==null)return 0;
+            if(tags.ContainsKey("layer"))return RoadTags.Layer(tags);
+            var context=RoadTags.AlongWay(tags);
+            return (context&RoadContext.Tunnel)!=0?-1:RoadTags.Elevated(context)?1:0;
+        }
+        double Bearing(double meters) {
+            var a=Point(meters);
+            var b=Point(Math.Min(path.Length,meters+3));
+            return Math.Atan2(b.X-a.X,b.Y-a.Y);
+        }
+        // Restore bus-only links from this relation without opening them to private cars.
+        readonly Dictionary<int,Road> dedicated=new Dictionary<int,Road>();
+        void LoadServiceLinks() {
+            var vertices=new Dictionary<Tuple<double,double>,Spot>();
+            Func<int,Spot> vertex=k=>{
+                var p=path.Points[k];
+                var key=Tuple.Create(p.Lat,p.Lon);
+                Spot found;
+                if(vertices.TryGetValue(key,out found))return found;
+                var point=world.Location.Point(p.Lat,p.Lon);
+                found=world.RoadsNear(point.X,point.Y,2).FirstOrDefault(q=>
+                    Math.Abs(q.X-point.X)<.05 && Math.Abs(q.Y-point.Y)<.05);
+                return vertices[key]=found??point;
+            };
+            foreach(var group in Enumerable.Range(1,path.Points.Count-1).GroupBy(i=>path.WayIds[i])) {
+                if(group.Key==0)continue;
+                var tags=world.RoadTags(group.Key);
+                if(tags==null)continue;
+                string road=MapLocation.Tag(tags,"highway");
+                string use=MapLocation.Tag(tags,"bus");
+                if(use=="")use=MapLocation.Tag(tags,"psv");
+                if(road=="" || use=="no" || MapLocation.Tag(tags,"smoothness")=="impassable")continue;
+                if(road!="busway" && !(RoadAccess.Restricted(RoadAccess.Access(tags)) &&
+                    (use=="yes" || use=="designated" || use=="permissive")))continue;
+                foreach(int k in group) {
+                    var a=vertex(k-1);var b=vertex(k);
+                    var from=new Spot {X=a.X,Y=a.Y};
+                    var to=new Spot {X=b.X,Y=b.Y,Control=b.Control,Impact=b.Impact};
+                    var rule=new LaneRule(path.Lanes[k],path.Lanes[k],0,0,
+                        new SpeedRule(path.Limits[k]>0?path.Limits[k]:50,path.Limits[k]>0?SpeedSource.Mapped:SpeedSource.Estimated),first:1);
+                    MapImport.Connect(from,to,path.Roads[k],MapLocation.Tag(tags,"surface"),1,path.Lanes[k]*1.65,group.Key,
+                        RoadTags.AlongWay(tags),traffic:new WayTraffic(rule,rule),layer:RoadTags.Layer(tags));
+                    if(from.Roads.Count==0)continue;
+                    var edge=from.Roads[0];
+                    edge.To=b;edge.Back.To=a;
+                    List<Road> links;
+                    if(!Car.ServiceLinks.TryGetValue(a,out links))Car.ServiceLinks[a]=links=new List<Road>();
+                    var same=links.Find(r=>r.To==b && r.WayId==edge.WayId);
+                    if(same==null)links.Add(edge);
+                    dedicated[k]=same??edge;
+                }
+            }
+        }
+        internal TransitRoad(World w,TransitRun run,TransitPath line,TransitSpec type,Drive drive) {
+            world=w;job=run;path=line;spec=type;Car=drive;
+            double distance=Math.Max(0,Math.Min(path.Length,job.Distance));
+            var start=job.RoadSaved ? w.Location.Point(job.RoadLat,job.RoadLon) : Point(distance);
+            var tags=w.RoadTags(job.RoadSaved?job.RoadWay:path.WayIds[path.Segment(distance)]);
+            start.Level=Level(tags);
+            var match=RoutePlan.ServiceStart(w,start,job.RoadSaved?job.RoadWay:path.WayIds[path.Segment(distance)],
+                job.RoadSaved?job.RoadAngle:Bearing(distance));
+            Car.ServiceLinks=new Dictionary<Spot,List<Road>>();
+            LoadServiceLinks();
+            Road link;
+            if(dedicated.TryGetValue(path.Segment(distance),out link) && (!job.RoadSaved || job.RoadWay==link.WayId)) {
+                double offset=(start.X-link.Back.To.X)*Math.Sin(link.Angle)+(start.Y-link.Back.To.Y)*Math.Cos(link.Angle);
+                match=Tuple.Create(link,offset);
+            }
+            if(match==null) return;
+            Car.SetStart(match.Item1,match.Item2);
+            Car.Service=type;
+            Car.ServiceSide=Math.Sign(path.Side[job.Index]);
+            Car.RestoreServiceLane(job.RoadSaved && job.Index>0?job.Lane:0);
+            Car.Speed=job.Speed;
+            if(job.Index==0 || job.Doors || job.Finished) {
+                target=job.Index;
+                left=path.At[target]-distance;
+            } else Plan(job.RoadDetour);
+            Save();
+        }
+        internal bool Available {get{return Car.Service!=null;}}
+        RoutePlan Scheduled(double cursor,double end) {
+            var road=Car.Lane;
+            double offset=Car.Offset;
+            var turns=Car.Turns;
+            var edges=new List<Road>();
+            var goal=Point(end);
+            // Walk only connected legal edges. Check both the way ID and geometry
+            // so that parallel roads and different levels do not become junctions.
+            for(int i=0;i<10000;i++) {
+                edges.Add(road);
+                double along=(goal.X-road.Back.To.X)*Math.Sin(road.Angle)+(goal.Y-road.Back.To.Y)*Math.Cos(road.Angle);
+                double cross=(goal.X-road.Back.To.X)*Math.Cos(road.Angle)-(goal.Y-road.Back.To.Y)*Math.Sin(road.Angle);
+                if(Math.Abs(cross)<2 && along>=offset-.05 && along<=road.Length+.05 && Math.Abs(cursor+along-offset-end)<12)
+                    return RoutePlan.ServicePlan(goal,edges,Math.Max(offset,Math.Min(road.Length,along)),Car.Offset,turns);
+                cursor+=road.Length-offset;
+                if(cursor>=end+.1)return null;
+                int pos=path.Segment(cursor);
+                int best=-1;
+                double error=16;
+                for(int k=Math.Max(0,pos-3);k<=Math.Min(path.Points.Count-1,pos+3);k++) {
+                    var p=Point(path.Meters[k]);
+                    double gap=Math.Abs(road.To.X-p.X)+Math.Abs(road.To.Y-p.Y);
+                    if(gap<error && Math.Abs(cursor-path.Meters[k])<12){best=k;error=gap;}
+                }
+                if(best>=0 && error<2)cursor=path.Meters[best];
+                if(cursor>=end)return null;
+                double angle=Bearing(cursor);
+                long way=path.WayIds[path.Segment(cursor)];
+                var next=Car.ServiceExits(road.To).Where(r=>r!=road.Back && r.Ferry==null && (way==0||r.WayId==way) &&
+                    RoadLinks.Legal(road,r) && turns.Advance(road,r)!=null && Math.Abs(Drive.Angle(r.Angle-angle))<.6)
+                    .OrderBy(r=>Math.Abs(Drive.Angle(r.Angle-angle))).FirstOrDefault();
+                if(next==null)return null;
+                turns=turns.Advance(road,next);road=next;offset=0;
+            }
+            return null;
+        }
+        internal bool Plan(bool detour) {
+            target=job.Index;
+            Car.ServiceSide=Math.Sign(path.Side[target]);
+            double end=path.At[target];
+            var plan=detour?null:Scheduled(job.Distance,end);
+            job.RoadDetour=plan==null;
+            if(plan==null && dedicated.ContainsKey(path.Segment(end))) {
+                // Rejoin the public line at the entry of the dedicated section.
+                int first=path.Segment(end);
+                while(first>1 && dedicated.ContainsKey(first-1))first--;
+                Road entrance=dedicated[first];
+                var join=entrance.Back.To;
+                var approach=RoutePlan.Build(world,Car.Lane,Car.Offset,join,Car.Turns,Car.PhysicalLane,
+                    mode:job.Shortest?RouteMode.Shortest:RouteMode.Fastest,maxSpeed:spec.Limit,avoidFerries:true);
+                if(approach!=null && approach.Roads.Last().To==join &&
+                    Math.Abs(approach.DestinationOffset-approach.Roads.Last().Length)<.2) {
+                    var edges=approach.Roads.ToList();
+                    var state=approach.ArrivalTurns;
+                    for(int k=first;k<=path.Segment(end);k++) {
+                        var edge=dedicated[k];
+                        if(!RoadLinks.Legal(edges.Last(),edge)) {state=null;break;}
+                        state=state.Advance(edges.Last(),edge);
+                        if(state==null)break;
+                        edges.Add(edge);
+                    }
+                    if(state!=null) {
+                        var last=edges.Last();
+                        double offset=Math.Max(0,Math.Min(last.Length,end-path.Meters[path.Segment(end)-1]));
+                        plan=RoutePlan.ServicePlan(Point(end),edges,offset,approach.Roads[0]==Car.Lane?Car.Offset:Car.Lane.Length-Car.Offset,state);
+                    }
+                }
+            }
+            if(plan==null && !dedicated.ContainsKey(path.Segment(end))) {
+                var goal=Point(end);
+                var tags=world.RoadTags(path.WayIds[path.Segment(end)]);
+                goal.Level=Level(tags);
+                plan=RoutePlan.Build(world,Car.Lane,Car.Offset,goal,Car.Turns,Car.PhysicalLane,
+                    mode:job.Shortest?RouteMode.Shortest:RouteMode.Fastest,maxSpeed:spec.Limit,avoidFerries:true);
+            }
+            Car.SetRoute(plan);
+            atTravel=Car.Travel;
+            left=plan==null?double.PositiveInfinity:plan.Meters;
+            if(plan==null){job.Auto=false;return false;}
+            return true;
+        }
+        internal bool EnsureLeg() {
+            if(target==job.Index)return true;
+            job.RoadDetour=false;
+            return Plan(false);
+        }
+        internal void Save() {
+            var geo=world.Location.Geographic(Car.From.X+Math.Sin(Car.Lane.Angle)*Car.Offset,
+                Car.From.Y+Math.Cos(Car.Lane.Angle)*Car.Offset);
+            job.RoadLat=geo.Item1;job.RoadLon=geo.Item2;job.RoadWay=Car.Lane.WayId;
+            job.RoadSaved=true;job.RoadAngle=Car.Lane.Angle;
+            job.Speed=Car.Speed;job.Lane=Math.Max(1,Car.DirectionLaneNumber);
+            if(Car.OffRoute)job.RoadDetour=true;
+        }
+        internal bool Step(double dt,bool gas,bool brake,int level) {
+            if(job.Index==0)return AtCurb;
+            if(job.DoorLock>0){job.DoorLock=Math.Max(0,job.DoorLock-dt);return false;}
+            bool auto=job.Auto && !(level==0 && job.Notified && !job.Passing);
+            if(!auto)Car.StopAutopilot();
+            else if(!Car.AutopilotActive && !Car.Arrived && Car.EnableAutopilot()!=null)job.Auto=false;
+            if(auto && Car.Arrived && !AtCurb && !Car.ChangingLane)
+                Shift=Math.Sign(Car.ServiceCurb-Car.PhysicalLane);
+            double before=Car.Travel;
+            Car.Tick(dt,gas,brake,false,Shift,Turn);
+            Shift=Turn=0;
+            if(Car.AutopilotNotice!=null && !Car.Arrived)job.Auto=false;
+            if(Car.Arrived && Car.SteeringRejected!=0)job.Auto=false;
+            if(!Detached) {
+                job.Distance=job.RoadDetour?Math.Min(path.At[target],job.Distance+Car.Travel-before):path.At[target]-Remaining;
+                if(Car.Arrived) {left=0;atTravel=Car.Travel;job.Distance=path.At[target];}
+            }
+            Save();
+            return !Detached && !job.Passing && Car.Speed==0 && Math.Abs(Remaining)<=spec.Zone && AtCurb;
+        }
+    }
+
+    sealed partial class Drive {
+        internal Dictionary<Spot,List<Road>> ServiceLinks;
+        internal IEnumerable<Road> ServiceExits(Spot point) {
+            List<Road> extra;
+            if(ServiceLinks!=null && ServiceLinks.TryGetValue(point,out extra))return point.Roads.Concat(extra);
+            return point.Roads;
+        }
+        internal TransitSpec Service;
+        internal int ServiceSide;
+        bool DedicatedEntry(Road from,Road to) {
+            List<Road> links;
+            return ServiceLinks!=null && ServiceLinks.TryGetValue(from.To,out links) && links.Contains(to) &&
+                LaneConnections.Between(from,to)==null && !Enumerable.Range(from.Rules.DrivingFirstLane,from.Rules.Toward)
+                    .Any(n=>AutopilotTransitionAllows(from,to,n,true));
+        }
+        int EntryLane(Road from,Road to) {
+            bool left=BranchSide(from,to)<0;
+            for(int i=0;i<from.Rules.Toward;i++) {
+                int lane=left?from.Rules.DrivingFirstLane+i:from.Rules.LastLane-i;
+                if(PermittedLane(from,lane,true) && from.Rules.FlowAt(lane)==LaneFlow.WithTraffic)return lane;
+            }
+            return -1;
+        }
+        internal int ServiceCurb {get{return CurbFor(Lane);}}
+        internal int CurbFor(Road road) {
+                var rules=road.Rules;
+                if(rules.Toward<=1)return rules.DrivingFirstLane;
+                for(int n=0;n<rules.Toward;n++) {
+                    int lane=ServiceSide<0?rules.FirstLane+n:rules.LastLane-n;
+                    if(PermittedLane(road,lane,true))return lane;
+                }
+                return rules.DrivingFirstLane;
+        }
+        internal bool AtServiceCurb {get{return !OnShoulder && !ChangingLane && (Lane.Rules.Toward<=1 || PhysicalLane==ServiceCurb);}}
+        internal void RestoreServiceLane(int number) {
+            if(Lane.Rules.Toward<=1)return;
+            int lane=number>0?Lane.Rules.FirstLane+number-1:ServiceCurb;
+            if(lane<Lane.Rules.FirstLane || lane>Lane.Rules.LastLane || !PermittedLane(Lane,lane,true))return;
+            selectedLane=lane;Lateral=Lane.Rules.Center(lane,Lane.HalfWidth);
+        }
+    }
+
     sealed class TransitRun {
+        public bool RoadSaved,RoadDetour;
+        public double RoadLat,RoadLon,RoadAngle;
+        public long RoadWay;
         public long Line;
         public string Country,Home,Stage,Report;
         public double Lat,Lon,Distance,Speed,Wait;

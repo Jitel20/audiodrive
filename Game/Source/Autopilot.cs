@@ -80,10 +80,14 @@ namespace AudioDrive {
                 if(road.Features.LaneAllows(side,i,road.Rules.FirstLane,road.Rules.Toward)==true) return true;
             return false;
         }
-        static bool MarkedAutopilotLaneAllows(Road road,Road next,int lane) {
+        static bool PermittedLane(Road road,int lane,bool service) {
+            var use=UseAt(road,lane);
+            return use==LaneUse.General || service && use==LaneUse.Bus;
+        }
+        static bool MarkedAutopilotLaneAllows(Road road,Road next,int lane,bool service) {
             if(road.Rules.Total<=0) return true;
             var flow=road.Rules.FlowAt(lane);
-            if(lane<=0 || UseAt(road,lane)!=LaneUse.General || flow==LaneFlow.Oncoming ||
+            if(lane<=0 || !PermittedLane(road,lane,service) || flow==LaneFlow.Oncoming ||
                 flow==LaneFlow.Unknown && road.Rules.FirstLane>0) return false;
             int side=BranchSide(road,next);
             if(flow==LaneFlow.Shared && road.Features!=null && road.Features.SharedTurnOnly)
@@ -126,16 +130,19 @@ namespace AudioDrive {
             }
             return road.Features.LaneAllows(side,lane,road.Rules.FirstLane,road.Rules.Toward)!=false;
         }
-        static bool AutopilotTransitionAllows(Road road,Road next,int lane) {
+        static bool AutopilotTransitionAllows(Road road,Road next,int lane,bool service=false) {
             var connections=LaneConnections.Between(road,next);
-            if(connections==null ? !MarkedAutopilotLaneAllows(road,next,lane) :
+            if(connections==null ? !MarkedAutopilotLaneAllows(road,next,lane,service) :
                 !connections.Carry(road,next,lane).HasValue || road.Rules.FlowAt(lane)==LaneFlow.Oncoming ||
-                UseAt(road,lane)!=LaneUse.General) return false;
+                !PermittedLane(road,lane,service)) return false;
             int carried=CarriedAutopilotLane(road,next,lane,Angle(next.Angle-road.Angle));
-            return UseAt(next,carried)==LaneUse.General && next.Rules.FlowAt(carried)!=LaneFlow.Oncoming;
+            return PermittedLane(next,carried,service) && next.Rules.FlowAt(carried)!=LaneFlow.Oncoming;
         }
         bool AutopilotLaneAllows(Road road,Road next,int lane) {
-            return (road!=Lane || CurrentFlow!=LaneFlow.Oncoming) && AutopilotTransitionAllows(road,next,lane);
+            if(road==Lane && CurrentFlow==LaneFlow.Oncoming)return false;
+            if(AutopilotTransitionAllows(road,next,lane,Service!=null))return true;
+            // Ordinary turn arrows may omit the entrance to a separate PSV carriageway.
+            return DedicatedEntry(road,next) && lane==EntryLane(road,next);
         }
         static int CarriedAutopilotLane(Road from,Road to,int lane,double angle) {
             var mapped=LaneConnections.Between(from,to);
@@ -157,9 +164,9 @@ namespace AudioDrive {
                 .Where(candidate=>road.Rules.FlowAt(candidate)==LaneFlow.WithTraffic && UseAt(road,candidate)==LaneUse.General)
                 .OrderBy(candidate=>Math.Abs(candidate-lane)).DefaultIfEmpty(lane).First();
         }
-        static bool CanPlanLaneChange(Road road,int from,int to) {
+        static bool CanPlanLaneChange(Road road,int from,int to,bool service=false) {
             var flow=road.Rules.FlowAt(to);
-            if(to<=0 || to>road.Rules.Total || UseAt(road,to)!=LaneUse.General ||
+            if(to<=0 || to>road.Rules.Total || !PermittedLane(road,to,service) ||
                 flow==LaneFlow.Oncoming || flow==LaneFlow.Reversible || flow==LaneFlow.Unknown && road.Rules.FirstLane>0) return false;
             var features=road.Features;
             if(features==null) return true;
@@ -186,6 +193,10 @@ namespace AudioDrive {
             while(end<roads.Length-1 && end<RouteIndex+100 && distance<horizon)
                 distance+=roads[++end].Length;
             double[] nextCosts=null;
+            if(Service!=null && end==roads.Length-1 && end>RouteIndex && roads[end].Rules.Toward>1) {
+                int curb=CurbFor(roads[end]);
+                nextCosts=Enumerable.Range(0,roads[end].Rules.Total+1).Select(n=>4.0*Math.Abs(curb-n)).ToArray();
+            }
             for(int i=end-1;i>=RouteIndex;i--) {
                 var road=roads[i]; var next=roads[i+1];
                 double angle=Angle(next.Angle-road.Angle);
@@ -209,7 +220,7 @@ namespace AudioDrive {
                     int direction=0;
                     if(lane>0) for(int side=-1;side<=1;side+=2) {
                         for(int other=lane+side;other>0 && other<=count;other+=side) {
-                            if(!CanPlanLaneChange(road,other-side,other)) break;
+                            if(!CanPlanLaneChange(road,other-side,other,Service!=null)) break;
                             if(i==RouteIndex && other==lane+side &&
                                 BarrierLimit(Lateral,road.Rules.Center(other,road.HalfWidth))<1) break;
                             double cost=exitCosts[other]+Math.Abs(other-lane)*changeCost;
@@ -236,15 +247,15 @@ namespace AudioDrive {
             int currentLane=PhysicalLane;
             if(next==null || desiredLane<=0 || currentLane==desiredLane || LaneNarrowing.Drop(Lane,next,0)!=null) return false;
             return !SameLaneLayout(Lane,next) || Math.Abs(Angle(next.Angle-Lane.Angle))>0.45 ||
-                !CanPlanLaneChange(next,currentLane,desiredLane);
+                !CanPlanLaneChange(next,currentLane,desiredLane,Service!=null);
         }
         int AutopilotReturnToGeneralLane() {
             int lane=PhysicalLane;
             if(lane<=0) return shoulderTarget==0 ? 0 : -shoulderTarget;
-            if(UseAt(Lane,lane)==LaneUse.General) return 0;
+            if(PermittedLane(Lane,lane,Service!=null)) return 0;
             for(int side=-1;side<=1;side+=2) {
                 int adjacent=lane+side;
-                if(Lane.Rules.FlowAt(adjacent)==LaneFlow.WithTraffic && CanPlanLaneChange(Lane,lane,adjacent))
+                if(Lane.Rules.FlowAt(adjacent)==LaneFlow.WithTraffic && CanPlanLaneChange(Lane,lane,adjacent,Service!=null))
                     return side;
             }
             return 0;
@@ -257,8 +268,11 @@ namespace AudioDrive {
             double distance=Lane.Length-Offset;
             double lookahead=Math.Max(150,Speed*Speed/4+35);
             steer=CurrentFlow==LaneFlow.Oncoming ? ReturnDirection : PlannedAutopilotSteering(Math.Max(260,lookahead),dt);
+            if(Service!=null && RouteIndex==Route.Roads.Length-1 && !ChangingLane &&
+                Math.Abs(Route.DestinationOffset-Offset)<Math.Max(150,Speed*10))
+                steer=Math.Sign(ServiceCurb-PhysicalLane);
             if(steer==0) steer=AutopilotReturnToGeneralLane();
-            bool laneBlocked=UseAt(Lane,PhysicalLane)!=LaneUse.General;
+            bool laneBlocked=!PermittedLane(Lane,PhysicalLane,Service!=null);
             if(laneBlocked) target=Math.Min(target,steer!=0 || ChangingLane ? 3.5 : 0);
             int routeEnd=Route.Roads.Length-1;
             if(RouteIndex<routeEnd) {

@@ -15,7 +15,7 @@ namespace AudioDrive {
         BeltFastened, BeltReleased, BeltWarning, LaneAdded, LaneAddedBoth, NewMail, PhoneMove, PhoneSelect, PhoneSearch, Narrowing, AlarmClock, RadarDetector,
         StarterFailed, Handbrake, CarDoorOpen, CarDoorClose, Boot, FuelFill, Hunger, Yawn, Eat, Drink, ItemMove, Cash, MoneyReceived,
         OrderFound, OrderAccept, OrderCancel, OrderComplete, RankUp, AppInstalled, HomeDoor, GarageDoor, Wash, Wipe, Coffee, ShopDoor, Stamp, GateClose, Atm, BootClose, PhoneRing, TransitOpen, TransitClose, RailClose, Board,
-        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, MetroOff, MetroHorn, MetroRelease, MetroExit, MetroBoard, MetroOpen, MetroClose, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction, WindowOpen, WindowClose }
+        BusOn, TaxiOn, TrolleyOn, TramOn, MetroOn, LightOn, MonoOn, MetroOff, MetroHorn, MetroRelease, MetroExit, MetroBoard, MetroOpen, MetroClose, BusOff, TrolleyOff, DieselOff, PowerOff, AirBrake, RailBrake, RailOpen, Traction, WindowOpen, WindowClose }
 
     sealed class AudioMix {
         public const int Rate = 22050;
@@ -24,7 +24,7 @@ namespace AudioDrive {
             public int Channels=1,DelayFrames;
             public double Position,Step=1,Envelope=1;
             public float Pan, Gain;
-            public bool Starting,Priority,InMenu,Infrastructure,Releasing,Preview,Repeating,Action;
+            public bool BusStart,TrolleyStart,Starting,Priority,InMenu,Infrastructure,Releasing,Preview,Repeating,Action;
         }
         readonly short[] grassRoll,ferryEngine,ferryWater;
         double ferryEnginePosition,ferryWaterPosition,ferryLevel;
@@ -88,7 +88,66 @@ namespace AudioDrive {
             left+=.23*(Beacon<0?beaconTone:opposite);
             right+=.23*(Beacon>0?beaconTone:opposite);
         }
-        double fleetPos,idlePos,inverterPos;
+        readonly short[] trolleyFan,trolleyRegen;
+        internal float TrolleyAcceleration;
+        double trolleySpeed,trolleyDrive,trolleyBrake,trolleyRegenPos,trolleyRoadPos,trolleyWindPos;
+
+        double TrolleySample(double speed,double rolling) {
+            if(speed==0 && trolleySpeed<.00001) {
+                trolleySpeed=trolleyDrive=trolleyBrake=0;
+                return 0;
+            }
+            trolleySpeed+=(speed-trolleySpeed)*.001;
+            double rate=.42+.62*trolleySpeed;
+            double motor=RoadLoop(fleet[2],ref fleetPos,rate);
+            double regen=RoadLoop(trolleyRegen,ref trolleyRegenPos,rate*1.08);
+            double road=RoadLoop(roads[0],ref trolleyRoadPos,.72+.45*trolleySpeed);
+            double wind=RoadLoop(cabinWind,ref trolleyWindPos,.9+.14*trolleySpeed);
+            // Coasting decelerates at 0.18 m/s². Only stronger braking adds regeneration.
+            double load=speed==0 || TrolleyAcceleration<-.05 ? 0 : TrolleyAcceleration>.05 ? 1 : .35;
+            trolleyDrive+=(load-trolleyDrive)/(.16*Rate);
+            trolleyBrake+=((speed>0 && TrolleyAcceleration<-.4 ? 1 : 0)-trolleyBrake)/(.18*Rate);
+            return .115*rolling*road+.075*trolleySpeed*trolleySpeed*wind+
+                Math.Min(1,trolleySpeed*8)*((.04+.16*trolleyDrive)*motor+.12*trolleyBrake*regen);
+        }
+        double trolleyFanPos,trolleyFanGain;
+        double fleetPos,idlePos,inverterPos,busIdlePos,busIdleGain;
+        internal float BusThrottle;
+        internal double BusRate=1;
+        double busLoad,busLow,busBody,busRoadPos,busWindPos,busRumble;
+        readonly double[] busDelay=new double[Rate*14/1000];
+        int busTap;
+
+        void MixBus(double ready,double speed,double rolling,double speech,ref double left,ref double right) {
+            busIdleGain+=(ready-busIdleGain)*.0015;
+            if(busIdleGain<.00001 && ready==0) {
+                busLoad=busLow=busBody=busRumble=0;
+                BusRate=1;
+                return;
+            }
+            busLoad+=((ready>0 ? BusThrottle : 0)-busLoad)/(.28*Rate);
+            BusRate+=(1+.35*speed+.23*busLoad-BusRate)/(.46*Rate);
+            double x=RoadLoop(fleet[0],ref busIdlePos,BusRate);
+            busLow+=.0455*(x-busLow);
+            busBody+=.199*(x-busBody);
+            double engine=(.68*x+.32*busBody+busLoad*(.29*busLow+.11*(x-busBody)))
+                *(.76+.32*busLoad+.09*speed);
+            double road=0,wind=0;
+            if(speed>0) {
+                road=RoadLoop(roads[0],ref busRoadPos,.72+.45*speed);
+                wind=RoadLoop(cabinWind,ref busWindPos,.88+.17*speed);
+            }
+            busRumble+=.0357*(road-busRumble);
+            double delayed=busDelay[busTap];
+            busDelay[busTap]=wind;
+            if(++busTap==busDelay.Length)busTap=0;
+            // Match the relative RMS levels of the approved cabin recording.
+            double gain=.237*busIdleGain*speech;
+            double mono=engine+1.33*(.37*road+.13*busRumble)*rolling;
+            double air=.28*speed*speed;
+            left+=gain*(mono+air*wind);
+            right+=gain*(mono+air*(.45*wind+.55*delayed));
+        }
         readonly short[] metroFan,metroCompressor;
         double fanPosition;
         int compressorWait,compressorPosition;
@@ -163,9 +222,11 @@ namespace AudioDrive {
         }
         int previousVehicle;
         public AudioMix(string folder) {
-            var names=new[]{"bus","taxi","trolley","tram","metro","light","mono","idle","inverter"};
+            var names=new[]{"bus-idle","taxi","trolley","tram","metro","light","mono","idle","inverter"};
             for(int j=0;j<names.Length;j++)fleet[j]=ReadWave(folder,"transit-"+names[j]);
             ambience=new AmbientAudio(folder);
+            trolleyRegen=ReadWave(folder,"transit-trolley-regen");
+            trolleyFan=ReadWave(folder,"transit-trolley-fan");
             metroFan=ReadWave(folder,"transit-metro-fan");
             metroCompressor=ReadWave(folder,"transit-metro-compressor");
             metroTunnel=ReadWave(folder,"transit-metro-tunnel");
@@ -254,6 +315,7 @@ namespace AudioDrive {
                 {Cue.MetroOn,ReadWave(folder,"transit-metro-on")},
                 {Cue.LightOn,ReadWave(folder,"transit-light-on")},
                 {Cue.MonoOn,ReadWave(folder,"transit-mono-on")},
+                {Cue.BusOff,ReadWave(folder,"transit-bus-off")},
                 {Cue.DieselOff,ReadWave(folder,"transit-diesel-off")},
                 {Cue.MetroHorn,ReadWave(folder,"transit-metro-horn")},
                 {Cue.MetroRelease,ReadWave(folder,"transit-metro-release")},
@@ -262,6 +324,7 @@ namespace AudioDrive {
                 {Cue.MetroOff,ReadWave(folder,"transit-metro-off")},
                 {Cue.MetroOpen,ReadWave(folder,"transit-metro-open")},
                 {Cue.MetroClose,ReadWave(folder,"transit-metro-close")},
+                {Cue.TrolleyOff,ReadWave(folder,"transit-trolley-off")},
                 {Cue.PowerOff,ReadWave(folder,"transit-power-off")},
                 {Cue.AirBrake,ReadWave(folder,"transit-air-brake")},
                 {Cue.RailBrake,ReadWave(folder,"transit-rail-brake")},
@@ -352,17 +415,19 @@ namespace AudioDrive {
                     }
                 }
             }
-            if(cue==Cue.PowerOff||cue==Cue.MetroOff||cue==Cue.DieselOff)
+            if(cue==Cue.TrolleyOn)
+                foreach(var effect in effects)if(effect.Samples==clips[Cue.TrolleyOff])effect.Releasing=true;
+            if(cue==Cue.PowerOff||cue==Cue.TrolleyOff||cue==Cue.MetroOff||cue==Cue.BusOff||cue==Cue.DieselOff)
                 foreach(var effect in effects)if(effect.Starting)effect.Releasing=true;
             bool update=cue==Cue.UpdateFound;
             bool phone=cue==Cue.PhoneMove || cue==Cue.PhoneSelect || cue==Cue.PhoneSearch;
             bool action=cue>=Cue.StarterFailed;
-            float gain=cue==Cue.MetroBoard || cue==Cue.MetroExit ? .13f : cue==Cue.MetroRelease ? .16f :
+            float gain=cue==Cue.AirBrake && Vehicle==3 ? .18f : cue==Cue.MetroBoard || cue==Cue.MetroExit ? .13f : cue==Cue.MetroRelease ? .16f :
                 cue==Cue.AlarmClock ? 0.38f : cue==Cue.Narrowing ? 0.20f : phone ? (cue==Cue.PhoneMove ? 0.14f : 0.20f) : update ? 0.20f : cue==Cue.AreaChanged ? 0.32f : cue==Cue.MenuMove ? 0.14f : cue==Cue.Horn || cue==Cue.GateOpen ? 0.27f :
                 cue==Cue.LaneChange ||
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : action ? 0.25f : cue==Cue.Gear ? 0.25f : 0.42f;
-            effects.Add(new Effect { Samples=samples,Starting=cue>=Cue.BusOn&&cue<=Cue.MonoOn,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
+            effects.Add(new Effect { Samples=samples,BusStart=cue==Cue.BusOn,TrolleyStart=cue==Cue.TrolleyOn,Starting=cue>=Cue.BusOn&&cue<=Cue.MonoOn,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
                 Priority=cue!=Cue.Gear && cue!=Cue.Landmark && !action,DelayFrames=Math.Max(0,delayMs)*Rate/1000,Preview=preview,Infrastructure=action,Action=action,
                 InMenu=preview || action || update || phone || cue==Cue.NewMail || cue==Cue.AlarmClock || cue==Cue.Menu || cue==Cue.MenuMove });
         }
@@ -459,17 +524,18 @@ namespace AudioDrive {
             float laneLine=0,float tireSlip=0,float shoulder=0,
             float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false,
             Cue? warningLoop=null,bool ferry=false,IndoorSound indoor=IndoorSound.None,bool wipers=false) {
-            UpdateRoadWarning(running && !muted ? warningLoop : null);
+            bool serviceRunning=Vehicle==1 || Vehicle==3;
+            UpdateRoadWarning((running || serviceRunning) && !muted ? warningLoop : null);
             var outside=(running||Vehicle>0) && !muted && !ferry && (context&RoadContext.Tunnel)==0 ? scene : null;
             ambience.Select(outside);
             ambience.Traffic.Select(outside,Vehicle>0?Motion:velocity,output.Length/2,speaking || effects.Exists(e=>e.Priority && !e.Releasing));
             if(muted) effects.Clear();
-            else if(!running) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
+            else if(!running && !serviceRunning) foreach(var effect in effects) if(!effect.InMenu) effect.Releasing=true;
             if(suppressMenuMusic) { musicLevel=0; menuMusicVolume=0; }
-            double targetCabin=running && !muted && !ferry ? 1 : 0;
+            double targetCabin=(running || serviceRunning) && !muted && !ferry ? 1 : 0;
             double targetLanePan=running && !muted && !ferry ? Math.Max(-1,Math.Min(1,lanePosition)) : 0;
             double targetLaneGain=390*SmoothRamp((Math.Abs(targetLanePan)-0.13)/0.87);
-            double targetSpeed=running && !ferry ? Math.Max(0,velocity) : 0;
+            double targetSpeed=serviceRunning?Math.Max(0,Motion):running && !ferry ? Math.Max(0,velocity) : 0;
             double targetThrottle=gas && running ? Math.Max(0.58,Math.Min(1.32,1+grade*4)) : 0;
             double targetSpeech=speaking ? 0.33 : 1;
             double speechRate=speaking ? 0.003 : 0.00028;
@@ -477,6 +543,8 @@ namespace AudioDrive {
             bool sheltered=(context&RoadContext.Covered)!=0;
             bool embedded=(context&RoadContext.EmbeddedRails)!=0,ford=(context&RoadContext.Ford)!=0;
             bool parking=(context&RoadContext.ParkingStructure)!=0;
+            double roadVehicleSpeed=Vehicle==1 || Vehicle==3?Math.Min(1,Math.Max(0,Motion*.06)):0;
+            double roadVehicleRolling=Math.Pow(roadVehicleSpeed,.72);
             for(int i=0;i<output.Length;i+=2) {
                 speed+=(targetSpeed-speed)*0.00055;
                 cabinLevel+=(targetCabin-cabinLevel)*0.0018;
@@ -517,13 +585,14 @@ namespace AudioDrive {
                 double wind=Loop(cabinWind,ref windPosition,1)*0.29*SmoothRamp((speed-11)/18)
                     *(1-0.66*surroundLevel[1]);
                 filteredWind+=(wind-filteredWind)*0.22;
-                double dry=motor+rolling;
+                // Service motors and airflow are mixed separately. Retain the quieter asphalt bed.
+                double dry=serviceRunning ? rolling*.42*(1-roadLevels[0]) : motor+rolling;
                 double reflected=reflections[reflectionIndex];
                 reflections[reflectionIndex]=dry;
                 if(++reflectionIndex==reflections.Length) reflectionIndex=0;
                 coveredLevel+=((sheltered ? 1 : 0)-coveredLevel)*0.00016;
                 double enclosure=surroundLevel[1]*0.24+coveredLevel*0.12+surroundLevel[4]*0.16;
-                double cabin=(dry+roadAmbience+filteredWind)*cabinLevel*speechLevel;
+                double cabin=(dry+roadAmbience+(serviceRunning?0:filteredWind))*cabinLevel*speechLevel;
                 filteredCabin+=(cabin-filteredCabin)*0.22;
                 double echo=reflected*enclosure*cabinLevel*speechLevel;
                 trainLevel+=(train-trainLevel)*0.00014;
@@ -588,11 +657,16 @@ namespace AudioDrive {
                     double room=RoadLoop(indoorBeds[layer],ref indoorPositions[layer],1)*indoorLevels[layer]*0.10*speechLevel;
                     left+=room; right+=room;
                 }
+                double busReady=1,trolleyReady=1;
                 for(int j=effects.Count-1;j>=0;j--) {
                     var effect=effects[j];
                     if(effect.DelayFrames>0) { effect.DelayFrames--; continue; }
                     int frame=(int)effect.Position;
                     int frames=effect.Samples.Length/effect.Channels;
+                    if(effect.TrolleyStart && !effect.Releasing)
+                        trolleyReady=Math.Max(0,1-(frames-frame)/(.32*Rate));
+                    if(effect.BusStart && !effect.Releasing)
+                        busReady=Math.Max(0,1-(frames-frame)/(.20*Rate));
                     int sample=frame*effect.Channels;
                     int after=Math.Min(frame+1,frames-1)*effect.Channels;
                     double fraction=effect.Position-frame;
@@ -608,6 +682,14 @@ namespace AudioDrive {
                     if(effect.Position>=frames || effect.Envelope<=0) effects.RemoveAt(j);
                 }
                 MixBeacon(ref left,ref right);
+                if(Vehicle==3 || trolleyFanGain>.00001) {
+                    double target=Vehicle==3 ? .095*trolleyReady : 0;
+                    trolleyFanGain+=(target-trolleyFanGain)*.00065;
+                    double fan=RoadLoop(trolleyFan,ref trolleyFanPos,1)*trolleyFanGain*speechLevel;
+                    left+=fan;right+=fan;
+                }
+                if(Vehicle==1 || busIdleGain>=.00001)
+                    MixBus(Vehicle==1?busReady:0,Vehicle==1?roadVehicleSpeed:0,Vehicle==1?roadVehicleRolling*roadLevels[0]:0,speechLevel,ref left,ref right);
                 if(previousVehicle!=Vehicle) {
                     fleetPos=drivePosition=brakePosition=driveGain=brakeGain=rollingGain=0;
                     lastJoint=-1;
@@ -617,6 +699,7 @@ namespace AudioDrive {
                     compressorPosition=0;
                     if(Vehicle==5)compressorWait=Rate*impactVariation.Next(18,41);
                     if(Vehicle==5 && passingWait<=0)passingWait=Rate*impactVariation.Next(12,36);
+                    trolleySpeed=trolleyDrive=trolleyBrake=0;
                     previousVehicle=Vehicle;
                 }
                 if(Vehicle==5) {
@@ -624,11 +707,14 @@ namespace AudioDrive {
                     MetroSurroundings((context&RoadContext.Tunnel)!=0,speechLevel,ref left,ref right);
                     left+=metro;
                     right+=metro;
-                } else if(Vehicle>0 && Vehicle<=7) {
+                } else if(Vehicle==3) {
+                    double traction=TrolleySample(roadVehicleSpeed,roadVehicleRolling*roadLevels[0])*speechLevel;
+                    left+=traction;right+=traction;
+                } else if(Vehicle>=2 && Vehicle<=7) {
                     double v=Math.Min(1,Motion/15.0), mix=Math.Min(1,Motion/3.0);
                     double vehicleBed=RoadLoop(fleet[Vehicle-1],ref fleetPos,.78+.36*v)*(.04+.47*mix);
 
-                    if(Vehicle<=2)vehicleBed+=RoadLoop(fleet[7],ref idlePos,1)*.27*(1-mix);
+                    if(Vehicle==2)vehicleBed+=RoadLoop(fleet[7],ref idlePos,1)*.27*(1-mix);
                     left+=vehicleBed*speechLevel;right+=vehicleBed*speechLevel;
                 }
                 musicLevel+=(menuMusicVolume-musicLevel)*0.0008;
@@ -697,6 +783,7 @@ namespace AudioDrive {
         public volatile bool WindowsOpen,TransitWindows;
         public volatile bool MetroDoors;
         public volatile int MetroPassingSide;
+        public volatile float BusThrottle,TrolleyAcceleration;
         public volatile float MetroStation,MetroAcceleration,MetroDistance,TransitSpeed,Beacon,BeaconDistance;
         public volatile bool Running, Muted, Throttle, EngineRunning, MenuMusic, SuppressMenuMusic, Ferry, Wipers;
         public volatile float MusicVolume,MusicScale=1;
@@ -768,13 +855,13 @@ namespace AudioDrive {
                     while(pending.TryDequeue(out cue)) mix.Play(cue.Item1,cue.Item2,cue.Item3,cue.Item4);
                     if(Interlocked.Exchange(ref clearActions,0)!=0) mix.ClearActionSounds();
                     Tuple<RoadContact,bool> contact;
-                    while(contacts.TryDequeue(out contact)) if((Running || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
+                    while(contacts.TryDequeue(out contact)) if((Running || TransitVehicle==1 || TransitVehicle==3 || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
                     var announcement=PassengerAnnouncement;
                     if(announcement!=currentAnnouncement) {currentAnnouncement=announcement;announcementFrame=0;}
                     bool passengerSpeaking=announcement!=null&&announcementFrame<announcement.Length;
                     bool speaking=passengerSpeaking||DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
                     int warning=warningLoop;
-                    mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed;
+                    mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed; mix.BusThrottle=BusThrottle; mix.TrolleyAcceleration=TrolleyAcceleration;
                     mix.MetroAcceleration=MetroAcceleration;
                     mix.MetroDistance=MetroDistance;
                     mix.MetroStation=MetroStation;

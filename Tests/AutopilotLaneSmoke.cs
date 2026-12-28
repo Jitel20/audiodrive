@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -166,6 +166,7 @@ static class AutopilotLaneSmoke {
         CheckAutopilotReservedLaneAhead();
         CheckAutopilotMarkedReversalAndFork();
         CheckAutopilotManualTakeover();
+        CheckRoadService();
         CheckCruiseControls();
         CheckNavigationGuidance();
         CheckRouteModes();
@@ -230,11 +231,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==27 && changes[1][0].TrimEnd()=="Версия 0.3.8.1" && changes[2][0].TrimEnd()=="Версия 0.3.8" && changes[3][0].TrimEnd()=="Версия 0.3.7.1" && changes[4][0].TrimEnd()=="Версия 0.3.7" && changes[5][0].TrimEnd()=="Версия 0.3.6" && changes[6][0].TrimEnd()=="Версия 0.3.5" && changes[7][0].TrimEnd()=="Версия 0.3.4" && changes[8][0].TrimEnd()=="Версия 0.3.3" && changes[9][0].TrimEnd()=="Версия 0.3.2" && changes[10][0].TrimEnd()=="Версия 0.3.1" && changes[11][0].TrimEnd()=="Версия 0.3" && changes[12][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[13][0].TrimEnd()=="Версия 0.2.5" && changes[14][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[15][0].TrimEnd()=="Версия 0.2.3" && changes[16][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[17][0].TrimEnd()=="Версия 0.2.1" && changes[18][0].TrimEnd()=="Версия 0.2" && changes[26][0].TrimEnd()=="Версия 0.1" &&
-            changes[26][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==28 && changes[1][0].TrimEnd()=="Версия 0.3.8.2" && changes[2][0].TrimEnd()=="Версия 0.3.8.1" && changes[3][0].TrimEnd()=="Версия 0.3.8" && changes[4][0].TrimEnd()=="Версия 0.3.7.1" && changes[5][0].TrimEnd()=="Версия 0.3.7" && changes[6][0].TrimEnd()=="Версия 0.3.6" && changes[7][0].TrimEnd()=="Версия 0.3.5" && changes[8][0].TrimEnd()=="Версия 0.3.4" && changes[9][0].TrimEnd()=="Версия 0.3.3" && changes[10][0].TrimEnd()=="Версия 0.3.2" && changes[11][0].TrimEnd()=="Версия 0.3.1" && changes[12][0].TrimEnd()=="Версия 0.3" && changes[13][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[14][0].TrimEnd()=="Версия 0.2.5" && changes[15][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[16][0].TrimEnd()=="Версия 0.2.3" && changes[17][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[18][0].TrimEnd()=="Версия 0.2.1" && changes[19][0].TrimEnd()=="Версия 0.2" && changes[27][0].TrimEnd()=="Версия 0.1" &&
+            changes[27][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -251,6 +252,8 @@ static class AutopilotLaneSmoke {
         CheckFoodDelivery(Path.GetDirectoryName(args[0]));
         CheckGovernment(Path.GetDirectoryName(args[0]));
         CheckFerry(Path.GetDirectoryName(args[0]));
+        CheckTrolleyAudio(Path.GetDirectoryName(args[0]));
+        CheckBusAudio(Path.GetDirectoryName(args[0]));
         CheckMetroAudio(Path.GetDirectoryName(args[0]));
         CheckNewMechanics(Path.GetDirectoryName(args[0]));
         CheckSeatBelt(); CheckInventory(Path.GetDirectoryName(args[0]));
@@ -359,8 +362,8 @@ static class AutopilotLaneSmoke {
         Edge(map,corner,new Spot {X=-100,Y=200},26,1);
         Edge(map,corner,new Spot {X=-100,Y=250},27,1);
         drive.SetStart(approach,approach.Length-3);
-        Check(drive.IntendedBranch(approach)==null && drive.TurnPrompt().Contains("Нажмите A") &&
-            !drive.TurnPrompt().Contains("D"),"a real fork only announces the available turn side");
+        Check(drive.IntendedBranch(approach)==null && drive.TurnPrompt().Contains("Нажмите стрелку влево") &&
+            !drive.TurnPrompt().Contains("вправо"),"a real fork only announces the available turn side");
     }
     static void CheckRouteModes() {
         var map=new World {Start=new Spot {Y=-100}};
@@ -592,6 +595,80 @@ static class AutopilotLaneSmoke {
         Check(new SpeechSettings()[SpeechGroup.Maneuvers]==SpeechChannel.Nvda,"maneuvers default to NVDA");
         Check(new SpeechSettings()[SpeechGroup.Surroundings]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Administration]==SpeechChannel.Nvda && new SpeechSettings()[SpeechGroup.Road]==SpeechChannel.Nvda,"surroundings and boundaries default to NVDA independently of road announcements");
     }
+    static void CheckRoadService() {
+        foreach(var spec in TransitSpec.All.Where(s=>s.Mode=="bus" || s.Mode=="trolleybus")) {
+            foreach(var kind in new[]{ControlKind.Signal,ControlKind.Pedestrian,ControlKind.Railway}) {
+                var w=new World {Location=new MapLocation(0,0,111195),Start=new Spot {Y=-40}};
+                var a=new Spot();var b=new Spot {Y=200};
+                var first=Edge(w,w.Start,a,801,2);
+                first.Control=new RoadControl {Kind=kind};
+                Edge(w,a,b,802,2);
+                var path=new TransitPath {At=new[]{0d,180d},Side=new[]{-1f,1f}};
+                path.Add(new TransitStop {Lat=-16/111195d});
+                path.Add(new TransitStop(),60,2,"test",801);
+                path.Add(new TransitStop {Lat=200/111195d},60,2,"test",802);
+                var j=new TransitRun {Power=true,Auto=true,Exits=new int[2]};
+                var drive=new Drive(w);
+                var service=new TransitRoad(w,j,path,spec,drive);
+                Check(service.Available && service.AtCurb && j.Lane==1,"service origin");
+                j.Next(false);
+                Check(service.EnsureLeg() && !j.RoadDetour && drive.Route.Roads.Length==2,"schedule uses real roads");
+                drive.Speed=7.5;
+                drive.RoadControls.AdvanceClock(kind==ControlKind.Signal?17:kind==ControlKind.Railway?33:20);
+                bool stopped=false,arrived=false;
+                for(int i=0;i<4000 && !arrived;i++) {
+                    arrived=service.Step(.03,false,false,3);
+                    stopped|=drive.RoadControls.Blocking && drive.Speed<.1;
+                    Check(j.Speed<=60/3.6+.01,"service speed cap");
+                }
+                Check(stopped && arrived && j.Lane==2 && service.AtCurb,"service stops and reaches curb "+kind+" "+j.Lane+" "+service.Remaining);
+                var resume=new TransitRoad(w,j,path,spec,new Drive(w));
+                Check(resume.Available && resume.AtCurb && Math.Abs(resume.Car.Y-drive.Y)<.1,"service resume");
+            }
+            var map=new World {Location=new MapLocation(0,0,111195),Start=new Spot()};
+            var fork=new Spot {Y=100};var right=new Spot {Y=100,X=200};var ahead=new Spot {Y=200};
+            Edge(map,map.Start,fork,1,1);
+            Edge(map,fork,right,2,1);
+            Edge(map,fork,ahead,3,1);
+            Edge(map,ahead,new Spot {Y=100,X=115},4,1);
+            Edge(map,ahead,fork,5,1);
+            var line=new TransitPath {At=new[]{0d,250d},Side=new[]{1f,1f}};
+            line.Add(new TransitStop());
+            line.Add(new TransitStop {Lat=100/111195d},60,1,"test",1);
+            line.Add(new TransitStop {Lat=100/111195d,Lon=200/111195d},60,1,"test",2);
+            var manual=new TransitRun {Power=true,Exits=new int[2],Index=1};
+            var rightTurn=new TransitRoad(map,manual,line,spec,new Drive(map));
+            for(int n=0;n<900 && rightTurn.Car.Lane.WayId==1;n++) {
+                if(rightTurn.Car.Offset>55 && rightTurn.Car.Offset<56)rightTurn.Turn=1;
+                rightTurn.Step(.03,true,false,1);
+            }
+            Check(rightTurn.Car.Lane.WayId==2 && !rightTurn.Detached,"requested turn follows service");
+            var job=new TransitRun {Power=true,Exits=new int[2],Index=1};
+            var bus=new TransitRoad(map,job,line,spec,new Drive(map));
+            Check(bus.Car.Guidance().Contains("направо"),"service turn "+bus.Car.Guidance());
+            for(int n=0;n<800 && !bus.Detached;n++)bus.Step(.03,true,false,1);
+            Check(bus.Detached && job.Index==1,"manual wrong turn");
+            Check(bus.Plan(true) && !bus.Detached && job.Index==1,"service reroute");
+            var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+            job=json.Deserialize<TransitRun>(json.Serialize(job));
+            var rerouted=new TransitRoad(map,job,line,spec,new Drive(map));
+            Check(rerouted.Car.Lane.WayId==bus.Car.Lane.WayId && Math.Abs(rerouted.Car.Offset-bus.Car.Offset)<.01,"save after detour");
+        }
+        var restricted=new World {Location=new MapLocation(0,0,111195),Start=new Spot()};
+        var entry=new Spot {Y=50};
+        Edge(restricted,restricted.Start,entry,101,1);
+        restricted.AddRoadTags(102,new Dictionary<string,string>{{"highway","residential"},{"vehicle","no"},{"psv","designated"}});
+        var route=new TransitPath {At=new[]{0d,100d},Side=new[]{1f,1f}};
+        route.Add(new TransitStop());
+        route.Add(new TransitStop{Lat=50/111195d},50,1,"road",101);
+        route.Add(new TransitStop{Lat=120/111195d},50,1,"bus only",102);
+        var publicDrive=new Drive(restricted);
+        var shuttle=new TransitRoad(restricted,new TransitRun{Index=1,Power=true,Exits=new int[2]},route,TransitSpec.All[0],publicDrive);
+        Check(shuttle.Available && publicDrive.Route!=null && publicDrive.Route.Roads.Last().WayId==102 &&
+            publicDrive.Choices(publicDrive.Lane).Count==1 && new Drive(restricted).Choices(publicDrive.Lane).Count==0,"dedicated vehicle access is isolated");
+        Console.WriteLine("PASS bus and trolleybus controls, stop lanes, deviations, navigation and resume");
+    }
+
     static void CheckCruiseControls() {
         var cases=new[]{
             Tuple.Create(ControlKind.Signal,2.0,false),Tuple.Create(ControlKind.Signal,17.0,true),
@@ -867,7 +944,7 @@ static class AutopilotLaneSmoke {
 
     static void CheckAudioArchive(string game) {
         var archive=AudioArchive.Open(Path.Combine(game,"Audio"));
-        Check(archive!=null && archive.Names.Count()==173,"all compressed clips available");
+        Check(archive!=null && archive.Names.Count()==177 && archive.Names.Contains("transit-trolley-regen") && archive.Names.Contains("transit-trolley-fan") && archive.Names.Contains("transit-trolley-off") && !archive.Names.Contains("transit-bus") && archive.Names.Contains("transit-bus-idle") && archive.Names.Contains("transit-bus-off") && archive.Names.Contains("transit-diesel-off"),"all compressed clips available");
         foreach(string clip in archive.Names.Where(n=>n.StartsWith("transit-")))
             Check(archive.Read(clip,1,30).Any(x=>Math.Abs((int)x)>500),"transit recording "+clip);
         for(int i=0;i<10;i++) Check(archive.Read("traffic-"+i,1,30).Any(x=>Math.Abs((int)x)>1500),"traffic recording "+i);
@@ -1087,11 +1164,13 @@ static class AutopilotLaneSmoke {
     static void CheckTransitMapAndAudio() {
         var sample=new[]{new TransitLine {Network="A; B; a",Operator="Carrier"},new TransitLine {Network="B"},
             new TransitLine {Operator="Carrier"},new TransitLine()};
+        var trolley=TransitSpec.All.Single(s=>s.Mode=="trolleybus");
+        Check(trolley.PowerSound(true)==Cue.TrolleyOn && trolley.PowerSound(false)==Cue.TrolleyOff,"trolley power cues");
         var nets=GameWindow.TransitGroups(sample,0).ToArray();
         Check(nets.Length==2&&nets.Single(g=>g.Key=="B").Count()==2&&nets.Sum(g=>g.Count())==3,"network groups and aliases");
         Check(GameWindow.TransitGroups(sample,1).Single().Count()==2&&GameWindow.TransitGroups(sample,2).Single().Single()==sample[3],"separate operators and unassigned lines");
         Check(TransitSpec.All.Select(s=>s.PowerSound(true)).Distinct().Count()==7&&TransitSpec.All.All(s=>s.PowerSound(true)!=Cue.EngineStart),"distinct startup");
-        Check(TransitSpec.All.Where(s=>s.Rail||s.Mode=="trolleybus").All(s=>s.PowerSound(false)==(s.Mode=="subway"?Cue.MetroOff:Cue.PowerOff)),"electric shutdown");
+        Check(TransitSpec.All.Where(s=>s.Rail).All(s=>s.PowerSound(false)==(s.Mode=="subway"?Cue.MetroOff:Cue.PowerOff)),"electric shutdown");
         var map=new World {Location=new MapLocation(0,0,111195)};
         Edge(map,new Spot(),new Spot{X=200},51,1,null,null);
         map.Start=map.Junctions[0];
@@ -2341,6 +2420,70 @@ static class AutopilotLaneSmoke {
         try { Check(MapNames.First(names)=="Мінск","local map language preference remains available"); }
         finally { MapNames.LocalNames=false; }
         Console.WriteLine("PASS random base indexes, source road tags, opposing lane rejection, fuel compatibility, roadside quotes and SAPI speed");
+    }
+    static void CheckTrolleyAudio(string game) {
+        var mix=new AudioMix(Path.Combine(game,"Audio"));
+        var reference=new AudioMix(Path.Combine(game,"Audio"));
+        var a=new short[AudioMix.Rate];
+        var b=new short[a.Length];
+        Action render=()=>{
+            mix.Render(a,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+            reference.Render(b,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+        };
+        mix.Play(Cue.TrolleyOn,0);
+        render();
+        mix.Play(Cue.TrolleyOff,0);
+        reference.Play(Cue.TrolleyOff,0);
+        render();
+        Check(a.Skip(1000).SequenceEqual(b.Skip(1000)) && a.Any(x=>Math.Abs((int)x)>100),"shutdown interrupts trolley startup");
+        mix.Play(Cue.TrolleyOn,0);
+        reference=new AudioMix(Path.Combine(game,"Audio"));
+        reference.Play(Cue.TrolleyOn,0);
+        render();
+        Check(a.Skip(1000).SequenceEqual(b.Skip(1000)),"restart interrupts trolley shutdown");
+        mix.Vehicle=3;
+        for(int i=0;i<6;i++)render();
+        for(int i=0;i<20;i++) {
+            render();
+            Check(a.Any(x=>Math.Abs((int)x)>80) && a.All(x=>Math.Abs((int)x)<8000),"steady trolley fan");
+        }
+        mix.Vehicle=0;
+        render();
+        Check(a.Skip(a.Length-2000).All(x=>Math.Abs((int)x)<5),"trolley fan fades after power off");
+        mix.Vehicle=3;
+        mix.Motion=14;
+        Func<float,double> energy=acceleration=>{
+            mix.TrolleyAcceleration=acceleration;
+            for(int i=0;i<4;i++)render();
+            return a.Sum(x=>(double)x*x);
+        };
+        double drive=energy(1.3f), coast=energy(-.18f), braking=energy(-2.3f);
+        Check(drive>coast*1.1 && braking>coast*1.1,"trolley traction and regeneration distinct from coasting");
+        mix.Motion=0;
+        Check(energy(0)<coast,"trolley returns to ventilation at rest");
+        Console.WriteLine("PASS trolleybus power, ventilation, traction, coasting and braking");
+    }
+    static void CheckBusAudio(string game) {
+        var mix=new AudioMix(Path.Combine(game,"Audio")) {Vehicle=1};
+        var buffer=new short[AudioMix.Rate*2];
+        Action<float,float> render=(speed,load)=>{
+            mix.Motion=speed;
+            mix.BusThrottle=load;
+            mix.Render(buffer,false,false,false,RoadSound.Asphalt,0,false,1,engineRunning:false);
+            Check(buffer.Any(x=>Math.Abs((int)x)>100) && buffer.All(x=>Math.Abs((int)x)<32767),"bus signal");
+        };
+        render(0,0);
+        Check(mix.BusRate==1,"bus idle");
+        for(int i=1;i<=14;i++)render(16.667f*i/14,1);
+        Check(mix.BusRate>1.5 && mix.BusRate<=1.581,"bus acceleration");
+        render(16.667f,.35f);
+        double cruise=mix.BusRate;
+        render(16.667f,0);
+        Check(cruise<1.5 && mix.BusRate<cruise,"bus coasting");
+        for(int i=6;i>=0;i--)render(16.667f*i/7,0);
+        render(0,0);
+        Check(mix.BusRate<1.01,"bus return to idle");
+        Console.WriteLine("PASS bus idle, acceleration, cruise, coast and stop");
     }
     static void CheckMetroAudio(string game) {
         var mix=new AudioMix(Path.Combine(game,"Audio")) {Vehicle=5};

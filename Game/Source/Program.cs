@@ -1304,11 +1304,11 @@ namespace AudioDrive {
             return !road.NameIsReference && !string.IsNullOrWhiteSpace(road.Name) && road.Name!="Безымянная дорога";
         }
         bool NotifyJunction(Tuple<Road,double> next) {
-            if(!guides.Checked || car.Reverse || next.Item2>45 || next.Item1==lastNotice) return false;
+            if(!guides.Checked || MapVehicle.Reverse || next.Item2>45 || next.Item1==lastNotice) return false;
             var mode=speechSettings.Warning(WarningKind.Junctions);
             if(mode==WarningMode.Off) return false;
-            var left=car.JunctionExits(next.Item1,-1).ToArray();
-            var right=car.JunctionExits(next.Item1,1).ToArray();
+            var left=MapVehicle.JunctionExits(next.Item1,-1).ToArray();
+            var right=MapVehicle.JunctionExits(next.Item1,1).ToArray();
             if(left.Length==0 && right.Length==0) return false;
             lastNotice=next.Item1;
             bool sounded=AlertWithSignal(WarningKind.Junctions);
@@ -1318,7 +1318,7 @@ namespace AudioDrive {
             }
             bool voiced=false;
             if((mode==WarningMode.Voice || mode==WarningMode.Both) &&
-                (car.Route==null || car.OffRoute || car.Arrived)) {
+                (MapVehicle.Route==null || MapVehicle.OffRoute || MapVehicle.Arrived)) {
                 var descriptions=new[] { JunctionSideDescription(left,"Налево"), JunctionSideDescription(right,"Направо") }
                     .Where(description=>description!="").ToArray();
                 if(descriptions.Length>0) {
@@ -1334,18 +1334,18 @@ namespace AudioDrive {
             return names.Length==0 ? "" : direction+" — "+string.Join(", ",names);
         }
         string Junction(Tuple<Road,double> next) {
-            if (car.Reverse) return "Задний ход. До начала участка " + Math.Round(next.Item2) + " метров.";
-            var choices = car.Choices(next.Item1);
-            string special=car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.NearbyExitStatus();
+            if (MapVehicle.Reverse) return "Задний ход. До начала участка " + Math.Round(next.Item2) + " метров.";
+            var choices = MapVehicle.Choices(next.Item1);
+            string special=MapVehicle.UpcomingLaneStatus()+MapVehicle.AccessStatus()+MapVehicle.RoadGeometryStatus()+MapVehicle.NearbyExitStatus();
             bool restricted=Drive.HasRestrictedTurn(next.Item1,choices.Count);
             if (choices.Count == 0) return special+(restricted ? "Дальнейшие манёвры с этого подхода запрещены. " : "Конец доступной дороги. ") +
                 "До перекрёстка "+Math.Round(next.Item2)+" метров.";
-            if (choices.Count == 1 && !restricted && car.MedianFor(next.Item1,choices[0])==null)
+            if (choices.Count == 1 && !restricted && MapVehicle.MedianFor(next.Item1,choices[0])==null)
                 return special=="" ? "В пределах поиска развилка не найдена." : special;
             var options=choices.GroupBy(r=>Drive.BranchSide(next.Item1,r)).Select(group=>
                 (group.Key<0 ? "Налево" : group.Key>0 ? "Направо" : "Прямо")+" — "+string.Join(", ",group.Select(r=>
-                    car.MedianFor(next.Item1,r)!=null ? "разворот через разделительный проезд" : r.Name).Distinct()));
-            var intended=car.IntendedBranch(next.Item1);
+                    MapVehicle.MedianFor(next.Item1,r)!=null ? "разворот через разделительный проезд" : r.Name).Distinct()));
+            var intended=MapVehicle.IntendedBranch(next.Item1);
             return special+"Развилка через "+Math.Round(next.Item2)+" метров. "+(restricted ? "Разрешённые манёвры. " : "")+string.Join(". ",options)+". "+
                 (intended==null ? "Выберите нужный поворот из крайней полосы стрелкой влево или вправо." : "Выбранное направление: "+intended.Name+".");
         }

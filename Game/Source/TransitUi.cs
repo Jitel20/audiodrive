@@ -368,17 +368,28 @@ namespace AudioDrive {
             }
             SaveTripTime();
         }
-        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. Путь задан маршрутом. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
+        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. Автобус и троллейбус: стрелки влево и вправо выбирают поворот. F3 — развилка. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
         bool TransitScreen(TransitRun j,TransitLine line,TransitPath path,TransitSpec spec,bool taxi) {
             using(var f=new Form {Text="Аудиодороги",KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
             using(var ticker=new Timer {Interval=25})
             using(var informer=new TransitInformer(sound))
             using(var interruption=new SapiInterruption(informer.Quiet)) {
                 bool hasWindows=taxi||spec.Mode!="subway";
-                var observer=new Drive(world,false);
+                bool onRoad=!taxi && (spec.Mode=="bus" || spec.Mode=="trolleybus");
+                var observer=new Drive(world,onRoad);
+                var service=onRoad?new TransitRoad(world,j,path,spec,observer):null;
+                if(onRoad && !service.Available) {
+                    if(ChoiceScreen.Choose(ActiveScreen,"Рядом нет доступной дороги. Проверьте загруженные карты.",
+                        "Сохранить рейс и выйти в главное меню","Прекратить рейс без награды")==1) {
+                        tripProfiles.Active.TransitJob=null;
+                        SaveTripTime();
+                        trip.Close();
+                    }
+                    return false;
+                }
                 double initial=taxi?j.TaxiMeters:j.Distance;
-                transitPosition=path.Position(initial);
-                observer.ObserveTransit(world,path,initial,transitPosition);
+                transitPosition=onRoad?service.Position():path.Position(initial);
+                if(!onRoad)observer.ObserveTransit(world,path,initial,transitPosition);
                 var observations=new JourneyAnnouncements(world,observer);
                 var outdoors=new EnvironmentDirector();
                 var seen=new HashSet<Tuple<double,double,string>>();
@@ -396,9 +407,60 @@ namespace AudioDrive {
                 Action<string> say=message=>Say(message,true,SpeechGroup.Requested);
                 var transfers=taxi?null:Transfers(line);
                 Func<int> segment=()=>path.Segment(j.Distance);
-                Func<int> limit=()=>path.Limits[segment()]>0?Math.Min(spec.Limit,path.Limits[segment()]):spec.Limit;
-                Func<double> delta=()=>path.At[j.Index]-j.Distance;
-                Func<string> next=()=>StopName(line,j.Index)+". "+(delta()<0?"Позади ":"")+Km(Math.Abs(delta()))+
+                Func<int> limit=()=>onRoad?service.Limit:path.Limits[segment()]>0?Math.Min(spec.Limit,path.Limits[segment()]):spec.Limit;
+                Func<double> delta=()=>onRoad && j.Index>0 && !j.Doors ?
+                    (service.Detached?double.PositiveInfinity:service.Remaining):path.At[j.Index]-j.Distance;
+                const string lost="Вы отклонились от маршрута. Нажмите Ctrl+N, чтобы перестроить путь к остановке.";
+                int maneuver=-1;
+                bool waitingTurn=false;
+                double guideDelay=0;
+                Func<string> guidance=()=>service.Detached?lost:observer.Route==null||observer.Arrived||j.Doors?
+                    "Остановка "+StopName(line,j.Index)+".":observer.Guidance();
+                var roadWarnings=new SpeedWarnings();
+                Action<double> roadEvents=dt=>{
+                    var notice=roadWarnings.Update(new SpeedRule(service.Limit,observer.SpeedLimit.Source),j.Speed*3.6,dt,false);
+                    if(notice!=null) {
+                        bool over=roadWarnings.Event==SpeedWarningEvent.Exceeded;
+                        var alert=over?WarningKind.Speeding:WarningKind.SpeedLimit;
+                        if(AlertWithSignal(alert))sound.Play(over?Cue.SpeedWarning:Cue.SpeedLimitChange);
+                        if(AlertWithVoice(alert))Say(notice,false,SpeechGroup.Warning);
+                    }
+                    if(observer.LaneAdded!=0) {
+                        if(AlertWithSignal(WarningKind.Expansion)) {
+                            if(observer.LaneAdded==2)sound.Play(Cue.LaneAddedBoth);
+                            else sound.Play(Cue.LaneAdded,observer.LaneAdded);
+                        }
+                        if(AlertWithVoice(WarningKind.Expansion))Say("Дополнительная полоса "+(observer.LaneAdded==2?"с обеих сторон":observer.LaneAdded<0?"слева":"справа")+".",false,SpeechGroup.Warning);
+                    }
+                    if(observer.NarrowingNotice!=null) {
+                        if(AlertWithSignal(WarningKind.Narrowing))sound.Play(Cue.Narrowing);
+                        if(AlertWithVoice(WarningKind.Narrowing))Say(observer.NarrowingNotice,false,SpeechGroup.Warning);
+                    }
+                    var c=observer.RoadControls;
+                    var kind=c.Approach==null?ControlKind.None:c.Approach.Control.Kind;
+                    WarningKind? warning=kind==ControlKind.Signal?WarningKind.TrafficLights:
+                        kind==ControlKind.Pedestrian?WarningKind.PedestrianCrossings:(WarningKind?)null;
+                    bool signal=!warning.HasValue||AlertWithSignal(warning.Value);
+                    sound.SetRoadWarning(signal?c.WarningLoop:null);
+                    if(signal && c.Signal.HasValue && c.Signal!=Cue.SignalRed && c.Signal!=Cue.CrossingWait)sound.Play(c.Signal.Value);
+                    if(c.Notice!=null && (!warning.HasValue||AlertWithVoice(warning.Value)))Say(c.Notice,false,SpeechGroup.Warning);
+                    if(c.Bell)sound.Play(Cue.RailBell);
+                    if(observer.GateOpeningSound)sound.Play(Cue.GateOpen);
+                    if(observer.GateClosingSound)sound.Play(Cue.GateClose);
+                    if(observer.LaneSituation!=null)Say(observer.LaneSituation,false,SpeechGroup.Warning);
+                    if(observer.ExitNotice!=null)Say(observer.ExitNotice,false,SpeechGroup.Maneuvers);
+                    if(observer.SteeringRejected!=0)sound.Play(Cue.SteeringRejected,observer.SteeringRejected*.84f);
+                    if(observer.BranchSelected!=0)sound.Play(observer.BranchSelected<0?Cue.TurnLeft:Cue.TurnRight,observer.BranchSelected*.9f);
+                    if(observer.LaneCrossed!=0) {
+                        sound.Play(Cue.LaneChange,observer.LaneCrossed*.8f);
+                        Say("Полоса "+j.Lane+".",false,SpeechGroup.Maneuvers);
+                    }
+                    if(observer.WaitingForTurn && !waitingTurn)say(observer.TurnPrompt());
+                    waitingTurn=observer.WaitingForTurn;
+                    if(observer.AutopilotNotice!=null && !observer.Arrived)say(observer.AutopilotNotice);
+                    foreach(var contact in observer.Contacts)sound.Play(contact);
+                };
+                Func<string> next=()=>onRoad && !j.Doors && service.Detached ? lost : StopName(line,j.Index)+". "+(delta()<0?"Позади ":"")+Km(Math.Abs(delta()))+
                     (path.Side[j.Index]>0?". Справа.":". Слева.");
                 Action announce=()=>{
                     if(taxi||!j.Notified||j.Passing||j.Announced)return;
@@ -442,8 +504,16 @@ namespace AudioDrive {
                         if(!j.Ready){sound.Play(Cue.SteeringRejected,0,true);return;}
                         sound.Play(spec.Mode=="subway"?Cue.MetroClose:spec.Rail?Cue.RailClose:Cue.TransitClose,side);
                         j.Doors=false;j.DoorLock=spec.Rail?5:1.8;
-                        if(j.Last)j.Finished=true;else j.Next(false);
+                        if(j.Last)j.Finished=true;else {
+                            j.Next(false);
+                            maneuver=-1;
+                            if(onRoad && !service.EnsureLeg())say("Нет пути к следующей остановке. Повторите расчёт по Ctrl+N.");
+                        }
                     } else {
+                        if(onRoad && (!service.AtCurb || service.Detached)) {
+                            say(service.Detached?lost:"Для посадки займите полосу "+(observer.ServiceCurb-observer.Lane.Rules.FirstLane+1)+".");
+                            return;
+                        }
                         int leaving=j.Exits[j.Index],total=j.Boarded;
                         if(j.Power&&j.DoorLock<=0)j.Open(line,spec,delta());
                         if(!j.Doors){sound.Play(Cue.SteeringRejected,0,true);return;}
@@ -452,7 +522,7 @@ namespace AudioDrive {
                         if(spec.Mode=="subway") {
                             if(leaving>0)sound.Play(Cue.MetroExit,side,delayMs:1200);
                             if(j.Boarded>total)sound.Play(Cue.MetroBoard,side,delayMs:leaving>0?3800:1200);
-                        } else if(j.Wait>spec.Dwell)sound.Play(Cue.Board,side,delayMs:1150);
+                        } else if(!onRoad && j.Wait>spec.Dwell)sound.Play(Cue.Board,side,delayMs:1150);
                     }
                     checkpoint=10;
                 };
@@ -464,6 +534,7 @@ namespace AudioDrive {
                     }
                     if(j.Finished){j.DoorLock=Math.Max(0,j.DoorLock-dt);return;}
                     j.Elapsed+=dt;
+                    if(onRoad && !service.EnsureLeg())say("Путь к остановке не найден. Для повторного расчёта нажмите Ctrl+N.");
                     double remain=delta();
                     int level=speechSettings.TransitLevel;
                     if(!j.Notified && remain<=Math.Max(spec.Warning,j.Speed*j.Speed/(2*spec.Brake)+j.Speed*4)) {
@@ -489,18 +560,28 @@ namespace AudioDrive {
                         return;
                     }
                     if(!j.Power)return;
+                    if(onRoad && j.Passing && remain<=Math.Max(2,j.Speed*j.Speed/4+4)) {
+                        j.Next(false);
+                        maneuver=-1;
+                        service.EnsureLeg();
+                        return;
+                    }
                     // The initial boarding cannot be skipped by pressing the accelerator.
                     if(j.Index==0 && (!j.Auto||level==0))return;
                     double previousSpeed=j.Speed;
-                    bool stopped=j.Move(spec,remain,dt,pressed.Contains(Keys.W),pressed.Contains(Keys.S),level,limit());
+                    bool wasLost=onRoad && service.Detached;
+                    bool stopped=onRoad?service.Step(dt,pressed.Contains(Keys.W),pressed.Contains(Keys.S),level):j.Move(spec,remain,dt,pressed.Contains(Keys.W),pressed.Contains(Keys.S),level,limit());
                     if(spec.Mode=="subway" && previousSpeed==0 && j.Speed>0)sound.Play(Cue.MetroRelease);
                     if(previousSpeed<.1&&j.Speed>=.1&&(spec.Mode=="tram"||spec.Mode=="light_rail"))sound.Play(Cue.Traction);
                     if(previousSpeed>=2&&j.Speed<2&&spec.Mode!="share_taxi"&&spec.Mode!="subway")sound.Play(spec.Rail?Cue.RailBrake:Cue.AirBrake);
-                    j.Lane=Math.Min(j.Lane,path.Lanes[segment()]);
+                    if(onRoad) {
+                        if(j.Index>0 && j.DoorLock<=0)roadEvents(dt);
+                        if(!wasLost && service.Detached){j.Auto=false;tripTime.SetRate(0);say(lost);}
+                    } else j.Lane=Math.Min(j.Lane,path.Lanes[segment()]);
                     if(stopped&&!j.Assisting){j.Assisting=true;if(level<2)tripTime.SetRate(0);sound.Play(Cue.ItemMove);}
                     if(j.Auto&&level>=2&&stopped)door();
-                    else if(!j.Assisting&&j.Speed==0&&Math.Abs(delta())<=spec.Zone) {j.Assisting=true;sound.Play(Cue.ItemMove);}
-                    else if(j.Passing&&delta()<=0)j.Next(false);
+                    else if(!j.Assisting&&j.Speed==0&&Math.Abs(delta())<=spec.Zone&&(!onRoad||service.AtCurb)) {j.Assisting=true;sound.Play(Cue.ItemMove);}
+                    else if(j.Passing&&delta()<=0){j.Next(false);maneuver=-1;}
                     else if(delta() < -spec.Zone) {
                         sound.Play(Cue.OrderCancel);
                         if(j.Last||j.Index==0){j.Finished=true; j.Ready=false;}
@@ -518,14 +599,15 @@ namespace AudioDrive {
                 };
                 f.FormClosing+=(o,e)=>{
                     if(busy){e.Cancel=true;return;}
-                    try {SaveTripTime();}
+                    try {if(onRoad)service.Save();SaveTripTime();}
                     catch(Exception error) {e.Cancel=true;ShowResult("Не удалось сохранить рейс. "+error.Message);}
                 };
                 bool windowKeyHeld=false;
                 f.KeyUp+=(o,e)=>{pressed.Remove(e.KeyCode);if(e.KeyCode==Keys.W)windowKeyHeld=false;};
-                f.Deactivate+=(o,e)=>{pressed.Clear();windowKeyHeld=false;sound.TransitVehicle=0;sound.TransitWindows=false;sound.Beacon=0;};
+                f.Deactivate+=(o,e)=>{if(onRoad)service.Shift=service.Turn=0;pressed.Clear();windowKeyHeld=false;sound.TransitVehicle=0;sound.TransitWindows=false;sound.Beacon=0;};
                 f.Activated+=(o,e)=>watch.Restart();
                 f.KeyDown+=async (o,e)=>{
+                    if(e.KeyData==(Keys.Alt|Keys.F4)){e.SuppressKeyPress=true;if(!modal)f.Close();return;}
                     e.SuppressKeyPress=true;
                     if(modal||!pressed.Add(e.KeyCode))return;
                     if(e.KeyData==(Keys.Shift|Keys.W)) {
@@ -540,7 +622,15 @@ namespace AudioDrive {
                         return;
                     }
                     if(e.Control) {
-                        if(e.KeyCode==Keys.M)await landmarks();
+                        if(e.KeyCode==Keys.N && onRoad) {
+                            if(j.Doors || j.Index==0){say("Сначала завершите посадку.");return;}
+                            if(!service.Detached){say(guidance());return;}
+                            menu(()=>{
+                                maneuver=-1;
+                                say(service.Plan(true)?"Маршрут перестроен. "+guidance():"Нет проезда к остановке. Попробуйте из другой точки.");
+                            });
+                        }
+                        else if(e.KeyCode==Keys.M)await landmarks();
                         else if(e.KeyData==(Keys.Control|Keys.Shift|Keys.T))menu(ShowCurrentRoadTags);
                         else if(e.KeyCode==Keys.R)menu(RadioMenu);
                         else if(e.KeyCode==Keys.T)menu(()=>{
@@ -589,17 +679,34 @@ namespace AudioDrive {
                             if(taxi)return;
                             switch(e.KeyCode) {
                                 case Keys.F2:say(Math.Round(j.Speed*3.6)+" км/ч. Ограничение "+limit());break;
-                                case Keys.F4:say(path.Roads[segment()]+(spec.Rail?" Рельсовый путь.":" Полоса "+j.Lane+" из "+path.Lanes[segment()]));break;
+                                case Keys.F4:if(onRoad){say(observer.Lane.Name+". Полоса "+j.Lane+" из "+service.Lanes+". "+observer.RoadControls.Describe());break;}say(path.Roads[segment()]+(spec.Rail?" Рельсовый путь.":" Полоса "+j.Lane+" из "+path.Lanes[segment()]));break;
                                 case Keys.A:case Keys.D:
+                                    if(onRoad) {
+                                        if(!j.Power||j.Doors||j.Index==0||j.Auto&&observer.AutopilotActive)sound.Play(Cue.SteeringRejected);
+                                        else service.Shift=e.KeyCode==Keys.A?-1:1;
+                                        break;
+                                    }
                                     int lane=j.Lane+(e.KeyCode==Keys.A?-1:1);
                                     if(spec.Rail||lane<1||lane>path.Lanes[segment()]||j.Doors||j.Speed==0)sound.Play(Cue.SteeringRejected,0,true);
                                     else {j.Lane=lane;sound.Play(Cue.LaneChange,0,true);say("Полоса "+lane);}
                                     break;
-                                case Keys.F3:case Keys.F7:case Keys.F8:say(next());break;
+                                case Keys.Left:case Keys.Right:
+                                    if(onRoad && j.Index>0 && j.Power && !j.Doors && !observer.AutopilotActive)
+                                        service.Turn=e.KeyCode==Keys.Left?-1:1;
+                                    break;
+                                case Keys.U:
+                                    if(onRoad && e.Shift && j.Power && !j.Doors && !j.Auto) {
+                                        if(j.Index==0 || !observer.TurnAround())sound.Play(Cue.SteeringRejected);
+                                        else {service.Save();say(guidance());}
+                                    }
+                                    break;
+                                case Keys.F3:say(onRoad?Junction(observer.NextJunction()):next());break;
+                                case Keys.F8:say(onRoad?guidance():next());break;
+                                case Keys.F7:say(next());break;
                                 case Keys.F6:say((j.Power?"Питание включено. ":"Питание отключено. ")+(j.Doors?j.Ready?"Посадка завершена.":"Идёт посадка.":"Двери закрыты."));break;
                                 case Keys.F10:say("В салоне "+j.Onboard+" из "+j.Capacity+". Свободно "+(j.Capacity-j.Onboard)+". На следующей остановке выходят "+(j.Doors&&!j.Last?j.Exits[j.Index+1]:j.Exits[j.Index])+". Всего перевезено "+j.Boarded);break;
                                 case Keys.H:sound.Play(spec.Mode=="subway"?Cue.MetroHorn:spec.Rail?Cue.RailBell:Cue.Horn,0,true);break;
-                                case Keys.P:j.Auto=!j.Auto;if(j.Auto&&!j.Power){j.Power=true;sound.Play(spec.PowerSound(true));}say(j.Auto?"Автопилот. "+levels[speechSettings.TransitLevel]:"Автопилот выключен.");break;
+                                case Keys.P:if(onRoad && !j.Auto && service.Detached && !j.Doors){say(lost);break;}j.Auto=!j.Auto;if(j.Auto&&!j.Power){j.Power=true;sound.Play(spec.PowerSound(true));}say(j.Auto?"Автопилот. "+levels[speechSettings.TransitLevel]:"Автопилот выключен.");break;
                                 case Keys.W:case Keys.S:
                                     if(!j.Doors&&j.Auto&&!(speechSettings.TransitLevel==0&&j.Notified))j.Auto=false;
                                     if(j.Doors||!j.Power||j.Index==0)sound.Play(Cue.SteeringRejected,0,true);break;
@@ -622,13 +729,30 @@ namespace AudioDrive {
                         var notice=sound.Radio.TakeNotice();
                         if(!string.IsNullOrEmpty(notice))say(notice);
                         double meters=taxi?j.TaxiMeters:j.Distance;
-                        transitPosition=path.Position(meters);RadioPosition();
-                        observer.ObserveTransit(world,path,meters,transitPosition);
+                        transitPosition=onRoad?service.Position():path.Position(meters);RadioPosition();
+                        if(!onRoad)observer.ObserveTransit(world,path,meters,transitPosition);
+                        else if(j.Power && !j.Doors && j.Index>0 && !service.Detached && !observer.Arrived) {
+                            guideDelay-=real;
+                            if(guideDelay<=0) {
+                                guideDelay=.20;
+                                NotifyJunction(observer.NextJunction());
+                                int index;
+                                string prompt=observer.Guidance(out index,Math.Min(180,Math.Max(42,j.Speed*7)));
+                                if(guides.Checked && index>=0 && index!=maneuver)Say(prompt,false,SpeechGroup.Navigation);
+                                maneuver=index;
+                            }
+                        }
                         double elapsed=(tripTime.Now-before).TotalSeconds;
                         if(observations.Observe(observer,elapsed))sound.Play(Cue.AreaChanged,0,true);
                         bool tunnel=(observer.Lane.Context&RoadContext.Tunnel)!=0;
                         if(tunnel)sound.Environment=null;
                         sound.Context=observer.Lane.Context;
+                        if(onRoad) {
+                            sound.Surface=AudioMix.Classify(observer.Lane.Surface);
+                            sound.Roughness=(float)observer.Roughness;
+                            sound.Train=(float)observer.RoadControls.Train;
+                            if(!j.Power || j.Doors)sound.SetRoadWarning(null);
+                        }
                         observationTime+=elapsed;
                         reportTime+=real;
                         if(observationTime>=.22) {
@@ -660,12 +784,17 @@ namespace AudioDrive {
                             sound.MetroPassingSide=observer.SingleTrack?0:(leftTraffic?1:-1);
                             if(elapsed>0)sound.MetroAcceleration=(float)((j.Speed-speedBeforeTick)/elapsed);
                         }
+                        if(!taxi && spec.Mode=="trolleybus" && elapsed>0)
+                            sound.TrolleyAcceleration=(float)((j.Speed-speedBeforeTick)/elapsed);
+                        if(!taxi && spec.Mode=="bus")
+                            sound.BusThrottle=j.Speed<=0 || j.Speed<speedBeforeTick ? 0f :
+                                j.Speed>speedBeforeTick ? 1f : .35f;
                         sound.TransitWindows=hasWindows;
                         sound.WindowsOpen=taxi?j.TaxiWindowsOpen:j.WindowsOpen;
-                        sound.TransitVehicle=taxi?1:j.Power?Array.IndexOf(TransitSpec.All,spec)+1:0;
+                        sound.TransitVehicle=taxi?2:j.Power?Array.IndexOf(TransitSpec.All,spec)+1:0;
                         sound.TransitSpeed=(float)(taxi?path.Length/Math.Max(1,path.Seconds):j.Speed);
-                        sound.Beacon=speechSettings.TransitBeacon&&!taxi&&j.Notified&&!j.Passing&&!j.Doors&&!(j.Speed==0&&Math.Abs(delta())<=spec.Zone)?path.Side[j.Index]:0;
-                        if(!taxi)sound.BeaconDistance=(float)(delta()/spec.Zone);
+                        sound.Beacon=(!onRoad||!service.Detached)&&speechSettings.TransitBeacon&&!taxi&&j.Notified&&!j.Passing&&!j.Doors&&!(j.Speed==0&&Math.Abs(delta())<=spec.Zone)?path.Side[j.Index]:0;
+                        if(!taxi)sound.BeaconDistance=onRoad && service.Detached ? 0 : (float)(delta()/spec.Zone);
                         if((checkpoint+=real)>=10){SaveTripTime();checkpoint=0;}
                         if(completed||!taxi&&j.Finished&&j.DoorLock<=0){completed=true;f.Close();}
                     } catch(Exception err){ticker.Stop();ShowResult("Рейс приостановлен. "+err.Message);f.Close();}
@@ -673,7 +802,8 @@ namespace AudioDrive {
                 f.Shown+=(o,e)=>{field.Focus();say(taxi?"Поездка на такси.":"Рейс. "+LineName(line)+". F1 — управление.");watch.Restart();ticker.Start();};
                 try {f.ShowDialog(trip);}
                 finally {
-                    ticker.Stop();transitObserver=null;sound.Environment=null;transitForm=null;transitPosition=null;tripTime.Running=false;
+                    ticker.Stop();sound.SetRoadWarning(null);lastNotice=null;transitObserver=null;sound.Environment=null;transitForm=null;transitPosition=null;tripTime.Running=false;
+                    sound.Surface=AudioMix.Classify(car.Lane.Surface);sound.Train=0;sound.Roughness=(float)car.Roughness;
                     sound.TransitVehicle=0;sound.TransitWindows=false;sound.WindowsOpen=car.WindowsOpen;sound.Beacon=0;tripTime.SetRate(0);
                 }
                 return completed||aborted;

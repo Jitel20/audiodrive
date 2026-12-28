@@ -288,7 +288,7 @@ namespace AudioDrive {
             return Choices(incoming,incoming==current ? turns : TurnState.Empty);
         }
         List<Road> Choices(Road incoming,TurnState turns) {
-            return incoming.To.Roads.Where(r=>r!=incoming.Back && RoadLinks.Legal(incoming,r) && turns.Advance(incoming,r)!=null)
+            return ServiceExits(incoming.To).Where(r=>r!=incoming.Back && RoadLinks.Legal(incoming,r) && turns.Advance(incoming,r)!=null)
                 .OrderBy(r=>Angle(r.Angle-incoming.Angle)).ToList();
         }
         public void SetRoute(RoutePlan plan) {
@@ -345,8 +345,8 @@ namespace AudioDrive {
             var sides=choices.Select(road=>BranchSide(Lane,road,forward)).Distinct()
                 .Where(side=>side!=0 && InExitLane(side) && CanUseTurn(Lane,side)).ToArray();
             if(sides.Length==0) return "Из этой полосы продолжить движение нельзя. Перестройтесь в разрешённую полосу.";
-            if(sides.Length==2) return "Впереди нужно повернуть. Нажмите A для поворота влево или D для поворота вправо.";
-            return sides[0]<0 ? "Впереди поворот налево. Нажмите A." : "Впереди поворот направо. Нажмите D.";
+            if(sides.Length==2) return "Впереди нужно повернуть. Выберите поворот стрелкой влево или вправо.";
+            return sides[0]<0 ? "Впереди поворот налево. Нажмите стрелку влево." : "Впереди поворот направо. Нажмите стрелку вправо.";
         }
         public Road IntendedBranch(Road incoming) { return Choose(incoming,Choices(incoming)); }
         internal bool TimeNeedsDriver(bool lookAhead) {
@@ -540,7 +540,14 @@ namespace AudioDrive {
             double y=From.Y+Math.Cos(Lane.Angle)*Offset-Math.Sin(Lane.Angle)*(from+center);
             return barriers.Limit(x,y,Math.Cos(Lane.Angle)*(to-from),-Math.Sin(Lane.Angle)*(to-from),RoadLinks.Level(Lane));
         }
+        bool DedicatedTurn(Road approach,int side) {
+            List<Road> links;
+            return ServiceLinks!=null && ServiceLinks.TryGetValue(approach.To,out links) &&
+                links.Any(next=>BranchSide(approach,next)==side && DedicatedEntry(approach,next) &&
+                    EntryLane(approach,next)==PhysicalLane);
+        }
         bool CanUseTurn(Road approach,int side) {
+            if(DedicatedTurn(approach,side))return true;
             if(CurrentFlow==LaneFlow.Oncoming) return false;
             if(approach.Features==null) return true;
             if(approach==Lane && SharedTurn) return approach.Features.SharedAllows(side);
@@ -548,6 +555,7 @@ namespace AudioDrive {
             return approach.Features.LaneAllows(side,lane,approach.Rules.FirstLane,approach.Rules.Toward)!=false;
         }
         bool InExitLane(int side) {
+            if(DedicatedTurn(Lane,side))return true;
             if(Lane.Features!=null && !SharedTurn) {
                 bool? allowed=Lane.Features.LaneAllows(side,PhysicalLane,Lane.Rules.FirstLane,Lane.Rules.Toward);
                 if(allowed.HasValue) return allowed.Value;
@@ -567,7 +575,7 @@ namespace AudioDrive {
             if(Lane.Rules.Total<=0 || Lane.Rules.FirstLane<=0 && Lane.Back.Allowed && Lane.Rules.Total>1) { SteeringRejected=side; return; }
             int lane=requestedLane>0 ? requestedLane : selectedLane;
             int adjacent=Lane.Rules.CarriagewayLane(lane+side);
-            if(adjacent==lane && lane==(side<0 ? 1 : Lane.Rules.Total) && !AutopilotActive && AskForShoulder(side)) return;
+            if(adjacent==lane && lane==(side<0 ? 1 : Lane.Rules.Total) && !AutopilotActive && Service==null && AskForShoulder(side)) return;
             if(adjacent==lane || lane<=0 || requestedLane>0 && side!=Math.Sign(selectedLane-requestedLane)) {
                 SteeringRejected=side; return;
             }
@@ -580,7 +588,7 @@ namespace AudioDrive {
             if(targetFlow==LaneFlow.Oncoming) { SteeringRejected=side; return; }
             if(AutopilotActive && painted && flow!=LaneFlow.Oncoming) return;
             var use=UseAt(Lane,adjacent);
-            if(use!=LaneUse.General) {
+            if(use!=LaneUse.General && !(Service!=null && use==LaneUse.Bus)) {
                 SpecialMessage("Соседняя "+RoadAccess.Label(use)+". Оставайтесь в попутном ряду.");
                 SteeringRejected=side; return;
             }
@@ -818,7 +826,7 @@ namespace AudioDrive {
             EmitRearContacts();
             RoadStation+=(Travel-prior)*(Reverse ? -1 : 1);
             FinishAutopilotTick(dt,Travel-prior);
-            if(runningTime>0) ConsumeFuel(runningTime,Travel-prior,initialSpeed,powered,brake || handbrake);
+            if(Service==null && runningTime>0) ConsumeFuel(runningTime,Travel-prior,initialSpeed,powered,brake || handbrake);
         }
         void ConsumeFuel(double seconds,double distance,double initialSpeed,bool powered,bool braking) {
             double speed=(initialSpeed+Speed)*0.5;
@@ -875,7 +883,7 @@ namespace AudioDrive {
             if(brake || handbrake || Reverse || Arrived) CancelCruise();
             BoundCruise();
             double topSpeed=Reverse ? 5.5 : Vehicle.MaxSpeed;
-            double limit=topSpeed;
+            double limit=Service==null?topSpeed:Math.Min(Service.Limit,SpeedLimit.Kph)/3.6;
             double grip=Grip();
             var outside=RoadShoulder(Math.Sign(Lateral));
             double offRoad=Math.Abs(ShoulderMix);
@@ -895,7 +903,7 @@ namespace AudioDrive {
             if(SingleLaneThroat(Lane)) limit=Math.Min(limit,7.2);
             else if(activePassage==Lane || IsNarrowWay(Lane)) limit=Math.Min(limit,11.5);
             if(!double.IsPositiveInfinity(gateDistance)) limit=Math.Min(limit,Math.Sqrt(6.4*Math.Max(0,gateDistance-1.65)));
-            bool finalTarget=!Reverse && !OffRoute && Route!=null && RouteIndex==Route.Roads.Length-1;
+            bool finalTarget=(Service==null || AutopilotActive) && !Reverse && !OffRoute && Route!=null && RouteIndex==Route.Roads.Length-1;
             if(finalTarget)
                 limit=Math.Min(limit,Math.Sqrt(2+8*Math.Max(0,Route.DestinationOffset-Offset)));
             double autoTarget=AutopilotActive ? AutopilotGoal(limit,grip,dt,out pressed) : 0;
@@ -935,6 +943,10 @@ namespace AudioDrive {
             CruiseAccelerating=CruiseActive && rate>0.18;
             if(!EngineRunning && Speed<=0.1) Speed=0;
             else {
+                if(Service!=null) {
+                    if(!AutopilotActive && !brake && !gas)rate=-.18-9.81*Grade;
+                    rate=Math.Min(Service.Accel,Math.Max(-Service.Brake,rate));
+                }
                 double nextSpeed=Speed+rate*dt;
                 if(Speed<=limit) nextSpeed=Math.Min(limit,nextSpeed);
                 Speed=Math.Max(0,Math.Min(topSpeed,nextSpeed));
@@ -945,7 +957,7 @@ namespace AudioDrive {
                 (immediate.Count>1 || (SharedTurn || Lane.Connections!=null) && immediate.Count>0) && Choose(Lane,immediate)==null;
             Steer(dt,pressed,brake,handbrake,
                 needsSide && gas && !brake && !handbrake ||
-                AutopilotActive && (ChangingLane || pressed!=0) && !Reverse);
+                (AutopilotActive || Service!=null) && (ChangingLane || pressed!=0) && !Reverse);
             ConfirmLaneExit(dt);
             BoundCruise();
             WaitingForTurn=needsSide && Choose(Lane,immediate)==null && Offset+Speed*dt>=stopLine;
@@ -966,7 +978,7 @@ namespace AudioDrive {
             if(Arrived && gas && !Reverse) { Speed=0; return; }
             if(Arrived && Reverse && remaining>0) SetRoute(null);
             while(remaining>0) {
-                bool finalEdge=!Reverse && !OffRoute && Route!=null && RouteIndex==Route.Roads.Length-1;
+                bool finalEdge=(Service==null || AutopilotActive) && !Reverse && !OffRoute && Route!=null && RouteIndex==Route.Roads.Length-1;
                 double finish=finalEdge ? Route.DestinationOffset : Lane.Length;
                 double room=Reverse ? Offset : Math.Max(0,finish-Offset);
                 if(!Reverse && finish>=Lane.Length-0.001 && room<=remaining+2) {
