@@ -1438,7 +1438,7 @@ static class AutopilotLaneSmoke {
         string borderIndex=Path.Combine(folder,"prepared-border.bin");
         MapImport.Load(new[]{west},0,0,_=>{},addressIndex:Path.Combine(folder,"west-only.bin"));
         var regionalSteps=new List<string>();
-        MapImport.Load(adjacent,0,0,regionalSteps.Add,addressIndex:borderIndex);
+        MapImport.Load(adjacent,0,0,regionalSteps.Add,addressIndex:borderIndex,spoolThreshold:0);
         Check(regionalSteps.Count(step=>step.Contains("кеш региона") && step.Contains("prepared-west"))==3,
             "changing the selection reuses all three independent region passes");
         File.Move(west,west+".bak"); File.Move(east,east+".bak");

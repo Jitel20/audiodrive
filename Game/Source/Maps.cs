@@ -336,7 +336,75 @@ namespace AudioDrive {
             public Surrounding? Zone;
         }
         readonly List<Way> ways=new List<Way>();
-        Dictionary<long,GeoPoint> nodes=new Dictionary<long,GeoPoint>();
+        FileStream waySpool;
+        BinaryWriter wayWriter;
+        Way replayedWay;
+        bool replayingWays;
+
+        static FileStream OpenWaySpool() {
+            string path=Path.Combine(Path.GetTempPath(),"AudioDrive-ways-"+Guid.NewGuid().ToString("N")+".bin");
+            return new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,262144,FileOptions.DeleteOnClose);
+        }
+        IEnumerable<Way> ReadWays(bool consume=false) {
+            if(waySpool==null) {
+                for(int i=0;i<ways.Count;i++) {
+                    var way=ways[i];
+                    if(consume) ways[i]=null;
+                    yield return way;
+                }
+                yield break;
+            }
+            wayWriter.Flush();
+            waySpool.Position=0;
+            int previousFile=fileIndex;
+            string previousSide=drivingSide;
+            replayingWays=true;
+            try {
+                using(var input=new BinaryReader(waySpool,Encoding.UTF8,true)) {
+                    while(waySpool.Position<waySpool.Length) {
+                        fileIndex=input.ReadInt32();
+                        drivingSide=input.ReadString();
+                        long id=input.ReadInt64();
+                        var refs=new long[ReadCount(input,10000000)];
+                        for(int i=0;i<refs.Length;i++) refs[i]=input.ReadInt64();
+                        replayedWay=null;
+                        AddWay(id,refs,ReadTags(input));
+                        if(replayedWay!=null) yield return replayedWay;
+                    }
+                }
+            } finally {
+                replayingWays=false;
+                replayedWay=null;
+                fileIndex=previousFile;
+                drivingSide=previousSide;
+            }
+        }
+        // Shard by OSM ID so each backing array stays below the .NET Framework limit.
+        sealed class ImportNodes {
+            readonly Dictionary<long,GeoPoint>[] buckets=new Dictionary<long,GeoPoint>[64];
+            Dictionary<long,GeoPoint> Bucket(long id) {
+                int index=(int)((id^(id>>32))&63);
+                return buckets[index]??(buckets[index]=new Dictionary<long,GeoPoint>());
+            }
+            internal GeoPoint this[long id] {
+                get { return Bucket(id)[id]; }
+                set { Bucket(id)[id]=value; }
+            }
+            internal bool TryGetValue(long id,out GeoPoint point) { return Bucket(id).TryGetValue(id,out point); }
+            internal bool ContainsKey(long id) { return Bucket(id).ContainsKey(id); }
+            internal void Add(long id,GeoPoint point) { Bucket(id).Add(id,point); }
+            internal void AddGeometry(long id) {
+                var bucket=Bucket(id);
+                if(!bucket.ContainsKey(id)) bucket.Add(id,null);
+            }
+            internal IEnumerable<GeoPoint> Values {
+                get {
+                    foreach(var bucket in buckets) if(bucket!=null)
+                        foreach(var point in bucket.Values) yield return point;
+                }
+            }
+        }
+        ImportNodes nodes;
         // Road nodes need controls and connections. Unused geometry only needs coordinates.
         static readonly GeoPoint RoadPending=new GeoPoint();
         readonly HashSet<long> extraNodes=new HashSet<long>();
@@ -355,19 +423,21 @@ namespace AudioDrive {
         public static World Load(string file,double lat,double lon,Action<string> progress) {
             return Load(new[] {file},lat,lon,progress);
         }
-        public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null,string addressIndex=null) {
+        public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null,string addressIndex=null,long spoolThreshold=128L*1024*1024) {
             string preparedPath=addressIndex==null ? null : addressIndex+PreparedMapSuffix;
             if(preparedPath!=null) try {
-                return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath);
+                return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold);
             } catch(PreparedMapException) {
                 progress("Индекс карты недоступен. Читаю исходный файл OSM…");
             }
-            return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,null);
+            return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,null,spoolThreshold);
         }
         static World LoadCore(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
-            Dictionary<string,string> labels,string addressIndex,string preparedPath) {
+            Dictionary<string,string> labels,string addressIndex,string preparedPath,long spoolThreshold) {
             files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            var map=new MapImport();
+            var map=new MapImport {nodes=new ImportNodes()};
+            using(map.waySpool=files.Where(File.Exists).Sum(file=>new FileInfo(file).Length)>=spoolThreshold ? OpenWaySpool() : null)
+            using(map.wayWriter=map.waySpool==null ? null : new BinaryWriter(map.waySpool,Encoding.UTF8,true))
             using(var store=addressIndex==null ? null : new AddressStore(addressIndex))
             using(var places=addressIndex==null ? null : new AddressStore(addressIndex+".places-v1.bin"))
             using(var roadTags=addressIndex==null ? null : new RoadTagStore(addressIndex+RoadTagStore.Suffix)) {
@@ -614,10 +684,12 @@ namespace AudioDrive {
             if(address!="") world.AddAddress(spot);
         }
         void AddWay(long id,long[] refs,Dictionary<string,string> tags) {
-            bool transport=transit.Way(id,refs,tags);
+            bool transport=!replayingWays && transit.Way(id,refs,tags);
             if(transport && tags!=null)world.AddRoadTags(id,tags);
-            if(ReadFerryWay(id,refs,tags)) return;
-            CaptureGeometry(id,refs,tags);
+            if(!replayingWays) {
+                if(ReadFerryWay(id,refs,tags)) return;
+                CaptureGeometry(id,refs,tags);
+            }
             string highway=Get(tags,"highway");
             string barrier=Get(tags,"barrier"),kerb=Get(tags,"kerb");
             bool physical=barrier=="guard_rail" || barrier=="wall" || barrier=="fence" || barrier=="concrete_barrier" ||
@@ -625,7 +697,7 @@ namespace AudioDrive {
             TrackKind track=RoadTags.Track(tags);
             TrackKind audibleTrack=track==TrackKind.None ? RoadTags.Track(tags,true) : track;
             int layer=RoadTags.Layer(tags);
-            if(track!=TrackKind.None) {
+            if(!replayingWays && track!=TrackKind.None) {
                 for(int i=0;i<refs.Length;i++) {
                     var key=Tuple.Create(refs[i],layer);
                     TrackKind old;
@@ -639,7 +711,7 @@ namespace AudioDrive {
             string access=RoadAccess.Access(tags);
             if(drive && RoadAccess.Restricted(access)) {
                 drive=false;
-                if(highway=="service" && refs.Length>0) { privateAccessNodes.Add(refs[0]); privateAccessNodes.Add(refs[refs.Length-1]); }
+                if(!replayingWays && highway=="service" && refs.Length>0) { privateAccessNodes.Add(refs[0]); privateAccessNodes.Add(refs[refs.Length-1]); }
             }
             if(Get(tags,"smoothness")=="impassable") drive=false;
             var voice=EnvironmentTags.Voice(tags);
@@ -649,15 +721,30 @@ namespace AudioDrive {
             bool linear;
             var zone=EnvironmentTags.Zone(tags,out linear);
             if(zone.HasValue && !linear && (refs.Length<4 || refs[0]!=refs[refs.Length-1])) zone=null;
-            if(prepared==null && !drive && !physical && place=="" && !zone.HasValue && audibleTrack==TrackKind.None &&
+            if(!replayingWays && prepared==null && !drive && !physical && place=="" && !zone.HasValue && audibleTrack==TrackKind.None &&
                 searchName=="" && address!="" && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding) return;
             if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue &&
                 audibleTrack==TrackKind.None) || refs.Length==0) {
                 if(transport || geometry.ContainsKey(Tuple.Create(fileIndex,id)) || highway=="service") RecordWay(id,refs,tags);
                 return;
             }
-            RecordWay(id,refs,tags);
-            if(drive&&!transport) world.AddRoadTags(id,tags);
+            if(!replayingWays) {
+                RecordWay(id,refs,tags);
+                if(drive&&!transport) world.AddRoadTags(id,tags);
+                foreach(long reference in refs) {
+                    if(drive) nodes[reference]=RoadPending;
+                    else nodes.AddGeometry(reference);
+                }
+                if(waySpool!=null) {
+                    wayWriter.Write(fileIndex);
+                    wayWriter.Write(drivingSide??"");
+                    wayWriter.Write(id);
+                    wayWriter.Write(refs.Length);
+                    foreach(long reference in refs) wayWriter.Write(reference);
+                    WriteTags(wayWriter,tags);
+                    return;
+                }
+            }
             string one=Get(tags,"oneway");
             int direction=one=="-1" ? -1 : one=="yes" || one=="1" || one=="true" ||
                 (one=="" && (highway=="motorway" || Get(tags,"junction")=="roundabout")) ? 1 : 0;
@@ -680,20 +767,14 @@ namespace AudioDrive {
             var context=RoadTags.AlongWay(tags);
             bool hasLayer=Get(tags,"layer")!="";
             if(!hasLayer && physical && layer==0) layer=(context&RoadContext.Tunnel)!=0 ? -1 : RoadTags.Elevated(context) ? 1 : 0;
-            bool hasClippedNodes=false;
-            foreach(long reference in refs) {
-                if(drive) {
-                    nodes[reference]=RoadPending;
-                    hasClippedNodes|=reference<0;
-                } else if(!nodes.ContainsKey(reference)) nodes.Add(reference,null);
-            }
+            bool hasClippedNodes=drive && refs.Any(reference=>reference<0);
             StreetNames aliases=null;
             if(drive && !nameIsReference && tags.Keys.Any(k=>k!="name" && MapNames.IsName(k))) {
                 var names=tags.Where(t=>MapNames.IsName(t.Key)).SelectMany(t=>t.Value.Split(';'))
                     .Select(n=>n.Trim()).Where(n=>n.Length>0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 if(names.Length>1) aliases=new StreetNames(names);
             }
-            ways.Add(new Way { Id=id,HasClippedNodes=hasClippedNodes,Aliases=aliases,SearchName=searchName,
+            var imported=new Way { Id=id,HasClippedNodes=hasClippedNodes,Aliases=aliases,SearchName=searchName,
                 Tags=place!="" || searchName!="" || address!="" ? tags : null,File=fileIndex,Nodes=refs,Drive=drive,Barrier=physical,BarrierKerb=barrier=="kerb",HasLayer=hasLayer,
                 ForwardToll=drive ? RoadToll.ReadWay(tags,mapNames[fileIndex],true) : null,
                 BackwardToll=drive ? RoadToll.ReadWay(tags,mapNames[fileIndex],false) : null,
@@ -703,7 +784,9 @@ namespace AudioDrive {
                 Name=name=="" ? "Безымянная дорога" : name,NameIsReference=nameIsReference && name!="",
                 Place=place,Address=address,Street=place!="" || searchName!="" || address!="" ? Street(tags) : "",Direction=direction,Surface=Get(tags,"surface"),HalfWidth=width/2,Layer=layer,Context=context,Voice=voice,Zone=zone,
                 Traffic=traffic==null ? null : new WayTraffic(ReuseRule(traffic.Forward),ReuseRule(traffic.Backward)),Forward=forward,Backward=backward,Motorway=EnvironmentTags.IsMotorway(tags),
-                ResidentialStreet=EnvironmentTags.IsResidentialStreet(tags),LinearZone=linear,Track=audibleTrack });
+                ResidentialStreet=EnvironmentTags.IsResidentialStreet(tags),LinearZone=linear,Track=audibleTrack };
+            if(replayingWays) replayedWay=imported;
+            else ways.Add(imported);
         }
         readonly Dictionary<LaneRule,LaneRule> laneRules=new Dictionary<LaneRule,LaneRule>();
         LaneRule ReuseRule(LaneRule rule) {
@@ -729,7 +812,7 @@ namespace AudioDrive {
         void JoinClippedEnds() {
             var ends=new Dictionary<Tuple<long,long,long>,List<Tuple<int,Spot>>>();
             const double radius=1.5;
-            foreach(var way in ways) {
+            foreach(var way in ReadWays()) {
                 if(way.Barrier)
                     for(int i=1;i<way.Nodes.Length;i++) {
                         var a=nodes[way.Nodes[i-1]]; var b=nodes[way.Nodes[i]];
@@ -773,9 +856,7 @@ namespace AudioDrive {
             JoinClippedEnds();
             var namedWays=new HashSet<long>();
             var areas=new HashSet<long>();
-            for(int index=0;index<ways.Count;index++) {
-                var way=ways[index];
-                ways[index]=null;
+            foreach(var way in ReadWays(true)) {
                 if(way.Zone.HasValue && !areas.Contains(way.Id)) {
                     var polygon=way.Nodes.Select(n=>nodes[n]).ToArray();
                     if(polygon.All(p=>p!=null && p!=RoadPending) && areas.Add(way.Id))
