@@ -230,11 +230,11 @@ static class AutopilotLaneSmoke {
         mapCatalog.SetSource(false);
         Check(new MapManager(mapSourceTest).DownloadSource("BY","BY").Host=="osm.download.movisda.io","return to default persists");
         var changes=GameWindow.ReadChangeLog();
-        Check(changes.Length==26 && changes[1][0].TrimEnd()=="Версия 0.3.8" && changes[2][0].TrimEnd()=="Версия 0.3.7.1" && changes[3][0].TrimEnd()=="Версия 0.3.7" && changes[4][0].TrimEnd()=="Версия 0.3.6" && changes[5][0].TrimEnd()=="Версия 0.3.5" && changes[6][0].TrimEnd()=="Версия 0.3.4" && changes[7][0].TrimEnd()=="Версия 0.3.3" && changes[8][0].TrimEnd()=="Версия 0.3.2" && changes[9][0].TrimEnd()=="Версия 0.3.1" && changes[10][0].TrimEnd()=="Версия 0.3" && changes[11][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
-            changes[12][0].TrimEnd()=="Версия 0.2.5" && changes[13][0].TrimEnd()=="Версия 0.2.4" &&
-            changes[14][0].TrimEnd()=="Версия 0.2.3" && changes[15][0].TrimEnd()=="Версия 0.2.2" &&
-            changes[16][0].TrimEnd()=="Версия 0.2.1" && changes[17][0].TrimEnd()=="Версия 0.2" && changes[25][0].TrimEnd()=="Версия 0.1" &&
-            changes[25][1].Trim()=="Первая общедоступная версия игры",
+        Check(changes.Length==27 && changes[1][0].TrimEnd()=="Версия 0.3.8.1" && changes[2][0].TrimEnd()=="Версия 0.3.8" && changes[3][0].TrimEnd()=="Версия 0.3.7.1" && changes[4][0].TrimEnd()=="Версия 0.3.7" && changes[5][0].TrimEnd()=="Версия 0.3.6" && changes[6][0].TrimEnd()=="Версия 0.3.5" && changes[7][0].TrimEnd()=="Версия 0.3.4" && changes[8][0].TrimEnd()=="Версия 0.3.3" && changes[9][0].TrimEnd()=="Версия 0.3.2" && changes[10][0].TrimEnd()=="Версия 0.3.1" && changes[11][0].TrimEnd()=="Версия 0.3" && changes[12][0].TrimEnd()=="Версия 0.2.6" && changes[0][0].TrimEnd()=="Версия "+Updates.VersionText &&
+            changes[13][0].TrimEnd()=="Версия 0.2.5" && changes[14][0].TrimEnd()=="Версия 0.2.4" &&
+            changes[15][0].TrimEnd()=="Версия 0.2.3" && changes[16][0].TrimEnd()=="Версия 0.2.2" &&
+            changes[17][0].TrimEnd()=="Версия 0.2.1" && changes[18][0].TrimEnd()=="Версия 0.2" && changes[26][0].TrimEnd()=="Версия 0.1" &&
+            changes[26][1].Trim()=="Первая общедоступная версия игры",
             "public changelog contains current and first public releases");
         CheckCountryAccess(Path.Combine(Path.GetDirectoryName(args[0]),"CountryAccess.tsv"));
         CheckCitizenship(Path.GetDirectoryName(args[0]));
@@ -802,11 +802,11 @@ static class AutopilotLaneSmoke {
             var russian=russianRows.Select(row=>new RadioStation(row)).ToArray();
             var expected=new Dictionary<string,int>{{"SP",45},{"LE",104},{"NO",46},{"TV",144},{"MV",54},{"MO",204},{"NN",150},{"SA",156},{"NS",116},{"KU",55},{"PR",207},{"BA",289},{"UD",171},
                 {"PS",63},{"SM",67},{"VL",137},{"CV",56},{"TS",197},{"SV",332},{"TY",179},{"OM",76},{"TL",62},{"OL",45},
-                {"RY",86},{"MD",40},{"PZ",68},{"UL",78},{"BR",64},{"ME",49},{"KY",259},{"YN",159},{"VO",81},{"YA",69},{"AR",90},{"KS",56},{"IV",57},{"BE",120},{"VN",100},{"KL",79},{"LI",58},{"TA",53},{"KR",61},{"KO",118},{"KA",65},{"MU",75},{"NE",25},{"KV",76},{"OB",163},{"SR",76},{"VG",135},{"KX",22},{"AD",29},{"AS",38},{"KD",494},{"RO",153},{"CR",264},{"SE",25},{"KG",41},{"KE",128},{"TO",91},{"ST",162},{"AL",166},{"PM",146},{"RA",27},{"KB",27}};
-            Check(russianRows.Length==7128 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
-                russian.Count(s=>s.Band==RadioBand.Oirt)==74 && russian.Count(s=>s.Band==RadioBand.Vhf)==10 && russian.Count(s=>s.Band==RadioBand.Fm)==7044 &&
-                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==7128 && russian.Count(s=>s.Url!="")==6641 &&
-                entries.Length==7890 && entries.All(row=>row.Length>=7),"all 65 Russian regions are present without duplicated stations");
+                {"RY",86},{"MD",40},{"PZ",68},{"UL",78},{"BR",64},{"ME",49},{"KY",259},{"YN",159},{"VO",81},{"YA",69},{"AR",90},{"KS",56},{"IV",57},{"BE",120},{"VN",100},{"KL",79},{"LI",58},{"TA",53},{"KR",61},{"KO",118},{"KA",65},{"MU",75},{"NE",25},{"KV",76},{"OB",163},{"SR",76},{"VG",135},{"KX",22},{"AD",29},{"AS",38},{"KD",494},{"RO",153},{"CR",264},{"SE",25},{"KG",41},{"KE",128},{"TO",91},{"ST",162},{"AL",166},{"PM",146},{"RA",27},{"KB",27},{"CB",176},{"KN",206},{"KH",110},{"RS",166},{"DA",90},{"CC",104},{"IR",169},{"BU",74},{"ZA",85},{"AM",51},{"YV",25},{"SL",127},{"KM",37},{"MA",43},{"CK",87},{"IN",12},{"KC",34},{"SO",32},{"RK",57},{"TU",23},{"DO",86},{"LU",109},{"ZP",134},{"HN",90}};
+            Check(russianRows.Length==9255 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
+                russian.Count(s=>s.Band==RadioBand.Oirt)==89 && russian.Count(s=>s.Band==RadioBand.Vhf)==59 && russian.Count(s=>s.Band==RadioBand.Fm)==9107 &&
+                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524 &&
+                entries.Length==10017 && entries.All(row=>row.Length>=7),"all 89 Russian regions are present without duplicated stations");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
         Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");
