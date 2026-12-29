@@ -8,7 +8,7 @@ namespace AudioDrive {
         public PreparedMapException(Exception cause) : base(cause.Message,cause) {}
     }
     sealed partial class MapImport {
-        internal const string PreparedMapSuffix=".map-v11.gz";
+        internal const string PreparedMapSuffix=".map-v12.gz";
         BinaryWriter prepared,regionWriter;
         string regionFolder;
         enum Record : byte { End, File, Node, Way, Relation, Restriction }
@@ -112,7 +112,7 @@ namespace AudioDrive {
         string[] layers;
         BinaryWriter layerOutput,seamOutput;
         static string SeamPath(string layer) {
-            return Path.Combine(Path.GetDirectoryName(layer),Path.GetFileName(layer).Replace("ways-v2-","seams-v2-"));
+            return Path.Combine(Path.GetDirectoryName(layer),Path.GetFileName(layer).Replace("ways-v3-","seams-v3-"));
         }
         // Barrier geometry needs all vertices. For connections across clipped
         // extracts only the synthetic vertices of the same OSM way can match.
@@ -192,7 +192,7 @@ namespace AudioDrive {
             const string waySchema=".world-v30.gz";
             string key=waySchema+Path.GetFileName(RegionPath(file,0))+"\n"+MapNames.CacheKey+"\n"+drivingSide+"\n"+mapNames[region];
             using(var sha=System.Security.Cryptography.SHA256.Create())
-                layers[region]=Path.Combine(regionFolder,"ways-v2-"+BitConverter.ToString(
+                layers[region]=Path.Combine(regionFolder,"ways-v3-"+BitConverter.ToString(
                     sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).Replace("-","").Substring(0,32)+".bin.gz");
             string path=layers[region],seams=SeamPath(layers[region]);
             if(File.Exists(path) && File.Exists(seams)) {

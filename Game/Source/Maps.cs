@@ -444,7 +444,7 @@ namespace AudioDrive {
             }
             roadCells=new Dictionary<long,List<int>>(GridComparer);
             OpenLayer(Barriers.UseDisk,path+".barriers-v1.bin");
-            OpenLayer(Tracks.UseDisk,path+".tracks-v1.bin");
+            OpenLayer(Tracks.UseDisk,path+".tracks-v2.bin");
             OpenLayer(Acoustics.UseDisk,path+".acoustic-v1.bin");
             void OpenLayer(Action<string,bool> open,string layer) {
                 try { open(layer,build); }
@@ -518,6 +518,8 @@ namespace AudioDrive {
             public int Direction, Layer,TrafficSide;
             public RoadContext Context;
             public TrackKind Track;
+            public int TrackLevel;
+            public bool TrackSilent;
             public WayTraffic Traffic;
             public RoadToll ForwardToll,BackwardToll;
             public RoadFeatures Forward, Backward;
@@ -1092,7 +1094,7 @@ namespace AudioDrive {
             bool physical=barrier=="guard_rail" || barrier=="wall" || barrier=="fence" || barrier=="concrete_barrier" ||
                 barrier=="jersey_barrier" || barrier=="kerb" && kerb!="lowered" && kerb!="flush" && kerb!="no";
             TrackKind track=RoadTags.Track(tags);
-            TrackKind audibleTrack=track==TrackKind.None ? RoadTags.Track(tags,true) : track;
+            TrackKind audibleTrack=track==TrackKind.None ? RoadTags.Track(tags,true,true) : track;
             int layer=RoadTags.Layer(tags);
             if(!replayingWays && track!=TrackKind.None) {
                 for(int i=0;i<refs.Length;i++) {
@@ -1179,7 +1181,9 @@ namespace AudioDrive {
                 Name=name=="" ? "Безымянная дорога" : name,NameIsReference=nameIsReference && name!="",
                 Place=place,Address=address,Street=place!="" || searchName!="" || address!="" ? Street(tags) : "",Direction=direction,Surface=Get(tags,"surface"),HalfWidth=width/2,Layer=layer,Context=context,Voice=voice,Zone=zone,
                 Traffic=traffic==null ? null : new WayTraffic(ReuseRule(traffic.Forward),ReuseRule(traffic.Backward)),Forward=forward,Backward=backward,Motorway=EnvironmentTags.IsMotorway(tags),
-                ResidentialStreet=EnvironmentTags.IsResidentialStreet(tags),LinearZone=linear,Track=audibleTrack };
+                ResidentialStreet=EnvironmentTags.IsResidentialStreet(tags),LinearZone=linear,Track=audibleTrack,
+                TrackLevel=hasLayer ? layer : (context&RoadContext.Tunnel)!=0 || Get(tags,"location")=="underground" ? -1 : RoadTags.Elevated(context) ? 1 : 0,
+                TrackSilent=RoadTags.Track(tags,true)==TrackKind.None };
             if(replayingWays) replayedWay=imported;
             else if(layerOutput!=null) StoreLayerWay(imported);
             else ways.Add(imported);
@@ -1311,7 +1315,8 @@ namespace AudioDrive {
                     var point=nodes[id];
                     GeoPoint p=point==RoadPending ? null : point;
                     if(way.Track!=TrackKind.None && prev!=null && p!=null)
-                        world.Tracks.Add(way.Track,prev.X,prev.Y,p.X,p.Y);
+                        world.Tracks.Add(way.Track,prev.X,prev.Y,p.X,p.Y,
+                            way.TrackLevel,way.TrackSilent);
                     if(p!=null && way.Aliases!=null) way.Aliases.Include(p);
                     if(p!=null && describe) { x+=p.X; y+=p.Y; count++; }
                     if(way.Drive && prev!=null && p!=null && !HasSegment((Spot)prev,(Spot)p,way.Id)) {

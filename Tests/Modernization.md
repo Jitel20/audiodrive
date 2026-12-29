@@ -33,7 +33,7 @@ dotnet run --project Tests -c Release -- --disk
 
 ```powershell
 $fixture = New-Item -ItemType Directory -Path ('.test-output/codec-' + [guid]::NewGuid())
-dotnet run --project Tests -c Release -- --disk "$fixture/roads.world-v33.gz"
+dotnet run --project Tests -c Release -- --disk "$fixture/roads.world-v34.gz"
 dotnet run --project Tools/CacheBench -c Release -- "$fixture"
 ```
 

@@ -20,25 +20,27 @@ namespace AudioDrive {
         struct Segment {
             public float X,Y,DX,DY;
             public TrackKind Kind;
+            public int Level;
+            public bool Silent;
         }
         Dictionary<long,List<Segment>> cells=new Dictionary<long,List<Segment>>(World.GridComparer);
         SpatialCellStore<Segment> disk;
         internal void UseDisk(string path,bool build) {
-            if(build) SpatialCellStore<Segment>.Save(path,cells,(w,s)=>{ w.Write(s.X); w.Write(s.Y); w.Write(s.DX); w.Write(s.DY); w.Write((int)s.Kind); });
-            disk=new SpatialCellStore<Segment>(path,r=>new Segment {X=r.ReadSingle(),Y=r.ReadSingle(),DX=r.ReadSingle(),DY=r.ReadSingle(),Kind=(TrackKind)r.ReadInt32()});
+            if(build) SpatialCellStore<Segment>.Save(path,cells,(w,s)=>{ w.Write(s.X); w.Write(s.Y); w.Write(s.DX); w.Write(s.DY); w.Write((int)s.Kind); w.Write(s.Level); w.Write(s.Silent); });
+            disk=new SpatialCellStore<Segment>(path,r=>new Segment {X=r.ReadSingle(),Y=r.ReadSingle(),DX=r.ReadSingle(),DY=r.ReadSingle(),Kind=(TrackKind)r.ReadInt32(),Level=r.ReadInt32(),Silent=r.ReadBoolean()});
             cells=new Dictionary<long,List<Segment>>(World.GridComparer);
         }
         bool TryCell(long key,out List<Segment> list) { return disk==null ? cells.TryGetValue(key,out list) : disk.TryGet(key,out list); }
         static int Cell(double value) { return (int)Math.Floor(value/CellSize); }
 
-        public void Add(TrackKind kind,double x,double y,double toX,double toY) {
+        public void Add(TrackKind kind,double x,double y,double toX,double toY,int level=0,bool silent=false) {
             double dx=toX-x,dy=toY-y;
             if(dx==0 && dy==0) return;
             int steps=(int)Math.Ceiling(Math.Max(Math.Abs(dx),Math.Abs(dy))/CellSize);
             dx/=steps; dy/=steps;
             for(int step=0;step<steps;step++) {
                 double sx=x+step*dx,sy=y+step*dy;
-                var segment=new Segment {X=(float)sx,Y=(float)sy,DX=(float)dx,DY=(float)dy,Kind=kind};
+                var segment=new Segment {X=(float)sx,Y=(float)sy,DX=(float)dx,DY=(float)dy,Kind=kind,Level=level,Silent=silent};
                 for(int i=Cell(Math.Min(sx,sx+dx));i<=Cell(Math.Max(sx,sx+dx));i++)
                     for(int j=Cell(Math.Min(sy,sy+dy));j<=Cell(Math.Max(sy,sy+dy));j++) {
                         long key=World.GridKey(i,j);
@@ -47,6 +49,18 @@ namespace AudioDrive {
                         group.Add(segment);
                     }
             }
+        }
+
+        internal IEnumerable<(TrackKind Kind,int Level)> LevelsNear(double x,double y,double radius) {
+            var found=new HashSet<(TrackKind,int)>();
+            for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
+                for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
+                    if(!TryCell(World.GridKey(i,j),out var group)) continue;
+                    foreach(var segment in group)
+                        if(RoadLevels.Passes(x,y,segment.X,segment.Y,segment.X+segment.DX,segment.Y+segment.DY,radius))
+                            found.Add((segment.Kind,segment.Level));
+                }
+            return found;
         }
 
         public bool Nearest(TrackKind kind,double x,double y,double radius,out double dx,out double dy) {
@@ -58,7 +72,7 @@ namespace AudioDrive {
                     List<Segment> group;
                     if(!TryCell(World.GridKey(i,j),out group)) continue;
                     foreach(var segment in group) {
-                        if(segment.Kind!=kind) continue;
+                        if(segment.Kind!=kind || segment.Silent) continue;
                         double fromX=segment.X-x,fromY=segment.Y-y;
                         double length=(double)segment.DX*segment.DX+(double)segment.DY*segment.DY;
                         double t=Math.Max(0,Math.Min(1,-(fromX*segment.DX+fromY*segment.DY)/length));
@@ -104,11 +118,12 @@ namespace AudioDrive {
             int layer;
             return int.TryParse(Get(tags,"layer"),out layer) ? layer : 0;
         }
-        public static TrackKind Track(Dictionary<string,string> tags,bool includeBridges=false) {
-            if((!includeBridges && Active(Get(tags,"bridge"))) || Active(Get(tags,"tunnel")) ||
-                Get(tags,"location")=="underground") return TrackKind.None;
+        public static TrackKind Track(Dictionary<string,string> tags,bool includeBridges=false,bool includeUnderground=false) {
+            if((!includeBridges && Active(Get(tags,"bridge"))) || (!includeUnderground && (Active(Get(tags,"tunnel")) ||
+                Get(tags,"location")=="underground"))) return TrackKind.None;
             switch(Get(tags,"railway")) {
                 case "tram": return TrackKind.Tram;
+                case "subway" when includeUnderground: return TrackKind.Railway;
                 case "rail": case "light_rail": case "narrow_gauge": return TrackKind.Railway;
                 default: return TrackKind.None;
             }

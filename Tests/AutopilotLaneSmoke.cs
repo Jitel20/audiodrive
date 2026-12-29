@@ -464,6 +464,14 @@ static class AutopilotLaneSmoke {
         CheckSpillMerge();
         CheckRandomBases();
         CheckMenuAccessibility();
+        var levels=new AudibleTracks();
+        levels.Add(TrackKind.Railway,-20,0,20,0,-1,true);
+        levels.Add(TrackKind.Tram,0,-20,0,20,1);
+        Check(levels.LevelsNear(0,0,12).ToHashSet().SetEquals(new[]{(TrackKind.Railway,-1),(TrackKind.Tram,1)}) &&
+            !levels.Nearest(TrackKind.Railway,0,0,12,out _,out _) && levels.LevelsNear(20,20,12).Count()==0,
+            "track levels include tunnels without introducing underground ambient sound");
+        Check(TripKeys.IsCommand(Keys.Control|Keys.H) && !TripKeys.IsRadio(Keys.Control|Keys.H) &&
+            TripKeys.IsRadio(Keys.Control|Keys.Shift|Keys.R),"road levels and radio have distinct shortcuts");
         CheckNestedMenus();
         SegmentedApproach();
         Reduction(2,1,false,null,null);
@@ -1209,6 +1217,16 @@ static class AutopilotLaneSmoke {
     static void CheckRadioCoverage(string game) {
         using(var receiver=new RadioReceiver(AppDomain.CurrentDomain.BaseDirectory)) {
             Check(receiver.Available().Length==0,"no FM stations without a geographical position");
+            receiver.Position(43.633333,51.263333);
+            Check(receiver.Available().Any(station=>station.City.Contains("(mgg)")),"Kazakhstan FM coverage in Aktau");
+            receiver.ChangeMode(RadioMode.Am);
+            Check(receiver.Available().Any(station=>station.Band==RadioBand.Mw && station.Frequency==1341 &&
+                station.Name=="Qazaq Radiosy" && station.Url.StartsWith("https://radio-streams.kaztrk.kz/")),
+                "Kazakhstan medium wave in Aktau");
+            receiver.ChangeMode(RadioMode.Fm);
+            receiver.Position(45.62,63.32);
+            Check(receiver.Available().Any(station=>station.Band==RadioBand.Oirt && station.Frequency==72.8 &&
+                station.City.Contains("Bayqoñır")),"Kazakhstan OIRT coverage in Baikonur");
             receiver.Position(55.75204,37.61781);
             var moscow=receiver.Available();
             Check(moscow.Any(s=>s.Frequency==87.5 && s.City=="Moskva/Ostankino (MV)") &&
@@ -1260,6 +1278,10 @@ static class AutopilotLaneSmoke {
             var belarus=entries.Where(row=>row.Length==7).Select(row=>new RadioStation(row)).ToArray();
             Check(belarus.Length==486 && belarus.Count(s=>s.Band==RadioBand.Oirt)==100 && belarus.Count(s=>s.Band==RadioBand.Fm)==386 &&
                 belarus.Select(s=>s.City).Distinct().Count()==76 && !entries.Any(row=>new[]{"Минск","Брест","Могилёв"}.Contains(row[0])),"full Belarus dataset replaces city-center records");
+            var kazakhstan=entries.Where(row=>row.Length>=8 && row[7]=="KZ").Select(row=>new RadioStation(row)).ToArray();
+            Check(kazakhstan.Length==639 && kazakhstan.Count(s=>s.Band==RadioBand.Fm)==636 &&
+                kazakhstan.Count(s=>s.Band==RadioBand.Oirt)==2 && kazakhstan.Count(s=>s.Band==RadioBand.Mw)==1 &&
+                kazakhstan.Select(s=>(s.City,s.Frequency,s.Name)).Distinct().Count()==639,"Kazakhstan catalogue bands and unique assignments");
             var latvia=entries.Where(row=>row.Length==8 && row[7]=="LV").Select(row=>new RadioStation(row)).ToArray();
             Check(latvia.Length==276 && latvia.All(s=>s.Band==RadioBand.Fm && s.Frequency>=87.5 && s.Frequency<=108) &&
                 latvia.Select(s=>s.City).Distinct().Count()==92 && latvia.Select(s=>s.Name).Distinct().Count()==41 && latvia.Count(s=>s.Url!="")==275 &&
@@ -1279,7 +1301,7 @@ static class AutopilotLaneSmoke {
                 estonianDab.GroupBy(s=>s.MultiplexKey).All(g=>g.Select(s=>s.Name).Distinct().Count()==(g.First().Multiplex=="2002"?1:12)) &&
                 estonianDab.Where(s=>s.Url!="").Select(s=>s.Name).Distinct().Count()==23,"Estonian DAB+ catalogue");
             var amRows=entries.Where(row=>row[6]=="Mw" || row[6]=="Lw").ToArray();
-            Check(amRows.Length==18 && amRows.Count(row=>row[6]=="Lw")==1 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
+            Check(amRows.Length==19 && amRows.Count(row=>row[6]=="Lw")==1 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
                 amRows.Count(row=>row[1]=="765" && row[5]!="")==8 &&
                 amRows.Count(row=>row[7]=="RU" && (row[1]=="1485" || row[1]=="1584"))==2,"FMscan AM catalogue");
             var finnish=entries.Where(row=>row.Length==8 && row[7]=="FI").Select(row=>new RadioStation(row)).ToArray();
@@ -1309,8 +1331,10 @@ static class AutopilotLaneSmoke {
                 {"RY",86},{"MD",40},{"PZ",68},{"UL",78},{"BR",64},{"ME",49},{"KY",259},{"YN",159},{"VO",81},{"YA",69},{"AR",90},{"KS",56},{"IV",57},{"BE",120},{"VN",100},{"KL",79},{"LI",58},{"TA",53},{"KR",61},{"KO",118},{"KA",65},{"MU",75},{"NE",25},{"KV",76},{"OB",163},{"SR",76},{"VG",135},{"KX",22},{"AD",29},{"AS",38},{"KD",494},{"RO",153},{"CR",264},{"SE",25},{"KG",41},{"KE",128},{"TO",91},{"ST",162},{"AL",166},{"PM",146},{"RA",27},{"KB",27},{"CB",176},{"KN",206},{"KH",110},{"RS",166},{"DA",90},{"CC",104},{"IR",169},{"BU",74},{"ZA",85},{"AM",51},{"YV",25},{"SL",127},{"KM",37},{"MA",43},{"CK",87},{"IN",12},{"KC",34},{"SO",32},{"RK",57},{"TU",23},{"DO",86},{"LU",109},{"ZP",134},{"HN",90}};
             Check(russianRows.Length==9255 && expected.All(region=>russianRows.Count(row=>row[8]==region.Key)==region.Value) &&
                 russian.Count(s=>s.Band==RadioBand.Oirt)==89 && russian.Count(s=>s.Band==RadioBand.Vhf)==59 && russian.Count(s=>s.Band==RadioBand.Fm)==9107 &&
-                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524 &&
-                entries.Length==11853 && entries.All(row=>row.Length>=7),"all 89 Russian regions are present without duplicated stations");
+                russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524,
+                "all 89 Russian regions are present without duplicated stations");
+            Check(entries.Length==12492 && entries.All(row=>row.Length>=7),
+                $"world radio catalogue row count and format. Actual rows: {entries.Length}");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
         Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");
@@ -1595,7 +1619,7 @@ static class AutopilotLaneSmoke {
         var stamp=File.GetLastWriteTimeUtc(b+suffix);
         var acousticStamp=File.GetLastWriteTimeUtc(b+".acoustic-v1.bin");
         World reopened=null;
-        foreach(string index in new[]{".roads-v1.bin",".tracks-v1.bin"}) {
+        foreach(string index in new[]{".roads-v1.bin",".tracks-v2.bin"}) {
             File.WriteAllBytes(b+index,new byte[]{1});
             reopened=MapImport.Load(new[]{file},0,0,messages.Add,addressIndex:b,spoolThreshold:0);
             Check(File.GetLastWriteTimeUtc(b+suffix)==stamp && File.GetLastWriteTimeUtc(b+".acoustic-v1.bin")==acousticStamp && new FileInfo(b+index).Length>1,"repair spatial index without replacing world");
@@ -2235,7 +2259,7 @@ static class AutopilotLaneSmoke {
         var reverse=MapImport.Load(new[]{files[1],files[0]},0,0,steps.Add,addressIndex:Path.Combine(dir,"reverse.bin"));
         Check(reverse.Junctions.Count==3 && steps.Count(t=>t.Contains("дорожный слой"))==2,
             "cached clipped ids are scoped after reversing source order");
-        string seam=Directory.GetFiles(dir,"seams-v2-*.bin.gz").First();
+        string seam=Directory.GetFiles(dir,"seams-v3-*.bin.gz").First();
         File.WriteAllText(seam,"bad");
         steps.Clear();
         var repaired=MapImport.Load(files,0,0,steps.Add,addressIndex:Path.Combine(dir,"all.bin"));
@@ -2321,7 +2345,7 @@ static class AutopilotLaneSmoke {
         File.WriteAllText(third,@"<osm version='0.6'><node id='103' lat='0' lon='0.002'/><node id='104' lat='0' lon='0.003'/>
             <way id='503'><nd ref='103'/><nd ref='104'/><tag k='highway' v='residential'/></way></osm>");
         var triple=new[]{west,east,third};
-        var knownLayers=Directory.GetFiles(folder,"ways-v2-*.bin.gz");
+        var knownLayers=Directory.GetFiles(folder,"ways-v3-*.bin.gz");
         string longFolder=Directory.CreateDirectory(Path.Combine(folder,new string('x',Math.Max(1,160-folder.Length)))).FullName;
         string longIndex=AddressStore.CachePath(longFolder,adjacent,null);
         MapImport.Load(adjacent,0,0,_=>{},addressIndex:longIndex,spoolThreshold:0);
@@ -2333,7 +2357,7 @@ static class AutopilotLaneSmoke {
         Check(regionalSteps.Count(step=>step.Contains("кеш региона"))==6 && expanded.Junctions.Count==4,
             "adding C reuses six A+B passes");
         Check(regionalSteps.Count(step=>step.Contains("дорожный слой"))==2,"A+B road attributes are reused");
-        string thirdLayer=Directory.GetFiles(folder,"ways-v2-*.bin.gz").Except(knownLayers).Single();
+        string thirdLayer=Directory.GetFiles(folder,"ways-v3-*.bin.gz").Except(knownLayers).Single();
         var added=Directory.GetFiles(folder,"region-v6-*.bin.gz").Except(existing).ToArray();
         Check(added.Length==3,"only C generates regional files");
         var damaged=added.Single(f=>f.EndsWith("-1.bin.gz"));
@@ -3579,7 +3603,7 @@ static class AutopilotLaneSmoke {
         var accelerated=FastSapiSpeech.Compress(ending,1.9,44100);
         Check(accelerated.Length==(int)Math.Round(ending.Length/1.9) && accelerated.Skip(accelerated.Length-441).All(x=>x==7456),"accelerated SAPI preserves the complete final audio window");
         var names=new Dictionary<string,string>{{"name","Minsk"},{"name:en","Minsk"},{"name:ru","Минск"},{"addr:street:ru","Советская"},{"addr:street:en","Soviet Street"}};
-        Check(MapNames.Language=="ru" && MapNames.First(names)=="Минск" && MapNames.Preferred(names,"addr:street")=="Советская","map names follow the Russian game language");
+        Check(GameLanguage.Code=="ru" && MapNames.First(names)=="Минск" && MapNames.Preferred(names,"addr:street")=="Советская","map names follow the Russian game language");
         names.Remove("name:ru"); names["name"]="Мінск";
         Check(MapNames.First(names)=="Minsk","English fallback when Russian translation is missing");
         MapNames.LocalNames=true;

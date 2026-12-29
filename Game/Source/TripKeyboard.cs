@@ -42,7 +42,8 @@ namespace AudioDrive {
             }
             if(e.Control) {
                 e.Handled=true;
-                if(radio) { RadioPosition(); if(e.KeyCode==Keys.R) { trip.SetMenu(true); try { RadioMenu(); } finally { if(trip!=null) trip.SetMenu(false); } } else Say(e.KeyCode==Keys.H ? sound.Radio.Toggle() : sound.Radio.Step(e.KeyCode==Keys.PageUp ? 1 : -1),true,SpeechGroup.Requested); }
+                if(radio) { RadioPosition(); if(e.KeyData==(Keys.Control|Keys.R)) { trip.SetMenu(true); try { RadioMenu(); } finally { if(trip!=null) trip.SetMenu(false); } } else Say(e.KeyData==(Keys.Control|Keys.Shift|Keys.R) ? sound.Radio.Toggle() : sound.Radio.Step(e.KeyCode==Keys.PageUp ? 1 : -1),true,SpeechGroup.Requested); }
+                else if(e.KeyData==(Keys.Control|Keys.H)) Say(RoadLevels.Describe(world,car),true,SpeechGroup.Requested);
                 else if(roadTags) ShowCurrentRoadTags();
                 else if(phone) OpenTripApp(ShowPhone);
                 else if(landmarks) OpenLandmarksShortcut();

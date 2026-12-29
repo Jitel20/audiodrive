@@ -21,16 +21,15 @@ namespace AudioDrive {
                 !key.EndsWith(":suffix",StringComparison.Ordinal);
         }
         internal static bool LocalNames;
-        internal const string Language="ru";
-        internal static string CacheKey { get { return LocalNames ? "local-5" : "game-"+Language+"-5"; } }
+
+        internal static string CacheKey { get { return LocalNames ? "local-5" : "game-"+GameLanguage.Culture.Name+"-6"; } }
         internal static string Preferred(Dictionary<string,string> tags,string key) {
             string local=MapLocation.Tag(tags,key);
             if(!LocalNames) {
-                string translated=MapLocation.Tag(tags,key+":"+Language);
-                if(string.IsNullOrWhiteSpace(translated)) translated=MapLocation.Tag(tags,key+":ru-RU");
+                string translated=GameLanguage.MapTranslation(tags,key);
                 if(!string.IsNullOrWhiteSpace(translated)) return translated;
-                if(!string.IsNullOrWhiteSpace(local) && (string.Equals(MapLocation.Tag(tags,"addr:country"),"RU",StringComparison.OrdinalIgnoreCase) ||
-                    MapLocation.Tag(tags,"name:language")==Language)) return local;
+                if(!string.IsNullOrWhiteSpace(local) && (string.Equals(MapLocation.Tag(tags,"addr:country"),GameLanguage.Region,StringComparison.OrdinalIgnoreCase) ||
+                    GameLanguage.Matches(MapLocation.Tag(tags,"name:language")))) return local;
                 translated=MapLocation.Tag(tags,key+":en");
                 if(!string.IsNullOrWhiteSpace(translated)) return translated;
             }

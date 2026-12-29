@@ -11851,3 +11851,642 @@ Pažagieniai/LRTC Panevėžio RRS, Šilagalio g. 20 (Pnv)	107.9	Žinių Radijas	
 Kaunas/Sitkūnai (Kau)	666	Radio Signal	55.043611	23.807778	https://stream1.unknownclient.com/radio-signal.mp3	Mw	LT
 Viešintos (Ute)	1386	Radio Baltic Waves International	55.694511	24.982211		Mw	LT
 Kaunas/Sitkūnai (Kau)	1557	Radio Lenta	55.045606	23.809422	https://stream1.unknownclient.com/radio-lenta.mp3	Mw	LT
+Baikonur=Bayqoñır (byq)	71.3	Sputnik [RUS], Radio Rossii	45.616667	63.316667		OIRT	KZ
+Baikonur=Bayqoñır (byq)	72.8	Qazaq Radiosy	45.616667	63.316667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	OIRT	KZ
+Bestogay (okq)	87.6	Qazaq Radiosy	43.233333	69.166667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aktau/RTPS (mgg)	87.7	Lux FM	43.633333	51.250000	https://icecast.luxfm.kz/luxfm	FM	KZ
+Almaty/Köktöbe (ala)	87.7	Lux FM	43.216667	76.966667	https://icecast.luxfm.kz/luxfm	FM	KZ
+Koksarai (okq)	87.7	Qazaq Radiosy	42.650000	68.133333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qonayev (ala)	87.7	Lux FM	43.866667	77.066667	https://icecast.luxfm.kz/luxfm	FM	KZ
+Darbaza (okq)	87.8	Qazaq Radiosy	42.000000	68.650000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kenestobe (okq)	87.9	Qazaq Radiosy	43.033333	69.600000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Montaitas (okq)	88.1	Qazaq Radiosy	42.100000	68.983333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhylandy (okq)	88.2	Qazaq Radiosy	42.716667	69.650000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	88.9	City FM	43.216667	76.966667	https://radiohub.kz/s/city/city	FM	KZ
+Saryagash (okq)	89	Shalqar Radiosy	41.466667	69.166667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Şımkent=Shymkent YKO (okq)	89.2	Zhuldyz FM	42.233333	69.533333	http://91.201.214.229:8000/zhulduz	FM	KZ
+Satbaev (okq)	89.3	Qazaq Radiosy	41.200000	68.800000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Bakabulak (okq)	89.4	Qazaq Radiosy	41.950000	69.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	89.6	Business FM Qazaqstan	43.216667	76.966667	https://bfmreg.hostingradio.ru/kz.bfm128.mp3	FM	KZ
+Saryagash (okq)	89.6	Saryagash FM	41.466667	69.166667		FM	KZ
+Şımkent=Shymkent YKO (okq)	89.6	Toi Duman	42.233333	69.533333	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Yzabulak (okq)	89.9	Qazaq Radiosy	42.016667	69.016667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Akbulak (okq)	90.4	Qazaq Radiosy	43.166667	69.066667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhuzumdik (okq)	90.8	Qazaq Radiosy	43.066667	69.133333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Şımkent=Shymkent YKO (okq)	91.2	Aspan FM	42.233333	69.533333	http://77.240.38.228:8000/aspanfm	FM	KZ
+Almaty/Köktöbe (ala)	91.3	Radio Dacha Qazaqstan	43.216667	76.966667	https://stream.gakku.kz:8443/dacha	FM	KZ
+Baidibek-ata (okq)	91.5	Qazaq Radiosy	42.950000	69.933333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Daubaba (okq)	91.5	Qazaq Radiosy	42.433333	70.100000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	91.7	Eldoradio	43.216667	76.966667		FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	91.7	Narodnoye Radio	50.283333	57.233333		FM	KZ
+Zhanazhol/Kyzylasker (okq)	91.7	Qazaq Radiosy	42.033333	69.883333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhylandy 2/Vladimirovka (okq)	91.7	Qazaq Radiosy	42.600000	70.233333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Konesaryk (okq)	91.8	Qazaq Radiosy	42.233333	70.183333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhanashar (alm)	92.5	Radio Mir	43.416667	77.250000		FM	KZ
+Zhanakurylys (alm)	92.7	Qazaq Radiosy	43.233333	76.316667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kaskabulak (zha)	93	Qazaq Radiosy	43.116667	70.333333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kurenbel (zha)	93	Qazaq Radiosy	42.716667	70.516667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kyztogan (zha)	93.7	Qazaq Radiosy	42.866667	70.316667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Taldybulak (alm)	93.7	Qazaq Radiosy	43.300000	77.133333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Rysbeka/Batyra/Lunarcharskoye (zha)	94	Qazaq Radiosy	42.816667	70.400000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Suranshy Batyr (alm)	94	Qazaq Radiosy	43.100000	76.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Alma-Arasan (alm)	94.1	Qazaq Radiosy	43.100000	76.900000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhanauyym (okq)	94.1	Qazaq Radiosy	42.150000	69.916667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aktasty (zha)	94.4	Qazaq Radiosy	42.816667	70.350000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Koshkarata (zha)	94.7	Qazaq Radiosy	42.850000	70.333333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Talgar/Ryskulov (ala)	95.5	Alatau FM	43.283333	77.266667		FM	KZ
+Karatas (okq)	96	Qazaq Radiosy	42.833333	69.733333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Begen	96.2	Qazaq Radiosy	42.733333	68.966667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Bogen (okq)	96.2	Qazaq Radiosy	42.700000	68.966667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Syrymbet (alm)	96.2	Qazaq Radiosy	44.850000	78.683333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Ungirtas (alm)	96.2	Qazaq Radiosy	43.250000	76.016667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kozharkorgan (okq)	96.4	Shalqar Radiosy	42.566667	69.783333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Kastek (alm)	96.5	Qazaq Radiosy	43.066667	75.983333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Abdykadyr/Leninskii Put (zha)	96.8	Qazaq Radiosy	42.950000	70.666667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Koltogan (zha)	96.8	Qazaq Radiosy	42.733333	70.333333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhiynbai (okq)	96.8	Qazaq Radiosy	42.466667	70.016667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Shayan (okq)	97.6	Qazaq Radiosy	43.033333	69.383333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	97.7	Beu Radiosy	43.216667	76.966667	https://stream.beufm.kz/beufm	FM	KZ
+Balpyk (alm)	98.4	Qazaq Radiosy (Almati qalaliq filiali)	44.883333	78.200000		FM	KZ
+Almaty/Köktöbe (ala)	98.5	Mustafin FM	43.216667	76.966667	https://radiohub.kz/s/mustafin/stream	FM	KZ
+Kenes (okq)	98.5	Qazaq Radiosy	42.916667	69.516667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qostanay (qos)	98.6	Radio Mir	53.216667	63.666667		FM	KZ
+Timofeyevka (qos)	98.8	Qazaq Radiosy	52.283333	63.516667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	98.9	Aspan FM	43.216667	76.966667	http://77.240.38.228:8000/aspanfm	FM	KZ
+Qostanay (qos)	99	Lux FM	53.216667	63.666667	https://icecast.luxfm.kz/luxfm	FM	KZ
+Taldıqorğan=Taldykorgan/Bolshoi Shagan (alm)	99.1	Radio Mir	44.566667	78.433333		FM	KZ
+Almaty/Köktöbe (ala)	99.3	Orda FM	43.216667	76.966667	https://ordacast.astanatv.kz:8443/orda	FM	KZ
+Qostanay (qos)	99.4	Radio Serebro	53.216667	63.666667		FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	99.7	Lux FM	49.816667	73.100000	https://icecast.luxfm.kz/luxfm	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	99.7	Lux FM	42.916667	71.383333	https://icecast.luxfm.kz/luxfm	FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	99.8	Lux FM	50.283333	57.233333	https://icecast.luxfm.kz/luxfm	FM	KZ
+Pavlodar (pav)	99.8	Lux FM	52.283333	76.966667	https://icecast.luxfm.kz/luxfm	FM	KZ
+Zhetybay (mgg)	99.8	Qazaq Radiosy	43.600000	52.100000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Taldykorgan/Azhar Garment Factory (alm)	99.9	Radio Nostalgie	45.000000	78.366667		FM	KZ
+Aschisu (alm)	100	Qazaq Radiosy	44.233333	75.716667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Astana=Akmola/Tower (ast)	100	Beu Radiosy	51.183333	71.400000	https://stream.beufm.kz/beufm	FM	KZ
+Beiney (mgg)	100	Shalqar Radiosy	45.316667	55.166667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Kurchatov (aba)	100	Radio Mir	50.750000	78.533333		FM	KZ
+Kushaman (Moyynkum) (zha)	100	Qazaq Radiosy	44.233333	73.316667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kyzylush (alm)	100	Zhetysu Radiosu	42.750000	80.116667	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Uzakbay Syzdykbaeva (zha)	100	Qazaq Radiosy	43.500000	69.766667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhalanash (alm)	100	Zhetysu Radiosu	43.033333	78.616667	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Zharmysh (mgg)	100	Qazaq Radiosy	44.133333	52.450000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aktau/RTPS (mgg)	100.1	Qazaq Radiosy (Mangistaw oblistiq filiali)	43.633333	51.250000		FM	KZ
+Karagandy=Karaganda/RTPS2 (qar)	100.1	Beu Radiosy	49.933333	73.050000	https://stream.beufm.kz/beufm	FM	KZ
+Kuryk (mgg)	100.1	Qazaq Radiosy	43.166667	51.666667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Semey=Semipalatinsk (aba)	100.1	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	50.433333	80.216667		FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	100.1	Avtoradio Kazakhstan	42.916667	71.383333	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Almaty/Köktöbe (ala)	100.2	Narodnoye Radio	43.216667	76.966667		FM	KZ
+Burkotovo (sgq)	100.2	Qazaq Radiosy	50.733333	81.516667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kistauy-Kurchum (sgq)	100.2	Qazaq Radiosy	48.666667	84.500000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kyzan (mgg)	100.2	Shalqar Radiosy	44.883333	52.666667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Qostanay (qos)	100.2	HIT FM	53.216667	63.666667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Senek (mgg)	100.2	Shalqar Radiosy	43.366667	53.366667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Atyrau (aty)	100.3	Beu Radiosy	47.150000	52.016667	https://stream.beufm.kz/beufm	FM	KZ
+Derzhavinsk (aqm)	100.3	Qazaq Radiosy	51.100000	66.316667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Fort Shevchenko (mgg)	100.3	Shalqar Radiosy	44.500000	50.250000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Şımkent=Shymkent YKO (okq)	100.3	Radio Dacha Qazaqstan	42.233333	69.533333	https://stream.gakku.kz:8443/dacha	FM	KZ
+Akzhigit (mgg)	100.4	Shalqar Radiosy	45.033333	55.733333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Astana=Akmola/Tower (ast)	100.4	Shalqar Radiosy	51.183333	71.400000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Beskaragai/Big Vladimirovka (sgq)	100.4	Qazaq Radiosy	50.883333	79.466667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kakpak (alm)	100.4	Qazaq Radiosy	42.800000	79.900000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Khorgos (alm)	100.4	Qazaq Radiosy	44.216667	80.366667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kumuzek (Sary ozek) (zha)	100.4	Qazaq Radiosy	44.583333	72.150000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Lenino (pav)	100.4	Halyq Radiosy	53.550000	74.066667		FM	KZ
+Mirnyy (zha)	100.4	Qazaq Radiosy	44.666667	73.833333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qızılorda=Kyzylorda (qzy)	100.4	Retro FM Qazaqstan	44.850000	65.500000		FM	KZ
+Taldykorgan/Kazaktelekom (alm)	100.4	Zhuldyz FM	45.000000	78.366667	http://91.201.214.229:8000/zhulduz	FM	KZ
+Agybet (okq)	100.5	Qazaq Radiosy	43.183333	69.633333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aktau/RTPS (mgg)	100.5	Qazaq Radiosy (Mangistaý)	43.633333	51.250000		FM	KZ
+Aqsay=Aksay (btq)	100.5	Radio Aqsay	51.150000	53.000000	https://radiohub.kz/s/aksai/RH79400	FM	KZ
+Berel (sgq)	100.5	Qazaq Radiosy	49.366667	86.433333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Ivanovka (sgq)	100.5	Qazaq Radiosy	50.883333	81.050000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	100.5	Retro FM Qazaqstan	49.816667	73.100000		FM	KZ
+Kaska-Bulak (sgq)	100.5	Qazaq Radiosy	49.566667	79.850000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Külsary (aty)	100.5	Qazaq Radiosy (Atyraý)	46.933333	54.033333		FM	KZ
+Lisakovsk/Akmol (qos)	100.5	HIT FM	52.533333	62.483333	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Pavlodar 1 (pav)	100.5	Halyq Radiosy	52.300000	76.916667		FM	KZ
+Uch Aral/Usharal (alm)	100.5	Qazaq Radiosy	46.183333	80.966667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zyryanovsk (sgq)	100.5	Qazaq Radiosy	49.650000	84.216667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	100.5	Russkoye Radio Asia	49.900000	82.533333	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	100.6	Russkoye Radio Asia	50.283333	57.233333	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Ashira Burkitbaeva (zha)	100.6	Qazaq Radiosy	43.433333	69.633333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Bakanas (alm)	100.6	Shalqar Radiosy	44.783333	76.333333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Karaoy (zha)	100.6	Qazaq Radiosy	43.283333	70.083333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Komsomol'skoye (aqt)	100.6	Qazaq Radiosy (Aqtöbe oblistiq filiali)	50.416667	60.483333		FM	KZ
+Konyrterek=Konorterek (aty)	100.6	Qazaq Radiosy (Atyraý)	47.816667	47.266667		FM	KZ
+Maraldy (sgq)	100.6	Qazaq Radiosy	48.766667	84.700000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Mirolyubovka (sgq)	100.6	Qazaq Radiosy	49.016667	83.566667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Oral=Uralsk/RTPS (btq)	100.6	Radio Okey	51.216667	51.350000		FM	KZ
+Shaulder (okq)	100.6	Qazaq Radiosy	42.766667	68.366667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhanibek ZKO (btq)	100.6	Qazaq Radiosy	49.400000	47.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aksu (Beloe) (sgq)	100.7	Qazaq Radiosy	49.350000	85.400000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aksuek (zha)	100.7	Qazaq Radiosy	44.616667	74.483333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Amangeldy (pav)	100.7	Halyq Radiosy	53.550000	73.833333		FM	KZ
+Asan (aty)	100.7	Qazaq Radiosy (Atyraý)	47.900000	48.433333		FM	KZ
+Kyzylkesek (sgq)	100.7	Qazaq Radiosy	47.866667	82.016667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Lepsi (alm)	100.7	Qazaq Radiosy	45.550000	80.750000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qostanay (qos)	100.7	Radio Alau	53.216667	63.666667	http://109.248.236.142:8000/;stream.nsv	FM	KZ
+Saryshagan=Priozersk (qar)	100.7	Qazaq Radiosy (Qaragandy)	46.116667	73.600000		FM	KZ
+Semey=Semipalatinsk (aba)	100.7	Narodnoye Radio	50.433333	80.216667		FM	KZ
+Tushikuduk (mgg)	100.7	Shalqar Radiosy	44.733333	51.950000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Astana=Akmola/Tower (ast)	100.8	Zhuldyz FM	51.183333	71.400000	http://91.201.214.229:8000/zhulduz	FM	KZ
+Derzhavinsk (aqm)	100.8	Megapolis FM	51.100000	66.316667		FM	KZ
+Karabastau (alm)	100.8	Qazaq Radiosy	43.766667	75.583333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Martuk (aqt)	100.8	Qazaq Radiosy (Aqtöbe oblistiq filiali)	50.733333	56.483333		FM	KZ
+Petropavl=Petropavlovsk (skq)	100.8	Zhana FM	54.866667	69.116667	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Shakpak (okq)	100.8	Qazaq Radiosy	43.200000	69.350000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	100.8	Qazaq Radiosy (Jambil oblistiq filiali)	42.916667	71.383333		FM	KZ
+Ushtagan (mgg)	100.8	Shalqar Radiosy	43.816667	52.716667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Shubalan/Turgay (qos)	100.9	Qazaq Radiosy (Qostanai oblistiq filiali)	49.733333	63.550000		FM	KZ
+Tauchik (mgg)	100.9	Qazaq Radiosy	44.333333	51.350000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Voznesenovka (sgq)	100.9	Qazaq Radiosy	50.866667	80.533333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhetikara=Dzhetygara (qos)	100.9	Qazaq Radiosy (Qostanai oblistiq filiali)	52.166667	61.166667		FM	KZ
+Alekseevka (sgq)	101	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	50.450000	81.466667		FM	KZ
+Almaty/Köktöbe (ala)	101	Qazaq Radiosy (Almati qalaliq filiali)	43.216667	76.966667		FM	KZ
+Aqadyr (qar)	101	Qazaq Radiosy (Qaragandy)	48.266667	72.816667		FM	KZ
+Asubulak (sgq)	101	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	49.533333	82.983333		FM	KZ
+Atyrau (aty)	101	Qazaq Radiosy (Atyraý)	47.150000	52.016667		FM	KZ
+Ayagoz=Aiagóz (sgq)	101	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	47.966667	80.416667		FM	KZ
+Azgir (aty)	101	Qazaq Radiosy (Atyraý)	47.816667	47.900000		FM	KZ
+Balkuduk (btq)	101	Qazaq Radiosy	47.833333	47.566667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Fedorovka (qos)	101	Qazaq Radiosy (Qostanai oblistiq filiali)	53.616667	62.700000		FM	KZ
+Kokshetau=Köksetau (aqm)	101	Qazaq Radiosy (Aqmola oblistiq filiali)	53.283333	69.350000		FM	KZ
+Makanchi (sgq)	101	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	46.816667	81.966667		FM	KZ
+Pavlodar (pav)	101	Qazaq Radiosy (Pavlodar oblistiq filiali)	52.283333	76.966667		FM	KZ
+Presnovka (skq)	101	Qazaq Radiosy	54.666667	67.133333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qızılorda=Kyzylorda (qzy)	101	Shalqar Radiosy	44.850000	65.500000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Taldıqorğan=Taldykorgan/Bolshoi Shagan (alm)	101	Qazaq Radiosy (Almati qalaliq filiali)	44.566667	78.433333		FM	KZ
+Türkistan=Turkestan (okq)	101	Qazaq Radiosy (Ontýstik)	43.316667	68.266667		FM	KZ
+Uzunkol (skq)	101	Qazaq Radiosy (Soltýstik)	54.450000	70.716667		FM	KZ
+Vishnevka (aqm)	101	Qazaq Radiosy	50.816667	72.200000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhanaozen (Novyy Uzen) (mgg)	101	Shalqar Radiosy	43.333333	52.850000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Zharkent (Jarkent) = Panfilov (alm)	101	Qazaq Radiosy (Almati qalaliq filiali)	44.116667	80.000000		FM	KZ
+Baikonur=Bayqoñır (byq)	101.1	Avtoradio Kazakhstan	45.616667	63.316667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Jezqazğan/Satpayev (Jaryq) (uly)	101.1	Energy FM	47.783333	67.633333	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Shokpar (zha)	101.1	Qazaq Radiosy	43.800000	74.366667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Shulbinsk (sgq)	101.1	Qazaq Radiosy	50.383333	81.066667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Asan (aty)	101.2	Shalqar Radiosy	47.900000	48.433333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Beiney (mgg)	101.2	Qazaq Radiosy	45.316667	55.166667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	101.2	Zhana FM	49.816667	73.100000	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Makat (aty)	101.2	Qazaq Radiosy (Atyraý)	47.633333	53.266667		FM	KZ
+Oral=Uralsk/RTPS (btq)	101.2	Qazaq Radiosy (Uralsk)	51.216667	51.350000		FM	KZ
+Petropavl=Petropavlovsk (skq)	101.2	Avtoradio Kazakhstan	54.866667	69.116667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Ruzaevka (skq)	101.2	Qazaq Radiosy	52.833333	66.933333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Saikhin (btq)	101.2	Qazaq Radiosy	48.800000	47.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Temirtau (qar)	101.2	Zhana FM	50.066667	72.916667	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Zharmysh (mgg)	101.2	Shalqar Radiosy	44.133333	52.450000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	101.2	Radio Mir	49.900000	82.533333		FM	KZ
+Şımkent=Shymkent YKO (okq)	101.2	Love Radio	42.233333	69.533333	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Aqjal (aty)	101.3	Qazaq Radiosy (Qaragandy)	47.100000	51.916667		FM	KZ
+Aral (qzy)	101.3	Qazaq Radiosy (Qyzylorda)	46.800000	61.683333		FM	KZ
+Beskubyr (okq)	101.3	Qazaq Radiosy	41.316667	68.883333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Derbisek (okq)	101.3	Qazaq Radiosy	41.550000	69.350000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Karagayly (qar)	101.3	Novoe Radio Qazaqstan	43.216667	70.383333		FM	KZ
+Karazhanbas (mgg)	101.3	Shalqar Radiosy	45.266667	51.333333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Karzhan (okq)	101.3	Qazaq Radiosy	41.816667	69.700000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Konyrterek=Konorterek (aty)	101.3	Shalqar Radiosy	47.816667	47.266667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Qarqaraly=Karkaralinsk (qar)	101.3	Zhana FM	49.400000	75.466667	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Soldatovo/Chernovoe (sgq)	101.3	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	49.300000	85.800000		FM	KZ
+Zaysan (sgq)	101.3	Shalqar Radiosy	47.450000	84.866667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Aktau (mgg)	101.4	Retro FM Qazaqstan	43.633333	51.250000		FM	KZ
+Almaty/Köktöbe (ala)	101.4	Zhuldyz FM	43.216667	76.966667	http://91.201.214.229:8000/zhulduz	FM	KZ
+Aqsay=Aksay (btq)	101.4	Qazaq Radiosy	51.150000	53.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aqtöbe=Aktyubinsk/Aviagorodok (aqt)	101.4	Aktöbe Radio	50.250000	57.216667	http://85.29.144.124:8000/;audio.mp3	FM	KZ
+Arkalyk (qos)	101.4	Shalqar Radiosy	50.233333	66.900000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Astana=Akmola/Tower (ast)	101.4	Jibek Joly Radio	51.183333	71.400000	https://stream.qazcdn.net/ex6r514/D0Ik7bYj/index.m3u8	FM	KZ
+Kachiry=Kaciry (pav)	101.4	HIT FM	53.066667	76.100000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Pavlodar (pav)	101.4	HIT FM	52.283333	76.966667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Qızılorda=Kyzylorda (qzy)	101.4	Toi Duman	44.850000	65.500000	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Semey=Semipalatinsk (aba)	101.4	Retro FM Qazaqstan	50.433333	80.216667		FM	KZ
+Shalqar (aqt)	101.4	Qazaq Radiosy (Aqtöbe oblistiq filiali)	47.833333	59.633333		FM	KZ
+Taldıqorğan=Taldykorgan/Bolshoi Shagan (alm)	101.4	Avtoradio Kazakhstan	44.566667	78.433333	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Abay (okq)	101.5	Qazaq Radiosy	42.633333	70.116667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aktogay (sgq)	101.5	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	46.933333	79.633333		FM	KZ
+Balqaş=Balkhash (qar)	101.5	Energy FM (Qaragandy)	46.833333	74.966667		FM	KZ
+Barlyk Arasan (Karagayly Bulak) (sgq)	101.5	Qazaq Radiosy	46.100000	82.300000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Inder/Inderbor=Inderborskyy (aty)	101.5	Qazaq Radiosy (Atyraý)	48.566667	51.633333		FM	KZ
+Kyzan (mgg)	101.5	Qazaq Radiosy	44.883333	52.666667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Külsary (aty)	101.5	Radio NS	46.933333	54.033333	https://service.ns.kz/bc/live	FM	KZ
+Qostanay (qos)	101.5	Radio KN	53.216667	63.666667	https://player.radiokn.kz/56	FM	KZ
+Zyryanovsk (sgq)	101.5	HIT FM	49.650000	84.216667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Alimbetovka (aqt)	101.6	Qazaq Radiosy (Aqtöbe oblistiq filiali)	50.983333	58.416667		FM	KZ
+Atyrau (aty)	101.6	Radio Dacha Qazaqstan	47.150000	52.016667	https://stream.gakku.kz:8443/dacha	FM	KZ
+Barshatas 3 (sgq)	101.6	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	48.166667	78.650000		FM	KZ
+Bayganin/Karauylkeldy (aqt)	101.6	Qazaq Radiosy (Aqtöbe oblistiq filiali)	48.666667	55.883333		FM	KZ
+Jezqazğan=Zhezkazgan (uly)	101.6	Yumor FM Qazaqstan	47.783333	67.700000	https://live.zhanafm.kz:8443/veseloeradio_onair	FM	KZ
+Karagandy=Karaganda/RTPS2 (qar)	101.6	Vashe Radio	49.933333	73.050000	https://live.zhanafm.kz:8443/vasheradio	FM	KZ
+Kentau (okq)	101.6	Radio NS	43.516667	68.516667	https://service.ns.kz/bc/live	FM	KZ
+Korgalzhyn=Kurgaljino (aqm)	101.6	Qazaq Radiosy	50.566667	70.033333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Oral=Uralsk (btq)	101.6	Narodnoye Radio	51.216667	51.350000		FM	KZ
+Petropavl=Petropavlovsk (skq)	101.6	Radio NS	54.866667	69.116667	https://service.ns.kz/bc/live	FM	KZ
+Qaraýylkeldi (aqt)	101.6	Qazaq Radiosy (Aqtöbe oblistiq filiali)	48.666667	55.883333		FM	KZ
+Shilikty (sgq)	101.6	Qazaq Radiosy	47.166667	84.533333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Tekeli (alm)	101.6	Qazaq Radiosy	44.850000	78.800000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Yaisan (aqt)	101.6	Qazaq Radiosy (Aqtöbe oblistiq filiali)	50.850000	56.183333		FM	KZ
+Znamenka (sgq)	101.6	Qazaq Radiosy	50.066667	79.566667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Buran (sgq)	101.7	Qazaq Radiosy	48.000000	85.200000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kremnyucha (sgq)	101.7	Qazaq Radiosy	49.483333	83.866667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kurmetti (alm)	101.7	Zhetysu Radiosu	43.016667	78.283333	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Kuygan (alm)	101.7	Zhetysu Radiosu	45.366667	74.116667	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Senek (mgg)	101.7	Qazaq Radiosy	43.366667	53.366667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Shchuchinsk (aqm)	101.7	Energy FM	52.950000	70.183333	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Toskain (sgq)	101.7	Qazaq Radiosy	48.850000	86.283333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Tushikuduk (mgg)	101.7	Qazaq Radiosy	44.733333	51.950000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Şımkent=Shymkent YKO (okq)	101.7	Russkoye Radio Asia	42.233333	69.533333	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Almaty/Köktöbe (ala)	101.8	Toi Duman	43.216667	76.966667	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Astana=Akmola/Tower (ast)	101.8	Narodnoye Radio	51.183333	71.400000		FM	KZ
+Atasý (qar)	101.8	Qazaq Radiosy (Qaragandy)	48.683333	71.600000		FM	KZ
+Ay (sgq)	101.8	Qazaq Radiosy	47.550000	80.816667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kandyagash (aqt)	101.8	Qazaq Radiosy (Aqtöbe oblistiq filiali)	49.483333	57.400000		FM	KZ
+Karabutak (aqt)	101.8	Qazaq Radiosy (Aqtöbe oblistiq filiali)	49.966667	60.033333		FM	KZ
+Pavlodar (pav)	101.8	Retro FM Qazaqstan	52.283333	76.966667		FM	KZ
+Shieli (okq)	101.8	Qazaq Radiosy (Qyzylorda)	44.183333	66.766667		FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	101.8	HIT FM	49.900000	82.533333	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Chapaevo (btq)	101.9	Qazaq Radiosy	50.166667	51.166667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Irgiz (aqt)	101.9	Qazaq Radiosy (Aqtöbe oblistiq filiali)	48.616667	61.250000		FM	KZ
+Kalamkas (mgg)	101.9	Qazaq Radiosy	45.350000	51.900000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Mergen/Chapayevskoye (skq)	101.9	Qazaq Radiosy	53.866667	67.183333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Ondy (mgg)	101.9	Shalqar Radiosy	44.050000	52.433333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Qostanay (qos)	101.9	Love Radio	53.216667	63.666667	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Salkyntobe (sgq)	101.9	Qazaq Radiosy	49.516667	81.216667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Ulken Solutor (zha)	101.9	Qazaq Radiosy	43.250000	75.166667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Urzhar (aba)	101.9	Qazaq Radiosy	47.016667	81.883333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Atyrau (aty)	102	Atyrau Radiosy	47.150000	52.016667		FM	KZ
+Balqaş=Balkhash (qar)	102	Yumor FM Qazaqstan	46.833333	74.966667	https://live.zhanafm.kz:8443/veseloeradio_onair	FM	KZ
+Bogatyr (pav)	102	Halyq Radiosy	53.433333	77.566667		FM	KZ
+Jezqazğan/Satpayev (Jaryq) (uly)	102	HIT FM	47.783333	67.633333	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Khromtau (aqt)	102	Qazaq Radiosy (Aqtöbe oblistiq filiali)	50.250000	58.416667		FM	KZ
+Kokshetau=Köksetau (aqm)	102	Russkoye Radio Asia	53.283333	69.350000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Koshek Batyra (zha)	102	Qazaq Radiosy	43.933333	70.683333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Lisakovsk/Akmol (qos)	102	Russkoye Radio Asia	52.533333	62.483333	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Qızılorda=Kyzylorda (qzy)	102	Qazaq Radiosy	44.850000	65.500000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Shchuchinsk (aqm)	102	Russkoye Radio Asia	52.950000	70.183333	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Sholadyr (alm)	102	Shalqar Radiosy	42.883333	79.383333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Suvorovo (pav)	102	Halyq Radiosy	53.300000	74.683333		FM	KZ
+Taldykorgan/Azhar Garment Factory (alm)	102	HIT FM	45.000000	78.366667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Temirtau (qar)	102	Yumor FM Qazaqstan	50.066667	72.916667	https://live.zhanafm.kz:8443/veseloeradio_onair	FM	KZ
+Aktau/RTPS (mgg)	102.1	Shalqar Radiosy	43.633333	51.250000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Balatopar (alm)	102.1	Zhetysu Radiosu	45.050000	74.600000	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Bugubay (sgq)	102.1	Qazaq Radiosy	46.700000	82.550000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Ekibastuz (pav)	102.1	Halyq Radiosy	51.716667	75.300000		FM	KZ
+Karajal=Karazhal (qar)	102.1	Qazaq Radiosy (Qaragandy)	48.033333	70.783333		FM	KZ
+Akzhigit MAN (mgg)	102.2	Qazaq Radiosy	45.116667	55.633333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	102.2	Energy FM	43.216667	76.966667	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	102.2	Qazaq Radiosy (Aqtöbe oblistiq filiali)	50.283333	57.233333		FM	KZ
+Kokpekty (sgq)	102.2	Qazaq Radiosy (Shygys Qazaqstan)	48.733333	82.366667		FM	KZ
+Koksu (okq)	102.2	Qazaq Radiosy	41.466667	68.016667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Külsary (aty)	102.2	Qazaq Radiosy (Atyraý)	46.933333	54.033333		FM	KZ
+Lesnovka (alm)	102.2	Qazaq Radiosy	44.300000	79.883333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Novaya Kazanka (btq)	102.2	Qazaq Radiosy	48.916667	49.600000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Oral=Uralsk/RTPS (btq)	102.2	Russkoye Radio Asia	51.216667	51.350000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Sarķand (alm)	102.2	Qazaq Radiosy (Almati qalaliq filiali)	45.450000	79.916667		FM	KZ
+Stepnogorsk (aqm)	102.2	Qazaq Radiosy (Aqmola)	52.366667	71.900000		FM	KZ
+Türkistan=Turkestan (okq)	102.2	Shalqar Radiosy	43.316667	68.266667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+8 Marta (sgq)	102.3	Qazaq Radiosy	49.050000	81.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aktogay (zha)	102.3	Qazaq Radiosy	43.433333	69.883333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Astana=Akmola/Tower (ast)	102.3	Love Radio	51.183333	71.400000	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Fort Shevchenko (mgg)	102.3	Qazaq Radiosy	44.500000	50.250000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Karagandy=Karaganda/RTPS2 (qar)	102.3	Shalqar Radiosy	49.933333	73.050000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Karasu (qos)	102.3	Qazaq Radiosy	52.666667	65.466667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Saryagash (okq)	102.3	Qazaq Radiosy	41.466667	69.166667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Saryshagan=Priozersk (qar)	102.3	Balkhash FM	46.116667	73.600000	https://radiohub.kz/s/balhash/rbfm	FM	KZ
+Saryzhal (sgq)	102.3	Qazaq Radiosy	49.600000	78.733333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Shchuchinsk (aqm)	102.3	Radio NS	52.950000	70.183333	https://service.ns.kz/bc/live	FM	KZ
+Taskesken (sgq)	102.3	Qazaq Radiosy	47.233333	80.700000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhetikara=Dzhetygara (qos)	102.3	Shalqar Radiosy	52.166667	61.166667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	102.3	Radio Dacha Qazaqstan	49.900000	82.533333	https://stream.gakku.kz:8443/dacha	FM	KZ
+Arys (okq)	102.4	Shalqar Radiosy	42.416667	68.816667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Jezqazğan/Satpayev (Jaryq) (uly)	102.4	Narodnoye Radio	47.783333	67.633333		FM	KZ
+Karatobe (Qaratöbe) (btq)	102.4	Qazaq Radiosy	49.683333	53.516667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qızılorda=Kyzylorda (qzy)	102.4	Zhuldyz FM	44.850000	65.500000	http://91.201.214.229:8000/zhulduz	FM	KZ
+Shetpe (mgg)	102.4	Qazaq Radiosy	44.133333	52.150000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Taldıqorğan=Taldykorgan/Bolshoi Shagan (alm)	102.4	Lux FM	44.566667	78.433333	https://icecast.luxfm.kz/luxfm	FM	KZ
+Tersashchibulak (zha)	102.4	Qazaq Radiosy	42.633333	70.966667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zhanbeyty/Zhympity = Jympity (btq)	102.4	Qazaq Radiosy (Batys Qazaqstan)	50.250000	52.616667		FM	KZ
+Kokshetau=Köksetau (aqm)	102.5	Avtoradio Kazakhstan	53.283333	69.350000	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Kyzylbulak (sgq)	102.5	Qazaq Radiosy	47.016667	82.233333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Makat (aty)	102.5	Shalqar Radiosy	47.633333	53.266667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Qostanay (qos)	102.5	Retro FM Qazaqstan	53.216667	63.666667		FM	KZ
+Saryarka (Biesimas) (sgq)	102.5	Qazaq Radiosy	48.133333	81.100000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Balqaş=Balkhash (qar)	102.6	Radio NS	46.833333	74.966667	https://service.ns.kz/bc/live	FM	KZ
+Esil (aqm)	102.6	Qazaq Radiosy (Aqmola)	51.883333	66.483333		FM	KZ
+Kamysty (Kamyshnoye) (qos)	102.6	Qazaq Radiosy	51.966667	61.750000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Petropavl=Petropavlovsk (skq)	102.6	Retro FM Qazaqstan	54.866667	69.116667		FM	KZ
+Stepnogorsk (aqm)	102.6	Russkoye Radio Asia	52.366667	71.900000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	102.6	Shalqar Radiosy (Taraz)	42.916667	71.383333		FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	102.7	Retro FM Qazaqstan	50.283333	57.233333		FM	KZ
+Astana=Akmola/Tower (ast)	102.7	Classic Radiosy	51.183333	71.400000	https://radio-streams.kaztrk.kz/classic/classic/icecast.audio	FM	KZ
+Derzhavinsk (aqm)	102.7	Shalqar Radiosy	51.100000	66.316667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Ridder=Leninogorsk (sgq)	102.7	HIT FM	50.316667	83.500000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Uzhbulak (sgq)	102.7	Qazaq Radiosy	48.766667	84.933333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Şımkent=Shymkent/Zhibek Zholy (okq)	102.7	Shalqar Radiosy	42.333333	69.633333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	102.8	Classic Radiosy	43.216667	76.966667	https://radio-streams.kaztrk.kz/classic/classic/icecast.audio	FM	KZ
+Atyrau (aty)	102.8	Shalqar Radiosy	47.150000	52.016667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	102.8	Russkoye Radio Asia	49.816667	73.100000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Kayyndy (zha)	102.8	Qazaq Radiosy	42.916667	71.933333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kyzylozen (mgg)	102.8	Shalqar Radiosy	44.300000	50.500000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Lisakovsk/Akmol (qos)	102.8	Energy FM	52.533333	62.483333	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Nikolaevka Sko (skq)	102.8	Shalqar Radiosy	54.200000	67.783333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Palatsy (sgq)	102.8	Qazaq Radiosy	49.133333	83.716667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qızılorda=Kyzylorda (qzy)	102.8	Russkoye Radio Asia	44.850000	65.500000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Semey=Semipalatinsk (aba)	102.8	Radio NS	50.433333	80.216667	https://service.ns.kz/bc/live	FM	KZ
+Taldıqorğan=Taldykorgan/Bolshoi Shagan (alm)	102.8	Shalqar Radiosy	44.566667	78.433333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Ukilikyz (Cheremushki) (sgq)	102.8	Qazaq Radiosy	48.883333	82.683333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Buyrylbaytal (zha)	102.9	Qazaq Radiosy	44.933333	74.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kentau (okq)	102.9	Avtoradio Kazakhstan	43.516667	68.516667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Kishkenekol Kyzyl (skq)	102.9	Qazaq Radiosy	53.616667	72.350000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Nekrasovka (Orlovka) (sgq)	102.9	Qazaq Radiosy	47.250000	81.400000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Pavlodar (pav)	102.9	Radio Dacha Qazaqstan	52.283333	76.966667	https://stream.gakku.kz:8443/dacha	FM	KZ
+Tarbagatay (sgq)	102.9	Qazaq Radiosy	47.800000	81.283333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Türkistan=Turkestan (okq)	102.9	Avtoradio Kazakhstan	43.316667	68.266667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	102.9	Zhuldyz FM	49.900000	82.533333	http://91.201.214.229:8000/zhulduz	FM	KZ
+Aktau/RTPS (mgg)	103	Classic Radiosy	43.633333	51.250000	https://radio-streams.kaztrk.kz/classic/classic/icecast.audio	FM	KZ
+Atbasar (aqm)	103	HIT FM	51.783333	68.433333	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Baikonur=Bayqoñır (byq)	103	Relax FM	45.616667	63.316667		FM	KZ
+Karatau=Qaratau (zha)	103	Qazaq Radiosy (Jambil oblistiq filiali)	43.216667	70.383333		FM	KZ
+Qaragaily (qar)	103	Qazaq Radiosy (Qaragandy)	50.800000	72.900000		FM	KZ
+Qostanay (qos)	103	Russkoye Radio Asia	53.216667	63.666667	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Aqtöbe 1 = Aktyubinsk (aqt)	103.1	Love Radio	50.283333	57.166667	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Jezqazğan/Satpayev (Jaryq) (uly)	103.1	Qazaq Radiosy (Qaragandy)	47.783333	67.633333		FM	KZ
+Ridder=Leninogorsk (sgq)	103.1	Radio NS	50.316667	83.500000	https://service.ns.kz/bc/live	FM	KZ
+Zhalpaktal = Jalpaqtal (btq)	103.1	Qazaq Radiosy (Batys Qazaqstan)	49.650000	49.466667		FM	KZ
+Zharyk (qar)	103.1	Qazaq Radiosy	48.833333	72.833333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Şımkent=Shymkent YKO (okq)	103.1	Lux FM	42.233333	69.533333	https://icecast.luxfm.kz/luxfm	FM	KZ
+Amangeldi (qos)	103.2	Qazaq Radiosy (Batys Qazaqstan)	50.166667	65.183333		FM	KZ
+Aqsay=Aksay (btq)	103.2	HIT FM	51.150000	53.000000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Astana=Akmola/Tower (ast)	103.2	Orda FM	51.183333	71.400000	https://ordacast.astanatv.kz:8443/orda	FM	KZ
+Ayagoz=Aiagóz (sgq)	103.2	Shalqar Radiosy	47.966667	80.416667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Bakhty (sgq)	103.2	Qazaq Radiosy	46.650000	82.700000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Esik (alm)	103.2	Zhana FM	43.350000	77.450000	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Inder/Inderbor=Inderborskyy (aty)	103.2	Shalqar Radiosy	48.566667	51.633333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Karabalyk (qos)	103.2	Qazaq Radiosy (Qostanai oblistiq filiali)	53.750000	62.033333		FM	KZ
+Kokterek (sgq)	103.2	Qazaq Radiosy	49.100000	84.466667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Oral=Uralsk/RTPS (btq)	103.2	Shalqar Radiosy	51.216667	51.350000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Zaysan (sgq)	103.2	Qazaq Radiosy (Shygys Qazaqstan)	47.450000	84.866667		FM	KZ
+Zhelezinka (pav)	103.2	Halyq Radiosy	53.533333	75.300000		FM	KZ
+Kensay (okq)	103.3	Qazaq Radiosy	42.883333	70.133333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kokshetau=Köksetau (aqm)	103.3	Radio Mir	53.283333	69.350000		FM	KZ
+Oral=Uralsk/RTPS (btq)	103.3	Radio Dacha Qazaqstan	51.216667	51.350000	https://stream.gakku.kz:8443/dacha	FM	KZ
+Rudniy (qos)	103.3	Radio Sana	52.966667	63.083333	https://listen4.myradio24.com/radiosana	FM	KZ
+Semey=Semipalatinsk (aba)	103.3	Toi Duman	50.433333	80.216667	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Ushtagan (mgg)	103.3	Qazaq Radiosy	43.816667	52.716667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Zyryanovsk (sgq)	103.3	Radio NS	49.650000	84.216667	https://service.ns.kz/bc/live	FM	KZ
+Karagandy=Karaganda/RTPS2 (qar)	103.4	Qazaq Radiosy (Qaragandy)	49.933333	73.050000		FM	KZ
+Tauchik (mgg)	103.4	Shalqar Radiosy	44.333333	51.350000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	103.5	Love Radio	43.216667	76.966667	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Baikonur=Bayqoñır (byq)	103.5	HIT FM	45.616667	63.316667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Bayanaul (pav)	103.5	Qazaq Radiosy	50.716667	75.716667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Serebryansk (sgq)	103.5	Qazaq Radiosy	49.683333	83.200000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Stepnogorsk (aqm)	103.5	Shalqar Radiosy	52.366667	71.900000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Vladimirovka/Big Vladimirovka (sgq)	103.5	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	50.883333	79.466667		FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	103.5	Retro FM Qazaqstan	49.900000	82.533333		FM	KZ
+Şımkent=Shymkent YKO (okq)	103.5	HIT FM	42.233333	69.533333	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Arkalyk (qos)	103.6	HIT FM	50.233333	66.900000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Atyrau (aty)	103.6	Love Radio	47.150000	52.016667	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Ekibastuz (pav)	103.6	Love Radio	51.716667	75.300000	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Makanchi (sgq)	103.6	Shalqar Radiosy	46.816667	81.966667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Petropavl=Petropavlovsk (skq)	103.6	HIT FM	54.866667	69.116667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Qızılorda=Kyzylorda (qzy)	103.6	HIT FM	44.850000	65.500000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Shetpe (mgg)	103.6	Shalqar Radiosy	44.133333	52.150000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Taldykorgan/Azhar Garment Factory (alm)	103.6	Russkoye Radio Asia	45.000000	78.366667	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Astana=Akmola/Tower (ast)	103.7	Toi Duman	51.183333	71.400000	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Atyrau (aty)	103.7	Shalqar Radiosy	47.150000	52.016667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Jezqazğan/Satpayev (Jaryq) (uly)	103.7	Radio NS	47.783333	67.633333	https://service.ns.kz/bc/live	FM	KZ
+Kokshetau=Köksetau (aqm)	103.7	Shalqar Radiosy	53.283333	69.350000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Aktau/Kazakhtelecom (mgg)	103.8	Love Radio	43.650000	51.133333	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Aqtöbe 1 = Aktyubinsk (aqt)	103.8	Radio NS	50.283333	57.166667	https://service.ns.kz/bc/live	FM	KZ
+Kokzhyra (sgq)	103.8	Qazaq Radiosy	47.816667	82.583333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Lepsi (alm)	103.8	Zhetysu Radiosu	45.550000	80.750000	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Nikolaevka Sko (skq)	103.8	Qazaq Radiosy	54.200000	67.783333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Pavlodar (pav)	103.8	Love Radio	52.283333	76.966667	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Qostanay (qos)	103.8	Avtoradio Kazakhstan	53.216667	63.666667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Karatobe (sgq)	103.9	Qazaq Radiosy	49.250000	81.900000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Semey=Semipalatinsk (aba)	103.9	Russkoye Radio Asia	50.433333	80.216667	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	103.9	Radio NS	42.916667	71.383333	https://service.ns.kz/bc/live	FM	KZ
+Zhanatalap (okq)	103.9	Qazaq Radiosy	43.083333	69.733333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	104	Radio Monte-Carlo	43.216667	76.966667		FM	KZ
+Arys (okq)	104	Shalqar Radiosy	42.416667	68.816667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	104	HIT FM	49.816667	73.100000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Lisakovsk/Akmol (qos)	104	Radio Rauan	52.533333	62.483333	https://listen4.myradio24.com/rauan	FM	KZ
+Qızılorda=Kyzylorda (qzy)	104	Energy FM	44.850000	65.500000	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Zhanaozen (Novyy Uzen) (mgg)	104	Avtoradio Kazakhstan	43.333333	52.850000	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Zhetikara=Dzhetygara (qos)	104	Radio Zaman	52.166667	61.166667		FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	104	Qazaq Radiosy (Shygys Qazaqstan oblistiq filiali)	49.900000	82.533333		FM	KZ
+Astana=Akmola/Tower (ast)	104.1	Russkoye Radio Asia	51.183333	71.400000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Balqaş=Balkhash (qar)	104.1	Avtoradio Kazakhstan	46.833333	74.966667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Petropavl=Petropavlovsk (skq)	104.1	Narodnoye Radio	54.866667	69.116667		FM	KZ
+Zhyngyldy (mgg)	104.1	Shalqar Radiosy	44.200000	51.700000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Ekibastuz (pav)	104.2	Radio NS	51.716667	75.300000	https://service.ns.kz/bc/live	FM	KZ
+Kokshetau=Köksetau (aqm)	104.2	HIT FM	53.283333	69.350000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Kuryk (mgg)	104.2	Shalqar Radiosy	43.166667	51.666667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Kyzylozen (mgg)	104.2	Qazaq Radiosy	44.300000	50.500000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Külsary (aty)	104.2	Energy FM	46.933333	54.033333	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Shardara (okq)	104.2	Qazaq Radiosy	41.250000	67.983333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Türkistan=Turkestan (okq)	104.2	Radio Ayna	43.316667	68.266667		FM	KZ
+Zharkent (Jarkent) = Panfilov (alm)	104.2	Shalqar Radiosy	44.116667	80.000000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Aqtöbe 2 = Aktyubinsk (aqt)	104.3	Radio Dacha Qazaqstan	50.283333	57.233333	https://stream.gakku.kz:8443/dacha	FM	KZ
+Karabutak (aqt)	104.3	Qazaq Radiosy (Aqtöbe oblistiq filiali)	49.966667	60.033333		FM	KZ
+Stepnogorsk (aqm)	104.3	HIT FM	52.366667	71.900000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Usharal (alm)	104.3	Zhetysu Radiosu	44.233333	76.850000	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Uzunkol (skq)	104.3	Shalqar Radiosy	54.450000	70.716667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Akku (pav)	104.4	Shalqar Radiosy	51.483333	77.783333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Atyrau (aty)	104.4	Radio NS	47.150000	52.016667	https://service.ns.kz/bc/live	FM	KZ
+Bakanas (alm)	104.4	Qazaq Radiosy (Almati qalaliq filiali)	44.783333	76.333333		FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	104.4	Radio Dacha Qazaqstan	49.816667	73.100000	https://stream.gakku.kz:8443/dacha	FM	KZ
+Laybulak (sgq)	104.4	Qazaq Radiosy	47.133333	81.150000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Oyyk (zha)	104.4	Qazaq Radiosy	43.766667	70.933333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qostanay (qos)	104.4	Zhuldyz FM	53.216667	63.666667	http://91.201.214.229:8000/zhulduz	FM	KZ
+Semey=Semipalatinsk (aba)	104.4	Shalqar Radiosy	50.433333	80.216667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Astana=Akmola/Tower (ast)	104.5	Retro FM Qazaqstan	51.183333	71.400000		FM	KZ
+Atbasar (aqm)	104.5	Qazaq Radiosy	51.783333	68.433333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Jangyztöbe (sgq)	104.5	Qazaq Radiosy (Shygys Qazaqstan)	47.366667	84.000000		FM	KZ
+Taiynsha (skq)	104.5	Qazaq Radiosy	53.866667	69.800000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aktau/RTPS (mgg)	104.6	Radio Žolbajan	43.633333	51.250000		FM	KZ
+Lisakovsk/Akmol (qos)	104.6	Radio NS	52.533333	62.483333	https://service.ns.kz/bc/live	FM	KZ
+Marinigorka (sgq)	104.6	Qazaq Radiosy	48.933333	83.016667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Oral=Uralsk (btq)	104.6	Radio NS	51.216667	51.350000	https://service.ns.kz/bc/live	FM	KZ
+Pavlodar 1 (pav)	104.6	Radio NS	52.300000	76.916667	https://service.ns.kz/bc/live	FM	KZ
+Qızılorda=Kyzylorda (qzy)	104.6	Avtoradio Kazakhstan	44.850000	65.500000	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	104.6	Toi Duman	42.916667	71.383333	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Akshi (sgq)	104.7	Qazaq Radiosy	47.916667	80.916667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	104.7	Russkoye Radio Asia	43.216667	76.966667	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Bayanaul (pav)	104.7	Yumor FM Qazaqstan	50.716667	75.716667	https://live.zhanafm.kz:8443/veseloeradio_onair	FM	KZ
+Burabay (sgq)	104.7	Qazaq Radiosy	48.650000	84.150000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Ganyushkino (aty)	104.7	Shalqar Radiosy	46.583333	49.233333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Kabanbay (sgq)	104.7	Qazaq Radiosy	46.066667	82.116667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Petropavl=Petropavlovsk (skq)	104.7	Shalqar Radiosy	54.866667	69.116667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Uzunkol/Leninskoe (qos)	104.7	Qazaq Radiosy (Qostanai oblistiq filiali)	54.016667	65.316667		FM	KZ
+Zapadnaia (zha)	104.7	Qazaq Radiosy (Jambil oblistiq filiali)	43.066667	74.700000		FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	104.7	Avtoradio Kazakhstan	49.900000	82.533333	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Şımkent=Shymkent YKO (okq)	104.7	Retro FM Qazaqstan	42.233333	69.533333		FM	KZ
+Atyrau (aty)	104.8	Lux FM	47.150000	52.016667	https://icecast.luxfm.kz/luxfm	FM	KZ
+Gornoe/Akbulak (sgq)	104.8	Qazaq Radiosy	48.450000	85.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	104.8	Love Radio	49.816667	73.100000	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Kokshetau=Köksetau (aqm)	104.8	Energy FM	53.283333	69.350000	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Kumkent (okq)	104.8	Qazaq Radiosy	43.766667	69.600000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Oktyabrskoye (pav)	104.8	Qazaq Radiosy	53.283333	75.900000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Stepnogorsk (aqm)	104.8	Zhana FM	52.366667	71.900000	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Tekeli (alm)	104.8	Zhetysu Radiosu	44.850000	78.800000	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Karabuyrat (sgq)	104.9	Qazaq Radiosy	47.333333	81.183333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Kushmurun (qos)	104.9	Qazaq Radiosy (Qostanai oblistiq filiali)	52.450000	64.600000		FM	KZ
+Aktau/RTPS (mgg)	105	Toi Duman	43.633333	51.250000	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Aqsay=Aksay (btq)	105	Radio NS	51.150000	53.000000	https://service.ns.kz/bc/live	FM	KZ
+Astana=Akmola/Tower (ast)	105	HIT FM	51.183333	71.400000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Pavlodar (pav)	105	Narodnoye Radio	52.283333	76.966667		FM	KZ
+Semey=Semipalatinsk (aba)	105	Avtoradio Kazakhstan	50.433333	80.216667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Shchuchinsk (aqm)	105	Qazaq Radiosy (Aqmola oblistiq filiali)	52.950000	70.183333		FM	KZ
+Tishinka (sgq)	105	Qazaq Radiosy	50.266667	83.333333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Tolkyn (alm)	105	Qazaq Radiosy	43.633333	77.933333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Balqaş=Balkhash (qar)	105.1	Russkoye Radio Asia	46.833333	74.966667	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Oral=Uralsk/RTPS (btq)	105.1	Zhuldyz FM	51.216667	51.350000	http://91.201.214.229:8000/zhulduz	FM	KZ
+Rudniy (qos)	105.1	Radio Alau	52.966667	63.083333	http://109.248.236.142:8000/;stream.nsv	FM	KZ
+Türkistan=Turkestan (okq)	105.1	HIT FM	43.316667	68.266667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	105.2	Avtoradio Kazakhstan	50.283333	57.233333	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Arkalyk (qos)	105.2	Russkoye Radio Asia	50.233333	66.900000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Atyrau 2 (aty)	105.2	Russkoye Radio Asia	47.100000	51.866667	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Ekibastuz (pav)	105.2	HIT FM	51.716667	75.300000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Jezqazğan/Satpayev (Jaryq) (uly)	105.2	Russkoye Radio Asia	47.783333	67.633333	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Kárim Mynbaev (qar)	105.2	Qazaq Radiosy (Qaragandy)	50.066667	71.500000		FM	KZ
+Petropavl=Petropavlovsk (skq)	105.2	Russkoye Radio Asia	54.866667	69.116667	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Podgornoe (sgq)	105.2	Qazaq Radiosy	49.250000	83.800000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qızılorda=Kyzylorda (qzy)	105.2	Love Radio	44.850000	65.500000	https://stream.gakku.kz:8443/love128.mp3	FM	KZ
+Sarķand (alm)	105.2	Shalqar Radiosy	45.450000	79.916667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	105.2	HIT FM	42.916667	71.383333	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Zhanaozen (Novyy Uzen) (mgg)	105.2	Lux FM	43.333333	52.850000	https://icecast.luxfm.kz/luxfm	FM	KZ
+Şımkent=Shymkent YKO (okq)	105.2	Avtoradio Kazakhstan	42.233333	69.533333	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Lozovoe (pav)	105.3	Halyq Radiosy	53.283333	77.766667		FM	KZ
+Aktau/RTPS (mgg)	105.4	Russkoye Radio Asia	43.633333	51.250000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Almaty (ala)	105.4	Avtoradio Kazakhstan	43.216667	76.966667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Astana=Akmola/Tower (ast)	105.4	Business FM Qazaqstan	51.183333	71.400000	https://bfmreg.hostingradio.ru/kz.bfm128.mp3	FM	KZ
+Qostanay (qos)	105.4	Qazaq Radiosy (Qostanai oblistiq filiali)	53.216667	63.666667		FM	KZ
+Taldykorgan/Kazaktelekom (alm)	105.4	Radio NS	45.000000	78.366667	https://service.ns.kz/bc/live	FM	KZ
+Shchuchinsk (aqm)	105.5	Avtoradio Kazakhstan	52.950000	70.183333	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Aksu=Yermak (pav)	105.6	Avtoradio Kazakhstan	52.016667	76.916667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Budennoe (zha)	105.6	Qazaq Radiosy	43.333333	69.566667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	105.6	Radio NS	49.816667	73.100000	https://service.ns.kz/bc/live	FM	KZ
+Pavlodar (pav)	105.6	Avtoradio Kazakhstan	52.283333	76.966667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Taskala (Tasqala) (btq)	105.6	Qazaq Radiosy (Batys Qazaqstan)	51.050000	50.300000		FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	105.6	Shalqar Radiosy	49.900000	82.533333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	105.7	Shalqar Radiosy	50.283333	57.233333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Arkalyk (qos)	105.7	Qazaq Radiosy (Qostanai oblistiq filiali)	50.233333	66.900000		FM	KZ
+Atyrau (aty)	105.7	Retro FM Qazaqstan	47.150000	52.016667		FM	KZ
+Kokshetau=Köksetau (aqm)	105.7	Radio NS	53.283333	69.350000	https://service.ns.kz/bc/live	FM	KZ
+Rudniy (qos)	105.7	Radio NS	52.966667	63.083333	https://service.ns.kz/bc/live	FM	KZ
+Aktau/RTPS (mgg)	105.8	Zhuldyz FM	43.633333	51.250000	http://91.201.214.229:8000/zhulduz	FM	KZ
+Chkalovo (skq)	105.8	Qazaq Radiosy	53.616667	70.433333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Ekibastuz (pav)	105.8	Avtoradio Kazakhstan	51.716667	75.300000	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Esey Bi (zha)	105.8	Qazaq Radiosy	43.166667	70.233333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Novostroyka (sgq)	105.8	Qazaq Radiosy	49.050000	83.866667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Oral=Uralsk/RTPS (btq)	105.8	Retro FM Qazaqstan	51.216667	51.350000		FM	KZ
+Semey=Semipalatinsk (aba)	105.8	HIT FM	50.433333	80.216667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Astana=Akmola/Tower (ast)	105.9	Radio NS	51.183333	71.400000	https://service.ns.kz/bc/live	FM	KZ
+Şımkent=Shymkent YKO (okq)	105.9	Radio NS	42.233333	69.533333	https://service.ns.kz/bc/live	FM	KZ
+Almaty/Köktöbe (ala)	106	Radio NS	43.216667	76.966667	https://service.ns.kz/bc/live	FM	KZ
+Aqsay=Aksay (btq)	106	Zhana FM	51.150000	53.000000	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Kabanbay/Krupskoe (sgq)	106	Qazaq Radiosy	47.850000	83.566667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Külsary (aty)	106	Shalqar Radiosy	46.933333	54.033333	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Olgino (pav)	106	Halyq Radiosy	52.883333	77.066667		FM	KZ
+Qızılorda=Kyzylorda (qzy)	106	Radio Mir	44.850000	65.500000		FM	KZ
+Zharykbas (okq)	106	Qazaq Radiosy	43.033333	69.850000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	106	Toi Duman	49.900000	82.533333	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Kazygurt (okq)	106.1	Qazaq Radiosy	41.716667	69.366667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Rudniy (qos)	106.1	Avtoradio Kazakhstan	52.966667	63.083333	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Semenovka (Semyonovka) (sgq)	106.1	Qazaq Radiosy	51.033333	79.116667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Türkistan=Turkestan (okq)	106.1	Lux FM	43.316667	68.266667	https://icecast.luxfm.kz/luxfm	FM	KZ
+Aktau/RTPS (mgg)	106.2	Radio NS	43.633333	51.250000	https://service.ns.kz/bc/live	FM	KZ
+Atyrau (aty)	106.2	Narodnoye Radio	47.150000	52.016667		FM	KZ
+Boralday (okq)	106.2	Qazaq Radiosy	42.766667	69.650000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Dostyk (okq)	106.2	Qazaq Radiosy (Ontýstik)	42.050000	68.116667		FM	KZ
+Jezqazğan/Satpayev (Jaryq) (uly)	106.2	Avtoradio Kazakhstan	47.783333	67.633333	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Oktyabrskoye (pav)	106.2	Halyq Radiosy	53.283333	75.900000		FM	KZ
+Pavlodar (pav)	106.2	Russkoye Radio Asia	52.283333	76.966667	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Sherbakty (pav)	106.2	Halyq Radiosy	52.483333	78.150000		FM	KZ
+Aqtöbe 2 = Aktyubinsk (aqt)	106.3	Zhuldyz FM	50.283333	57.233333	http://91.201.214.229:8000/zhulduz	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	106.3	Avtoradio Kazakhstan	49.816667	73.100000	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Petropavl=Petropavlovsk (skq)	106.3	Zhuldyz FM	54.866667	69.116667	http://91.201.214.229:8000/zhulduz	FM	KZ
+Taldykorgan/Azhar Garment Factory (alm)	106.3	Narodnoye Radio	45.000000	78.366667		FM	KZ
+Temirtau (qar)	106.3	Avtoradio Kazakhstan	50.066667	72.916667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Akkuli/Aqqy (Former:Lebyazhye) (pav)	106.4	Qazaq Radiosy	51.483333	77.783333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Astana=Akmola/Tower (ast)	106.4	Avtoradio Kazakhstan	51.183333	71.400000	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Qızılorda=Kyzylorda (qzy)	106.4	Lux FM	44.850000	65.500000	https://icecast.luxfm.kz/luxfm	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	106.4	Russkoye Radio Asia	42.916667	71.383333	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Zhanaaul (pav)	106.4	Halyq Radiosy	52.250000	78.650000		FM	KZ
+Şımkent=Shymkent/Zhibek Zholy (okq)	106.4	Qazaq Radiosy	42.333333	69.633333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Almaty/Köktöbe (ala)	106.5	Shalqar Radiosy (Almaty)	43.216667	76.966667		FM	KZ
+Kokshetau=Köksetau (aqm)	106.5	Radio Dacha Qazaqstan	53.283333	69.350000	https://stream.gakku.kz:8443/dacha	FM	KZ
+Oral=Uralsk/RTPS (btq)	106.5	HIT FM	51.216667	51.350000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Semey=Semipalatinsk (aba)	106.5	Zhuldyz FM	50.433333	80.216667	http://91.201.214.229:8000/zhulduz	FM	KZ
+Zharkent (Jarkent) = Panfilov (alm)	106.5	Zhetysu Radiosu	44.116667	80.000000	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Akkol (zha)	106.6	Qazaq Radiosy	43.416667	70.766667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Baytogas (sgq)	106.6	Qazaq Radiosy	47.866667	83.816667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Jezqazğan/Satpayev (Jaryq) (uly)	106.6	Zhana FM	47.783333	67.633333	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Qostanay (qos)	106.6	Narodnoye Radio	53.216667	63.666667		FM	KZ
+Türkistan=Turkestan (okq)	106.6	Toi Duman	43.316667	68.266667	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Zhyngyldy (mgg)	106.6	Qazaq Radiosy	44.200000	51.700000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aqsay=Aksay (btq)	106.7	Qazaq Radiosy	51.150000	53.000000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Bel (zha)	106.7	Qazaq Radiosy	43.733333	74.683333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Denisovka (qos)	106.7	Qazaq Radiosy	52.450000	61.733333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	106.7	Zhuldyz FM	49.816667	73.100000	http://91.201.214.229:8000/zhulduz	FM	KZ
+Mankent (okq)	106.7	Qazaq Radiosy	42.400000	69.833333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Pavlodar (pav)	106.7	Shalqar Radiosy	52.283333	76.966667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Ridder=Leninogorsk (sgq)	106.7	Qazaq Radiosy	50.316667	83.500000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Amangeldy (sgq)	106.8	Qazaq Radiosy	47.016667	81.550000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	106.8	HIT FM	50.283333	57.233333	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Astana=Akmola/Tower (ast)	106.8	Qazaq Radiosy	51.183333	71.400000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Atyrau (aty)	106.8	HIT FM	47.150000	52.016667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Kalamkas (mgg)	106.8	Shalqar Radiosy	45.350000	51.900000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Ondy (mgg)	106.8	Qazaq Radiosy	44.050000	52.433333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Petropavl=Petropavlovsk (skq)	106.8	Qazaq Radiosy	54.866667	69.116667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Qızılorda=Kyzylorda (qzy)	106.8	Premier Radio	44.850000	65.500000		FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	106.8	Zhuldyz FM	42.916667	71.383333	http://91.201.214.229:8000/zhulduz	FM	KZ
+Balqaş=Balkhash (qar)	106.9	HIT FM	46.833333	74.966667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Ekibastuz (pav)	106.9	Qazaq Radiosy	51.716667	75.300000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Jangyztöbe (sgq)	106.9	Shalqar Radiosy	47.366667	84.000000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Malorossiyka (sgq)	106.9	Qazaq Radiosy	49.000000	82.800000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Rudniy (qos)	106.9	Rudnyy Dauysy	52.966667	63.083333		FM	KZ
+Semey=Semipalatinsk (aba)	106.9	Radio 7 Semey	50.433333	80.216667	https://listen2.myradio24.com/8334	FM	KZ
+Aktau (mgg)	107	HIT FM	43.633333	51.250000	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Almaty (ala)	107	HIT FM	43.216667	76.966667	https://hitfmreg.hostingradio.ru/qazaqstan.hitfm128.mp3	FM	KZ
+Aqsay=Aksay (btq)	107	Russkoye Radio Asia	51.150000	53.000000	https://rusradioreg.hostingradio.ru/asia.rusradio128.mp3	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	107	Kak By Radio	49.816667	73.100000		FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	107	Nashe Radio Qazaqstan	49.816667	73.100000		FM	KZ
+Kokshetau=Köksetau (aqm)	107	Narodnoye Radio	53.283333	69.350000		FM	KZ
+Qostanay (qos)	107	Radio NS	53.216667	63.666667	https://service.ns.kz/bc/live	FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	107	Radio NS	49.900000	82.533333	https://service.ns.kz/bc/live	FM	KZ
+Bozay (okq)	107.1	Qazaq Radiosy	41.583333	68.316667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Karakol (sgq)	107.1	Qazaq Radiosy	46.933333	80.750000	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Pavlodar (pav)	107.1	Zhuldyz FM	52.283333	76.966667	http://91.201.214.229:8000/zhulduz	FM	KZ
+Saryagash (okq)	107.1	Qazaq Radiosy	41.466667	69.166667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Atyrau (aty)	107.2	Zhuldyz FM	47.150000	52.016667	http://91.201.214.229:8000/zhulduz	FM	KZ
+Lisakovsk/Akmol (qos)	107.2	Qazaq Radiosy (Qostanai oblistiq filiali)	52.533333	62.483333		FM	KZ
+Oral=Uralsk/RTPS (btq)	107.2	Avtoradio Kazakhstan	51.216667	51.350000	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Petropavl=Petropavlovsk (skq)	107.2	Radio Dacha Qazaqstan	54.866667	69.116667	https://stream.gakku.kz:8443/dacha	FM	KZ
+Qızılorda=Kyzylorda (qzy)	107.2	Narodnoye Radio	44.850000	65.500000		FM	KZ
+Taldıqorğan=Taldykorgan/Bolshoi Shagan (alm)	107.2	Zhetysu Radiosu	44.566667	78.433333	https://radiohub.kz/s/zhetysu/RH61383	FM	KZ
+Arys (okq)	107.3	Qazaq Radiosy	42.416667	68.816667	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	FM	KZ
+Astana=Akmola/Tower (ast)	107.3	Radio Dacha Qazaqstan	51.183333	71.400000	https://stream.gakku.kz:8443/dacha	FM	KZ
+Semey=Semipalatinsk (aba)	107.3	Energy FM	50.433333	80.216667	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Balqaş=Balkhash (qar)	107.4	Zhana FM	46.833333	74.966667	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Qostanay (qos)	107.4	Shalqar Radiosy	53.216667	63.666667	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	107.4	Narodnoye Radio	42.916667	71.383333		FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	107.4	Lux FM	49.900000	82.533333	https://icecast.luxfm.kz/luxfm	FM	KZ
+Almaty (ala)	107.5	Retro FM Qazaqstan	43.216667	76.966667		FM	KZ
+Osakarovka (qar)	107.5	Zhana FM	50.550000	72.566667	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Aktau (mgg)	107.6	Avtoradio Kazakhstan	43.633333	51.250000	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Chu=Shu (Shy) (zha)	107.6	Qazaq Radiosy (Jambil oblistiq filiali)	43.616667	73.750000		FM	KZ
+Aqtöbe=Aktyubinsk/RTPS (aqt)	107.7	Aspan FM	50.283333	57.233333	http://77.240.38.228:8000/aspanfm	FM	KZ
+Astana=Akmola/Tower (ast)	107.7	Lux FM	51.183333	71.400000	https://icecast.luxfm.kz/luxfm	FM	KZ
+Atyrau (aty)	107.7	Avtoradio Kazakhstan	47.150000	52.016667	http://178.88.167.62:8080/AVTORADIO_192	FM	KZ
+Karagandy=Karaganda/Radio Center (qar)	107.7	Narodnoye Radio	49.816667	73.100000		FM	KZ
+Oral=Uralsk (btq)	107.7	Toi Duman	51.216667	51.350000	https://stream.gakku.kz:8443/live.mp3	FM	KZ
+Qızılorda=Kyzylorda (qzy)	107.7	Radio NS	44.850000	65.500000	https://service.ns.kz/bc/live	FM	KZ
+Taldıqorğan=Taldykorgan/Bolshoi Shagan (alm)	107.7	Energy FM	44.566667	78.433333	http://89.219.34.117:8008/NEWENERGY	FM	KZ
+Şımkent=Shymkent YKO (okq)	107.7	Business FM Qazaqstan	42.233333	69.533333	https://bfmreg.hostingradio.ru/kz.bfm128.mp3	FM	KZ
+Akkol (aqm)	107.8	Zhana FM	52.016667	70.916667	https://live.zhanafm.kz:8443/zhanafm_onair	FM	KZ
+Taraz=Jambyl=Zhambyl (zha)	107.8	Retro FM Qazaqstan	42.916667	71.383333		FM	KZ
+Jetisý=Zhetisu (okq)	107.9	Qazaq Radiosy (Ontýstik)	41.000000	68.316667		FM	KZ
+Zhetybay (mgg)	107.9	Shalqar Radiosy	43.600000	52.100000	https://radio-streams.kaztrk.kz/shalqar/shalqar/icecast.audio	FM	KZ
+Öskemen=Ust'-Kamenogorsk (sgq)	107.9	Radio Miks	49.900000	82.533333		FM	KZ
+Aktau=Aqtaw (mgg)	1341	Qazaq Radiosy	43.633333	51.263333	https://radio-streams.kaztrk.kz/qazradio/qazradio/icecast.audio	Mw	KZ	mgg

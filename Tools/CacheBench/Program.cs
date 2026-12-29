@@ -36,7 +36,7 @@ foreach(string path in Directory.EnumerateFiles(folder,"*.gz").Order()) {
         tiles.Add(raw.ToArray());
     }
 }
-if(tiles.Count==0) throw new ArgumentException("Pass a test directory containing world-v33.gz caches.");
+if(tiles.Count==0) throw new ArgumentException("Pass a test directory containing world-v34.gz caches.");
 using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
 foreach(var tile in tiles) {
     hash.AppendData(BitConverter.GetBytes(tile.Length));

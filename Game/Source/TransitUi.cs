@@ -373,7 +373,7 @@ namespace AudioDrive {
             }
             SaveTripTime();
         }
-        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. В трамвае Shift+F3 — ближайшее пересечение с улицей. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
+        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. В трамвае Shift+F3 — ближайшее пересечение с улицей. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl+R — радиоприёмник. Ctrl+Shift+R — включить или выключить радио. Ctrl+H — пути выше и ниже. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
         bool TransitScreen(TransitRun j,TransitLine line,TransitPath path,TransitSpec spec,bool taxi) {
             using var previousRadio=sound.Radio.LeaveVehicle();
             using(var f=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
@@ -640,12 +640,13 @@ namespace AudioDrive {
                         }
                         else if(e.KeyCode==Keys.M)await landmarks();
                         else if(e.KeyData==(Keys.Control|Keys.Shift|Keys.T))menu(ShowCurrentRoadTags);
-                        else if(e.KeyCode==Keys.R)menu(RadioMenu);
+                        else if(e.KeyData==(Keys.Control|Keys.Shift|Keys.R))say(sound.Radio.Toggle());
+                        else if(e.KeyData==(Keys.Control|Keys.R))menu(RadioMenu);
                         else if(e.KeyCode==Keys.T)menu(()=>{
                             int m=PhoneChoose("Телефон","Почта","Будильник","Назад");
                             if(m==0)ShowMail(d);else if(m==1)ShowAlarm(d);
                         });
-                        else if(e.KeyCode==Keys.H)say(sound.Radio.Toggle());
+                        else if(e.KeyData==(Keys.Control|Keys.H))say(RoadLevels.Describe(world,observer));
                         else if(e.KeyCode==Keys.PageUp||e.KeyCode==Keys.PageDown)say(sound.Radio.Step(e.KeyCode==Keys.PageUp?1:-1));
                         return;
                     }

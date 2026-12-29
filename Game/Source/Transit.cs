@@ -109,8 +109,7 @@ namespace AudioDrive {
             string name=MapNames.First(tags);
             string language=Tag(tags,"name:language");
             if(tags!=null && name.Length!=0) {
-                if(!MapNames.LocalNames&&name==Tag(tags,"name:ru"))language="ru";
-                else if(!MapNames.LocalNames&&name==Tag(tags,"name:ru-RU"))language="ru";
+                if(!MapNames.LocalNames && name==GameLanguage.MapTranslation(tags,"name"))language=GameLanguage.Code;
                 else if(!MapNames.LocalNames&&name==Tag(tags,"name:en"))language="en";
                 else if(language==""&&name!=Tag(tags,"name")) {
                     var translated=tags.FirstOrDefault(tag=>tag.Key.StartsWith("name:",StringComparison.Ordinal)&&
