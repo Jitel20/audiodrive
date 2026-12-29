@@ -8,7 +8,16 @@ namespace AudioDrive {
     // Prefix postings are an inexpensive prefilter. The existing PointSearch still
     // verifies names, translations, house numbers and the geographic street aliases.
     sealed class TextSearchIndex {
-        internal const string Suffix=".text-v1.bin";
+        internal const string Suffix=".text-v2.bin";
+        internal const string NameSuffix=".text-v1.bin";
+        const string LocalityPrefix="\0locality:";
+        internal static bool IsLocality(string key) {
+            if(!key.StartsWith("addr:",StringComparison.Ordinal)) return false;
+            var field=key.AsSpan(5);
+            int separator=field.IndexOf(':');
+            if(separator>=0) field=field[..separator];
+            return field is "city" or "town" or "village" or "hamlet";
+        }
         const int Magic=0x41545831;
         readonly string path;
         readonly AddressStore store;
@@ -61,8 +70,11 @@ namespace AudioDrive {
                     var point=record.Point;
                     keys.Clear();
                     AddWords(keys,point.Name,wordCache); AddWords(keys,point.Address,wordCache);
-                    if(point.Tags!=null) foreach(var tag in point.Tags)
+                    if(point.Tags!=null) foreach(var tag in point.Tags) {
                         if(MapNames.IsName(tag.Key) || MapNames.IsAddressPart(tag.Key)) AddWords(keys,tag.Value,wordCache);
+                        if(store==world.DiskAddresses && IsLocality(tag.Key) && !string.IsNullOrWhiteSpace(tag.Value))
+                            keys.Add(LocalityPrefix+tag.Value);
+                    }
                     if(point.Street!="") {
                         string[] aliases;
                         if(!streets.TryGetValue(point.Street,out aliases)) {
@@ -111,28 +123,32 @@ namespace AudioDrive {
                 }
             }
         }
-        internal IEnumerable<Spot> RandomCandidates(string[] words,Random random,int limit) {
-            var prefixes=words.Where(word=>word.Length>=3 && word.Take(3).All(WordCharacter))
-                .Select(word=>word.Substring(0,3)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            if(prefixes.Length==0) return Enumerable.Empty<Spot>();
-            IndexRange best=default;
-            foreach(string prefix in prefixes) {
-                IndexRange group;
-                if(!groups.TryGetValue(prefix,out group)) return Enumerable.Empty<Spot>();
-                if(best.Offset==0 || group.Count<best.Count) best=group;
+        internal IEnumerable<Spot> RandomLocality(string query,Random random,System.Threading.CancellationToken cancel) {
+            // Use complete locality names so short names, translations and names
+            // sharing a prefix cannot be crowded out by unrelated street postings.
+            var ranges=new List<(int End,long Offset)>();
+            int count=0;
+            foreach(var pair in groups) {
+                cancel.ThrowIfCancellationRequested();
+                if(!pair.Key.StartsWith(LocalityPrefix,StringComparison.Ordinal) ||
+                    pair.Key.IndexOf(query,LocalityPrefix.Length,StringComparison.CurrentCultureIgnoreCase)<0) continue;
+                count=checked(count+pair.Value.Count);
+                ranges.Add((count,pair.Value.Offset));
             }
-            return store.ReadAt(RandomOffsets(best,random,limit));
-        }
-        IEnumerable<long> RandomOffsets(IndexRange group,Random random,int limit) {
-            using(var reader=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536))) {
-                int count=group.Count;
-                var swaps=new Dictionary<int,int>();
-                for(int i=0;i<Math.Min(count,limit);i++) {
-                    int picked=random.Next(i,count),value,current;
-                    if(!swaps.TryGetValue(picked,out value)) value=picked;
-                    if(!swaps.TryGetValue(i,out current)) current=i;
-                    swaps[picked]=current;
-                    reader.BaseStream.Position=group.Offset+(long)value*8;
+            if(count==0) return Enumerable.Empty<Spot>();
+            return store.ReadAt(Pick());
+
+            IEnumerable<long> Pick() {
+                using var reader=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,4096,FileOptions.RandomAccess));
+                foreach(int index in RandomSequence.Indices(count,random)) {
+                    cancel.ThrowIfCancellationRequested();
+                    int lo=0,hi=ranges.Count-1;
+                    while(lo<hi) {
+                        int mid=lo+(hi-lo)/2;
+                        if(index<ranges[mid].End) hi=mid; else lo=mid+1;
+                    }
+                    int start=lo==0 ? 0 : ranges[lo-1].End;
+                    reader.BaseStream.Position=ranges[lo].Offset+(long)(index-start)*8;
                     yield return reader.ReadInt64();
                 }
             }

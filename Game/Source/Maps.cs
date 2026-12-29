@@ -309,7 +309,7 @@ namespace AudioDrive {
             if(DiskAddresses==null || DiskPlaces==null) return;
             try { AddressSearch=TextSearchIndex.Open(path+TextSearchIndex.Suffix,DiskAddresses,this); }
             catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
-            try { NameSearch=TextSearchIndex.Open(path+".places-v1.bin"+TextSearchIndex.Suffix,DiskPlaces,this); }
+            try { NameSearch=TextSearchIndex.Open(path+".places-v1.bin"+TextSearchIndex.NameSuffix,DiskPlaces,this); }
             catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
         }
         internal IEnumerable<Spot> PlacesFor(IEnumerable<string> keys,double x,double y,double radius,System.Threading.CancellationToken cancel=default) {
@@ -829,7 +829,7 @@ namespace AudioDrive {
                     result.MovePlacesToDisk(places);
                     if(rebuildPlaces) {
                         TryDeleteIndex(addressIndex+".places-v1.bin"+PlaceSearchIndex.Suffix);
-                        TryDeleteIndex(addressIndex+".places-v1.bin"+TextSearchIndex.Suffix);
+                        TryDeleteIndex(addressIndex+".places-v1.bin"+TextSearchIndex.NameSuffix);
                     }
                 }
                 if(snapshot!=null) {

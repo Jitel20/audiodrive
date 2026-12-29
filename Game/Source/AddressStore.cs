@@ -169,18 +169,17 @@ namespace AudioDrive {
             } finally { if(input!=null) input.Dispose(); }
         }
         internal IEnumerable<Spot> RandomAddresses(Random random,double? x=null,double? y=null,double radius=0) {
-            var offsets=new List<long>();
+            List<long> offsets=null;
             if(x.HasValue && y.HasValue) {
+                offsets=new List<long>();
                 for(int i=Cell(x.Value-radius);i<=Cell(x.Value+radius);i++)
                     for(int j=Cell(y.Value-radius);j<=Cell(y.Value+radius);j++) {
                         long offset;
                         if(cells.TryGetValue(World.GridKey(i,j),out offset)) offsets.Add(offset);
                     }
-            } else offsets.AddRange(cells.Values);
+            }
             using(var input=Open(path)) {
-                for(int i=0;i<offsets.Count;i++) {
-                    int index=random.Next(i,offsets.Count);
-                    long offset=offsets[index]; offsets[index]=offsets[i];
+                foreach(long offset in RandomCellOffsets(offsets,random)) {
                     var cell=ReadCell(input,offset).ToList();
                     for(int j=0;j<cell.Count;j++) {
                         int pick=random.Next(j,cell.Count);
@@ -188,6 +187,28 @@ namespace AudioDrive {
                         yield return point;
                     }
                 }
+            }
+        }
+        IEnumerable<long> RandomCellOffsets(List<long> offsets,Random random) {
+            if(offsets!=null || cells.Count<=4096) {
+                offsets??=new List<long>(cells.Values);
+                for(int i=0;i<offsets.Count;i++) {
+                    int pick=random.Next(i,offsets.Count);
+                    long offset=offsets[pick];
+                    offsets[pick]=offsets[i];
+                    yield return offset;
+                }
+                yield break;
+            }
+            // The immutable directory already stores each cell head exactly once.
+            // A country-wide suggestion needs only a small sample of these offsets.
+            using var directory=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,
+                FileShare.Read|FileShare.Delete,1,FileOptions.RandomAccess));
+            foreach(int index in RandomSequence.Indices(cells.Count,random)) {
+                directory.BaseStream.Position=end+16L*index+8;
+                long offset=directory.ReadInt64();
+                if(offset<HeaderSize || offset>=end) throw new InvalidDataException("Address cell offset");
+                yield return offset;
             }
         }
         readonly Dictionary<long,Spot[]> recent=new Dictionary<long,Spot[]>(World.GridComparer);

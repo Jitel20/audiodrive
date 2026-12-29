@@ -299,10 +299,10 @@ namespace AudioDrive {
                 Meters=edges.Sum(e=>e.Length)-edges.Last().Length+end-start
             };
         }
-        public static Tuple<Road,double> StartAt(World world,Spot address,Func<double,double,bool> allowed=null) {
-            var target=Targets(world,address,50,true,allowed).FirstOrDefault()??
-                Targets(world,address,500,true,allowed).FirstOrDefault()??
-                Targets(world,address,double.PositiveInfinity,true,allowed).FirstOrDefault();
+        public static Tuple<Road,double> StartAt(World world,Spot address,Func<double,double,bool> allowed=null,CancellationToken cancel=default) {
+            var target=Targets(world,address,50,true,allowed,cancel:cancel).FirstOrDefault()??
+                Targets(world,address,500,true,allowed,cancel:cancel).FirstOrDefault()??
+                Targets(world,address,double.PositiveInfinity,true,allowed,cancel:cancel).FirstOrDefault();
             if(target==null) return null;
             if(target.Offset>=target.Edge.Length-0.05 && target.Edge.Back.Allowed)
                 return Tuple.Create(target.Edge.Back,target.Edge.Length-target.Offset);

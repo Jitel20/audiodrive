@@ -242,6 +242,69 @@ static class AutopilotLaneSmoke {
         Check(cancelled,"cached projection responds to cancellation");
         Console.WriteLine("PASS order batches, approach reuse, distance limits, road levels, direction and cancellation.");
     }
+    static void CheckRandomBases() {
+        foreach(int size in new[]{0,1,35,1024,10000}) {
+            var random=new Random(21);
+            var expected=Enumerable.Range(0,size).ToArray();
+            for(int i=0;i<size;i++) {
+                int swap=random.Next(i,size);
+                (expected[i],expected[swap])=(expected[swap],expected[i]);
+            }
+            Check(RandomSequence.Indices(size,new Random(21)).SequenceEqual(expected),"sparse and dense permutations agree");
+        }
+        string path=Path.Combine(AppContext.BaseDirectory,"random-cities.bin");
+        using(var writer=new AddressStore(path)) {
+            for(int i=0;i<10001;i++) {
+                var tags=new Dictionary<string,string>{{"addr:country","RU"},{"addr:city",i==9999 ? "Ивангород" : "Иваново"}};
+                if(i==9999) { tags["addr:city:en"]="Ivangorod"; tags["addr:town"]="Ивангород"; }
+                if(i==10000) tags["addr:country"]="BY";
+                writer.Add(new Spot {X=300*i,Y=0,Address="Дом "+i,Tags=tags});
+            }
+            writer.Complete(0,0);
+        }
+        using var store=new AddressStore(path);
+        var map=new World {DiskAddresses=store};
+        map.AddressSearch=TextSearchIndex.Open(path+TextSearchIndex.Suffix,store,map);
+        foreach(var name in new[]{"Ивангород","город","Ivangorod","РОД","ГО"}) {
+            var result=DriverProfiles.RandomBases(map,"RU",name,new Random(11));
+            Check(result.Count==1 && result[0].Address=="Дом 9999","full locality match "+name);
+        }
+        Check(DriverProfiles.RandomBases(map,"BY","Иваново",new Random(9)).Single().Address=="Дом 10000","country filtering on shared locality prefix");
+        Check(store.RandomAddresses(new Random(44)).Select(p=>p.Address).Distinct().Count()==10001,"all disk cells once");
+        Check(DriverProfiles.RandomBases(map,"RU","",new Random(4),0).Count==0,"zero suggestion limit");
+        bool cancelled=false;
+        try { DriverProfiles.RandomBases(map,"RU","Ивангород",new Random(),cancel:new CancellationToken(true)); }
+        catch(OperationCanceledException) { cancelled=true; }
+        Check(cancelled,"base lookup can be cancelled");
+        Console.WriteLine("PASS random bases, sparse permutation, shared prefixes, substring, short names, translations and cancellation.");
+    }
+    static void BenchmarkBases() {
+        var root=Directory.CreateTempSubdirectory("ad-bases-");
+        string path=Path.Combine(root.FullName,"bases.bin");
+        try {
+            using var store=new AddressStore(path);
+            var world=new World {DiskAddresses=store};
+            var tags=new Dictionary<string,string>{{"addr:country","RU"},{"addr:city","Иваново"}};
+            for(int i=0;i<100000;i++) {
+                tags["addr:city"]=i%5000==0 ? "Ивангород" : "Иваново";
+                store.Add(new Spot {X=i%500*300,Y=i/500*300,Address="Дом "+i,Tags=tags});
+            }
+            store.Complete(0,0);
+            world.AddressSearch=TextSearchIndex.Open(path+TextSearchIndex.Suffix,store,world);
+            for(int pass=0;pass<3;pass++) foreach(string query in new[]{"","Ивангород"}) {
+                long start=GC.GetAllocatedBytesForCurrentThread();
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                int count=DriverProfiles.RandomBases(world,"RU",query,new Random(123)).Count;
+                Check(count==(query=="" ? 128 : 20),"base suggestion completeness");
+                Console.WriteLine($"Bases '{query}' {count} hits {watch.ElapsedMilliseconds} ms {GC.GetAllocatedBytesForCurrentThread()-start} bytes");
+            }
+        } finally {
+            File.Delete(path+TextSearchIndex.Suffix);
+            File.Delete(path);
+            root.Delete();
+        }
+    }
+
     static void BenchmarkDirectory() {
         string path=Path.Combine(Path.GetTempPath(),"ad-"+Guid.NewGuid().ToString("N")+".bin");
         try {
@@ -281,10 +344,12 @@ static class AutopilotLaneSmoke {
         }
     }
     [STAThread] static void Main(string[] args) {
+        if(args.Length==1 && args[0]=="--bases") { BenchmarkBases(); return; }
         if(args.Length==1 && args[0]=="--benchmark") { BenchmarkNavigation(); CheckOrderRouting(true); BenchmarkDirectory(); return; }
         UpdaterSmoke.Run(new[]{AppContext.BaseDirectory});
         CheckOrderRouting();
         CheckSpillMerge();
+        CheckRandomBases();
         CheckMenuAccessibility();
         SegmentedApproach();
         Reduction(2,1,false,null,null);
@@ -1600,7 +1665,12 @@ static class AutopilotLaneSmoke {
         GameData.RetireIndexes(current);
         Check(File.Exists(oldTypes),"retain old places until replacement exists");
         File.WriteAllText(newTypes,"new");
+        File.WriteAllText(current+".text-v1.bin","previous");
+        File.WriteAllText(current+TextSearchIndex.Suffix,"new");
+        File.WriteAllText(current+".places-v1.bin"+TextSearchIndex.NameSuffix,"names");
         GameData.RetireIndexes(current);
+        Check(!File.Exists(current+".text-v1.bin") && File.Exists(current+TextSearchIndex.Suffix) &&
+            File.Exists(current+".places-v1.bin"+TextSearchIndex.NameSuffix),"keep place names on address index upgrade");
         Check(!File.Exists(oldTypes) && File.Exists(newTypes),"only prior places index retired");
         Check(File.Exists(current) && !File.Exists(old),"only unused expired indexes removed");
         var keep=new[]{"addresses-v10-abc.bin","region-v6-abc-0.bin.gz","unknown.txt","region-v7-abc-0.bin.gz","test.osm"};

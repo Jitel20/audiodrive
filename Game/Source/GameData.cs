@@ -69,7 +69,9 @@ namespace AudioDrive {
                             bool oldWorld=file.Name.Contains(".world-v") && !file.Name.EndsWith(WorldCache.Suffix,StringComparison.OrdinalIgnoreCase);
                             bool oldPlaces=file.Name.EndsWith(".places-v1.bin.types-v8.bin",StringComparison.OrdinalIgnoreCase) &&
                                 File.Exists(active+".places-v1.bin"+PlaceSearchIndex.Suffix);
-                            if(!oldWorld && !oldPlaces) continue;
+                            bool oldAddresses=file.Name.Equals(current+".text-v1.bin",StringComparison.OrdinalIgnoreCase) &&
+                                File.Exists(active+TextSearchIndex.Suffix);
+                            if(!oldWorld && !oldPlaces && !oldAddresses) continue;
                         }
                         if((file.Attributes&FileAttributes.ReparsePoint)==0) file.Delete();
                     }

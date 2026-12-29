@@ -219,34 +219,38 @@ namespace AudioDrive {
                 return dialog.ShowDialog(owner)==DialogResult.OK ? input.Text.Trim() : null;
             }
         }
-        internal static List<Spot> RandomBases(World world,string country,string locality,Random random,int limit=128) {
-            string query=locality.Trim();
-            Func<string,bool> matches=value=>value.IndexOf(query,StringComparison.CurrentCultureIgnoreCase)>=0;
-            var centers=query=="" ? new Spot[0] : world.Localities.Where(p=>matches(p.Name) ||
-                p.Tags!=null && p.Tags.Any(t=>MapNames.IsName(t.Key) && matches(t.Value))).ToArray();
-            IEnumerable<Spot> candidates;
-            if(world.DiskAddresses==null) candidates=world.Addresses.OrderBy(p=>random.Next());
-            else if(query=="") candidates=world.DiskAddresses.RandomAddresses(random);
-            else {
-                var indexed=world.AddressSearch==null ? Enumerable.Empty<Spot>() :
-                    world.AddressSearch.RandomCandidates(RoutePlan.Words(query),random,8192);
-                var nearby=centers.OrderBy(p=>random.Next()).SelectMany(p=>world.DiskAddresses.RandomAddresses(random,p.X,p.Y,5000));
-                candidates=indexed.Concat(nearby);
-                // A missing search index is unusual; preserve the ability to search a map without it.
-                if(world.AddressSearch==null && centers.Length==0) candidates=world.DiskAddresses.RandomAddresses(random);
-            }
+        internal static List<Spot> RandomBases(World world,string country,string locality,Random random,int limit=128,
+            System.Threading.CancellationToken cancel=default) {
+            cancel.ThrowIfCancellationRequested();
             var result=new List<Spot>();
-            var seen=new HashSet<Tuple<double,double,string>>();
+            if(limit<=0) return result;
+            string query=locality.Trim();
+            bool Matches(string value) => !string.IsNullOrEmpty(value) && value.IndexOf(query,StringComparison.CurrentCultureIgnoreCase)>=0;
+            bool CenterMatches(Spot p) {
+                cancel.ThrowIfCancellationRequested();
+                return Matches(p.Name) || p.Tags!=null && p.Tags.Any(t=>MapNames.IsName(t.Key) && Matches(t.Value));
+            }
+            var centers=query=="" ? Array.Empty<Spot>() : world.Localities.Where(CenterMatches).ToArray();
+            IEnumerable<Spot> candidates;
+            if(world.DiskAddresses==null)
+                candidates=RandomSequence.Indices(world.Addresses.Count,random).Select(i=>world.Addresses[i]);
+            else if(query=="" || world.AddressSearch==null)
+                candidates=world.DiskAddresses.RandomAddresses(random);
+            else {
+                var indexed=world.AddressSearch.RandomLocality(query,random,cancel);
+                var nearby=RandomSequence.Indices(centers.Length,random).SelectMany(i=>
+                    world.DiskAddresses.RandomAddresses(random,centers[i].X,centers[i].Y,5000));
+                candidates=indexed.Concat(nearby);
+            }
+            var seen=new HashSet<(double,double,string)>();
             foreach(var point in candidates) {
+                cancel.ThrowIfCancellationRequested();
                 if(point.Address=="") continue;
-                if(query!="" && !(point.Tags!=null && point.Tags.Any(tag=>
-                    (tag.Key=="addr:city" || tag.Key=="addr:town" || tag.Key=="addr:village" || tag.Key=="addr:hamlet" ||
-                    tag.Key.StartsWith("addr:city:") || tag.Key.StartsWith("addr:town:") || tag.Key.StartsWith("addr:village:") ||
-                    tag.Key.StartsWith("addr:hamlet:")) && matches(tag.Value)))) {
+                if(query!="" && !(point.Tags!=null && point.Tags.Any(tag=>TextSearchIndex.IsLocality(tag.Key) && Matches(tag.Value)))) {
                     string name=MapLocation.AddressLocality(world,point);
-                    if(!matches(name) && !centers.Any(center=>MapLocation.Distance(center,point.X,point.Y)<=5000 && name==center.Name)) continue;
+                    if(!Matches(name) && !centers.Any(center=>MapLocation.Distance(center,point.X,point.Y)<=5000 && name==center.Name)) continue;
                 }
-                if(!InCountry(world,point,country) || !seen.Add(Tuple.Create(point.X,point.Y,point.Address))) continue;
+                if(!InCountry(world,point,country) || !seen.Add((point.X,point.Y,point.Address))) continue;
                 result.Add(point);
                 if(result.Count>=limit) break;
             }
@@ -260,8 +264,8 @@ namespace AudioDrive {
             string country=CountryAccess.At(world,x,y);
             return country==null ? (bool?)null : string.Equals(country,CountryAccess.Normalize(code),StringComparison.OrdinalIgnoreCase);
         }
-        internal static Tuple<Road,double> BaseRoad(World world,Spot address,DriverProfile profile) {
-            return RoutePlan.StartAt(world,address,(x,y)=>AreaMatches(world,x,y,profile.Country)??true);
+        internal static Tuple<Road,double> BaseRoad(World world,Spot address,DriverProfile profile,System.Threading.CancellationToken cancel=default) {
+            return RoutePlan.StartAt(world,address,(x,y)=>AreaMatches(world,x,y,profile.Country)??true,cancel);
         }
         internal static Spot BaseApproach(World world,Spot address,DriverProfile profile) {
             var road=BaseRoad(world,address,profile);

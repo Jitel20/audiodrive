@@ -145,10 +145,16 @@ namespace AudioDrive {
         internal static string AddressLocality(World world,Spot point) {
             string tagged=TaggedLocality(point.Tags);
             if(tagged!="") return tagged;
-            var nearest=world.NearbyLocalities(point.X,point.Y)
-                .Select(p=>new {Point=p,Distance=Distance(p,point.X,point.Y)})
-                .Where(p=>p.Distance<=5000).OrderBy(p=>p.Distance).FirstOrDefault();
-            return nearest==null ? "" : nearest.Point.Name;
+            Spot nearest=null;
+            double best=5000d*5000;
+            foreach(var candidate in world.NearbyLocalities(point.X,point.Y)) {
+                double dx=candidate.X-point.X,dy=candidate.Y-point.Y;
+                double distance=dx*dx+dy*dy;
+                if(distance>best || distance==best && nearest!=null) continue;
+                best=distance;
+                nearest=candidate;
+            }
+            return nearest?.Name??"";
         }
         internal static string DisplayAddress(World world,Spot point) {
             string address=point.Address;

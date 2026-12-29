@@ -444,17 +444,31 @@ namespace AudioDrive {
             }
             var map=world;
             var random=new Random();
-            List<Spot> candidates;
-            SetBusy(true);
-            try {
-                candidates=await LoadWithStatus("Подбираю случайные адреса базы.",_=>Task.Run(()=>{
-                    return DriverProfiles.RandomBases(map,driver.Country,locality,random);
-                }));
-            } finally { if(!IsDisposed) SetBusy(false); }
-            while(candidates.Count>0) {
-                int index=random.Next(candidates.Count);
-                var point=candidates[index]; candidates.RemoveAt(index);
-                if(DriverProfiles.BaseRoad(map,point,driver)==null) continue;
+            List<Spot> candidates=null;
+            Spot Next(CancellationToken cancel) {
+                candidates??=DriverProfiles.RandomBases(map,driver.Country,locality,random,cancel:cancel);
+                while(candidates.Count>0) {
+                    cancel.ThrowIfCancellationRequested();
+                    int index=random.Next(candidates.Count);
+                    var point=candidates[index];
+                    candidates.RemoveAt(index);
+                    if(DriverProfiles.BaseRoad(map,point,driver,cancel)!=null) return point;
+                }
+                return null;
+            }
+            while(candidates==null || candidates.Count!=0) {
+                Spot point;
+                SetBusy(true);
+                try {
+                    using var cancel=new CancellationTokenSource();
+                    var pending=Task.Run(()=>Next(cancel.Token),cancel.Token);
+                    // Avoid changing focus for quick suggestions. A slow road search remains cancellable.
+                    if(await Task.WhenAny(pending,Task.Delay(200))==pending) point=await pending;
+                    else point=await LoadWithStatus("Подбираю адрес базы. Escape отменяет поиск.",_=>pending,cancellation:cancel);
+                } catch(OperationCanceledException) { return null; }
+                finally { if(!IsDisposed) SetBusy(false); }
+                if(IsDisposed) return null;
+                if(point==null) break;
                 int choice=ChoiceScreen.Choose(this,"Предлагаемый адрес базы: "+MapLocation.DisplayAddress(map,point)+".",
                     "Выбрать этот адрес","Предложить другой адрес","Назад");
                 if(choice==0) return point;
@@ -480,7 +494,7 @@ namespace AudioDrive {
                     }
                 } else selected=await RandomBaseAddress(driver);
                 if(selected==null) return;
-                if(DriverProfiles.BaseRoad(world,selected,driver)==null) {
+                if(action==0 && DriverProfiles.BaseRoad(world,selected,driver)==null) {
                     ShowResult("Рядом с адресом нет доступной дороги в стране гражданства.","База персонажа");
                     return;
                 }
