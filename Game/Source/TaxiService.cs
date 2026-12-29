@@ -105,7 +105,7 @@ namespace AudioDrive {
                 HasLevel=entrance.HasLevel,Tags=venue.Tags,MapSource=venue.MapSource,OsmType=venue.OsmType,OsmId=venue.OsmId};
         }
     }
-    sealed class TaxiOrder {
+    sealed class TaxiOrder : RewardedWork {
         public TaxiPoint Pickup {get;set;}
         public TaxiPoint Dropoff {get;set;}
         public string Country {get;set;}
@@ -121,15 +121,15 @@ namespace AudioDrive {
         public decimal? ReducedRemainder {get;set;}
         internal int PickupReward { get {
             int full=PickupExperience.GetValueOrDefault();
-            return Realism.IgnoreClosures ? ReducedExperience??Math.Max(0,full-(int)Math.Floor(BaseExperience/2m)) : full;
+            return Reduced ? ReducedExperience??Math.Max(0,full-(int)Math.Floor(BaseExperience/2m)) : full;
         } }
-        internal decimal? EarnedRemainder { get { return Realism.IgnoreClosures ? ReducedRemainder??PickupExperienceRemainder : PickupExperienceRemainder; } }
+        internal decimal? EarnedRemainder { get { return Reduced ? ReducedRemainder??PickupExperienceRemainder : PickupExperienceRemainder; } }
         public decimal? QuotedExperience {get;set;}
         public TaxiTariff Tariff {get;set;}
         internal TaxiRank Terms { get { return TaxiRank.For(Tariff); } }
         internal TaxiPoint Current { get { return OnBoard ? Dropoff : Pickup; } }
         internal string Action { get { return OnBoard ? "Высадить пассажира" : "Забрать пассажира"; } }
-        internal BigInteger Payment { get { return Realism.Payment(BigInteger.Parse(Fare,CultureInfo.InvariantCulture)); } }
+        internal BigInteger Payment { get { return Realism.Payment(BigInteger.Parse(Fare,CultureInfo.InvariantCulture),UsedRelaxedDriving); } }
         internal decimal BaseExperience { get { return QuotedExperience??TaxiService.StandardExperience(TripMeters); } }
         internal int ExperienceReward { get { return (int)Math.Round(BaseExperience,MidpointRounding.AwayFromZero); } }
         internal int AwardedExperience { get { return PickupExperience.HasValue ? PickupReward : ExperienceReward; } }
@@ -155,14 +155,14 @@ namespace AudioDrive {
             string experience="Опыт за заказ: "+ExperienceReward+".";
             if(OnBoard && PickupExperience.HasValue)
                 experience="Базовый опыт: "+ExperienceReward+". Будет начислено: "+AwardedExperience+".";
-            else if(!OnBoard && needs!=null && Skills.ExperienceQuote(driver,needs,BaseExperience)!=ExperienceReward)
-                experience="Базовый опыт: "+ExperienceReward+". "+(Skills.Level(driver,SkillKind.Professional)==0 ? "По текущему состоянию: " : "С учётом навыков и состояния: ")+Skills.ExperienceQuote(driver,needs,BaseExperience)+".";
+            else if(!OnBoard && needs!=null && Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty)!=ExperienceReward)
+                experience="Базовый опыт: "+ExperienceReward+". "+(Skills.Level(driver,SkillKind.Professional)==0 ? "По текущему состоянию: " : "С учётом навыков и состояния: ")+Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty)+".";
             return Terms.Label+". Подача: "+Pickup.Label+". Назначение: "+Dropoff.Label+". До пассажира при заказе "+
                 (PickupMeters/1000.0).ToString("0.0")+" км. С пассажиром "+(TripMeters/1000.0).ToString("0.0")+
                 " км. Оплата "+money.DescribeAmount(Currency,Payment)+". "+
                 (string.IsNullOrEmpty(PickupBonusMinor) ? "" : "В том числе доплата за подачу "+
-                    money.DescribeAmount(Currency,BigInteger.Parse(PickupBonusMinor,CultureInfo.InvariantCulture))+". ")+
-                experience+" Репутация: "+Skills.Reputation(driver,Terms.Reward,appearance,false,driver==null ? null : PhoneData.Account(driver,Country))+".";
+                    money.DescribeAmount(Currency,Realism.Payment(BigInteger.Parse(PickupBonusMinor,CultureInfo.InvariantCulture),UsedRelaxedDriving))+". ")+
+                experience+" Репутация: "+Skills.Reputation(driver,Terms.Reward,appearance,false,driver==null ? null : PhoneData.Account(driver,Country),penalty:RewardPenalty)+".";
         }
     }
     static class TaxiService {
@@ -577,7 +577,7 @@ namespace AudioDrive {
                 decimal previousExperienceRemainder=driver.SkillExperienceRemainder;
                 long experience=checked(previousExperience+order.AwardedExperience);
                 int previousRemainder=account.ReputationRemainder;
-                int reward=Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account);
+                int reward=Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account,penalty:order.RewardPenalty);
                 long reputation=checked(previousReputation+reward);
                 var before=TaxiRank.Current(previousReputation);
                 var after=TaxiRank.Current(reputation);
@@ -585,7 +585,7 @@ namespace AudioDrive {
                 driver.Experience=experience;
                 if(order.EarnedRemainder.HasValue) driver.SkillExperienceRemainder=order.EarnedRemainder.Value;
                 account.Reputation=reputation;
-                Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account,true);
+                Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account,true,order.RewardPenalty);
                 driver.TaxiOrder=null;
                 PhoneLetter letter=after==before ? null : PhoneData.Send(driver,order.Country,"Новый ранг: "+after.Name,
                     "Поздравляем, "+driver.FullName+"! Вы заработали "+reputation+

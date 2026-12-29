@@ -459,7 +459,10 @@ namespace AudioDrive {
                     double meters=Math.Max(0,end-start);
                     plan.Meters+=road.Ferry==null ? meters : road.Ferry.Meters*meters/road.Length;
                     plan.EstimatedSeconds+=meters/TravelSpeed(road,maxSpeed);
-                    if(i>0) plan.EstimatedSeconds+=TransitionSeconds(plan.Roads[i-1],road);
+                    if(i>0) {
+                        plan.EstimatedSeconds+=TransitionSeconds(plan.Roads[i-1],road);
+                        if(Drive.PermitEntry(plan.Roads[i-1],road)) plan.EstimatedSeconds+=PermitWaitSeconds;
+                    }
                 }
             }
             return plan;
@@ -512,6 +515,7 @@ namespace AudioDrive {
             }
             return seen.Count>=probeLimit;
         }
+        internal const int PermitWaitSeconds=180;
         static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
             HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted,CheckpointPreference checkpoint=null) {
             var pages=current.To.Pages;
@@ -605,7 +609,9 @@ namespace AudioDrive {
                     var turns=next.Turns.Advance(next.Edge,edge);
                     if(turns==null) continue;
                     double cost=next.Cost;
-                    if(Drive.PermitEntry(next.Edge,edge)) cost+=mode==RouteMode.Fastest ? 180 : 1000;
+                    // Distance caps and shortest routes are measured in actual metres.
+                    if(mode!=RouteMode.Shortest && Drive.PermitEntry(next.Edge,edge))
+                        cost+=mode==RouteMode.Fastest ? PermitWaitSeconds : 1000;
                     if(mode==RouteMode.Fastest) cost+=TransitionSeconds(next.Edge,edge);
                     if(mode==RouteMode.Existing) {
                         if(SpecialRoad.WholeReversible(edge) && !SpecialRoad.SameCorridor(next.Edge,edge)) cost+=85;

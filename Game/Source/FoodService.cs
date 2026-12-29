@@ -31,7 +31,7 @@ namespace AudioDrive {
         }
     }
 
-    sealed class FoodOrder {
+    sealed class FoodOrder : RewardedWork {
         public TaxiPoint Pickup {get;set;}
         public TaxiPoint Dropoff {get;set;}
         public string Country {get;set;}
@@ -53,13 +53,13 @@ namespace AudioDrive {
         public decimal? ReducedRemainder {get;set;}
         internal int PickupReward { get {
             int full=PickupExperience.GetValueOrDefault();
-            return Realism.IgnoreClosures ? ReducedExperience??Math.Max(0,full-(int)Math.Floor(BaseExperience/2m)) : full;
+            return Reduced ? ReducedExperience??Math.Max(0,full-(int)Math.Floor(BaseExperience/2m)) : full;
         } }
-        internal decimal? EarnedRemainder { get { return Realism.IgnoreClosures ? ReducedRemainder??PickupExperienceRemainder : PickupExperienceRemainder; } }
+        internal decimal? EarnedRemainder { get { return Reduced ? ReducedRemainder??PickupExperienceRemainder : PickupExperienceRemainder; } }
         internal bool Collected { get { return PickupExperience.HasValue; } }
         internal TaxiPoint Current { get { return Collected ? Dropoff : Pickup; } }
         internal string Action { get { return GovernmentPassenger ? (Collected ? "Высадить пассажира" : "Забрать пассажира") : Collected ? "Передать заказ" : "Забрать заказ"; } }
-        internal BigInteger Payment { get { return Realism.Payment(BigInteger.Parse(Fare,CultureInfo.InvariantCulture)); } }
+        internal BigInteger Payment { get { return Realism.Payment(BigInteger.Parse(Fare,CultureInfo.InvariantCulture),UsedRelaxedDriving); } }
         internal FoodRank Rank { get { return FoodRank.For(Category); } }
         internal FoodOrder Refresh(World world,Drive car,GameCurrencies money,FuelPrices fuel,CancellationToken cancel,bool avoidTolls,bool avoidFerries) {
             if(!OrderPool.PointsAvailable(world,Pickup,Dropoff)) return null;
@@ -82,11 +82,11 @@ namespace AudioDrive {
         internal string Describe(GameCurrencies money,DriverNeeds needs,double appearance=100,DriverProfile driver=null) {
             var brand=BrandAppKey==null ? null : GroceryBrand.Find(BrandAppKey);
             var account=driver==null ? null : brand==null ? PhoneData.Account(driver,Country,true) : brand.Account(driver);
-            if(IsGovernment) return GovernmentTask+". "+(GovernmentPassenger ? "Забрать пассажира: " : "Забрать груз: ")+Pickup.Label+". Доставить: "+Dropoff.Label+". До точки "+(PickupMeters/1000.0).ToString("0.#")+" км. Маршрут "+(DeliveryMeters/1000.0).ToString("0.#")+" км. Компенсация топлива: "+money.DescribeAmount(Currency,Payment)+". Опыт: "+(Collected ? PickupReward : Skills.ExperienceQuote(driver,needs,BaseExperience))+". Государственная репутация: "+Drive.AppearanceReputation(Government.Reputation(DeliveryMeters),appearance)+".";
+            if(IsGovernment) return GovernmentTask+". "+(GovernmentPassenger ? "Забрать пассажира: " : "Забрать груз: ")+Pickup.Label+". Доставить: "+Dropoff.Label+". До точки "+(PickupMeters/1000.0).ToString("0.#")+" км. Маршрут "+(DeliveryMeters/1000.0).ToString("0.#")+" км. Компенсация топлива: "+money.DescribeAmount(Currency,Payment)+". Опыт: "+(Collected ? PickupReward : Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty))+". Государственная репутация: "+Drive.AppearanceReputation(Government.Reputation(DeliveryMeters),appearance,RewardPenalty)+".";
             return (BrandAppKey==null ? Rank.Label+". " : "")+"Забрать: "+Pickup.Label+". Доставить: "+Dropoff.Label+
                 ". До заведения "+(PickupMeters/1000.0).ToString("0.#")+" км. Доставка "+
                 (DeliveryMeters/1000.0).ToString("0.#")+" км. Оплата "+money.DescribeAmount(Currency,Payment)+
-                ". Опыт: "+(Collected ? PickupReward : Skills.ExperienceQuote(driver,needs,BaseExperience))+". Репутация: "+Skills.Reputation(driver,Rank.Reputation,appearance,true,account)+".";
+                ". Опыт: "+(Collected ? PickupReward : Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty))+". Репутация: "+Skills.Reputation(driver,Rank.Reputation,appearance,true,account,penalty:RewardPenalty)+".";
         }
     }
 
@@ -244,7 +244,7 @@ namespace AudioDrive {
             decimal previousExperienceRemainder=driver.SkillExperienceRemainder;
             long experience=checked(previousExperience+order.PickupReward);
             int previousRemainder=account.ReputationRemainder;
-            int reward=order.IsGovernment ? Drive.AppearanceReputation(Government.Reputation(order.DeliveryMeters),car.Appearance) : Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account);
+            int reward=order.IsGovernment ? Drive.AppearanceReputation(Government.Reputation(order.DeliveryMeters),car.Appearance,order.RewardPenalty) : Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account,penalty:order.RewardPenalty);
             int previousGovLevel=order.IsGovernment ? Government.Level(driver,order.Country) : 0;
             long reputation=checked(previousReputation+reward);
             var rank=FoodRank.Current(reputation);
@@ -252,7 +252,7 @@ namespace AudioDrive {
             driver.Experience=experience;
             if(order.EarnedRemainder.HasValue) driver.SkillExperienceRemainder=order.EarnedRemainder.Value;
             account.Reputation=reputation;
-            if(!order.IsGovernment) Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account,true);
+            if(!order.IsGovernment) Skills.Reputation(driver,order.Rank.Reputation,car.Appearance,true,account,true,order.RewardPenalty);
             driver.FoodOrder=null;
             var letter=order.IsGovernment ? (Government.Level(driver,order.Country)==previousGovLevel ? null : PhoneData.Send(driver,order.Country,"Новый государственный ранг",Government.Progress(driver,order.Country),now,sender:Government.Name(order.Country))) : (brand==null ? FoodRank.Current(previousReputation)==rank : GroceryBrand.Level(previousReputation)==GroceryBrand.Level(reputation)) ? null : PhoneData.Send(driver,order.Country,
                 brand==null ? "Новая категория доставки" : "Новый уровень курьера",brand==null ?

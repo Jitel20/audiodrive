@@ -111,10 +111,20 @@ namespace AudioDrive {
             if(failure!=null) throw new InvalidDataException("Повреждено сохранение персонажей и нет исправной резервной копии.",failure);
             return new DriverProfiles();
         }
+        // Reading a partial document must not silently construct a new empty game.
+        sealed class SavedProfiles {
+            public int Version {get;set;}
+            public string ActiveId {get;set;}
+            public List<DriverProfile> Drivers {get;set;}
+        }
         static DriverProfiles Read(string path) {
-            var data=Json().Deserialize<DriverProfiles>(File.ReadAllText(path));
+            var saved=Json().Deserialize<SavedProfiles>(File.ReadAllText(path));
+            var data=saved==null ? null : new DriverProfiles {Version=saved.Version,Drivers=saved.Drivers,ActiveId=saved.ActiveId};
             if(data!=null && data.Version>1) throw new NotSupportedException("Сохранение создано в более новой версии игры.");
-            if(data==null || data.Version!=1 || data.Drivers==null || data.Drivers.Count!=0 && data.Active==null) throw new InvalidDataException("Не удалось прочитать сохранение персонажей.");
+            if(data==null || data.Version!=1 || data.Drivers==null ||
+                data.Drivers.Any(d=>d==null || string.IsNullOrWhiteSpace(d.Id)) ||
+                data.Drivers.Select(d=>d.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=data.Drivers.Count ||
+                (data.Drivers.Count==0 ? !string.IsNullOrEmpty(data.ActiveId) : data.Active==null)) throw new InvalidDataException("Не удалось прочитать сохранение персонажей.");
             foreach(var driver in data.Drivers) {
                 if(driver.InventoryCapacity<=0) driver.InventoryCapacity=10;
                 if(driver.StorageCapacity<=0) driver.StorageCapacity=10;

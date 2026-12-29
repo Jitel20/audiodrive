@@ -41,7 +41,7 @@ namespace AudioDrive {
         }
         public static void Copy(Uri source,string temp,IProgress<string> progress,CancellationToken token) {
             token.ThrowIfCancellationRequested();
-            IntPtr session=WinHttpOpen("AudioDrive/0.4",4,null,null,0);
+            IntPtr session=WinHttpOpen("AudioDrive/"+Updates.VersionText,4,null,null,0);
             Check(session!=IntPtr.Zero,token);
             IntPtr connection=IntPtr.Zero,request=IntPtr.Zero;
             try {

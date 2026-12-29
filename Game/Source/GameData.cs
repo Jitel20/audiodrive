@@ -42,7 +42,7 @@ namespace AudioDrive {
         internal static void RemoveLegacyIndexes(string root) {
             ClearFiles(Path.Combine(root,"MapCache"),name=>{
                 string file=Temporary.Replace(name,"");
-                return CacheFile.IsMatch(file) && Regex.IsMatch(file,@"^(?:addresses-v[0-8]|region-v[0-4])-",RegexOptions.IgnoreCase);
+                return CacheFile.IsMatch(file) && Regex.IsMatch(file,@"^(?:addresses-v[0-9]|region-v[0-5]|(?:ways|seams)-v1)-",RegexOptions.IgnoreCase);
             },new List<string>());
         }
 

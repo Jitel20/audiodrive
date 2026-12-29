@@ -232,6 +232,7 @@ static class AutopilotLaneSmoke {
         CheckStreamingSave();
         CheckCompactRuns();
         CheckRealism();
+        CheckAuditRegressions();
         var legacyPhone=new DriverProfile {Country="RU",TaxiApps=null,FoodApps=null,BrandApps=null,Mailbox=null,TaxiRegistered=true,TaxiReputation=40};
         PhoneData.Migrate(legacyPhone);
         Check(legacyPhone.TaxiApps["RU"].Registered && legacyPhone.TaxiApps["RU"].Reputation==40 && legacyPhone.FoodApps!=null && legacyPhone.BrandApps!=null && legacyPhone.Mailbox!=null,"legacy null phone collections recover");
@@ -1103,6 +1104,72 @@ static class AutopilotLaneSmoke {
         }
         Console.WriteLine("PASS authenticated compressed audio, exact catalogue and stereo decoding.");
     }
+    static void CheckAuditRegressions() {
+        string folder=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"audit")).FullName;
+        var profiles=new DriverProfiles();
+        var driver=profiles.Add("A","М","RU");
+        driver.TaxiOrder=new TaxiOrder {Fare="100",PickupExperience=10,ReducedExperience=5,Country="RU"};
+        try {
+            Realism.IgnoreClosures=true;
+            RewardedWork.RecordTravel(driver);
+        } finally { Realism.IgnoreClosures=false; }
+        profiles.Save(folder); profiles.Save(folder);
+        var file=Path.Combine(folder,"Drivers.json");
+        foreach(var bad in new[]{"{}","{\"Version\":1}","{\"Version\":1,\"Drivers\":[{}]}",
+            "{\"Version\":1,\"ActiveId\":\"a\",\"Drivers\":[{\"Id\":\"a\"},{\"Id\":\"a\"}]}"}) {
+            File.WriteAllText(file,bad);
+            var restored=DriverProfiles.Load(folder);
+            Check(restored.Recovered && restored.Active.Id==driver.Id,"partial document must not hide a valid backup");
+            var order=restored.Active.TaxiOrder;
+            Check(order.Payment==50 && order.AwardedExperience==5 && Skills.Reputation(restored.Active,100,25,false,penalty:order.RewardPenalty)==25,
+                "discounted reward persists across restart after settings change");
+        }
+        profiles.RemoveDriver(driver,folder);
+        var empty=DriverProfiles.Load(folder);
+        Check(!empty.Recovered && empty.Drivers.Count==0,"intentional deletion of last driver is respected");
+        Console.WriteLine("PASS incomplete saves, duplicate driver IDs, empty roster and persistent order penalty.");
+
+        string path=Path.Combine(folder,"map.osm");
+        string xml="<osm version='0.6'>";
+        for(int i=1;i<=5;i++) xml+="<node id='"+i+"' lat='0.00"+i+"' lon='0'/>";
+        for(int i=1;i<=4;i++) xml+="<way id='"+i+"'><nd ref='"+i+"'/><nd ref='"+(i+1)+"'/><tag k='highway' v='residential'/>"+(i==2?"<tag k='access' v='private'/>":"")+"</way>";
+        xml+="</osm>";
+        foreach(int size in new[]{0,100000}) {
+            string original=xml+new string(' ',size);
+            File.WriteAllText(path,original);
+            var stamp=File.GetLastWriteTimeUtc(path);
+            string index=AddressStore.CachePath(folder,new[]{path},null);
+            var world=MapImport.Load(new[]{path},0,0,_=>{},addressIndex:index);
+            Check(AddressStore.CachePath(folder,new[]{path},null)==index,"source version is stable on reads");
+            var nodes=world.Junctions.OrderBy(n=>n.Y).ToArray();
+            var start=nodes.First().Roads.Single();
+            var route=RoutePlan.Build(world,start,0,nodes.Last(),mode:RouteMode.Shortest,maxCost:1000);
+            Check(route!=null && Math.Abs(route.Meters-444.78)<0.1 && route.EstimatedSeconds>180,"permission adds time but no fictitious metres");
+            Check(RoutePlan.Build(world,start,0,nodes.Last(),mode:RouteMode.Shortest,maxCost:300)==null,"actual distance still bounded");
+            File.WriteAllText(path,original.Replace("private","yes    "));
+            File.SetLastWriteTimeUtc(path,stamp);
+            string after=AddressStore.CachePath(folder,new[]{path},null);
+            Check(index!=after,"same size and timestamp map replacement");
+            var revised=MapImport.Load(new[]{path},0,0,_=>{},addressIndex:after);
+            Check(!revised.Junctions.SelectMany(n=>n.Roads).Any(r=>r.Access!=null && r.Access.Permit),"region layers match updated map");
+        }
+        Console.WriteLine("PASS map replacement with preserved timestamps, permit ETA and distance caps.");
+
+        string download=Path.Combine(folder,"download.part");
+        using(var output=new BinaryWriter(File.Create(download))) {
+            foreach(string kind in new[]{"OSMHeader","OSMData"}) {
+                output.Write(System.Net.IPAddress.HostToNetworkOrder(kind.Length+4));
+                output.Write((byte)10); output.Write((byte)kind.Length); output.Write(System.Text.Encoding.ASCII.GetBytes(kind));
+                output.Write(new byte[]{24,4,10,2,8,1});
+            }
+        }
+        Pbf.ValidateDownload(download,CancellationToken.None);
+        using(var stream=File.OpenWrite(download)) stream.SetLength(stream.Length-1);
+        bool truncated=false;
+        try { Pbf.ValidateDownload(download,CancellationToken.None); } catch(InvalidDataException) { truncated=true; }
+        Check(truncated,"truncated final map block");
+        Console.WriteLine("PASS framing validation before installing a downloaded map.");
+    }
     static void CheckRealism() {
         string root=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"realism")).FullName;
         string file=Path.Combine(root,"bridge.osm"),index=Path.Combine(root,"index.bin");
@@ -1383,7 +1450,7 @@ static class AutopilotLaneSmoke {
         foreach(var name in new[]{old,current}) { File.WriteAllText(name,"test"); File.SetLastWriteTimeUtc(name,DateTime.UtcNow.AddDays(-40)); }
         GameData.RetireIndexes(current);
         Check(File.Exists(current) && !File.Exists(old),"only unused expired indexes removed");
-        var keep=new[]{"addresses-v9-abc.bin","region-v5-abc-0.bin.gz","unknown.txt","region-v6-abc-0.bin.gz","test.osm"};
+        var keep=new[]{"addresses-v10-abc.bin","region-v6-abc-0.bin.gz","unknown.txt","region-v7-abc-0.bin.gz","test.osm"};
         foreach(var name in keep.Concat(new[]{"region-v4-abc-0.bin.gz"})) File.WriteAllText(Path.Combine(cache,name),"test");
         GameData.RemoveLegacyIndexes(folder);
         Check(!File.Exists(current) && !File.Exists(Path.Combine(cache,"region-v4-abc-0.bin.gz")) &&
@@ -1691,7 +1758,7 @@ static class AutopilotLaneSmoke {
         var reverse=MapImport.Load(new[]{files[1],files[0]},0,0,steps.Add,addressIndex:Path.Combine(dir,"reverse.bin"));
         Check(reverse.Junctions.Count==3 && steps.Count(t=>t.Contains("дорожный слой"))==2,
             "cached clipped ids are scoped after reversing source order");
-        string seam=Directory.GetFiles(dir,"seams-v1-*.bin.gz").First();
+        string seam=Directory.GetFiles(dir,"seams-v2-*.bin.gz").First();
         File.WriteAllText(seam,"bad");
         steps.Clear();
         var repaired=MapImport.Load(files,0,0,steps.Add,addressIndex:Path.Combine(dir,"all.bin"));
@@ -1767,20 +1834,20 @@ static class AutopilotLaneSmoke {
         File.WriteAllText(third,@"<osm version='0.6'><node id='103' lat='0' lon='0.002'/><node id='104' lat='0' lon='0.003'/>
             <way id='503'><nd ref='103'/><nd ref='104'/><tag k='highway' v='residential'/></way></osm>");
         var triple=new[]{west,east,third};
-        var knownLayers=Directory.GetFiles(folder,"ways-v1-*.bin.gz");
-        string longFolder=Directory.CreateDirectory(Path.Combine(folder,new string('x',Math.Max(1,136-folder.Length)))).FullName;
+        var knownLayers=Directory.GetFiles(folder,"ways-v2-*.bin.gz");
+        string longFolder=Directory.CreateDirectory(Path.Combine(folder,new string('x',Math.Max(1,160-folder.Length)))).FullName;
         string longIndex=AddressStore.CachePath(longFolder,adjacent,null);
         MapImport.Load(adjacent,0,0,_=>{},addressIndex:longIndex,spoolThreshold:0);
         Check(File.Exists(longIndex+MapImport.PreparedMapSuffix+WorldCache.Suffix) &&
-            Directory.GetFiles(Path.GetDirectoryName(longIndex),"region-v5-*.bin.gz").Length==6,"long cache paths retain all stages");
-        var existing=Directory.GetFiles(folder,"region-v5-*.bin.gz");
+            Directory.GetFiles(Path.GetDirectoryName(longIndex),"region-v6-*.bin.gz").Length==6,"long cache paths retain all stages");
+        var existing=Directory.GetFiles(folder,"region-v6-*.bin.gz");
         regionalSteps.Clear();
         var expanded=MapImport.Load(triple,0,0,regionalSteps.Add,addressIndex:Path.Combine(folder,"three.bin"));
         Check(regionalSteps.Count(step=>step.Contains("кеш региона"))==6 && expanded.Junctions.Count==4,
             "adding C reuses six A+B passes");
         Check(regionalSteps.Count(step=>step.Contains("дорожный слой"))==2,"A+B road attributes are reused");
-        string thirdLayer=Directory.GetFiles(folder,"ways-v1-*.bin.gz").Except(knownLayers).Single();
-        var added=Directory.GetFiles(folder,"region-v5-*.bin.gz").Except(existing).ToArray();
+        string thirdLayer=Directory.GetFiles(folder,"ways-v2-*.bin.gz").Except(knownLayers).Single();
+        var added=Directory.GetFiles(folder,"region-v6-*.bin.gz").Except(existing).ToArray();
         Check(added.Length==3,"only C generates regional files");
         var damaged=added.Single(f=>f.EndsWith("-1.bin.gz"));
         File.WriteAllText(damaged,"broken");
@@ -2137,6 +2204,11 @@ static class AutopilotLaneSmoke {
         map.Administration.Add(new AdministrativeArea("Италия",2,new[]{origin},new GeoPoint[0][],"IT"));
         map.Start=start; map.Index();
         var car=new Drive(map);
+        var waiting=new Drive(map);
+        waiting.EnableBorders(map); waiting.SetRoute(route);
+        Check(waiting.EnableAutopilot()==null,"border autopilot starts");
+        for(int i=0;i<5000;i++) waiting.Tick(.03,false,false,false);
+        Check(waiting.AtBorder && waiting.AutopilotActive,"waiting for border control does not trigger stall");
         car.EnableBorders(map);
         for(int i=0;i<2000 && !car.AtBorder;i++) car.Tick(0.03,true,false,false);
         Check(car.AtBorder && car.X<50 && car.BorderDestination=="BR","car stops before geometric country border");
@@ -3328,7 +3400,7 @@ static class AutopilotLaneSmoke {
         foreach(var file in files.Take(9)) File.WriteAllText(Path.Combine(root,file),"test");
         Check(GameData.Clear(root,DataCategory.All).Length==0 && files.Take(9).All(file=>!File.Exists(Path.Combine(root,file))) &&
             files.Skip(9).All(file=>File.Exists(Path.Combine(root,file))),"full cleanup preserves game files and unrelated files");
-        var newCaches=new[]{"seams-v1-abc.bin.gz","ways-v1-abc.bin.gz","ad-cache-1234567890abcdef1234567890abcdef.tmp","addresses-v4-aaa.bin.places-v1.bin.types-v3.bin","addresses-v4-aaa.bin.text-v1.bin",
+        var newCaches=new[]{"seams-v2-abc.bin.gz","ways-v2-abc.bin.gz","ad-cache-1234567890abcdef1234567890abcdef.tmp","addresses-v4-aaa.bin.places-v1.bin.types-v3.bin","addresses-v4-aaa.bin.text-v1.bin",
             "addresses-v4-aaa.bin.places-v1.bin.text-v1.bin","addresses-v4-aaa.bin.map-v7.gz.world-v6.gz",
             "addresses-v4-aaa.bin.roads-v1.bin","addresses-v4-aaa.bin.acoustic-v1.bin","region-v2-aaa-1.bin.gz"};
         foreach(var file in newCaches) File.WriteAllText(Path.Combine(root,"MapCache",file),"test");

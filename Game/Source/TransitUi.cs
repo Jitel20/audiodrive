@@ -349,10 +349,10 @@ namespace AudioDrive {
                 if(d.FinishedLines==null)d.FinishedLines=new List<long>();
                 bool first=!d.FinishedLines.Contains(j.Line);
                 string code=money.CurrencyFor(j.Country);
-                var payment=Realism.Payment(money.Price(j.Country,code,EconomyCategory.Taxi,j.Cents(s)));
+                var payment=Realism.Payment(money.Price(j.Country,code,EconomyCategory.Taxi,j.Cents(s)),j.UsedRelaxedDriving);
                 decimal rest;
-                int xp=Skills.ExperienceQuote(d,d.CurrentNeeds,j.Experience(first),out rest);
-                int rep=Drive.AppearanceReputation(Math.Min(50,2+(int)(j.TripLength/10000)+j.Served/5),100);
+                int xp=Skills.ExperienceQuote(d,d.CurrentNeeds,j.Experience(first),out rest,j.RewardPenalty);
+                int rep=Drive.AppearanceReputation(Math.Min(50,2+(int)(j.TripLength/10000)+j.Served/5),100,j.RewardPenalty);
                 Government.Initialize(d);
                 var account=Government.Account(d,j.Country);
                 if(account==null)d.GovApps[j.Country]=account=new TaxiAccount();
@@ -726,7 +726,9 @@ namespace AudioDrive {
                         double real=watch.Elapsed.TotalSeconds;watch.Restart();
                         var before=tripTime.Now;
                         double speedBeforeTick=j.Speed;
+                        double previousDistance=j.Distance;
                         tripTime.Running=true;tripTime.Advance(real,step);
+                        if(!taxi && Realism.IgnoreClosures && j.Distance!=previousDistance) j.UsedRelaxedDriving=true;
                         d.Needs=d.CurrentNeeds.After(tripTime.Now-before,d.Gender,NeedsActivity.Awake,d);
                         CheckAlarm();
                         var notice=sound.Radio.TakeNotice();

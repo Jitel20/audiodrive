@@ -51,7 +51,8 @@ namespace AudioDrive {
         internal void Say(string text,string voice,int volume,double factor,bool interrupt) {
             lock(sync) {
                 if(interrupt) { generation++; queue.Clear(); }
-                if(queue.Count<24) queue.Enqueue(new Request {Text=text,Voice=voice,Volume=volume,Factor=factor,Generation=generation});
+                if(queue.Count>=24) queue.Dequeue();
+                queue.Enqueue(new Request {Text=text,Voice=voice,Volume=volume,Factor=factor,Generation=generation});
             }
             signal.Set();
         }
@@ -86,12 +87,12 @@ namespace AudioDrive {
                     f.BitsPerSample==16 && f.ChannelCount==1).OrderByDescending(f=>f.SamplesPerSecond).FirstOrDefault();
                 if(native!=null) sampleRate=native.SamplesPerSecond;
                 synth.SetOutputToAudioStream(pcm,new SpeechAudioFormatInfo(sampleRate,AudioBitsPerSample.Sixteen,AudioChannel.Mono));
-                synth.SpeakCompleted+=(s,e)=>done.Set();
+                synth.SpeakCompleted+=(s,e)=>{ try { done.Set(); } catch(ObjectDisposedException) {} };
                 synth.SpeakAsync(request.Text);
                 while(!done.WaitOne(20)) {
                     if(Current(request)) continue;
                     synth.SpeakAsyncCancelAll();
-                    done.WaitOne();
+                    done.WaitOne(1000);
                     return;
                 }
                 synth.SetOutputToNull();

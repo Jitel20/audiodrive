@@ -112,7 +112,7 @@ namespace AudioDrive {
         string[] layers;
         BinaryWriter layerOutput,seamOutput;
         static string SeamPath(string layer) {
-            return Path.Combine(Path.GetDirectoryName(layer),Path.GetFileName(layer).Replace("ways-v1-","seams-v1-"));
+            return Path.Combine(Path.GetDirectoryName(layer),Path.GetFileName(layer).Replace("ways-v2-","seams-v2-"));
         }
         // Barrier geometry needs all vertices. For connections across clipped
         // extracts only the synthetic vertices of the same OSM way can match.
@@ -189,8 +189,8 @@ namespace AudioDrive {
         void ImportLayer(string file,int region,bool clipped,Action read,Action<string> progress) {
             string key=WorldCache.Suffix+Path.GetFileName(RegionPath(file,0))+"\n"+MapNames.CacheKey+"\n"+drivingSide+"\n"+mapNames[region];
             using(var sha=System.Security.Cryptography.SHA256.Create())
-                layers[region]=Path.Combine(regionFolder,"ways-v1-"+BitConverter.ToString(
-                    sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).Replace("-","")+".bin.gz");
+                layers[region]=Path.Combine(regionFolder,"ways-v2-"+BitConverter.ToString(
+                    sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).Replace("-","").Substring(0,32)+".bin.gz");
             string path=layers[region],seams=SeamPath(layers[region]);
             if(File.Exists(path) && File.Exists(seams)) {
                 progress("Использую дорожный слой: "+Path.GetFileName(file));
@@ -263,13 +263,16 @@ namespace AudioDrive {
                 }
             } finally { if(invalid) TryDeleteIndex(path); }
         }
+        readonly Dictionary<string,string> regionKeys=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         string RegionPath(string file,int pass) {
-            var info=new FileInfo(file);
-            using(var sha=System.Security.Cryptography.SHA256.Create()) {
-                string key=BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(
-                    file+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks))).Replace("-","");
-                return Path.Combine(regionFolder,"region-v5-"+key+"-"+(pass+1)+".bin.gz");
+            string key;
+            if(!regionKeys.TryGetValue(file,out key)) {
+                using(var sha=System.Security.Cryptography.SHA256.Create())
+                    key=BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(
+                        AddressStore.SourceVersion(file)))).Replace("-","").Substring(0,32);
+                regionKeys.Add(file,key);
             }
+            return Path.Combine(regionFolder,"region-v6-"+key+"-"+(pass+1)+".bin.gz");
         }
         // Independent source streams keep original OSM identifiers. Scope is applied only
         // when replaying a region in the current selection, after all region relations are read.

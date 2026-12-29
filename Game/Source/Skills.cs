@@ -62,16 +62,17 @@ namespace AudioDrive {
             remainder=extra-whole;
             return (int)Math.Round(needs.ExperienceAfterNeeds(basis,penalty),MidpointRounding.AwayFromZero)+whole;
         }
-        internal static int ExperienceQuote(DriverProfile driver,DriverNeeds needs,decimal basis) {
+        internal static int ExperienceQuote(DriverProfile driver,DriverNeeds needs,decimal basis,int penalty=-1) {
             decimal remainder;
-            return ExperienceQuote(driver,needs,basis,out remainder);
+            return ExperienceQuote(driver,needs,basis,out remainder,penalty);
         }
-        internal static int Reputation(DriverProfile driver,int basis,double appearance,bool courier,TaxiAccount account=null,bool commit=false) {
+        internal static int Reputation(DriverProfile driver,int basis,double appearance,bool courier,TaxiAccount account=null,bool commit=false,int penalty=-1) {
+            if(penalty<0) penalty=Realism.Penalty;
             int level=Level(driver,courier ? SkillKind.Courier : SkillKind.Passenger);
-            int condition=(appearance<15 ? 50 : appearance<30 ? 75 : 100)-Realism.Penalty;
+            int condition=(appearance<15 ? 50 : appearance<30 ? 75 : 100)-penalty;
             int numerator=basis*5*level*condition+(account==null ? 0 : account.ReputationRemainder);
             if(commit && account!=null) account.ReputationRemainder=numerator%10000;
-            return Drive.AppearanceReputation(basis,appearance)+numerator/10000;
+            return Drive.AppearanceReputation(basis,appearance,penalty)+numerator/10000;
         }
         internal static int StackDiscounts(int brand,int skill) { return Math.Min(100,brand+skill); }
         internal static BigInteger Discount(BigInteger price,int percent) { return price<=0 ? price : BigInteger.Max(1,(price*(100-percent)+50)/100); }

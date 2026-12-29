@@ -555,7 +555,7 @@ namespace AudioDrive {
         }
     }
 
-    sealed class TransitRun {
+    sealed class TransitRun : RewardedWork {
         public bool RoadSaved,RoadDetour;
         public double RoadLat,RoadLon,RoadAngle;
         public long RoadWay;

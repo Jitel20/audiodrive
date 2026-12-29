@@ -12,6 +12,17 @@ namespace AudioDrive {
         public int ReputationRemainder {get;set;}
         public Dictionary<string,OrderPool> OfferPools {get;set;}
     }
+    // Remember use during travel, not while browsing offers or changing settings.
+    abstract class RewardedWork {
+        public bool UsedRelaxedDriving { get; set; }
+        internal bool Reduced { get { return UsedRelaxedDriving || Realism.IgnoreClosures; } }
+        internal int RewardPenalty { get { return Reduced ? 50 : 0; } }
+        internal static void RecordTravel(DriverProfile driver) {
+            if(driver==null || !Realism.IgnoreClosures) return;
+            if(driver.TaxiOrder!=null) driver.TaxiOrder.UsedRelaxedDriving=true;
+            if(driver.FoodOrder!=null) driver.FoodOrder.UsedRelaxedDriving=true;
+        }
+    }
     sealed class OrderPool {
         public long Slot {get;set;}
         public TaxiOrder[] Taxi {get;set;}

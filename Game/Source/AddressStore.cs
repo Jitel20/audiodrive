@@ -20,19 +20,40 @@ namespace AudioDrive {
         internal double Longitude { get; private set; }
         internal bool IsBuilding { get { return writer!=null; } }
         static int Cell(double value) { return (int)Math.Floor(value/250); }
-        internal static string CachePath(string root,string[] files,Dictionary<string,string> labels,Dictionary<string,string> sides=null) {
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct FileBasicInfo {
+            internal long Creation,Access,Write,Change;
+            internal uint Attributes;
+        }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll",SetLastError=true)]
+        static extern bool GetFileInformationByHandleEx(Microsoft.Win32.SafeHandles.SafeFileHandle handle,
+            int kind,out FileBasicInfo info,int bytes);
+        // LastWriteTime alone can survive a replacement. NTFS records changes to
+        // the file separately. Fall back to a content digest for other volumes.
+        internal static string SourceVersion(string path) {
+            using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536)) {
+                FileBasicInfo info;
+                string token;
+                if(file.Length>65536 && GetFileInformationByHandleEx(file.SafeFileHandle,0,out info,
+                    System.Runtime.InteropServices.Marshal.SizeOf(typeof(FileBasicInfo))) && info.Change>0)
+                    token=info.Creation+"|"+info.Change;
+                else using(var sha=SHA256.Create()) token=BitConverter.ToString(sha.ComputeHash(file));
+                return path+"|"+file.Length+"|"+File.GetLastWriteTimeUtc(path).Ticks+"|"+token;
+            }
+        }
+        internal static string CachePath(string root,string[] files,Dictionary<string,string> labels,Dictionary<string,string> sides=null,IDictionary<string,string> stamps=null) {
             string folder=Path.Combine(root,"MapCache");
             Directory.CreateDirectory(folder);
             using(var sha=SHA256.Create()) {
                 var versions=files.Select(path=>{
-                    var info=new FileInfo(path);
                     string label;
                     label=null; if(labels!=null) labels.TryGetValue(path,out label);
                     string side=null; if(sides!=null) sides.TryGetValue(path,out side);
-                    return path+"|"+info.Length+"|"+info.LastWriteTimeUtc.Ticks+"|"+label+"|"+side;
+                    string stamp;
+                    return (stamps!=null && stamps.TryGetValue(path,out stamp) ? stamp : SourceVersion(path))+"|"+label+"|"+side;
                 });
                 string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(MapNames.CacheKey+"\n"+string.Join("\n",versions)))).Replace("-","");
-                return Path.Combine(folder,"addresses-v9-"+key+".bin");
+                return Path.Combine(folder,"addresses-v10-"+key.Substring(0,32)+".bin");
             }
         }
 

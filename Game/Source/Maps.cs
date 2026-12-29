@@ -1586,6 +1586,36 @@ namespace AudioDrive {
             var vals = source.Child();
             while (vals.More) target.Add(vals.Var());
         }
+        // Verify the framing of the entire download without decompressing every block twice.
+        internal static void ValidateDownload(string file,System.Threading.CancellationToken token) {
+            bool header=false,data=false;
+            using(var input=new BinaryReader(File.OpenRead(file))) {
+                var stream=input.BaseStream;
+                while(stream.Position<stream.Length) {
+                    token.ThrowIfCancellationRequested();
+                    int size=System.Net.IPAddress.NetworkToHostOrder(input.ReadInt32());
+                    var info=new Wire(Exact(input,size,65536));
+                    string kind=""; int length=0;
+                    while(info.More) {
+                        int tag=(int)info.Var();
+                        if(tag==10) kind=info.Child().Str();
+                        else if(tag==24) length=checked((int)info.Var());
+                        else info.Skip(tag&7);
+                    }
+                    if(length<=0 || length>32*1024*1024 || length>stream.Length-stream.Position)
+                        throw new InvalidDataException("Файл карты обрывается внутри блока PBF.");
+                    if(!header) {
+                        if(kind!="OSMHeader") throw new InvalidDataException("Источник вернул данные другого формата.");
+                        Unpack(new Wire(Exact(input,length,32*1024*1024)));
+                        header=true;
+                    } else {
+                        if(kind=="OSMData") data=true;
+                        stream.Seek(length,SeekOrigin.Current);
+                    }
+                }
+            }
+            if(!data) throw new InvalidDataException("В файле карты нет данных OSM.");
+        }
         public static bool IsClipped(string file) {
             using(var input=new BinaryReader(File.OpenRead(file))) {
                 var info=new Wire(Exact(input,System.Net.IPAddress.NetworkToHostOrder(input.ReadInt32()),65536));

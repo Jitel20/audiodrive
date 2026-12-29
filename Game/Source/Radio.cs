@@ -63,7 +63,7 @@ namespace AudioDrive {
         }
         bool OutOfRange(RadioStation station,double kilometres) {
             if(station.Mode==RadioMode.Am)return kilometres>AmRange(station.Band,hour);
-            return station.Mode==RadioMode.Digital ? kilometres>ReceptionRange : kilometres>=ReceptionRange;
+            return kilometres>=ReceptionRange;
         }
         internal void ChangeMode(RadioMode mode) {
             lock(sync) {

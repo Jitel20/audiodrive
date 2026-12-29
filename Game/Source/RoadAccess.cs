@@ -13,8 +13,8 @@ namespace AudioDrive {
         internal static GameClock Clock;
         internal static bool AllowClosed { get { return Building || IgnoreClosures; } }
         internal static int Penalty { get { return IgnoreClosures ? 50 : 0; } }
-        internal static System.Numerics.BigInteger Payment(System.Numerics.BigInteger amount) {
-            return IgnoreClosures ? (amount+1)/2 : amount;
+        internal static System.Numerics.BigInteger Payment(System.Numerics.BigInteger amount,bool used=false) {
+            return (IgnoreClosures || used) ? (amount+1)/2 : amount;
         }
     }
     sealed class ShoulderSpec {
@@ -39,9 +39,9 @@ namespace AudioDrive {
         internal RoadRestriction Restriction;
         internal string Conditional;
         internal bool Permit { get { return Restriction==RoadRestriction.Permit || Restriction==RoadRestriction.Delivery; } }
-        internal bool Available {
+        internal bool Available { get { return Realism.AllowClosed || OpenUnderRules; } }
+        internal bool OpenUnderRules {
             get {
-                if(Realism.AllowClosed) return true;
                 bool normallyOpen=Restriction!=RoadRestriction.Closure;
                 if(Conditional==null) return normallyOpen;
                 var now=Realism.Clock==null ? DateTimeOffset.Now : Realism.Clock.Now;

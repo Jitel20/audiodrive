@@ -413,11 +413,9 @@ namespace AudioDrive {
             try {
                 await Task.Run(()=>MapTransport.Copy(source,temp,progress,token),token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                using(var input=new BinaryReader(File.OpenRead(temp))) {
-                    int length=IPAddress.NetworkToHostOrder(input.ReadInt32());
-                    if(length<=0 || length>65536 || !System.Text.Encoding.ASCII.GetString(input.ReadBytes(length)).Contains("OSMHeader"))
-                        throw new InvalidDataException("Источник вернул данные другого формата.");
-                }
+                progress.Report("Проверяю загруженную карту.");
+                Pbf.ValidateDownload(temp,token);
+                token.ThrowIfCancellationRequested();
                 File.Move(temp,path);
             } finally {
                 if(File.Exists(temp)) try { File.Delete(temp); } catch(IOException) {} catch(UnauthorizedAccessException) {}

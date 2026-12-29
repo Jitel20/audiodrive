@@ -70,7 +70,7 @@ namespace AudioDrive {
             var driver=TaxiDriver;
             if(driver==null || car==null) return false;
             if(car.RidingFerry!=null || car.Speed>0.1) { ShowResult("Сначала остановитесь на дороге."); return false; }
-            if(car.AtToll || car.TollExitPending || car.AtBorder || car.TollJourney!=null) {
+            if(!fuel && (car.AtToll || car.TollExitPending || car.AtBorder || car.TollJourney!=null)) {
                 ShowResult("Сначала завершите текущую дорожную формальность."); return false;
             }
             if(fuel && !car.CanRefuel) { ShowResult("Бак автомобиля уже полон."); return false; }

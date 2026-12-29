@@ -159,8 +159,14 @@ namespace AudioDrive {
                 if(transfer.Fees.Any(f=>money.Balance(driver,f.Key)<f.Value)) { SpeakStatus("Недостаточно средств для оплаты проезда. "+fees,SpeechGroup.Requested); return; }
                 if(transfer.Fees.Count>0 && ChoiceScreen.Choose(ActiveScreen,"Плата за проезд: "+fees+".","Оплатить и вернуться","Отмена")!=0) return;
                 foreach(var fee in transfer.Fees) money.Debit(driver,fee.Key,fee.Value);
+                bool oldTaxi=driver.TaxiOrder!=null && driver.TaxiOrder.UsedRelaxedDriving;
+                bool oldFood=driver.FoodOrder!=null && driver.FoodOrder.UsedRelaxedDriving;
+                if(transfer.Meters>0) RewardedWork.RecordTravel(driver);
                 try { CommitParkedTime(tripTime.Now.AddSeconds(transfer.Seconds),transfer.Arrival); }
-                catch(Exception error) { foreach(var fee in transfer.Fees) money.Credit(driver,fee.Key,fee.Value); SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
+                catch(Exception error) {
+                    if(driver.TaxiOrder!=null) driver.TaxiOrder.UsedRelaxedDriving=oldTaxi;
+                    if(driver.FoodOrder!=null) driver.FoodOrder.UsedRelaxedDriving=oldFood;
+                    foreach(var fee in transfer.Fees) money.Credit(driver,fee.Key,fee.Value); SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
                 if(car.SeatBeltFastened) transfer.Arrival.ToggleSeatBelt();
                 car=transfer.Arrival;
                 CheckAlarm();
@@ -292,7 +298,7 @@ namespace AudioDrive {
                 if(car.AtBorder) return new BaseTransfer {Error="Для возвращения на базу необходимо пройти пограничный контроль в обычной поездке."};
                 if(car.AtPermit) {
                     car.ApprovePermit();
-                    elapsed+=180;
+                    elapsed+=RoutePlan.PermitWaitSeconds;
                 }
                 if(car.AtToll) {
                     var fee=price==null ? null : price(car.UpcomingToll,car.TollApproach.To);
@@ -321,8 +327,9 @@ namespace AudioDrive {
         internal void RestoreAppearance(double value) {
             appearance=double.IsNaN(value) ? 100 : Math.Max(0,Math.Min(100,value));
         }
-        internal static int AppearanceReputation(int reward,double appearance) {
-            int percent=(appearance<15 ? 50 : appearance<30 ? 75 : 100)-Realism.Penalty;
+        internal static int AppearanceReputation(int reward,double appearance,int penalty=-1) {
+            if(penalty<0) penalty=Realism.Penalty;
+            int percent=(appearance<15 ? 50 : appearance<30 ? 75 : 100)-penalty;
             return (reward*percent+50)/100;
         }
         void RecordMovement(double meters) {
