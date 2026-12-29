@@ -277,7 +277,7 @@ namespace AudioDrive {
 
         UpdateProgress(string root,Updates.Release release,Action<string> announce) {
             this.announce=announce;
-            Text="Аудиодороги";
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
             progress.AccessibleName="Скачивание обновления. Пробел сообщает прогресс";
             Size=new Size(560,130); StartPosition=FormStartPosition.CenterParent;
             Controls.Add(progress);
@@ -334,7 +334,7 @@ namespace AudioDrive {
         readonly ListBox notes=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true,AccessibleName="Список изменений"};
 
         UpdateOffer(Updates.Release release,bool hasTrip) {
-            Text="Аудиодороги";
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
             Size=new Size(720,360); StartPosition=FormStartPosition.CenterParent;
             versionInfo.AccessibleName="Новая версия";
             versionInfo.HorizontalScrollbar=true;

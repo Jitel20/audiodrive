@@ -453,6 +453,7 @@ static class AutopilotLaneSmoke {
         CheckDriverCreationTabOrder();
         CheckTripMenuGroups();
         CheckSpeechMenuSlider();
+        CheckSearchScreens();
         AudioLifecycleSmoke.Run(Path.GetDirectoryName(args[0]));
         CheckRadioCoverage(Path.GetDirectoryName(args[0]));
         CheckRadioReceptionRules();
@@ -1062,24 +1063,53 @@ static class AutopilotLaneSmoke {
     }
 
     static void CheckSpeechMenuSlider() {
-        using(var screen=new VolumeScreen()) {
+        string spoken=null;
+        using(var screen=new VolumeScreen(announce:value=>spoken=value)) {
             int rate=100, actions=0;
-            var channels=screen.AddAction("Каналы вывода",()=>actions++);
-            var voice=screen.AddAction("Голос SAPI",()=>actions++);
+            screen.AddAction("Каналы вывода",()=>actions++);
+            screen.AddAction("Голос SAPI",()=>actions++);
             screen.AddSlider("Скорость SAPI",rate,25,600,5,value=>rate=value);
-            var sample=screen.AddAction("Прослушать образец",()=>actions++);
+            screen.AddAction("Прослушать образец",()=>actions++);
             screen.AddBack();
-            screen.Show();
+            var list=(System.Windows.Forms.ListBox)screen.ActiveControl;
+            _=screen.Handle; _=list.Handle;
             var message=System.Windows.Forms.Message.Create(IntPtr.Zero,0x100,IntPtr.Zero,IntPtr.Zero);
             var process=typeof(VolumeScreen).GetMethod("ProcessCmdKey",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
             Func<System.Windows.Forms.Keys,bool> key=k=>(bool)process.Invoke(screen,new object[]{message,k});
-            Check(screen.ActiveControl==channels && key(System.Windows.Forms.Keys.Down) && screen.ActiveControl==voice &&
-                key(System.Windows.Forms.Keys.Down) && screen.ActiveControl is System.Windows.Forms.TrackBar,"arrow keys reach the native speed slider directly");
-            Check(key(System.Windows.Forms.Keys.Right) && rate==105 && key(System.Windows.Forms.Keys.Left) && rate==100 && actions==0,
-                "left and right adjust speech rate without opening a dialog");
-            Check(key(System.Windows.Forms.Keys.Down) && screen.ActiveControl==sample && key(System.Windows.Forms.Keys.Up) &&
-                screen.ActiveControl is System.Windows.Forms.TrackBar,"up and down leave and return to the slider");
+            Check(screen.AccessibilityObject.Role==System.Windows.Forms.AccessibleRole.Window &&
+                list.AccessibilityObject.Role==System.Windows.Forms.AccessibleRole.List,"settings window and native list");
+            Check(key(System.Windows.Forms.Keys.Down) && key(System.Windows.Forms.Keys.Down) &&
+                list.SelectedIndex==2,"arrow keys reach speed row");
+            Check(key(System.Windows.Forms.Keys.Right) && rate==105 && spoken=="105%" &&
+                key(System.Windows.Forms.Keys.Left) && rate==100 && spoken=="100%" && actions==0,
+                "left and right announce actual speed percentage");
+            Check(key(System.Windows.Forms.Keys.Down) && list.SelectedIndex==3 &&
+                key(System.Windows.Forms.Keys.Up) && list.SelectedIndex==2,"up and down navigate settings");
         }
+    }
+
+    static void CheckSearchScreens() {
+        using var screen=new AddressDialog(new World{Location=new MapLocation(0,0,111195)},0,0,start:true);
+        screen.Show();
+        var input=screen.Controls.OfType<System.Windows.Forms.TextBox>().Single();
+        var results=screen.Controls.OfType<System.Windows.Forms.ListBox>().Single();
+        Check(input.Visible && !results.Visible && screen.ActiveControl==input,"single search input");
+        input.Text="0 0";
+        var message=System.Windows.Forms.Message.Create(IntPtr.Zero,0x100,IntPtr.Zero,IntPtr.Zero);
+        var process=typeof(AddressDialog).GetMethod("ProcessCmdKey",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+        process.Invoke(screen,new object[]{message,System.Windows.Forms.Keys.Enter});
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(!results.Visible && watch.ElapsedMilliseconds<5000) {
+            System.Windows.Forms.Application.DoEvents();
+            System.Threading.Thread.Sleep(10);
+        }
+        Check(results.Visible && !input.Visible && results.Items.Count==1 && screen.ActiveControl==results,"results replace search input");
+        process.Invoke(screen,new object[]{message,System.Windows.Forms.Keys.Escape});
+        Check(input.Visible && !results.Visible && input.Text=="0 0" && screen.ActiveControl==input,"escape restores previous query");
+        screen.Close();
+        using var filter=new SearchInputScreen("Поиск ориентиров","магазин");
+        Check(filter.Controls.Count==1 && filter.ActiveControl is System.Windows.Forms.TextBox,"landmark filter is a single editor");
+        Console.WriteLine("PASS sequential input and search results, Escape restores query.");
     }
 
     static void CheckTripMenuGroups() {

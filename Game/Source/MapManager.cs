@@ -370,7 +370,7 @@ namespace AudioDrive {
     static class DownloadScreen {
         public static bool Run(IWin32Window owner,string name,Uri source,string path,Action<string> announce=null) {
             using(var cancel=new CancellationTokenSource())
-            using(var dialog=new Form { Text="Аудиодороги",Width=580,Height=155,StartPosition=FormStartPosition.CenterParent }) {
+            using(var dialog=new Form { Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,Width=580,Height=155,StartPosition=FormStartPosition.CenterParent }) {
                 var heading=new MenuListBox {Dock=DockStyle.Top,Height=30,IntegralHeight=false,TabIndex=0};
                 heading.Items.Add("Загрузка карты. "+name+". Подключаюсь к источнику.");
                 heading.SelectedIndex=0;

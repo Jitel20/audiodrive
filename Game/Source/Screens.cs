@@ -25,6 +25,28 @@ namespace AudioDrive {
             };
         }
     }
+    sealed class SearchInputScreen : Form {
+        readonly TextBox input;
+        internal SearchInputScreen(string label,string previous) {
+            Text="Аудиодороги";
+            AccessibleRole=AccessibleRole.Window;
+            Size=new Size(530,155);
+            StartPosition=FormStartPosition.CenterParent;
+            input=new TextBox {Dock=DockStyle.Fill,AccessibleName=label,Text=previous};
+            Controls.Add(input);
+            ActiveControl=input;
+            Shown+=(s,e)=>{input.Focus();input.SelectAll();};
+        }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(key==Keys.Enter) {DialogResult=DialogResult.OK;return true;}
+            if(key==Keys.Escape) {DialogResult=DialogResult.Cancel;return true;}
+            return base.ProcessCmdKey(ref message,key);
+        }
+        internal static string Ask(IWin32Window owner,string label,string previous) {
+            using var screen=new SearchInputScreen(label,previous);
+            return screen.ShowDialog(owner)==DialogResult.OK?screen.input.Text.Trim():null;
+        }
+    }
     sealed class ChoiceScreen : Form,IMenuSound {
         readonly ListBox options=new MenuListBox { Dock=DockStyle.Fill,IntegralHeight=false };
         readonly Func<ChoiceScreen,int,bool> activate;
@@ -36,7 +58,7 @@ namespace AudioDrive {
             this.activate=activate;
             this.shortcut=shortcut;
             this.sound=sound;
-            Text="Аудиодороги";
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
             Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             firstOption=showHeading && !string.IsNullOrWhiteSpace(title) && (items.Length==1 || title.Length>45 || title.EndsWith("?") || title.Contains(". ") || title.Contains(":") || title.EndsWith("!")) ? 1 : 0;
             initialOption=firstOption+Math.Max(0,Math.Min(items.Length-1,selected));
@@ -99,72 +121,72 @@ namespace AudioDrive {
         }
     }
     sealed class VolumeScreen : Form,IMenuSound {
-        readonly TableLayoutPanel rows=new TableLayoutPanel { Dock=DockStyle.Fill,ColumnCount=2,Padding=new Padding(12) };
+        readonly MenuListBox rows=new() {Dock=DockStyle.Fill,IntegralHeight=false};
+        readonly System.Collections.Generic.List<Action> actions=new();
+        readonly System.Collections.Generic.Dictionary<int,Action<int>> sliders=new();
         readonly IMenuSound sound;
-        public VolumeScreen(IMenuSound sound=null) {
+        readonly Action<string> announce;
+        public VolumeScreen(IMenuSound sound=null,Action<string> announce=null) {
             this.sound=sound;
-            Text="Аудиодороги";
-            AccessibleName="Настройки громкости";
+            this.announce=announce;
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
             Size=new Size(660,370);
             StartPosition=FormStartPosition.CenterParent;
-            rows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             Controls.Add(rows);
-            Shown+=(s,e)=>SelectNextControl(null,true,true,true,false);
+            ActiveControl=rows;
+            MenuFeedback.Bind(rows,sound);
+            Shown+=(s,e)=>rows.Focus();
+            rows.DoubleClick+=(s,e)=>ActivateSelection();
         }
         public void AddVolume(string label,int initial,int step,Action<int> changed) {
-            AddSlider(label,initial,0,100,step,changed,false);
+            AddSlider(label,initial,0,100,step,changed);
         }
-        public void AddSlider(string label,int initial,int minimum,int maximum,int step,Action<int> changed,bool announceValue=true) {
-            var slider=new TrackBar {Minimum=minimum,Maximum=maximum,Value=Math.Max(minimum,Math.Min(maximum,initial)),
-                SmallChange=step,LargeChange=step*5,TickFrequency=step*5,Dock=DockStyle.Fill,AccessibleName=label};
-            var caption=new Label {Anchor=AnchorStyles.Left,AutoSize=true,TabStop=false,Text=label};
-            Action describe=()=>{ if(announceValue) { caption.Text=label+": "+slider.Value+"%"; slider.AccessibleName=caption.Text; } };
-            describe();
-            slider.ValueChanged+=(s,e)=>{ describe(); changed(slider.Value); };
-            int row=AddRow(slider,1);
-            rows.Controls.Add(caption,0,row);
+        public void AddSlider(string label,int initial,int minimum,int maximum,int step,Action<int> changed) {
+            int value=Math.Clamp(initial,minimum,maximum);
+            string Caption()=>label+": "+value+"%";
+            int index=AddAction(Caption(),null);
+            sliders[index]=direction=>{
+                int next=Math.Clamp(value+step*direction,minimum,maximum);
+                if(next==value) return;
+                value=next;
+                changed(value);
+                UpdateItem(index,Caption());
+                announce?.Invoke(value+"%");
+            };
         }
         public void AddToggle(string label,bool state,Action<bool> changed) {
-            var toggle=new CheckBox {Text=label,AutoSize=true,Checked=state,Anchor=AnchorStyles.Left};
-            toggle.CheckedChanged+=(s,e)=>changed(toggle.Checked);
-            rows.SetColumnSpan(toggle,2);
-            AddRow(toggle,0);
+            string Caption()=>label+": "+(state?"Включено":"Выключено");
+            int index=actions.Count;
+            AddAction(Caption(),()=>{
+                state=!state;
+                changed(state);
+                UpdateItem(index,Caption());
+            });
         }
-        public Button AddAction(string label,Action action) {
-            var button=new Button {Text=label,AutoSize=true,Dock=DockStyle.Fill};
-            button.Click+=(s,e)=>action();
-            AddRow(button,0);
-            rows.SetColumnSpan(button,2);
-            return button;
+        public int AddAction(string label,Action action) {
+            int index=rows.Items.Add(label);
+            actions.Add(action);
+            if(rows.SelectedIndex<0) rows.SelectedIndex=0;
+            return index;
         }
-        public void MenuMoved() { if(sound!=null) sound.MenuMoved(); }
-        public void AddBack() {
-            var done=new Button {Text="Назад",AutoSize=true,DialogResult=DialogResult.OK};
-            AddRow(done,0);
+        public void UpdateItem(int index,string text) {
+            if(!Equals(rows.Items[index],text)) rows.Items[index]=text;
         }
-        int AddRow(Control control,int column) {
-            int row=rows.RowCount++;
-            rows.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            control.TabIndex=row;
-            rows.Controls.Add(control,column,row);
-            return row;
+        public void MenuMoved() { sound?.MenuMoved(); }
+        public void AddBack() => AddAction("Назад",()=>DialogResult=DialogResult.OK);
+        void ActivateSelection() {
+            int index=rows.SelectedIndex;
+            if(index>=0) actions[index]?.Invoke();
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(key==Keys.Escape) { Close(); return true; }
-            if((key==Keys.Left || key==Keys.Right) && ActiveControl is TrackBar) {
-                var slider=(TrackBar)ActiveControl;
-                int change=key==Keys.Right ? slider.SmallChange : -slider.SmallChange;
-                slider.Value=Math.Max(slider.Minimum,Math.Min(slider.Maximum,slider.Value+change));
+            if(key==Keys.Left || key==Keys.Right) {
+                if(sliders.TryGetValue(rows.SelectedIndex,out var adjust)) adjust(key==Keys.Right?1:-1);
                 return true;
             }
+            if(key==Keys.Enter) { ActivateSelection(); return true; }
             if(key==Keys.Up || key==Keys.Down) {
-                if(SelectNextControl(ActiveControl,key==Keys.Down,true,true,true) && sound!=null) sound.MenuMoved();
-                return true;
-            }
-            if(key==Keys.Enter && ActiveControl is CheckBox) {
-                var toggle=(CheckBox)ActiveControl;
-                toggle.Checked=!toggle.Checked;
+                if(rows.Items.Count>0) rows.SelectedIndex=(rows.SelectedIndex+(key==Keys.Down?1:-1)+rows.Items.Count)%rows.Items.Count;
                 return true;
             }
             return base.ProcessCmdKey(ref message,key);
@@ -173,7 +195,7 @@ namespace AudioDrive {
     sealed class DetailScreen : Form {
         readonly TextBox details;
         DetailScreen(string title,string content,Action onOpened) {
-            Text="Аудиодороги"; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             details=new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
                 Dock=DockStyle.Fill,Text=title+Environment.NewLine+content };
             Controls.Add(details);
@@ -244,7 +266,7 @@ namespace AudioDrive {
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool MenuLocked { get; set; }
         public TripScreen(DriveField surface,IMenuSound sound=null,bool character=false) {
-            Text="Аудиодороги"; StartPosition=FormStartPosition.CenterScreen;
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window; StartPosition=FormStartPosition.CenterScreen;
             Size=new Size(650,350); KeyPreview=true;
             // The surface is shared between trips. Closing from the menu leaves
             // it hidden, so restore it before the new window requests focus.
@@ -331,7 +353,7 @@ namespace AudioDrive {
         readonly ListBox rows=new ListBox {Dock=DockStyle.Fill,AccessibleName="Итоги рейса",HorizontalScrollbar=true};
         readonly Button close=new Button {Dock=DockStyle.Bottom,Text="Закрыть отчёт",DialogResult=DialogResult.OK};
         internal TransitReportScreen(string report) {
-            Text="Аудиодороги";
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
             StartPosition=FormStartPosition.CenterParent;
             Size=new Size(690,390);
             rows.Items.AddRange(report.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries));

@@ -154,7 +154,7 @@ namespace AudioDrive {
             if(choice<0 || choice>1) return;
             var start=Lodging.Midnight(tripTime.Now).AddDays(choice);
             DateTimeOffset last;
-            using(var form=new Form {Text="Аудиодороги",Width=460,Height=130,StartPosition=FormStartPosition.CenterParent})
+            using(var form=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,Width=460,Height=130,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName="Дата окончания аренды включительно, день месяц год через точку",Text=start.ToString("dd.MM.yyyy")}) {
                 var ok=MapManager.ButtonFor("Подтвердить"); var cancel=MapManager.ButtonFor("Назад");
                 ok.DialogResult=DialogResult.OK; cancel.DialogResult=DialogResult.Cancel;

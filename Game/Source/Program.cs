@@ -144,7 +144,7 @@ namespace AudioDrive {
             speech=new Speech(speechSettings);
             sapiInterruption=new SapiInterruption(StopSapi);
             Application.AddMessageFilter(this);
-            Text="Аудиодороги";
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
             Controls.Add(home);
             startupStatus.Items.Add("Проверка обновлений…");
@@ -467,7 +467,7 @@ namespace AudioDrive {
         }
         async Task<Spot> RandomBaseAddress(DriverProfile driver) {
             string locality;
-            using(var dialog=new Form {Text="Аудиодороги",StartPosition=FormStartPosition.CenterParent,Width=500,Height=140})
+            using(var dialog=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,StartPosition=FormStartPosition.CenterParent,Width=500,Height=140})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName="Населённый пункт. Оставьте пустым для выбора по всей стране."}) {
                 var ok=MapManager.ButtonFor("Предложить адрес");
                 var cancel=MapManager.ButtonFor("Назад");
@@ -825,7 +825,7 @@ namespace AudioDrive {
             });
         }
         void ShowVolumeSettings(IWin32Window owner) {
-            using(var screen=new VolumeScreen(owner as IMenuSound)) {
+            using(var screen=new VolumeScreen(owner as IMenuSound,value=>speech.SayNvda(value,true))) {
                 screen.AddVolume("Громкость эффектов",speechSettings.EffectsVolume,5,value=>{
                     speechSettings.EffectsVolume=value; sound.Volume=value/100f;
                 });
@@ -891,10 +891,10 @@ namespace AudioDrive {
                 int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
                 return "Голос SAPI: "+(current>0 ? voices[current-1].Name : AutomaticVoice);
             };
-            using(var screen=new VolumeScreen(owner as IMenuSound)) {
+            using(var screen=new VolumeScreen(owner as IMenuSound,value=>speech.SayNvda(value,true))) {
                 screen.AccessibleName="Озвучивание";
                 screen.AddAction("Каналы вывода по типам сообщений",()=>ShowSpeechChannels(screen));
-                Button voice=null;
+                int voice=-1;
                 voice=screen.AddAction(voiceLabel(),()=>{
                     if(voices.Length==0) { ReportNoSapi(); return; }
                     var labels=new[] {AutomaticVoice}.Concat(voices.Select(v=>v.Name+" — "+v.Culture.DisplayName)).ToArray();
@@ -902,7 +902,7 @@ namespace AudioDrive {
                     int choice=ChoiceScreen.ChooseAt(screen,"Голос SAPI",current,labels);
                     if(choice>=0) {
                         speechSettings.VoiceName=choice==0 ? "" : voices[choice-1].Name;
-                        voice.Text=voiceLabel();
+                        screen.UpdateItem(voice,voiceLabel());
                         SaveSpeechSettings();
                     }
                 });
@@ -1013,7 +1013,7 @@ namespace AudioDrive {
         async Task<T> LoadWithStatus<T>(string message,Func<Action<string>,Task<T>> load,string title="",
             CancellationTokenSource cancellation=null) {
             speech.QuietNvda();
-            using(var status=new Form {Text="Аудиодороги",StartPosition=FormStartPosition.CenterParent,
+            using(var status=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,StartPosition=FormStartPosition.CenterParent,
                 ControlBox=false,Size=new Size(650,150),ShowInTaskbar=false})
             using(var text=new MenuListBox {Dock=DockStyle.Fill,IntegralHeight=false,TabIndex=0})
             using(var details=new Label {Dock=DockStyle.Bottom,Height=48,TabStop=false}) {
@@ -1856,7 +1856,7 @@ namespace AudioDrive {
 
     static class SpawnPosition {
         public static bool Ask(IWin32Window parent, ref double lat, ref double lon,bool tile=false) {
-            using (var window = new Form { Text="Аудиодороги", Width=515, Height=205, MinimizeBox=false,
+            using (var window = new Form { Text="Аудиодороги",AccessibleRole=AccessibleRole.Window, Width=515, Height=205, MinimizeBox=false,
                 MaximizeBox=false, StartPosition=FormStartPosition.CenterParent }) {
                 var field = new TextBox { AccessibleName="Широта и долгота", Width=400 };
                 var ok = new Button { Text=tile ? "Скачать участок" : "Открыть карту" };

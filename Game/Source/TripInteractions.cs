@@ -204,7 +204,7 @@ namespace AudioDrive {
             if(target<0 || target>=targets.Length) return null;
             string to=targets[target], codeForInput=mode==0 ? from : to;
             string value;
-            using(var dialog=new Form {Text="Аудиодороги",Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
+            using(var dialog=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName="Введите сумму в "+codeForInput})
             using(var ok=new Button {Text="Продолжить",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK}) {
                 dialog.Controls.Add(input); dialog.Controls.Add(ok); dialog.AcceptButton=ok;

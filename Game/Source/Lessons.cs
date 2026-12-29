@@ -57,7 +57,7 @@ namespace AudioDrive {
         readonly ListBox list=new MenuListBox {Dock=DockStyle.Fill,AccessibleName="Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список"};
         GameSoundLesson(DrivingSound sound,IMenuSound menuSound) {
             this.sound=sound;
-            Text="Аудиодороги"; Size=new Size(690,440); StartPosition=FormStartPosition.CenterParent;
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window; Size=new Size(690,440); StartPosition=FormStartPosition.CenterParent;
             list.Items.AddRange(samples);
             list.SelectedIndex=0;
             MenuFeedback.Bind(list,menuSound);
@@ -150,7 +150,7 @@ namespace AudioDrive {
 
         public KeyboardLesson(Action<string> announce) {
             this.announce=announce;
-            Text="Аудиодороги"; Size=new Size(680,290); StartPosition=FormStartPosition.CenterParent;
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window; Size=new Size(680,290); StartPosition=FormStartPosition.CenterParent;
             KeyPreview=true;
             description.Text=Instructions;
             listening.Controls.Add(description);

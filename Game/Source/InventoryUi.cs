@@ -123,7 +123,7 @@ namespace AudioDrive {
             }
         }
         int AskFuelAmount(string action,int max) {
-            using(var dialog=new Form {Text="Аудиодороги",Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
+            using(var dialog=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=action+". Введите литры от 0,1 до "+(max/10.0).ToString("0.#")})
             using(var ok=new Button {Text="Продолжить",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK})
             using(var cancel=new Button {Text="Назад",Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel}) {

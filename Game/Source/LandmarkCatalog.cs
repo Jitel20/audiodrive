@@ -105,19 +105,7 @@ namespace AudioDrive {
             return rows.ToArray();
         }
         internal static string AskFilter(IWin32Window owner,string previous) {
-            using(var dialog=new Form { Text="Аудиодороги", Width=530, Height=155, StartPosition=FormStartPosition.CenterParent }) {
-                var input=new TextBox { Dock=DockStyle.Top,AccessibleName="Название, перевод, адрес или тег OSM",Text=previous };
-                var ok=MapManager.ButtonFor("Применить");
-                var cancel=MapManager.ButtonFor("Отмена");
-                ok.DialogResult=DialogResult.OK; cancel.DialogResult=DialogResult.Cancel;
-                var buttons=MapManager.Buttons(ok,cancel);
-                buttons.Dock=DockStyle.Bottom;
-                dialog.Controls.Add(buttons);
-                dialog.Controls.Add(input);
-                dialog.AcceptButton=ok; dialog.CancelButton=cancel;
-                dialog.Shown+=(s,e)=>{input.Focus(); input.SelectAll();};
-                return dialog.ShowDialog(owner)==DialogResult.OK ? input.Text.Trim() : null;
-            }
+            return SearchInputScreen.Ask(owner,"Название, перевод, адрес или тег OSM",previous);
         }
     }
 }

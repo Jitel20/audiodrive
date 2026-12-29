@@ -337,7 +337,7 @@ namespace AudioDrive {
         internal Action<int> CopyStream;
         internal Action<RadioMode> ActivateMode;
         internal RadioScreen(RadioMode mode,IMenuSound feedback) {
-            Text="Аудиодороги";
+            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
             AccessibleName="Радиоприёмник";
             StartPosition=FormStartPosition.CenterParent;
             Width=730;
