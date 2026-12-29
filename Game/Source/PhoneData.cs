@@ -51,6 +51,32 @@ namespace AudioDrive {
             var point=world.Location.Point(Latitude.Value,Longitude.Value);
             return MapLocation.Distance(point,car.X,car.Y)<1;
         }
+        internal bool Empty => !(Taxi?.Length>0 || Food?.Length>0);
+        internal OrderPool Recheck(World world,Drive car,GameCurrencies money,FuelPrices fuel,CancellationToken cancel,bool tolls,bool ferries) {
+            using var routes=new RoutePlan.OrderRouting(world,car,cancel,tolls,ferries);
+            var updated=new OrderPool {
+                Slot=Slot,AvoidTolls=tolls,AvoidFerries=ferries,
+                Taxi=Taxi?.Select(o=>o.Refresh(routes,money)).Where(o=>o!=null).ToArray(),
+                Food=Food?.Select(o=>o.Refresh(routes,car,money,fuel)).Where(o=>o!=null).ToArray()
+            };
+            cancel.ThrowIfCancellationRequested();
+            updated.SetPosition(world,car);
+            return updated;
+        }
+        internal bool Accept(DriverProfile driver,TaxiAccount account,string key,PickupWork selected,DateTimeOffset now,Action save) {
+            if(driver.TaxiOrder!=null || driver.FoodOrder!=null || Find(account,key,now)!=this) return false;
+            var remaining=(OrderPool)MemberwiseClone();
+            if(selected is TaxiOrder taxi && Taxi!=null && Taxi.Contains(taxi)) {
+                remaining.Taxi=Taxi.Where(item=>item!=taxi).ToArray();
+                driver.TaxiOrder=taxi;
+            } else if(selected is FoodOrder delivery && Food!=null && Food.Contains(delivery)) {
+                remaining.Food=Food.Where(item=>item!=delivery).ToArray();
+                driver.FoodOrder=delivery;
+            } else return false;
+            try { Store(account,key,remaining,save); }
+            catch { driver.TaxiOrder=null; driver.FoodOrder=null; throw; }
+            return true;
+        }
         internal static bool PointsAvailable(World world,TaxiPoint pickup,TaxiPoint dropoff) {
             return pickup!=null && dropoff!=null && pickup.Resolve(world)!=null && dropoff.Resolve(world)!=null;
         }

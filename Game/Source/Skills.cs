@@ -67,12 +67,16 @@ namespace AudioDrive {
             return ExperienceQuote(driver,needs,basis,out remainder,penalty);
         }
         internal static int Reputation(DriverProfile driver,int basis,double appearance,bool courier,TaxiAccount account=null,bool commit=false,int penalty=-1) {
+            var quote=ReputationQuote(driver,basis,appearance,courier,account,penalty);
+            if(commit && account!=null) account.ReputationRemainder=quote.Remainder;
+            return quote.Points;
+        }
+        internal static (int Points,int Remainder) ReputationQuote(DriverProfile driver,int basis,double appearance,bool courier,TaxiAccount account,int penalty) {
             if(penalty<0) penalty=Realism.Penalty;
             int level=Level(driver,courier ? SkillKind.Courier : SkillKind.Passenger);
             int condition=(appearance<15 ? 50 : appearance<30 ? 75 : 100)-penalty;
             int numerator=basis*5*level*condition+(account==null ? 0 : account.ReputationRemainder);
-            if(commit && account!=null) account.ReputationRemainder=numerator%10000;
-            return Drive.AppearanceReputation(basis,appearance,penalty)+numerator/10000;
+            return (Drive.AppearanceReputation(basis,appearance,penalty)+numerator/10000,numerator%10000);
         }
         internal static int StackDiscounts(int brand,int skill) { return Math.Min(100,brand+skill); }
         internal static BigInteger Discount(BigInteger price,int percent) { return price<=0 ? price : BigInteger.Max(1,(price*(100-percent)+50)/100); }

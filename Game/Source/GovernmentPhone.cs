@@ -78,18 +78,19 @@ namespace AudioDrive {
                         if(trip==null || IsDisposed) return false;
                         pool=new OrderPool {Slot=OrderPool.Period(tripTime.Now),Food=offers,AvoidTolls=avoidTolls,AvoidFerries=avoidFerries}; pool.SetPosition(world,car); OrderPool.Store(account,key,pool,SaveTripTime);
                     }
-                    try { offers=await RefreshFoodOffers(account,key,pool,name); }
+                    try { pool=await RefreshOffers(account,key,pool,name); }
                     catch(OperationCanceledException) { continue; }
-                    pool=OrderPool.Find(account,key,tripTime.Now)??pool;
+                    offers=pool.Food;
                     offers=offers.Where(o=>Government.CanOffer(world,o,tripTime.Now)).ToArray();
                     if(offers.Length==0) { ShowResult("Подходящих заказов нет. "+OrderPool.Next(tripTime.Now),name); continue; }
                     sound.Play(Cue.OrderFound);
                     int choice=PhoneChoose("Государственные заказы. "+OrderPool.Next(tripTime.Now),offers.Select(o=>o.Describe(money,driver.CurrentNeeds,car.Appearance,driver)).Concat(new[]{"Назад"}).ToArray());
                     if(choice<0 || choice>=offers.Length || PhoneChoose(offers[choice].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
                     if(!Government.CanOffer(world,offers[choice],tripTime.Now)) { ShowResult("Заведение закрыто или закроется до прибытия.",name); continue; }
-                    driver.FoodOrder=offers[choice];
-                    try { OrderPool.Store(account,key,RemainingPool(pool,null,pool.Food.Where(o=>o!=offers[choice]).ToArray()),SaveTripTime); }
-                    catch { driver.FoodOrder=null; throw; }
+                    if(!pool.Accept(driver,account,key,offers[choice],tripTime.Now,SaveTripTime)) {
+                        ShowResult("Заказ уже недоступен. Обновите список заказов.",name);
+                        continue;
+                    }
                     sound.Play(Cue.OrderAccept);
                     if(PhoneChoose("Заказ принят.","Построить маршрут к текущей точке","Вернуться к поездке")!=0) return true;
                     if(await RouteToWorkPoint(driver.FoodOrder.Current,code,name)) return true;

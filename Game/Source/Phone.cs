@@ -325,9 +325,9 @@ namespace AudioDrive {
                         pool.SetPosition(world,car);
                         OrderPool.Store(account,poolKey,pool,SaveTripTime);
                     }
-                    try { offered=await RefreshTaxiOffers(account,poolKey,pool); }
+                    try { pool=await RefreshOffers(account,poolKey,pool,"Такси"); }
                     catch(OperationCanceledException) { continue; }
-                    pool=OrderPool.Find(account,poolKey,tripTime.Now)??pool;
+                    offered=pool.Taxi;
                     offered=offered.Where(item=>item.Terms.Available(account.Reputation,administratorMode) &&
                         car.Appearance>=item.Terms.MinimumAppearance && (item.Tariff!=TaxiTariff.Child || InventoryRules.HasChildSeat(driver,car)) &&
                         OrderPool.PointsAvailable(world,item.Pickup,item.Dropoff)).ToArray();
@@ -353,8 +353,10 @@ namespace AudioDrive {
                     if(proposal.Tariff==TaxiTariff.Child && !InventoryRules.HasChildSeat(driver,car)) {
                         ShowResult("Для заказа с детьми необходимо детское кресло.","Такси"); continue;
                     }
-                    driver.TaxiOrder=proposal;
-                    try { OrderPool.Store(account,poolKey,RemainingPool(pool,pool.Taxi.Where(item=>item!=proposal).ToArray(),null),SaveTripTime); } catch { driver.TaxiOrder=null; throw; }
+                    if(!pool.Accept(driver,account,poolKey,proposal,tripTime.Now,SaveTripTime)) {
+                        ShowResult("Заказ уже недоступен. Обновите список заказов.",name);
+                        continue;
+                    }
                     sound.Play(Cue.OrderAccept);
                     if(PhoneChoose("Заказ принят.","Построить маршрут к текущей точке","Вернуться к поездке")!=0) return true;
                     if(await RouteToTaxiPoint(proposal)) return true;
@@ -391,33 +393,19 @@ namespace AudioDrive {
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
             return await RouteToWorkPoint(order.Current,order.Country,"Такси");
         }
-        OrderPool RemainingPool(OrderPool pool,TaxiOrder[] taxi,FoodOrder[] food) {
-            return new OrderPool {Slot=pool.Slot,Taxi=taxi,Food=food,Latitude=pool.Latitude,Longitude=pool.Longitude,
-                AvoidTolls=pool.AvoidTolls,AvoidFerries=pool.AvoidFerries,IgnoredClosures=pool.IgnoredClosures,ValidatedWorld=pool.ValidatedWorld,
-                ValidatedRoad=pool.ValidatedRoad,ValidatedLane=pool.ValidatedLane,ValidatedTurns=pool.ValidatedTurns};
-        }
-        async Task<TaxiOrder[]> RefreshTaxiOffers(TaxiAccount account,string key,OrderPool pool) {
+        async Task<OrderPool> RefreshOffers(TaxiAccount account,string key,OrderPool pool,string title) {
             bool tolls=speechSettings.AvoidTolls,ferries=speechSettings.AvoidFerries;
-            if(pool.Taxi.Length==0 || pool.AtPosition(world,car,tolls,ferries)) return pool.Taxi;
-            TaxiOrder[] refreshed;
-            using(var cancel=new CancellationTokenSource())
-                refreshed=await LoadWithStatus("Проверяю маршруты заказов. Escape отменяет проверку.",_=>Task.Run(()=>pool.Taxi
-                    .Select(item=>item.Refresh(world,car,money,cancel.Token,tolls,ferries)).Where(item=>item!=null).ToArray()),"Такси",cancel);
-            var updated=new OrderPool {Slot=pool.Slot,Taxi=refreshed,AvoidTolls=tolls,AvoidFerries=ferries};
-            updated.SetPosition(world,car); OrderPool.Store(account,key,updated,SaveTripTime);
-            return refreshed;
-        }
-        async Task<FoodOrder[]> RefreshFoodOffers(TaxiAccount account,string key,OrderPool pool,string title) {
-            bool tolls=speechSettings.AvoidTolls,ferries=speechSettings.AvoidFerries;
-            if(pool.Food.Length==0 || pool.AtPosition(world,car,tolls,ferries)) return pool.Food;
-            var fuel=FuelMarket;
-            FoodOrder[] refreshed;
-            using(var cancel=new CancellationTokenSource())
-                refreshed=await LoadWithStatus("Проверяю маршруты заказов. Escape отменяет проверку.",_=>Task.Run(()=>pool.Food
-                    .Select(item=>item.Refresh(world,car,money,fuel,cancel.Token,tolls,ferries)).Where(item=>item!=null).ToArray()),title,cancel);
-            var updated=new OrderPool {Slot=pool.Slot,Food=refreshed,AvoidTolls=tolls,AvoidFerries=ferries};
-            updated.SetPosition(world,car); OrderPool.Store(account,key,updated,SaveTripTime);
-            return refreshed;
+            if(pool.Empty || pool.AtPosition(world,car,tolls,ferries)) return pool;
+            var fuel=pool.Food==null ? null : FuelMarket;
+            SetBusy(true);
+            try {
+                using var cancel=new CancellationTokenSource();
+                var updated=await LoadWithStatus("Проверяю маршруты заказов. Escape отменяет проверку.",_=>Task.Run(()=>
+                    pool.Recheck(world,car,money,fuel,cancel.Token,tolls,ferries)),title,cancel);
+                if(trip==null || OrderPool.Find(account,key,tripTime.Now)!=pool) throw new OperationCanceledException();
+                OrderPool.Store(account,key,updated,SaveTripTime);
+                return updated;
+            } finally { if(!IsDisposed) SetBusy(false); }
         }
         async Task<bool> RouteToWorkPoint(TaxiPoint target,string country,string title) {
             var point=target.Resolve(world);

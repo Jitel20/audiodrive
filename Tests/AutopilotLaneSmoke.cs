@@ -2794,6 +2794,8 @@ static class AutopilotLaneSmoke {
             profiles.Active.Mailbox.Single().Sender=="Такси.ru" && profiles.Active.Mailbox.Single().Subject.Contains("Новый ранг") &&
             PhoneData.Account(profiles.Active,"BY").Reputation==750,
             "completed order preserves payment, locked experience, new rank and a single letter");
+        CheckSettlement(bank);
+        CheckOrderAcceptance();
         var skilled=new DriverProfile {Country="RU",TaxiOrder=new TaxiOrder {Pickup=offer.Pickup,Dropoff=offer.Dropoff,Country="RU",Currency="RUB",Fare=offer.Fare,QuotedExperience=100}};
         skilled.TaxiApps.Add("RU",new TaxiAccount {Registered=true});
         skilled.SkillLevels[SkillKind.Professional.ToString()]=5; skilled.SkillLevels[SkillKind.Passenger.ToString()]=5;
@@ -3032,11 +3034,17 @@ static class AutopilotLaneSmoke {
         Check(!pool.AtPosition(world,car,false,false),"same road and lane but different turn restrictions need revalidation");
         pool.SetPosition(world,car);
         car.SetStart(road,100);
-        var refreshed=order.Refresh(world,car,money,null,CancellationToken.None,false,false);
+        var updated=pool.Recheck(world,car,money,null,CancellationToken.None,false,false);
+        var refreshed=updated.Food.Single();
+        Check(updated.AtPosition(world,car,false,false) && updated.Slot==pool.Slot,"refresh keeps time slot and current position");
+        bool cancelled=false;
+        try { pool.Recheck(world,car,money,null,new CancellationToken(true),false,false); }
+        catch(OperationCanceledException) { cancelled=true; }
+        Check(cancelled && pool.Food.Single()==order,"cancelled refresh preserves original offers");
         Check(!pool.AtPosition(world,car,false,false) && refreshed!=null && refreshed.PickupMeters==200 &&
             refreshed.DeliveryMeters==3900 && order.PickupMeters==300,"moving revalidates the order without changing its original quote");
         var missing=order.Dropoff; order.Dropoff=new TaxiPoint {OsmId=99999,OsmType="node"};
-        Check(!FoodService.CanOffer(world,order,now) && order.Refresh(world,car,money,null,CancellationToken.None,false,false)==null,"missing destination invalidates a saved offer");
+        Check(!FoodService.CanOffer(world,order,now) && pool.Recheck(world,car,money,null,CancellationToken.None,false,false).Empty,"missing destination invalidates a saved offer");
         order.Dropoff=missing;
         car.SetStart(road,0);
         driver.TaxiOrder=new TaxiOrder();
@@ -3977,6 +3985,72 @@ static class AutopilotLaneSmoke {
                 RoutePlan.Build(world,world.Start.Roads[0],0,libraries[1])!=null,"landmark tags and routing use the selected object");
         }
         Console.WriteLine("PASS all-map landmarks, name translations, distance order, categories, filters, tags and routing.");
+    }
+
+    static void CheckOrderAcceptance() {
+        var now=DateTimeOffset.UtcNow;
+        foreach(bool taxi in new[]{true,false}) {
+            var driver=new DriverProfile();
+            var account=new TaxiAccount {Registered=true};
+            var pool=new OrderPool {Slot=OrderPool.Period(now)};
+            if(taxi) pool.Taxi=new[]{new TaxiOrder(),new TaxiOrder()};
+            else pool.Food=new[]{new FoodOrder(),new FoodOrder()};
+            PickupWork selected=taxi ? pool.Taxi[1] : pool.Food[1];
+            OrderPool.Store(account,"orders",pool,()=>{});
+            bool failed=false;
+            try { pool.Accept(driver,account,"orders",selected,now,()=>throw new IOException()); }
+            catch(IOException) { failed=true; }
+            Check(failed && driver.TaxiOrder==null && driver.FoodOrder==null && OrderPool.Find(account,"orders",now)==pool,"acceptance rollback");
+            Check(!pool.Accept(driver,account,"orders",selected,now.AddMinutes(5),()=>{}) &&
+                !pool.Accept(driver,account,"orders",new TaxiOrder(),now,()=>{}),"reject stale and unrelated offers");
+            Check(pool.Accept(driver,account,"orders",selected,now,()=>{}) &&
+                !pool.Accept(driver,account,"orders",selected,now,()=>{}),"reserve exactly once");
+            var rest=OrderPool.Find(account,"orders",now);
+            Check(taxi ? rest.Taxi.Single()==pool.Taxi[0] && driver.TaxiOrder==selected :
+                rest.Food.Single()==pool.Food[0] && driver.FoodOrder==selected,"remove only accepted order");
+        }
+        Console.WriteLine("PASS order acceptance, stale offers, double submission and save rollback.");
+    }
+
+    static void CheckSettlement(GameCurrencies money) {
+        var order=new TaxiOrder {Country="RU",Currency="RUB",Fare="101",OnBoard=true,
+            PickupExperience=17,PickupExperienceRemainder=0.4m,ReducedExperience=9,ReducedRemainder=0.2m};
+        var driver=new DriverProfile {Country="RU",TaxiOrder=order,Experience=12,SkillExperienceRemainder=0.9m};
+        money.Credit(driver,"USD",500);
+        var wallet=driver.Wallet;
+        var account=new TaxiAccount {Registered=true,Reputation=15,ReputationRemainder=6000};
+        driver.SkillLevels[SkillKind.Passenger.ToString()]=1;
+        driver.Mailbox.Add(new PhoneLetter {Subject="Original"});
+        var old=Realism.IgnoreClosures;
+        try {
+            Realism.IgnoreClosures=false;
+            foreach(bool failBeforeSave in new[]{true,false}) {
+                bool failed=false;
+                try {
+                    order.Settle(driver,money,account,100,(before,after)=>{
+                        var letter=PhoneData.Send(driver,"RU","Promotion","Test",DateTimeOffset.UtcNow);
+                        if(failBeforeSave) throw new IOException();
+                        return letter;
+                    },()=>{ Realism.IgnoreClosures=true; throw new IOException(); });
+                } catch(IOException) { failed=true; }
+                Check(failed && driver.TaxiOrder==order && driver.Wallet==wallet &&
+                    money.Balance(driver,"USD")==500 && !wallet.ContainsKey("RUB") &&
+                    driver.Experience==12 && driver.SkillExperienceRemainder==0.9m &&
+                    account.Reputation==15 && account.ReputationRemainder==6000 &&
+                    driver.Mailbox.Single().Subject=="Original","rollback mail and save errors including wallet and fractions");
+            }
+            Realism.IgnoreClosures=false;
+            order.UsedRelaxedDriving=true;
+            var receipt=order.Settle(driver,money,account,100,(_,_)=>null,()=>{});
+            Check(receipt.Payment==51 && receipt.Payment==money.Balance(driver,"RUB") &&
+                receipt.Experience==9 && driver.Experience==21 && driver.SkillExperienceRemainder==0.2m &&
+                receipt.Reputation==account.Reputation-15 && !receipt.NewMail,"receipt matches credited rewards under penalty");
+            bool duplicate=false;
+            try { order.Settle(driver,money,account,100,(_,_)=>null,()=>{}); }
+            catch(InvalidOperationException) { duplicate=true; }
+            Check(duplicate && money.Balance(driver,"RUB")==51,"stale completion cannot award twice");
+        } finally { Realism.IgnoreClosures=old; }
+        Console.WriteLine("PASS order settlement, promotion and save rollback, exact receipts and duplicate rejection.");
     }
 
     static void CheckDrivingInput() {

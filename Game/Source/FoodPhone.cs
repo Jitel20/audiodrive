@@ -92,9 +92,9 @@ namespace AudioDrive {
                     OrderPool.Store(account,poolKey,pool,SaveTripTime);
                 }
                 if(!FoodRank.For(kind).Available(account.Reputation,administratorMode)) continue;
-                try { offers=await RefreshFoodOffers(account,poolKey,pool,name); }
+                try { pool=await RefreshOffers(account,poolKey,pool,name); }
                 catch(OperationCanceledException) { continue; }
-                pool=OrderPool.Find(account,poolKey,tripTime.Now)??pool;
+                offers=pool.Food;
                 offers=offers.Where(item=>FoodService.CanOffer(world,item,tripTime.Now)).ToArray();
                 if(offers.Length==0) {
                     ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. "+OrderPool.Next(tripTime.Now),name);
@@ -110,8 +110,10 @@ namespace AudioDrive {
                     ShowResult("Заведение уже закрыто или закроется до предполагаемого получения заказа.",name);
                     continue;
                 }
-                driver.FoodOrder=offers[offer];
-                try { OrderPool.Store(account,poolKey,RemainingPool(pool,null,pool.Food.Where(item=>item!=offers[offer]).ToArray()),SaveTripTime); } catch { driver.FoodOrder=null; throw; }
+                if(!pool.Accept(driver,account,poolKey,offers[offer],tripTime.Now,SaveTripTime)) {
+                    ShowResult("Заказ уже недоступен. Обновите список заказов.",name);
+                    continue;
+                }
                 sound.Play(Cue.OrderAccept);
                 if(PhoneChoose("Заказ принят.","Построить маршрут к текущей точке","Вернуться к поездке")!=0) return true;
                 if(await RouteToWorkPoint(driver.FoodOrder.Current,code,name)) return true;

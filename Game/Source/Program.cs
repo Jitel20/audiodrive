@@ -1473,36 +1473,29 @@ namespace AudioDrive {
                     feedback=FinishBrandRegistration(driver,registrations[selected-registrationIndex],out newMail);
                 else if(foodStop!=null && selected==foodIndex) {
                     bool delivering=delivery.Collected;
-                    var brand=delivery.BrandAppKey==null ? null : GroceryBrand.Find(delivery.BrandAppKey);
-                    var account=delivery.IsGovernment ? Government.Account(driver,delivery.Country) : brand==null ? PhoneData.Account(driver,delivery.Country,true) : brand.Account(driver);
-                    int reward=delivery.IsGovernment ? Drive.AppearanceReputation(Government.Reputation(delivery.DeliveryMeters),car.Appearance,delivery.RewardPenalty) : Skills.Reputation(driver,delivery.Rank.Reputation,car.Appearance,true,account,penalty:delivery.RewardPenalty);
-                    if(FoodService.Advance(world,car,driver,money,tripTime.Now,SaveTripTime,out newMail)) {
+                    if(FoodService.AdvanceWithReceipt(world,car,driver,money,tripTime.Now,SaveTripTime,out var receipt)) {
+                        newMail=receipt.NewMail;
                         ClearWorkNavigation();
                         if(delivery.GovernmentPassenger) { sound.Play(Cue.CarDoorOpen); sound.Play(Cue.CarDoorClose,delayMs:1500); }
                         else { sound.Play(Cue.Boot); sound.Play(Cue.ItemMove,delayMs:1500); sound.Play(Cue.BootClose,delayMs:2350); }
                         if(delivering) PlayWorkReward(newMail,3200);
-                        if(delivering) feedback=(delivery.GovernmentPassenger ? "Пассажир высажен. Получено " : "Заказ доставлен. Получено ")+money.DescribeAmount(delivery.Currency,delivery.Payment)+
-                            ". Начислено опыта: "+delivery.PickupReward+". Репутация: плюс "+reward+".";
+                        if(delivering) feedback=(delivery.GovernmentPassenger ? "Пассажир высажен. Получено " : "Заказ доставлен. Получено ")+receipt.Describe(money,delivery.Currency);
                         else if(PhoneChoose(delivery.GovernmentPassenger ? "Пассажир в машине." : "Заказ получен.","Построить маршрут к получателю","Вернуться к поездке")==0)
                             keepMenu=await RouteToWorkPoint(delivery.Current,delivery.Country,delivery.AppName);
                     } else feedback="Действие с заказом недоступно.";
                 }
                 else if(passenger!=null && selected==open.Length) {
                     bool dropping=order.OnBoard;
-                    var account=PhoneData.Account(driver,order.Country);
-                    int reward=Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account,penalty:order.RewardPenalty);
-                    var priorRank=account==null ? null : TaxiRank.Current(account.Reputation);
                     if(!dropping && order.Tariff==TaxiTariff.Child && !car.Accessories.Contains(ItemKind.ChildSeat))
                         feedback="Установите детское кресло из инвентаря перед посадкой пассажира.";
-                    else if(TaxiService.Complete(world,car,driver,money,SaveTripTime,tripTime.Now)) {
+                    else if(TaxiService.Complete(world,car,driver,money,SaveTripTime,out var receipt,tripTime.Now)) {
                         ClearWorkNavigation();
                         sound.Play(Cue.CarDoorOpen,0.55f);
                         sound.Play(Cue.CarDoorClose,0.55f,delayMs:1500);
                         if(dropping) {
-                            var rank=TaxiRank.Current(account.Reputation);
-                            feedback="Пассажир высажен. Получено "+money.DescribeAmount(order.Currency,order.Payment)+
-                                ". Начислено опыта: "+order.AwardedExperience+". Репутация: плюс "+reward+".";
-                            if(rank!=priorRank) {
+                            feedback="Пассажир высажен. Получено "+receipt.Describe(money,order.Currency);
+                            if(receipt.NewMail) {
+                                var rank=TaxiRank.Current(PhoneData.Account(driver,order.Country).Reputation);
                                 feedback+=" Новый ранг: "+rank.Name+". Открылся тариф «"+rank.Label+"».";
                                 newMail=true;
                             }

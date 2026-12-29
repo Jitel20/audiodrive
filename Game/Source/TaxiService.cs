@@ -106,30 +106,25 @@ namespace AudioDrive {
         }
     }
     sealed class TaxiOrder : PickupWork {
-        public TaxiPoint Pickup {get;set;}
-        public TaxiPoint Dropoff {get;set;}
-        public string Country {get;set;}
-        public string Currency {get;set;}
-        public string Fare {get;set;}
         public string PickupBonusMinor {get;set;}
-        public int PickupMeters {get;set;}
         public int TripMeters {get;set;}
         public bool OnBoard {get;set;}
         internal override decimal ExperienceBasis => BaseExperience;
         public decimal? QuotedExperience {get;set;}
         public TaxiTariff Tariff {get;set;}
         internal TaxiRank Terms { get { return TaxiRank.For(Tariff); } }
-        internal TaxiPoint Current { get { return OnBoard ? Dropoff : Pickup; } }
+        internal override TaxiPoint Current { get { return OnBoard ? Dropoff : Pickup; } }
         internal string Action { get { return OnBoard ? "Высадить пассажира" : "Забрать пассажира"; } }
-        internal BigInteger Payment { get { return Realism.Payment(BigInteger.Parse(Fare,CultureInfo.InvariantCulture),UsedRelaxedDriving); } }
         internal decimal BaseExperience { get { return QuotedExperience??TaxiService.StandardExperience(TripMeters); } }
         internal int ExperienceReward { get { return (int)Math.Round(BaseExperience,MidpointRounding.AwayFromZero); } }
+        internal override (int Points,int Remainder) ReputationQuote(DriverProfile driver,double appearance,TaxiAccount account) =>
+            Skills.ReputationQuote(driver,Terms.Reward,appearance,false,account,RewardPenalty);
+        internal override int CompletionExperience => AwardedExperience;
         internal int AwardedExperience { get { return PickupExperience.HasValue ? PickupReward : ExperienceReward; } }
-        internal TaxiOrder Refresh(World world,Drive car,GameCurrencies money,CancellationToken cancel,bool avoidTolls,bool avoidFerries) {
+        internal TaxiOrder Refresh(RoutePlan.OrderRouting routes,GameCurrencies money) {
             int limit=Tariff==TaxiTariff.Intercity || PickupMeters>3000 ? 10000 : 3000;
             int min=Tariff==TaxiTariff.Intercity ? 50000 : Tariff==TaxiTariff.Metro ? 1000 : 2000;
             int max=Tariff==TaxiTariff.Intercity ? 200000 : Tariff==TaxiTariff.Transfer ? 60000 : 15000;
-            using var routes=new RoutePlan.OrderRouting(world,car,cancel,avoidTolls,avoidFerries);
             if(!routes.Recheck(Pickup,Dropoff,Country,limit,min,max,out var route,out var delivery)) return null;
             var result=(TaxiOrder)MemberwiseClone();
             result.PickupMeters=(int)Math.Round(route.Meters);
@@ -141,17 +136,18 @@ namespace AudioDrive {
             return result;
         }
         internal string Describe(GameCurrencies money,DriverNeeds needs=null,double appearance=100,DriverProfile driver=null) {
+            int quote=OnBoard || needs==null ? ExperienceReward : Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty);
             string experience="Опыт за заказ: "+ExperienceReward+".";
             if(OnBoard && PickupExperience.HasValue)
                 experience="Базовый опыт: "+ExperienceReward+". Будет начислено: "+AwardedExperience+".";
-            else if(!OnBoard && needs!=null && Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty)!=ExperienceReward)
-                experience="Базовый опыт: "+ExperienceReward+". "+(Skills.Level(driver,SkillKind.Professional)==0 ? "По текущему состоянию: " : "С учётом навыков и состояния: ")+Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty)+".";
+            else if(quote!=ExperienceReward)
+                experience="Базовый опыт: "+ExperienceReward+". "+(Skills.Level(driver,SkillKind.Professional)==0 ? "По текущему состоянию: " : "С учётом навыков и состояния: ")+quote+".";
             return Terms.Label+". Подача: "+Pickup.Label+". Назначение: "+Dropoff.Label+". До пассажира при заказе "+
                 (PickupMeters/1000.0).ToString("0.0")+" км. С пассажиром "+(TripMeters/1000.0).ToString("0.0")+
                 " км. Оплата "+money.DescribeAmount(Currency,Payment)+". "+
                 (string.IsNullOrEmpty(PickupBonusMinor) ? "" : "В том числе доплата за подачу "+
                     money.DescribeAmount(Currency,Realism.Payment(BigInteger.Parse(PickupBonusMinor,CultureInfo.InvariantCulture),UsedRelaxedDriving))+". ")+
-                experience+" Репутация: "+Skills.Reputation(driver,Terms.Reward,appearance,false,driver==null ? null : PhoneData.Account(driver,Country),penalty:RewardPenalty)+".";
+                experience+" Репутация: "+ReputationQuote(driver,appearance,driver==null ? null : PhoneData.Account(driver,Country)).Points+".";
         }
     }
     static class TaxiService {
@@ -552,15 +548,13 @@ namespace AudioDrive {
                     stations.MinBy(candidate=>MapLocation.Distance(candidate,door.X,door.Y))==station)
                 .OrderBy(door=>MapLocation.Distance(door,station.X,station.Y));
         }
-        internal static Spot Interaction(World world,Drive car,TaxiOrder order) {
-            if(order==null) return null;
-            var point=order.Current.Resolve(world);
-            return point!=null && RoadLinks.Level(car.Lane)==point.Level &&
-                MapLocation.Distance(point,car.X,car.Y)<=PointInteraction.Radius ? point : null;
-        }
-        internal static bool Complete(World world,Drive car,DriverProfile driver,GameCurrencies money,Action save,DateTimeOffset? time=null) {
+        internal static Spot Interaction(World world,Drive car,TaxiOrder order) => order?.Interaction(world,car);
+        internal static bool Complete(World world,Drive car,DriverProfile driver,GameCurrencies money,Action save,DateTimeOffset? time=null) =>
+            Complete(world,car,driver,money,save,out _,time);
+        internal static bool Complete(World world,Drive car,DriverProfile driver,GameCurrencies money,Action save,out OrderReceipt receipt,DateTimeOffset? time=null) {
+            receipt=default;
             var order=driver.TaxiOrder;
-            if(car.Speed>0.1 || car.SeatBeltFastened || Interaction(world,car,order)==null) return false;
+            if(order==null || !order.CanInteract(world,car)) return false;
             var account=PhoneData.Account(driver,order.Country);
             if(account==null || !account.Registered) return false;
             if(!order.OnBoard) {
@@ -569,34 +563,14 @@ namespace AudioDrive {
                 try { order.ConfirmPickup(driver,save); }
                 catch { order.OnBoard=false; throw; }
             } else {
-                long previousExperience=driver.Experience, previousReputation=account.Reputation;
-                decimal previousExperienceRemainder=driver.SkillExperienceRemainder;
-                long experience=checked(previousExperience+order.AwardedExperience);
-                int previousRemainder=account.ReputationRemainder;
-                int reward=Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account,penalty:order.RewardPenalty);
-                long reputation=checked(previousReputation+reward);
-                var before=TaxiRank.Current(previousReputation);
-                var after=TaxiRank.Current(reputation);
-                money.Credit(driver,order.Currency,order.Payment);
-                driver.Experience=experience;
-                if(order.EarnedRemainder.HasValue) driver.SkillExperienceRemainder=order.EarnedRemainder.Value;
-                account.Reputation=reputation;
-                Skills.Reputation(driver,order.Terms.Reward,car.Appearance,false,account,true,order.RewardPenalty);
-                driver.TaxiOrder=null;
-                PhoneLetter letter=after==before ? null : PhoneData.Send(driver,order.Country,"Новый ранг: "+after.Name,
-                    "Поздравляем, "+driver.FullName+"! Вы заработали "+reputation+
-                    " репутации в нашей службе. Теперь вам доступны заказы «"+after.Label+
-                    "». Ваша диспетчерская желает вам удачных поездок.",time??DateTimeOffset.Now);
-                try { save(); } catch {
-                    driver.TaxiOrder=order;
-                    driver.Experience=previousExperience;
-                    driver.SkillExperienceRemainder=previousExperienceRemainder;
-                    account.Reputation=previousReputation;
-                    account.ReputationRemainder=previousRemainder;
-                    if(letter!=null) driver.Mailbox.Remove(letter);
-                    money.Debit(driver,order.Currency,order.Payment);
-                    throw;
-                }
+                receipt=order.Settle(driver,money,account,car.Appearance,(previous,reputation)=>{
+                    var after=TaxiRank.Current(reputation);
+                    if(after==TaxiRank.Current(previous)) return null;
+                    return PhoneData.Send(driver,order.Country,"Новый ранг: "+after.Name,
+                        "Поздравляем, "+driver.FullName+"! Вы заработали "+reputation+
+                        " репутации в нашей службе. Теперь вам доступны заказы «"+after.Label+
+                        "». Ваша диспетчерская желает вам удачных поездок.",time??DateTimeOffset.Now);
+                },save);
             }
             return true;
         }
