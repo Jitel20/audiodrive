@@ -7,6 +7,7 @@ namespace AudioDrive {
 
         void OpenTripScreen(DriverProfiles profiles,bool openBase) {
             tripActive=false;
+            lastMessage="";
             var screen=new TripScreen(driving,this,profiles!=null);
             trip=screen;
             screen.KeyDown+=TripKeyDown;
@@ -70,6 +71,8 @@ namespace AudioDrive {
                 session=null;
                 tripActive=false;
                 trip=null;
+                StopSapi();
+                lastMessage="";
                 tripProfiles=null;
                 sound.EndTripAudio(); sound.MenuMusic=true; Show(); home.Focus();
             };
@@ -99,7 +102,7 @@ namespace AudioDrive {
         void Pause(bool checkpoint=true) {
             held.Clear(); controls.Clear(); sound.Throttle = false;
             if(session==null || !session.Pause()) return;
-            timer.Stop(); sound.Running = false; sound.SetRoadWarning(null); speech.Quiet();
+            timer.Stop(); sound.Running = false; sound.SetRoadWarning(null); StopSapi();
             if(checkpoint) CheckpointTime();
         }
         async void AutoCheckpoint() {

@@ -155,11 +155,13 @@ namespace AudioDrive {
         FastSapiSpeech fastSpeech;
         string selectedVoice;
         bool missingLibrary;
+        IntPtr nvdaLibrary;
 
         public Speech(SpeechSettings settings) {
             this.settings=settings;
             string library=Updates.NvdaPath(AppDomain.CurrentDomain.BaseDirectory);
-            missingLibrary=!File.Exists(library) || LoadLibrary(library)==IntPtr.Zero;
+            if(File.Exists(library)) nvdaLibrary=LoadLibrary(library);
+            missingLibrary=nvdaLibrary==IntPtr.Zero;
         }
 
         public SpeechResult Say(SpeechGroup group,string text,bool interrupt) {
@@ -212,7 +214,7 @@ namespace AudioDrive {
                         ?? voices.FirstOrDefault(v=>v.Culture.TwoLetterISOLanguageName=="ru");
                     if(selected==null && voices.Length==0) return false;
                     if(selected==null && selectedVoice!=null) {
-                        Dispose();
+                        ResetSapi();
                         synth=Synthesizer();
                     } else if(selected!=null) synth.SelectVoice(selected.Name);
                     selectedVoice=settings.VoiceName;
@@ -239,6 +241,14 @@ namespace AudioDrive {
             catch(InvalidOperationException) {} catch(COMException) {}
         }
         public void Dispose() {
+            ResetSapi();
+            if(nvdaLibrary!=IntPtr.Zero) {
+                NativeLibrary.Free(nvdaLibrary);
+                nvdaLibrary=IntPtr.Zero;
+                missingLibrary=true;
+            }
+        }
+        void ResetSapi() {
             if(fastSpeech!=null) { fastSpeech.Dispose(); fastSpeech=null; }
             if(voice==null) return;
             voice.Dispose(); voice=null; selectedVoice=null;

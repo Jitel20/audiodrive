@@ -45,7 +45,7 @@ namespace AudioDrive {
         readonly object sync=new object();
         readonly Dictionary<int,RadioStation[]> latitudeBands;
         readonly string decoder;
-        readonly Queue<short> samples=new Queue<short>();
+        readonly StereoBuffer samples=new(44100);
         readonly Random random=new Random();
         readonly short[] staticSound,tuneSound;
         int staticIndex,tuneIndex;
@@ -58,16 +58,13 @@ namespace AudioDrive {
         internal static int AmRange(RadioBand band,int hour) {
             return band==RadioBand.Lw ? 800 : hour>=6 && hour<22 ? 300 : 700;
         }
-        double ListRange(RadioStation station) {
-            return station.Mode==RadioMode.Am ? AmRange(station.Band,hour) : HideWeakStations ? ClearRange : ScanRange;
-        }
         bool OutOfRange(RadioStation station,double kilometres) {
             if(station.Mode==RadioMode.Am)return kilometres>AmRange(station.Band,hour);
             return kilometres>=ReceptionRange;
         }
         internal void ChangeMode(RadioMode mode) {
             lock(sync) {
-                if(mode==Mode)return;
+                if(disposed || mode==Mode)return;
                 bool playing=enabled;
                 Stop();
                 Mode=mode;
@@ -76,14 +73,15 @@ namespace AudioDrive {
                 if(playing && positioned && selected!=null) {
                     distance=selected.Distance(lat,lon);
                     receptionLost=OutOfRange(selected,distance);
-                    retryAfter=DateTime.MinValue;
+                    retryAfter=0;
                     if(!receptionLost)Start();
                 }
             }
         }
 
         bool enabled, disposed, connecting, positioned, connectionFailed, failureReported, failureNotice, receptionLost, receptionNotice;
-        DateTime retryAfter, connectionDeadline;
+        long retryAfter, connectionDeadline;
+        const int DecodeBytes=4096;
         int generation;
         double lat,lon,distance=100,noiseRemaining,noiseInterval,left,right,bassLeft,bassRight,radioGain;
         internal volatile float Volume=.35f;
@@ -112,20 +110,37 @@ namespace AudioDrive {
                 .Where(line=>line[0]!='#').Select(line=>new RadioStation(line.Split('\t'))).ToArray();
         }
         internal RadioStation[] Available() {
+            double latitude,longitude;
+            int localHour;
+            RadioMode mode;
+            bool hideWeak;
             lock(sync) {
-                if(!positioned)return new RadioStation[0];
-                int band=(int)Math.Floor(lat);
-                int span=Mode==RadioMode.Am?8:1;
-                var nearby=Enumerable.Range(band-span,2*span+1).Where(latitudeBands.ContainsKey)
-                    .SelectMany(i=>latitudeBands[i]).Where(s=>s.Mode==Mode)
-                    .Select(s=>new {Station=s,Distance=s.Distance(lat,lon)})
-                    .Where(p=>p.Distance<=ListRange(p.Station));
-                if(Mode==RadioMode.Fm)
-                    return nearby.GroupBy(p=>Tuple.Create(p.Station.Band,p.Station.Frequency))
-                        .Select(g=>g.OrderBy(p=>p.Distance).First().Station).OrderBy(s=>s.Frequency).ThenBy(s=>s.Band).ToArray();
-                return nearby.Select(p=>p.Station).OrderBy(s=>s.Frequency)
-                    .ThenBy(s=>s.Transmitter,StringComparer.Ordinal).ThenBy(s=>s.Name,StringComparer.Ordinal).ToArray();
+                if(!positioned || disposed) return Array.Empty<RadioStation>();
+                (latitude,longitude,localHour,mode,hideWeak)=(lat,lon,hour,Mode,HideWeakStations);
             }
+            // The catalogue is immutable. Never hold up playback while scanning
+            // distances, resolving co-channel FM stations or sorting results.
+            int band=(int)Math.Floor(latitude);
+            int span=mode==RadioMode.Am ? 8 : 1;
+            var stations=new List<RadioStation>();
+            var nearest=mode==RadioMode.Fm ?
+                new Dictionary<(RadioBand,double),(RadioStation Station,double Distance)>() : null;
+            for(int row=band-span;row<=band+span;row++) {
+                if(!latitudeBands.TryGetValue(row,out var candidates)) continue;
+                foreach(var station in candidates) {
+                    if(station.Mode!=mode) continue;
+                    double range=mode==RadioMode.Am ? AmRange(station.Band,localHour) : hideWeak ? ClearRange : ScanRange;
+                    double km=station.Distance(latitude,longitude);
+                    if(!(km<=range)) continue;
+                    if(nearest==null) { stations.Add(station); continue; }
+                    var key=(station.Band,station.Frequency);
+                    if(!nearest.TryGetValue(key,out var previous) || km<previous.Distance) nearest[key]=(station,km);
+                }
+            }
+            if(nearest!=null) return nearest.Values.Select(pair=>pair.Station)
+                .OrderBy(s=>s.Frequency).ThenBy(s=>s.Band).ToArray();
+            return stations.OrderBy(s=>s.Frequency).ThenBy(s=>s.Transmitter,StringComparer.Ordinal)
+                .ThenBy(s=>s.Name,StringComparer.Ordinal).ToArray();
         }
         internal string ListLabel(RadioStation station) {
             lock(sync) {
@@ -146,9 +161,9 @@ namespace AudioDrive {
                 }
                 if(receptionLost) {
                     if(selected.Mode==RadioMode.Fm && distance>ScanRange) return;
-                    receptionLost=receptionNotice=false; retryAfter=DateTime.MinValue;
+                    receptionLost=receptionNotice=false; retryAfter=0;
                 }
-                if(process==null && !connecting && DateTime.UtcNow>=retryAfter) Start();
+                if(process==null && !connecting && Environment.TickCount64>=retryAfter) Start();
             }
         }
         internal void ResetPosition() { lock(sync) { positioned=false; selected=null; Array.Clear(presets,0,presets.Length); distance=100; Stop(); } }
@@ -163,10 +178,10 @@ namespace AudioDrive {
         }
         internal string Tune(RadioStation station) {
             lock(sync) {
-                if(!positioned) return "В этой точке нет известных станций в этом режиме.";
+                if(disposed || !positioned) return "В этой точке нет известных станций в этом режиме.";
                 double candidateDistance=station.Distance(lat,lon);
                 if(station.Mode!=Mode || candidateDistance>(Mode==RadioMode.Am ? AmRange(station.Band,hour) : ScanRange)) return "Станция вне зоны настройки.";
-                StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=presets[(int)Mode]=station; distance=candidateDistance; enabled=true; receptionLost=receptionNotice=false; retryAfter=DateTime.MinValue;
+                StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=presets[(int)Mode]=station; distance=candidateDistance; enabled=true; receptionLost=receptionNotice=false; retryAfter=0;
                 if(station.Url=="") return "Поток недоступен";
                 Start();
                 if(connectionFailed) { failureNotice=false; return "Не удалось подключиться к потоку"; }
@@ -204,20 +219,26 @@ namespace AudioDrive {
         }
         internal void Stop() { lock(sync) { enabled=receptionNotice=false; StopProcess(); } }
         void StopProcess() {
-            generation++; connecting=false; samples.Clear(); left=right=bassLeft=bassRight=radioGain=0;
+            generation++;
+            connecting=false;
+            samples.Clear();
+            Monitor.PulseAll(sync);
+            left=right=bassLeft=bassRight=radioGain=0;
             connectionFailed=failureReported=failureNotice=false;
             if(process!=null) { try { process.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {} process=null; }
         }
         void FailConnection() {
-            connecting=false; connectionFailed=true; retryAfter=DateTime.UtcNow.AddSeconds(15);
+            connecting=false; connectionFailed=true; retryAfter=Environment.TickCount64+15000;
             if(!failureReported) { failureReported=true; failureNotice=true; }
         }
         internal string TakeNotice() {
             lock(sync) {
-                if(connecting && DateTime.UtcNow>=connectionDeadline) {
+                if((connecting || (process!=null && samples.Count==0)) && Environment.TickCount64>=connectionDeadline) {
                     bool reported=failureReported;
                     StopProcess(); failureReported=reported; FailConnection();
                 }
+                if(enabled && !disposed && selected!=null && !receptionLost && connectionFailed && !connecting &&
+                    process==null && Environment.TickCount64>=retryAfter) Start();
                 if(receptionNotice) { receptionNotice=false;return "Сигнал потерян"; }
                 if(!failureNotice) return null;
                 failureNotice=false;
@@ -227,7 +248,7 @@ namespace AudioDrive {
         void Start() {
             if(disposed || selected==null || selected.Url=="") return;
             if(!File.Exists(decoder)) { FailConnection(); return; }
-            int id=++generation; string url=selected.Url; connecting=true; connectionDeadline=DateTime.UtcNow.AddSeconds(15);
+            int id=++generation; string url=selected.Url; connecting=true; connectionDeadline=Environment.TickCount64+15000;
             new Thread(()=>Decode(id,url)) { IsBackground=true }.Start();
         }
         void Decode(int id,string url) {
@@ -235,27 +256,34 @@ namespace AudioDrive {
             try {
                 lock(sync) {
                     if(id!=generation || disposed) return;
-                    current=new Process { StartInfo=new ProcessStartInfo(decoder,"-nostdin -loglevel error -rw_timeout 8000000 -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i \""+url.Replace("\"","")+"\" -vn -ac 2 -ar 22050 -f s16le pipe:1") {
-                        CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true }};
-                    current.ErrorDataReceived+=(s,e)=>{};
-                    current.Start(); current.BeginErrorReadLine(); process=current;
                 }
-                var buffer=new byte[4096]; int carry=0;
+                // Starting the decoder can block on disk or antivirus scans.
+                // Publish the process only if the same station is still selected.
+                current=new Process { StartInfo=new ProcessStartInfo(decoder,"-nostdin -loglevel error -rw_timeout 8000000 -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i \""+url.Replace("\"","")+"\" -vn -ac 2 -ar 22050 -f s16le pipe:1") {
+                        CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true }};
+                current.ErrorDataReceived+=(s,e)=>{};
+                current.Start();
+                current.BeginErrorReadLine();
+                lock(sync) {
+                    if(id!=generation || disposed) return;
+                    process=current;
+                }
+                var buffer=new byte[DecodeBytes]; int carry=0;
                 var stream=current.StandardOutput.BaseStream;
                 while(true) {
                     int count=stream.Read(buffer,carry,buffer.Length-carry)+carry;
                     if(count==carry) break;
                     lock(sync) {
                         if(id!=generation) return;
-                        // Keep network bursts buffered without cutting the audio stream.
-                        while(samples.Count>=85000 && id==generation) Monitor.Wait(sync,100);
-                        if(id!=generation) return;
-                        for(int i=0;i+3<count;i+=4) {
-                            if(samples.Count>=88200) { samples.Dequeue(); samples.Dequeue(); }
-                            samples.Enqueue((short)(buffer[i]|buffer[i+1]<<8)); samples.Enqueue((short)(buffer[i+2]|buffer[i+3]<<8));
-                        }
-                        if(samples.Count>=2) { connecting=connectionFailed=failureReported=failureNotice=false; }
                         carry=count%4;
+                        int complete=count-carry;
+                        while(samples.Free<complete/2 && id==generation) Monitor.Wait(sync);
+                        if(id!=generation) return;
+                        if(complete>0) {
+                            samples.Write(buffer.AsSpan(0,complete));
+                            connecting=connectionFailed=failureReported=failureNotice=false;
+                            connectionDeadline=Environment.TickCount64+15000;
+                        }
                         if(carry>0) Buffer.BlockCopy(buffer,count-carry,buffer,0,carry);
                     }
                 }
@@ -268,11 +296,12 @@ namespace AudioDrive {
         internal void Mix(short[] output,bool speaking,bool muted,bool paused=false) {
             lock(sync) {
                 if(!enabled || disposed || receptionLost || selected==null || OutOfRange(selected,distance)) return;
-                Monitor.PulseAll(sync);
+                bool wasFull=samples.Free<DecodeBytes/2;
+                if(muted) radioGain=0;
                 double gain=muted ? 0 : Volume*(speaking ? .22 : .65)*(paused ? .5 : 1);
                 for(int i=0;i+1<output.Length;i+=2) {
-                    double l=0,r=0;
-                    if(samples.Count>=2) { l=samples.Dequeue(); r=samples.Dequeue(); }
+                    samples.TryRead(out var rawLeft,out var rawRight);
+                    double l=rawLeft,r=rawRight;
                     if(Mode!=RadioMode.Am && distance>ClearRange && (l!=0 || r!=0 || samples.Count>0)) {
                         if(--noiseInterval<=0) { noiseRemaining=22050*(distance<=ScanRange ? .13 : .4); noiseInterval=22050*(distance<=ScanRange ? 9+random.NextDouble()*18 : 1+random.NextDouble()*4); }
                         if(noiseRemaining-->0) {
@@ -295,6 +324,7 @@ namespace AudioDrive {
                     output[i]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,output[i]+(left+bassLeft*.18)*radioGain));
                     output[i+1]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,output[i+1]+(right+bassRight*.18)*radioGain));
                 }
+                if(wasFull && samples.Free>=DecodeBytes/2) Monitor.PulseAll(sync);
             }
         }
         public void Dispose() { lock(sync) { disposed=true; Stop(); } }

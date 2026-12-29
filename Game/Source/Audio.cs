@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -24,7 +23,7 @@ namespace AudioDrive {
             public int Channels=1,DelayFrames;
             public double Position,Step=1,Envelope=1;
             public float Pan, Gain;
-            public bool BusStart,TrolleyStart,Starting,Priority,InMenu,Infrastructure,Releasing,Preview,Repeating,Action;
+            public bool BusStart,TrolleyStart,Starting,Priority,InMenu,Infrastructure,Releasing,Preview,Repeating;
         }
         readonly short[] grassRoll,ferryEngine,ferryWater;
         double ferryEnginePosition,ferryWaterPosition,ferryLevel;
@@ -506,12 +505,13 @@ namespace AudioDrive {
                 cue==Cue.CrossingAhead || cue==Cue.CrossingClear || cue==Cue.SpeedLimitChange || cue==Cue.SteeringRejected ||
                 cue==Cue.JunctionSide || cue==Cue.JunctionBoth ? 0.24f : action ? 0.25f : cue==Cue.Gear ? 0.25f : 0.42f;
             effects.Add(new Effect { Samples=samples,BusStart=cue==Cue.BusOn,TrolleyStart=cue==Cue.TrolleyOn,Starting=cue>=Cue.BusOn&&cue<=Cue.MonoOn,Channels=update || cue==Cue.JunctionBoth || cue==Cue.LaneAddedBoth ? 2 : 1,Pan=pan,Gain=gain,
-                Priority=cue!=Cue.Gear && cue!=Cue.Landmark && !action,DelayFrames=Math.Max(0,delayMs)*Rate/1000,Preview=preview,Infrastructure=action,Action=action,
+                Priority=cue!=Cue.Gear && cue!=Cue.Landmark && !action,DelayFrames=Math.Max(0,delayMs)*Rate/1000,Preview=preview,Infrastructure=action,
                 InMenu=preview || action || update || phone || cue==Cue.NewMail || cue==Cue.AlarmClock || cue==Cue.Menu || cue==Cue.MenuMove });
         }
-        public void ClearActionSounds() {
-            effects.RemoveAll(effect=>effect.Action && effect.DelayFrames>0);
-            foreach(var effect in effects) if(effect.Action) effect.Releasing=true;
+        internal void EndTrip() {
+            UpdateRoadWarning(null);
+            effects.RemoveAll(effect=>effect.DelayFrames>0);
+            foreach(var effect in effects) effect.Releasing=true;
         }
         public void Play(RoadContact contact,bool preview=false) {
             short[] samples;
@@ -863,15 +863,13 @@ namespace AudioDrive {
         internal readonly RadioReceiver Radio=new RadioReceiver(AppDomain.CurrentDomain.BaseDirectory);
         readonly Thread worker;
         readonly string folder;
-        readonly ConcurrentQueue<Tuple<Cue,float,bool,int>> pending=new ConcurrentQueue<Tuple<Cue,float,bool,int>>();
-        readonly ConcurrentQueue<Tuple<RoadContact,bool>> contacts=new ConcurrentQueue<Tuple<RoadContact,bool>>();
+        readonly AudioRequests requests=new();
+        readonly SpeechDucking ducking=new();
         volatile bool stop;
-        long speakingUntil;
         internal volatile short[] PassengerAnnouncement;
         short[] currentAnnouncement;
         int announcementFrame;
         volatile int warningLoop=-1;
-        int clearActions;
         public volatile int TransitVehicle;
         public volatile bool WindowsOpen,TransitWindows;
         public volatile bool MetroDoors;
@@ -895,23 +893,23 @@ namespace AudioDrive {
             worker.Start();
         }
         public void Play(Cue cue,float pan=0,bool preview=false,int delayMs=0) {
-            if(!Muted && pending.Count<16) pending.Enqueue(Tuple.Create(cue,pan,preview,delayMs));
+            if(!Muted) requests.Post(cue,pan,preview,delayMs);
         }
         public void Play(RoadContact contact,bool preview=false) {
-            if(!Muted && contacts.Count<20) contacts.Enqueue(Tuple.Create(contact,preview));
+            if(!Muted) requests.Post(contact,preview);
         }
         public void SetRoadWarning(Cue? cue) {
             warningLoop=cue.HasValue ? (int)cue.Value : -1;
         }
         public void EndTripAudio() {
             Radio.ResetPosition(); Indoor=IndoorSound.None; Wipers=false;
-            Tuple<Cue,float,bool,int> cue;
-            while(pending.TryDequeue(out cue)) {}
-            Interlocked.Exchange(ref clearActions,1);
+            PassengerAnnouncement=null;
+            SetRoadWarning(null);
+            ducking.Clear();
+            requests.EndTrip();
         }
-        public void Duck(int milliseconds) {
-            Interlocked.Exchange(ref speakingUntil,DateTime.UtcNow.Ticks+milliseconds*TimeSpan.TicksPerMillisecond);
-        }
+        public void Duck(int milliseconds,bool sapi=false) => ducking.Begin(milliseconds,sapi);
+        internal void StopSapiDucking() => ducking.StopSapi();
         public void Dispose() { Radio.Dispose(); stop=true; worker.Join(500); }
         internal volatile bool DeviceReady;
         void Run() {
@@ -944,15 +942,12 @@ namespace AudioDrive {
                         Thread.Sleep(2);
                         continue;
                     }
-                    Tuple<Cue,float,bool,int> cue;
-                    while(pending.TryDequeue(out cue)) mix.Play(cue.Item1,cue.Item2,cue.Item3,cue.Item4);
-                    if(Interlocked.Exchange(ref clearActions,0)!=0) mix.ClearActionSounds();
-                    Tuple<RoadContact,bool> contact;
-                    while(contacts.TryDequeue(out contact)) if((Running || TransitVehicle==1 || TransitVehicle==3 || contact.Item2) && !Muted) mix.Play(contact.Item1,contact.Item2);
+                    requests.Drain(mix,Running || TransitVehicle==1 || TransitVehicle==3,Muted);
                     var announcement=PassengerAnnouncement;
                     if(announcement!=currentAnnouncement) {currentAnnouncement=announcement;announcementFrame=0;}
+                    if(Muted && announcement!=null) announcementFrame=announcement.Length;
                     bool passengerSpeaking=announcement!=null&&announcementFrame<announcement.Length;
-                    bool speaking=passengerSpeaking||DateTime.UtcNow.Ticks<Interlocked.Read(ref speakingUntil);
+                    bool speaking=passengerSpeaking||ducking.Active;
                     int warning=warningLoop;
                     mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed; mix.BusThrottle=BusThrottle; mix.TrolleyAcceleration=TrolleyAcceleration;
                     mix.MetroAcceleration=MetroAcceleration;
@@ -966,7 +961,7 @@ namespace AudioDrive {
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
                         warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);
                     Radio.Mix(buffer.Samples,speaking,Muted,!Running && TransitVehicle==0);
-                    if(passengerSpeaking) for(int i=0;i<buffer.Samples.Length&&announcementFrame<announcement.Length;i+=2) {
+                    if(passengerSpeaking && !Muted) for(int i=0;i<buffer.Samples.Length&&announcementFrame<announcement.Length;i+=2) {
                         int sample=announcement[announcementFrame++];
                         buffer.Samples[i]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,buffer.Samples[i]+sample));
                         buffer.Samples[i+1]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,buffer.Samples[i+1]+sample));

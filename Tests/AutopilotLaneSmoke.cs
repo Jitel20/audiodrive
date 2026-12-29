@@ -453,6 +453,7 @@ static class AutopilotLaneSmoke {
         CheckDriverCreationTabOrder();
         CheckTripMenuGroups();
         CheckSpeechMenuSlider();
+        AudioLifecycleSmoke.Run(Path.GetDirectoryName(args[0]));
         CheckRadioCoverage(Path.GetDirectoryName(args[0]));
         CheckRadioReceptionRules();
         CheckRadioModes();

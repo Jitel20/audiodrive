@@ -118,7 +118,7 @@ namespace AudioDrive {
             sound.Radio.HideWeakStations=speechSettings.HideWeakRadioStations;
             sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
-            sapiInterruption=new SapiInterruption(speech.Quiet);
+            sapiInterruption=new SapiInterruption(StopSapi);
             Application.AddMessageFilter(this);
             Text="Аудиодороги";
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
@@ -1279,6 +1279,10 @@ namespace AudioDrive {
             if((context&RoadContext.EmbeddedRails)!=0) return "Рельсы в покрытии. ";
             return "";
         }
+        void StopSapi() {
+            speech.Quiet();
+            sound.StopSapiDucking();
+        }
         void Say(string message,bool interrupt,SpeechGroup group=SpeechGroup.Vehicle) {
             var result=speech.Say(group,message,interrupt);
             if(result==SpeechResult.Silent) return;
@@ -1286,7 +1290,7 @@ namespace AudioDrive {
             if(result==SpeechResult.Unavailable) driving.Report(message,true);
             else if(result==SpeechResult.Nvda || (result==SpeechResult.Sapi && speechSettings.Volume>0)) {
                 double pace=result==SpeechResult.Sapi ? speechSettings.RatePercent/100.0 : 1;
-                sound.Duck((int)Math.Max(700,Math.Min(24000,400+message.Length*65/pace)));
+                sound.Duck((int)Math.Max(700,Math.Min(24000,400+message.Length*65/pace)),result==SpeechResult.Sapi);
             }
         }
 

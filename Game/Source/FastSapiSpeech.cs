@@ -50,20 +50,24 @@ namespace AudioDrive {
         }
         internal void Say(string text,string voice,int volume,double factor,bool interrupt) {
             lock(sync) {
+                if(disposed) return;
                 if(interrupt) { generation++; queue.Clear(); }
                 if(queue.Count>=24) queue.Dequeue();
                 queue.Enqueue(new Request {Text=text,Voice=voice,Volume=volume,Factor=factor,Generation=generation});
+                signal.Set();
             }
-            signal.Set();
         }
         internal void Quiet() {
             lock(sync) { generation++; queue.Clear(); }
-            signal.Set();
         }
         bool Current(Request request) {
             lock(sync) return !disposed && request.Generation==generation;
         }
         void Run() {
+            try { ProcessQueue(); }
+            finally { lock(sync) signal.Dispose(); }
+        }
+        void ProcessQueue() {
             while(!disposed) {
                 Request request=null;
                 lock(sync) if(queue.Count>0) request=queue.Dequeue();
@@ -167,7 +171,14 @@ namespace AudioDrive {
             return output;
         }
         public void Dispose() {
-            disposed=true; Quiet(); if(worker.Join(500)) signal.Dispose();
+            lock(sync) {
+                if(disposed) return;
+                disposed=true;
+                generation++;
+                queue.Clear();
+                signal.Set();
+            }
+            worker.Join(500);
         }
     }
 }
