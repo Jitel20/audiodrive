@@ -56,6 +56,7 @@ namespace AudioDrive {
                     for(;;) {
                         try { SaveTripTime(); break; }
                         catch(Exception error) {
+                            Diagnostics.Record(root,"profile.exit",error);
                             int choice=ChoiceScreen.Choose(screen,"Не удалось сохранить поездку. "+error.Message,
                                 "Повторить сохранение","Остаться в поездке","Выйти без сохранения");
                             if(choice==0) continue;
@@ -114,6 +115,7 @@ namespace AudioDrive {
                 profiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
                 await profiles.AutoSave(root,tripOnly:true);
             } catch(Exception error) {
+                Diagnostics.Record(root,"profile.autosave",error);
                 if(!IsDisposed && owner==session && !owner.Closing) Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status);
             }
         }
@@ -126,7 +128,7 @@ namespace AudioDrive {
         }
         void CheckpointTime() {
             try { SaveTripTime(); }
-            catch(Exception error) { simulation.ResetCheckpoint(); Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status); }
+            catch(Exception error) { Diagnostics.Record(root,"profile.checkpoint",error); simulation.ResetCheckpoint(); Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status); }
         }
     }
 }

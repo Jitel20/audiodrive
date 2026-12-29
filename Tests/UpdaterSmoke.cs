@@ -6,6 +6,75 @@ using System.IO.Compression;
 using AudioDrive;
 static class UpdaterSmoke {
     static void Check(bool ok,string label) { if(!ok) throw new Exception(label); }
+    static void CheckInterruptedUpdates(string test,string zip) {
+        for(int stop=0;stop<=12;stop++) {
+            string app=Path.Combine(test,"interrupt "+stop);
+            string stage=Path.Combine(app,".updates","112233aabbcc");
+            Directory.CreateDirectory(stage);
+            Updates.Extract(zip,Path.Combine(stage,"payload"));
+            File.WriteAllText(Path.Combine(app,"Drivers.sqlite"),"profile");
+            File.WriteAllText(Path.Combine(app,"AudioDrive.exe"),"old app");
+            File.WriteAllText(Path.Combine(app,"README.txt"),"old readme");
+            Directory.CreateDirectory(Path.Combine(app,"Support"));
+            File.WriteAllText(Path.Combine(app,"Support","Leg.txt"),"old license");
+            var changes=Updates.PrepareInstall(app,stage);
+            Check(changes.Length==12 && changes[^1].Name=="AudioDrive.exe","executable is last");
+            for(int i=0;i<stop;i++) Updates.ApplyChange(app,stage,changes[i]);
+            if(stop==11) {
+                string backup=Path.Combine(stage,"backup","README.txt");
+                File.WriteAllText(backup,"broken");
+                bool rejected=false;
+                try { Updates.RecoverInstall(app); } catch(InvalidDataException) { rejected=true; }
+                Check(rejected && File.Exists(Path.Combine(stage,"install.pending")),"damaged backup blocks incomplete recovery");
+                File.WriteAllText(backup,"old readme");
+            }
+            Updates.RecoverInstall(app);
+            Updates.RecoverInstall(app);
+            Check(File.Exists(Path.Combine(stage,"installed")) && File.ReadAllText(Path.Combine(app,"Drivers.sqlite"))=="profile","finish once, preserve database");
+            foreach(var file in changes) {
+                var name=Path.Combine(app,file.Name);
+                string expected=stop==12 ? "new" : file.Name switch {
+                    "AudioDrive.exe"=>"old app", "README.txt"=>"old readme", "Support/Leg.txt"=>"old license", _=>null
+                };
+                Check(expected==null ? !File.Exists(name) : File.ReadAllText(name)==expected,"interrupted install after "+stop+" files: "+file.Name);
+            }
+        }
+        var folder=Path.Combine(test,"invalid recovery");
+        var bad=Path.Combine(folder,".updates","abc123abc123");
+        Directory.CreateDirectory(bad);
+        File.WriteAllText(Path.Combine(folder,"Drivers.sqlite"),"original");
+        File.WriteAllText(Path.Combine(bad,"install.pending"),"- "+new string('A',64)+" Drivers.sqlite");
+        bool blocked=false;
+        try { Updates.RecoverInstall(folder); } catch(InvalidDataException) { blocked=true; }
+        Check(blocked && File.ReadAllText(Path.Combine(folder,"Drivers.sqlite"))=="original","invalid recovery plan leaves user files alone");
+        using var owner=Program.InstanceLock(folder);
+        Check(Program.TryEnter(owner),"obtain game lock");
+        try {
+            bool entered=false;
+            var other=new System.Threading.Thread(()=>{
+                using var worker=Program.InstanceLock(folder+Path.DirectorySeparatorChar);
+                entered=Program.TryEnter(worker);
+                if(entered) worker.ReleaseMutex();
+            });
+            other.Start(); other.Join();
+            Check(!entered,"worker and game use the same lock");
+        } finally { owner.ReleaseMutex(); }
+        Console.WriteLine("PASS interrupted updates at 13 boundaries, recovery retry, invalid journal and shared lock.");
+    }
+    static void CheckDiagnostics(string root) {
+        var path=Path.Combine(root,"Diagnostics","errors.log");
+        Check(!File.Exists(path),"no log before first error");
+        try { throw new IOException("secret-profile-and-address"); }
+        catch(IOException error) { Diagnostics.Record(root,"update.check",error); }
+        var log=File.ReadAllText(path);
+        Check(log.Contains("IOException") && log.Contains("CheckDiagnostics") && log.Contains(Updates.VersionText)
+            && !log.Contains("secret-profile") && !log.Contains(root),"diagnostic metadata excludes messages and paths");
+        File.WriteAllText(path,new string('x',128*1024));
+        Diagnostics.Record(root,"test",new IOException());
+        Check(File.Exists(path+".old") && new FileInfo(path).Length<1024,"bounded diagnostic log");
+        Diagnostics.Record(path,"test",new IOException());
+        Console.WriteLine("PASS private error log, rotation and unavailable diagnostic directory.");
+    }
     internal static void Run(string[] args) {
         Check(UpdateProgress.ProgressText(35,100)=="Скачано 35 процентов.","known download length");
         Check(UpdateProgress.ProgressText(2*1048576,0).Contains("2"),"unknown download length");
@@ -137,6 +206,8 @@ static class UpdaterSmoke {
             Check(failed,"locked executable fails");
             Check(File.ReadAllText(readme)=="before update","rollback restores updated files");
         }
+        CheckInterruptedUpdates(test,zip);
+        CheckDiagnostics(test);
         Console.WriteLine("PASS safe unzip, application replacement, data preservation and rollback");
     }
 }

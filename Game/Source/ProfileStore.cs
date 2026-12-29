@@ -165,7 +165,7 @@ internal static class ProfileStore {
                 File.Move(temp,backup,true);
             }
         } catch(Exception error) when(error is IOException or UnauthorizedAccessException) {
-            System.Diagnostics.Trace.TraceWarning("Profile backup failed ({0})",error.HResult);
+            Diagnostics.Record(Path.GetDirectoryName(path),"profile.backup",error);
             try { File.Delete(temp); } catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
         return index;

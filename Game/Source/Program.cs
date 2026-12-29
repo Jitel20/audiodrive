@@ -17,13 +17,37 @@ namespace AudioDrive {
                 Updates.Worker(parentId,args[2]);
                 return;
             }
-            string location=System.IO.Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).ToUpperInvariant();
-            using(var hash=System.Security.Cryptography.SHA256.Create())
-            using(var instance=new Mutex(false,@"Local\AudioDrive-"+BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(location))))) {
-                try { if(!instance.WaitOne(0)) { MessageBox.Show("Игра уже запущена из этой папки.","Аудиодороги"); return; } }
-                catch(AbandonedMutexException) {}
-                try { RunGame(); } finally { instance.ReleaseMutex(); }
-            }
+            string root=AppContext.BaseDirectory;
+            AppDomain.CurrentDomain.UnhandledException+=(sender,eventArgs)=>{
+                if(eventArgs.ExceptionObject is Exception failure) Diagnostics.Record(root,"background",failure);
+            };
+            using var instance=InstanceLock(root);
+            if(!TryEnter(instance)) { MessageBox.Show("Игра уже запущена или устанавливается обновление.","Аудиодороги"); return; }
+            try {
+                try { Updates.RecoverInstall(root); }
+                catch(Exception error) {
+                    Diagnostics.Record(root,"update.recover",error);
+                    MessageBox.Show("Не удалось восстановить прерванное обновление. Закройте другие копии игры и повторите запуск. Сохраните папку .updates. "+error.Message,"Аудиодороги");
+                    Environment.ExitCode=1;
+                    return;
+                }
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+                RunGame();
+            } catch(Exception error) {
+                Diagnostics.Record(root,"application",error);
+                Environment.ExitCode=1;
+                MessageBox.Show("Произошла ошибка. Игра будет закрыта. При повторном запуске доступно последнее успешное сохранение.","Аудиодороги");
+            } finally { instance.ReleaseMutex(); }
+        }
+        internal static Mutex InstanceLock(string root) {
+            string location=Path.GetFullPath(root).ToUpperInvariant();
+            if(!Path.EndsInDirectorySeparator(location)) location+=Path.DirectorySeparatorChar;
+            var hash=System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(location));
+            return new Mutex(false,@"Local\AudioDrive-"+BitConverter.ToString(hash));
+        }
+        internal static bool TryEnter(Mutex instance) {
+            try { return instance.WaitOne(0); }
+            catch(AbandonedMutexException) { return true; }
         }
         static void RunGame() {
             Updates.CleanLegacyFiles(AppDomain.CurrentDomain.BaseDirectory);
@@ -234,6 +258,7 @@ namespace AudioDrive {
                 if(trip!=null) trip.Close();
                 Close();
             } catch(Exception error) {
+                Diagnostics.Record(root,accepted ? "update.download" : "update.check",error);
                 if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,"Не удалось обновить игру. "+error.Message,"Аудиодороги");
             } finally {
                 sound.SuppressMenuMusic=false;

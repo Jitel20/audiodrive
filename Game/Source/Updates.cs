@@ -13,7 +13,7 @@ using System.Drawing;
 using System.Threading.Tasks;
 
 namespace AudioDrive {
-    static class Updates {
+    static partial class Updates {
         public const string VersionText="0.6";
         internal const string ArchiveName="AudioDrive-Windows-x64.zip";
         const string RepositoryFile="UpdateRepository.txt";
@@ -144,7 +144,9 @@ namespace AudioDrive {
             var asset=FindArchive(release);
             if(asset==null || !Regex.IsMatch(asset.digest??"",@"\Asha256:[0-9a-fA-F]{64}\z"))
                 throw new InvalidDataException("У релиза нет архива Windows x64 с контрольной суммой.");
+            if(asset.size<0 || asset.size>256L*1024*1024) throw new InvalidDataException("Некорректный размер архива обновления.");
             string stage=Path.Combine(root,".updates",Guid.NewGuid().ToString("N").Substring(0,12));
+            CheckPath(Path.Combine(root,".updates"));
             Directory.CreateDirectory(stage);
             var zip=Path.Combine(stage,"release.zip");
             try {
@@ -153,6 +155,8 @@ namespace AudioDrive {
                 using(var output=File.Create(zip)) {
                     var buffer=new byte[65536];
                     long total=response.Content.Headers.ContentLength is long length && length>0 ? length : asset.size;
+                    if(total>256L*1024*1024 || (asset.size>0 && asset.size!=total))
+                        throw new InvalidDataException("Размер архива не совпадает с данными релиза.");
                     if(progress!=null) progress(0,total);
                     int count;
                     while((count=ReadChunk(input,buffer))>0) {
@@ -160,6 +164,7 @@ namespace AudioDrive {
                         output.Write(buffer,0,count);
                         if(progress!=null) progress(output.Length,total);
                     }
+                    if(total>0 && output.Length!=total) throw new InvalidDataException("Архив загружен не полностью.");
                 }
                 if(progress!=null) progress(-1,0);
                 using(var stream=File.OpenRead(zip))
@@ -188,6 +193,7 @@ namespace AudioDrive {
                 if(!path.StartsWith("AudioDrive/",StringComparison.Ordinal)) continue;
                 path=path.Substring(11);
                 if(!Managed(path)) continue;
+                if(entry.Length==0) throw new InvalidDataException("В обновлении найден пустой файл.");
                 if(!files.Add(path)) throw new InvalidDataException("Архив содержит повторяющиеся файлы.");
                 size+=entry.Length;
                 if(size>512L*1024*1024) throw new InvalidDataException("Слишком большой архив обновления.");
@@ -195,45 +201,14 @@ namespace AudioDrive {
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
                 entry.ExtractToFile(target);
             }
-            if(AppFiles.Any(file=>!files.Contains(file)) ||
-                DecoderLibraries.Any(library=>!files.Any(file=>file.StartsWith("Support/"+library+"-",StringComparison.OrdinalIgnoreCase))))
-                throw new InvalidDataException("Обновление не содержит все обязательные файлы игры.");
+            ValidateFiles(files);
         }
         public static void StartWorker(string root,string stage) {
-            var info=new ProcessStartInfo(Path.Combine(stage,"Updater.exe"),
-                "--apply-update "+Process.GetCurrentProcess().Id+" \""+root.TrimEnd('\\')+"\"") {UseShellExecute=false};
-            using(var process=Process.Start(info)) {}
-        }
-        internal static void Install(string root,string stage) {
-            string payload=Path.Combine(stage,"payload"),backup=Path.Combine(stage,"backup");
-            var changed=new List<Tuple<string,string>>();
-            try {
-                foreach(var source in Directory.EnumerateFiles(payload,"*",SearchOption.AllDirectories)
-                    .OrderBy(path=>Path.GetFileName(path).Equals("AudioDrive.exe",StringComparison.OrdinalIgnoreCase) ? 1 : 0)) {
-                    string relative=source.Substring(payload.Length+1).Replace('\\','/');
-                    if(!Managed(relative)) continue;
-                    var target=Path.Combine(root,relative);
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    if(File.Exists(target)) {
-                        var original=Path.Combine(backup,relative);
-                        Directory.CreateDirectory(Path.GetDirectoryName(original));
-                        File.Replace(source,target,original,true);
-                        changed.Add(Tuple.Create(target,original));
-                    } else {
-                        File.Move(source,target);
-                        changed.Add(Tuple.Create(target,(string)null));
-                    }
-                }
-            } catch(Exception error) {
-                var failures=new List<Exception>();
-                foreach(var item in Enumerable.Reverse(changed)) try {
-                    if(item.Item2==null) File.Delete(item.Item1);
-                    else File.Replace(item.Item2,item.Item1,null,true);
-                } catch(Exception rollbackError) { failures.Add(rollbackError); }
-                if(failures.Count>0) throw new AggregateException("Не удалось восстановить все файлы. Копия в "+backup,
-                    new[] {error}.Concat(failures));
-                throw;
-            }
+            var info=new ProcessStartInfo(Path.Combine(stage,"Updater.exe")) { UseShellExecute=false,WorkingDirectory=stage };
+            info.ArgumentList.Add("--apply-update");
+            info.ArgumentList.Add(Environment.ProcessId.ToString());
+            info.ArgumentList.Add(Path.GetFullPath(root));
+            using var process=Process.Start(info)??throw new IOException("Не удалось запустить установщик.");
         }
         public static void Worker(int parentId,string install) {
             try {
@@ -241,15 +216,26 @@ namespace AudioDrive {
                     using(var parent=Process.GetProcessById(parentId))
                         if(!parent.WaitForExit(30000)) throw new IOException("Игра не закрылась. Обновление отменено.");
                 } catch(ArgumentException) {}
-                string stage=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-                Install(install,stage);
-                File.WriteAllText(Path.Combine(stage,"installed"),"");
-                try { Directory.Delete(Path.Combine(stage,"backup"),true); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                string stage=Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
+                using var instance=Program.InstanceLock(install);
+                if(!Program.TryEnter(instance)) throw new IOException("Игра снова запущена. Закройте её и повторите обновление.");
+                try {
+                    RecoverInstall(install);
+                    Install(install,stage);
+                } finally { instance.ReleaseMutex(); }
             } catch(Exception error) {
+                Diagnostics.Record(install,"update.install",error);
                 MessageBox.Show("Не удалось установить обновление. "+error.Message,"Аудиодороги");
                 return;
             }
-            Process.Start(Path.Combine(install,"AudioDrive.exe"));
+            try {
+                using var game=Process.Start(new ProcessStartInfo(Path.Combine(install,"AudioDrive.exe")) {
+                    WorkingDirectory=install,UseShellExecute=false
+                });
+            } catch(Exception error) {
+                Diagnostics.Record(install,"update.restart",error);
+                MessageBox.Show("Обновление установлено. Запустите AudioDrive.exe вручную.","Аудиодороги");
+            }
         }
     }
 
