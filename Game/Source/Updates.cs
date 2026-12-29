@@ -70,11 +70,38 @@ namespace AudioDrive {
             string updates=Path.Combine(root,".updates");
             if(!Directory.Exists(updates) || (File.GetAttributes(updates)&FileAttributes.ReparsePoint)!=0) return;
             foreach(string stage in Directory.GetDirectories(updates)) {
-                if(!Regex.IsMatch(Path.GetFileName(stage),@"\A[0-9a-f]{12}\z") || (File.GetAttributes(stage)&FileAttributes.ReparsePoint)!=0 || !File.Exists(Path.Combine(stage,"installed"))) continue;
+                if(!Regex.IsMatch(Path.GetFileName(stage),@"\A[0-9a-f]{12}\z") || (File.GetAttributes(stage)&FileAttributes.ReparsePoint)!=0) continue;
+                if(!File.Exists(Path.Combine(stage,"installed")) && !AbandonedDownload(stage)) continue;
                 try { Directory.Delete(stage,true); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
             try { if(!Directory.EnumerateFileSystemEntries(updates).Any()) Directory.Delete(updates); }
             catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+        static bool AbandonedDownload(string stage) {
+            // Startup holds the application mutex. Never collect a stage handed to the installer.
+            try {
+                foreach(string entry in Directory.EnumerateFileSystemEntries(stage)) {
+                    if((File.GetAttributes(entry)&FileAttributes.ReparsePoint)!=0) return false;
+                    if(Path.GetFileName(entry)=="release.zip" && File.Exists(entry)) continue;
+                    if(Path.GetFileName(entry)=="payload" && Directory.Exists(entry)) {
+                        foreach(string child in Directory.EnumerateFileSystemEntries(entry)) {
+                            if((File.GetAttributes(child)&FileAttributes.ReparsePoint)!=0) return false;
+                            string name=Path.GetRelativePath(entry,child).Replace('\\','/');
+                            if(!Directory.Exists(child)) {
+                                if(!Managed(name)) return false;
+                                continue;
+                            }
+                            if(name!=SupportDirectory) return false;
+                            foreach(string file in Directory.EnumerateFileSystemEntries(child))
+                                if((File.GetAttributes(file)&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=0 ||
+                                    !Managed(name+"/"+Path.GetFileName(file))) return false;
+                        }
+                        continue;
+                    }
+                    return false;
+                }
+                return true;
+            } catch(IOException) { return false; } catch(UnauthorizedAccessException) { return false; }
         }
         static void CleanOldSupport(string root) {
             var support=Path.Combine(root,SupportDirectory);

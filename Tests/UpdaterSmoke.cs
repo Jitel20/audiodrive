@@ -138,7 +138,13 @@ static class UpdaterSmoke {
         Check(Updates.Repository(test)=="Jitel20/audiodrive","empty repository falls back to official source");
         File.WriteAllText(Path.Combine(test,"UpdateRepository.txt"),"owner/example");
         Check(Updates.Repository(test)=="Jitel20/audiodrive","official repository embedded regardless of old configuration");
+        string Stage(string id)=>Directory.CreateDirectory(Path.Combine(test,".updates",id)).FullName;
+        string abandoned=Stage("abc000000001"),pending=Stage("abc000000002"),unknown=Stage("abc000000003");
+        File.WriteAllText(Path.Combine(abandoned,"release.zip"),"partial");
+        File.WriteAllText(Path.Combine(pending,"install.pending"),"journal");
+        File.WriteAllText(Path.Combine(unknown,"other.txt"),"unrelated");
         Updates.CleanLegacyFiles(test);
+        Check(!Directory.Exists(abandoned) && Directory.Exists(pending) && Directory.Exists(unknown),"clean only unfinished downloads");
         Check(!File.Exists(Path.Combine(test,"UpdateRepository.txt")),"obsolete update configuration removed");
         var app=Path.Combine(test,"game");
         var stage=Path.Combine(app,".updates","test");

@@ -1479,7 +1479,14 @@ static class AutopilotLaneSmoke {
         Check(messages.Any(m=>m.StartsWith("Уплотнено")) && compact.Junctions.Count==611,"compact long chain enabled");
         string suffix=MapImport.PreparedMapSuffix+WorldCache.Suffix;
         Check(File.ReadAllBytes(a+suffix).SequenceEqual(File.ReadAllBytes(b+suffix)),"compact and full graph produce identical bytes");
-        var reopened=WorldCache.Load(b+suffix); reopened.UseSpatialDisk(b,false);
+        var stamp=File.GetLastWriteTimeUtc(b+suffix);
+        var acousticStamp=File.GetLastWriteTimeUtc(b+".acoustic-v1.bin");
+        World reopened=null;
+        foreach(string index in new[]{".roads-v1.bin",".tracks-v1.bin"}) {
+            File.WriteAllBytes(b+index,new byte[]{1});
+            reopened=MapImport.Load(new[]{file},0,0,messages.Add,addressIndex:b,spoolThreshold:0);
+            Check(File.GetLastWriteTimeUtc(b+suffix)==stamp && File.GetLastWriteTimeUtc(b+".acoustic-v1.bin")==acousticStamp && new FileInfo(b+index).Length>1,"repair spatial index without replacing world");
+        }
         foreach(var world in new[]{plain,compact,reopened}) {
             var start=world.Junctions.OrderBy(n=>n.Y).First().Roads.Single();
             var end=world.Junctions.OrderByDescending(n=>n.Y).First();
@@ -1490,6 +1497,24 @@ static class AutopilotLaneSmoke {
             var branch=world.Junctions.OrderByDescending(n=>n.X).First();
             Check(RoutePlan.Build(world,start,0,branch).Roads.Last().WayId==801,"late intersection expands chain");
         }
+        using(var stream=File.Open(b+suffix,FileMode.Open,FileAccess.ReadWrite)) {
+            using var reader=new BinaryReader(stream);
+            stream.Position=56;
+            var firstPage=reader.ReadInt64();
+            stream.Position=firstPage;
+            var value=stream.ReadByte();
+            stream.Position=firstPage;
+            stream.WriteByte((byte)(value^1));
+        }
+        var damaged=WorldCache.Load(b+suffix);
+        bool rejected=false;
+        try {
+            var bounds=damaged.Start.Pages.Bounds(CancellationToken.None);
+            bounds.Calculate(new Dictionary<int,double>{{1,0}},false,false,false,CancellationToken.None);
+        } catch(InvalidDataException) { rejected=true; }
+        Check(rejected && File.Exists(b+suffix+".invalid"),"late routing page corruption marked for repair");
+        var repaired=MapImport.Load(new[]{file},0,0,messages.Add,addressIndex:b,spoolThreshold:0);
+        Check(!File.Exists(b+suffix+".invalid") && repaired.Junctions.Count==611 && File.ReadAllBytes(a+suffix).SequenceEqual(File.ReadAllBytes(b+suffix)),"damaged route page rebuilt on reopening");
         Console.WriteLine("PASS compact road chains, late branch, camera and identical 40 km routing snapshots.");
     }
     static void CheckStreamingSave() {
@@ -1706,6 +1731,25 @@ static class AutopilotLaneSmoke {
         Check(car.EnableAutopilot()==null,"autopilot starts on paged route");
         for(int i=0;i<200000 && car.AutopilotActive;i++) car.Tick(0.1,false,false,false);
         Check(car.Arrived && !car.OffRoute,"autopilot reaches final tile");
+        long tileEnd;
+        using(var reader=new BinaryReader(File.OpenRead(path))) {
+            reader.BaseStream.Position=4;
+            reader.BaseStream.Position=reader.ReadInt64()+12;
+            tileEnd=reader.ReadInt64();
+        }
+        void Flip(long position) {
+            using var file=File.Open(path,FileMode.Open,FileAccess.ReadWrite);
+            file.Position=position;
+            byte value=(byte)(file.ReadByte()^1);
+            file.Position=position;
+            file.WriteByte(value);
+        }
+        Flip(tileEnd-1);
+        var lazy=WorldCache.Load(path);
+        bool badPage=false;
+        try { _=lazy.Start.Roads.Count; } catch(InvalidDataException) { badPage=true; }
+        Check(badPage,"damaged references detected only on first access");
+        Flip(tileEnd-1);
         using(var s=File.Open(path,FileMode.Open,FileAccess.ReadWrite)) {
             s.Position=80; int original=s.ReadByte(); s.Position=80; s.WriteByte((byte)(original^1));
         }
@@ -2915,6 +2959,11 @@ static class AutopilotLaneSmoke {
         using(var db=new Microsoft.Data.Sqlite.SqliteConnection("Pooling=False;Data Source="+path)) {
             db.Open();
             using var cmd=db.CreateCommand();
+            cmd.CommandText="SELECT max(id) FROM revisions";
+            var version=(long)cmd.ExecuteScalar();
+            backup.Checkpoint(folder);
+            backup.Save(folder);
+            Check((long)cmd.ExecuteScalar()==version,"unchanged save does not evict prior revisions");
             cmd.CommandText="SELECT count(*) FROM profiles";
             Check((long)cmd.ExecuteScalar()==5,"inactive profile stored once, four active revisions");
         }

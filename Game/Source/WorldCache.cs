@@ -7,6 +7,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Runtime.CompilerServices;
 using System.Runtime.Serialization;
 
@@ -15,8 +16,8 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v31.gz";
-        const int Magic=0x4144574C;
+        internal const string Suffix=".world-v32.gz";
+        const int Magic=0x4144574D;
         sealed class Shape {
             public Type Type;
             public FieldInfo[] Fields;
@@ -224,6 +225,7 @@ namespace AudioDrive {
             readonly string path;
             internal readonly List<Spot> Nodes;
             readonly long[] offsets;
+            readonly byte[] checks;
             readonly Dictionary<int,WeakReference> roads=new Dictionary<int,WeakReference>();
             sealed class Block {
                 internal int Id;
@@ -243,7 +245,8 @@ namespace AudioDrive {
                 sweepAt=misses+Math.Clamp(roads.Count/512,128,2048);
             }
             internal int Resident { get { return resident.Count; } }
-            internal Pages(string path,List<Spot> nodes,long[] offsets) {
+            internal Pages(string path,List<Spot> nodes,long[] offsets,byte[] checks) {
+                this.checks=checks;
                 this.path=path; Nodes=nodes; this.offsets=offsets;
                 foreach(var point in nodes) if(point.Page<1 || point.Page>=offsets.Length)
                     throw new InvalidDataException("Road page index");
@@ -308,12 +311,15 @@ namespace AudioDrive {
                 if(searches>0) {
                     searchFile??=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1,FileOptions.RandomAccess);
                     searchFile.Position=offsets[id-1];
-                    searchFile.ReadExactly(bytes.AsSpan(0,size));
+                    ReadPage(path,searchFile,bytes.AsSpan(0,size));
                 } else {
                     using var file=File.OpenRead(path);
                     file.Position=offsets[id-1];
-                    file.ReadExactly(bytes.AsSpan(0,size));
+                    ReadPage(path,file,bytes.AsSpan(0,size));
                 }
+                Span<byte> digest=stackalloc byte[32];
+                SHA256.HashData(bytes.AsSpan(0,size),digest);
+                if(!digest.SequenceEqual(checks.AsSpan((id-1)*32,32))) throw DamagedPage(path);
                 int packed=BitConverter.ToInt32(bytes,0);
                 if(packed<=0 || packed>size-4) throw new InvalidDataException("Tile data length");
                 var stream=RoadCompression.Open(bytes,4,packed,out var scratch);
@@ -451,7 +457,7 @@ namespace AudioDrive {
             }
         }
         static void FlushTiles(List<Tile> batch,List<Spot> nodes,List<long> offsets,BinaryWriter output,int workers,
-            PreviousTiles prior,MemoryStream hashes) {
+            PreviousTiles prior,MemoryStream hashes,MemoryStream checks) {
             if(batch.Count==0) return;
             if(workers==1 || batch.Count==1) foreach(var tile in batch) tile.Encode(nodes,prior);
             else {
@@ -466,7 +472,14 @@ namespace AudioDrive {
                     throw;
                 }
             }
+            using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            Span<byte> length=stackalloc byte[4];
             foreach(var tile in batch) {
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(length,tile.Packed.Length);
+                hash.AppendData(length);
+                hash.AppendData(tile.Packed);
+                hash.AppendData(tile.Refs);
+                checks.Write(hash.GetHashAndReset());
                 offsets.Add(output.BaseStream.Position);
                 output.Write(tile.Packed.Length); output.Write(tile.Packed); output.Write(tile.Refs);
                 hashes.Write(tile.Key,0,32);
@@ -515,6 +528,7 @@ namespace AudioDrive {
                 } else foreach(var edge in nodes[ordinal].Roads) edge.CacheId=checked(++serial);
             }
             var offsets=new List<long>();
+            using var checks=new MemoryStream();
             try {
                 using(var prior=new PreviousTiles(path))
                 using(var hashes=new MemoryStream())
@@ -534,7 +548,7 @@ namespace AudioDrive {
                         batch.Add(new Tile {Cell=cell,Start=start});
                         done+=count;
                         if(batch.Count<workers*2 && done<nodes.Count) continue;
-                        FlushTiles(batch,nodes,offsets,output,workers,prior,hashes);
+                        FlushTiles(batch,nodes,offsets,output,workers,prior,hashes,checks);
                         int percent=(int)(100L*done/nodes.Count);
                         if(percent!=last) {
                             if(progress!=null) progress("Запись дорожных блоков. "+percent+" процентов.");
@@ -548,6 +562,7 @@ namespace AudioDrive {
                     output.Write(offsets.Count);
                     foreach(long offset in offsets) output.Write(offset);
                     hashes.WriteTo(stream);
+                    checks.WriteTo(stream);
                     if(progress!=null && prior.Reused>0) progress("Повторно использовано дорожных блоков: "+prior.Reused+".");
                     Array.Clear(cells,0,cells.Length);
                     using(var compressed=new GZipStream(stream,CompressionLevel.Fastest,true))
@@ -556,31 +571,68 @@ namespace AudioDrive {
                         codec.Write(typeof(World),world);
                         codec.FlushObjects();
                     }
-                    stream.Position=44;
-                    using(var hash=System.Security.Cryptography.SHA256.Create()) {
-                        var digest=hash.ComputeHash(stream);
-                        stream.Position=4; output.Write(directory); output.Write(digest);
-                    }
+                    stream.Position=4;
+                    output.Write(directory);
+                    var digest=MetadataDigest(stream,directory,serial);
+                    stream.Position=12;
+                    output.Write(digest);
                 }
                 if(File.Exists(path)) File.Replace(temporary,path,null); else File.Move(temporary,path);
-                new Pages(path,nodes,offsets.ToArray());
+                File.Delete(path+".invalid");
+                new Pages(path,nodes,offsets.ToArray(),checks.GetBuffer());
             } finally { if(File.Exists(temporary)) File.Delete(temporary); }
         }
+        // Directories, per-page digests and the world header are checked up front.
+        // The two large payload ranges are checked only when their pages are read.
+        static byte[] MetadataDigest(Stream stream,long directory,int roads) {
+            long end=44+RouteBounds.HeaderSize(roads);
+            if(roads<0 || end>directory) throw new InvalidDataException("Routing header");
+            using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer=ArrayPool<byte>.Shared.Rent(262144);
+            try {
+                Append(0,12);
+                Append(44,end);
+                Append(directory,stream.Length);
+                return hash.GetHashAndReset();
+            } finally { ArrayPool<byte>.Shared.Return(buffer); }
+            void Append(long start,long finish) {
+                stream.Position=start;
+                while(start<finish) {
+                    int length=(int)Math.Min(buffer.Length,finish-start);
+                    stream.ReadExactly(buffer.AsSpan(0,length));
+                    hash.AppendData(buffer,0,length);
+                    start+=length;
+                }
+            }
+        }
+        internal static void ReadPage(string path,Stream file,Span<byte> buffer) {
+            try { file.ReadExactly(buffer); }
+            catch(EndOfStreamException) { throw DamagedPage(path); }
+        }
+        internal static InvalidDataException DamagedPage(string path) {
+            if(path.EndsWith(Suffix,StringComparison.OrdinalIgnoreCase)) {
+                try { using var marker=File.Open(path+".invalid",FileMode.CreateNew,FileAccess.Write); }
+                catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+            var error=new InvalidDataException("Повреждён блок карты. При следующем открытии карты игра восстановит кеш.");
+            error.Data[typeof(WorldCache)]=true;
+            return error;
+        }
         internal static World Load(string path) {
+            if(File.Exists(path+".invalid")) throw new InvalidDataException("Повреждён кеш карты.");
             using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1048576))
             using(var input=new BinaryReader(stream)) {
                 if(input.ReadInt32()!=Magic) throw new InvalidDataException("Map cache version");
                 long directory=input.ReadInt64();
                 if(directory<44 || directory>=stream.Length) throw new InvalidDataException("Road directory");
                 var expected=input.ReadBytes(32);
-                using(var hash=System.Security.Cryptography.SHA256.Create())
-                    if(!hash.ComputeHash(stream).SequenceEqual(expected)) throw new InvalidDataException("Road cache checksum");
-                stream.Position=44;
                 long routingSize=input.ReadInt64();
+                if(!MetadataDigest(stream,directory,input.ReadInt32()).SequenceEqual(expected))
+                    throw new InvalidDataException("Road cache checksum");
                 if(routingSize<4 || routingSize>directory-52) throw new InvalidDataException("Routing index");
                 stream.Position=directory;
                 int count=input.ReadInt32();
-                if(count<1 || count>10000000 || count*8L>stream.Length-stream.Position) throw new InvalidDataException("Page count");
+                if(count<1 || count>10000000 || count*104L-96>stream.Length-stream.Position) throw new InvalidDataException("Page count");
                 var offsets=new long[count];
                 long previous=0;
                 for(int i=0;i<count;i++) {
@@ -590,13 +642,15 @@ namespace AudioDrive {
                 }
                 if(previous!=directory || offsets[0]!=52+routingSize) throw new InvalidDataException("Road extent");
                 stream.Position+=64L*(count-1);
+                var checks=new byte[32*(count-1)];
+                stream.ReadExactly(checks);
                 using(var compressed=new GZipStream(stream,CompressionMode.Decompress))
                 using(var reader=new BinaryReader(new BufferedStream(compressed,1048576))) {
                     using var table=new ObjectTable();
                     var codec=new WorldCache(reader,table);
                     var world=(World)codec.Read(typeof(World));
                     codec.FinishObjects();
-                    new Pages(path,world.Junctions,offsets);
+                    new Pages(path,world.Junctions,offsets,checks);
                     return world;
                 }
             }

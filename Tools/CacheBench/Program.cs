@@ -8,7 +8,7 @@ using var d=new Decompressor();
 foreach(string folder in args)
 foreach(string path in Directory.EnumerateFiles(folder,"*.gz").Order()) {
     using var r=new BinaryReader(File.OpenRead(path));
-    if(r.ReadInt32()!=0x4144574C) continue;
+    if(r.ReadInt32() is not (0x4144574C or 0x4144574D)) continue;
     r.BaseStream.Position=r.ReadInt64();
     int count=r.ReadInt32();
     if(count<1 || count>1000000) throw new InvalidDataException(path);
@@ -36,7 +36,7 @@ foreach(string path in Directory.EnumerateFiles(folder,"*.gz").Order()) {
         tiles.Add(raw.ToArray());
     }
 }
-if(tiles.Count==0) throw new ArgumentException("Pass a test directory containing world-v30.gz or world-v31.gz caches.");
+if(tiles.Count==0) throw new ArgumentException("Pass a test directory containing world-v32.gz caches.");
 using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
 foreach(var tile in tiles) {
     hash.AppendData(BitConverter.GetBytes(tile.Length));

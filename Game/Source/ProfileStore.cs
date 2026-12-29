@@ -92,7 +92,8 @@ internal static class ProfileStore {
 
     // A revision references unchanged profiles by digest. A crash cannot split an
     // active-character switch, a payment and its corresponding order state.
-    static ProfileIndex Commit(SqliteConnection db,ProfileSnapshot snapshot,bool create) {
+    static ProfileIndex Commit(SqliteConnection db,ProfileSnapshot snapshot,bool create,out bool changed) {
+        changed=create;
         using var tx=db.BeginTransaction();
         using var cmd=db.CreateCommand();
         cmd.Transaction=tx;
@@ -123,11 +124,19 @@ internal static class ProfileStore {
             key.Value=keys[i]=Hash(snapshot.Drivers[i]);
             index.Keys.Add(snapshot.Ids[i],keys[i]);
             data.Value=snapshot.Drivers[i];
-            cmd.ExecuteNonQuery();
+            changed|=cmd.ExecuteNonQuery()!=0;
         }
         var manifest=JsonSerializer.SerializeToUtf8Bytes(new Manifest(snapshot.ActiveId,keys));
         key.Value=Hash(manifest);
         data.Value=manifest;
+        if(!changed) {
+            cmd.CommandText="SELECT digest=$key AND manifest=$data FROM revisions ORDER BY id DESC LIMIT 1";
+            if(cmd.ExecuteScalar() is long same && same==1) {
+                tx.Commit();
+                return index;
+            }
+        }
+        changed=true;
         cmd.CommandText="""
             INSERT INTO revisions(manifest,digest) VALUES($data,$key);
             DELETE FROM revisions WHERE id <= (SELECT MAX(id)-4 FROM revisions);
@@ -143,12 +152,13 @@ internal static class ProfileStore {
     internal static ProfileIndex Save(string root,ProfileSnapshot snapshot,bool replace) {
         string path=Path.Combine(root,Name);
         ProfileIndex index;
+        bool changed;
         bool create=replace || !File.Exists(path);
         var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         try {
             try {
                 using var db=Open(create ? temp : path,create);
-                index=Commit(db,snapshot,create);
+                index=Commit(db,snapshot,create,out changed);
             } catch(SqliteException error) {
                 throw new IOException("Не удалось записать данные персонажей. Код SQLite "+error.SqliteErrorCode+".",error);
             }
@@ -158,7 +168,8 @@ internal static class ProfileStore {
         // A failed backup must never roll back a payment already committed on disk.
         string backup=path+".bak";
         try {
-            if(create || snapshot.Prior==null || !File.Exists(backup) ||
+            if(create || !File.Exists(backup) ||
+                (snapshot.Prior==null && (changed || File.GetLastWriteTimeUtc(path)>File.GetLastWriteTimeUtc(backup))) ||
                 File.GetLastWriteTimeUtc(backup)<DateTime.UtcNow.AddMinutes(-15)) {
                 File.Copy(path,temp);
                 File.SetLastWriteTimeUtc(temp,DateTime.UtcNow);

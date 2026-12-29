@@ -433,14 +433,25 @@ namespace AudioDrive {
             }
             return found;
         }
-        internal void UseSpatialDisk(string path,bool build) {
+        internal void UseSpatialDisk(string path,bool build,bool repair=false) {
             string roadsPath=path+".roads-v1.bin";
             if(build) SpatialCellStore<int>.Save(roadsPath,roadCells,(writer,ordinal)=>writer.Write(ordinal));
-            diskRoadCells=new SpatialCellStore<int>(roadsPath,reader=>reader.ReadInt32());
+            try { diskRoadCells=new SpatialCellStore<int>(roadsPath,reader=>reader.ReadInt32()); }
+            catch(Exception error) when(!build && (error is IOException or InvalidDataException)) {
+                IndexRoads();
+                SpatialCellStore<int>.Save(roadsPath,roadCells,(writer,ordinal)=>writer.Write(ordinal));
+                diskRoadCells=new SpatialCellStore<int>(roadsPath,reader=>reader.ReadInt32());
+            }
             roadCells=new Dictionary<long,List<int>>(GridComparer);
-            Barriers.UseDisk(path+".barriers-v1.bin",build);
-            Tracks.UseDisk(path+".tracks-v1.bin",build);
-            Acoustics.UseDisk(path+".acoustic-v1.bin",build);
+            OpenLayer(Barriers.UseDisk,path+".barriers-v1.bin");
+            OpenLayer(Tracks.UseDisk,path+".tracks-v1.bin");
+            OpenLayer(Acoustics.UseDisk,path+".acoustic-v1.bin");
+            void OpenLayer(Action<string,bool> open,string layer) {
+                try { open(layer,build); }
+                catch(Exception error) when(repair && (error is IOException or InvalidDataException)) {
+                    open(layer,true);
+                }
+            }
         }
         internal void ImportPlace(Spot point,bool place,bool named,bool entrance=false) {
             if(!place && !named && !entrance) return;
@@ -769,31 +780,41 @@ namespace AudioDrive {
             using(var places=addressIndex==null ? null : new AddressStore(addressIndex+".places-v1.bin"))
             using(var roadTags=addressIndex==null ? null : new RoadTagStore(addressIndex+RoadTagStore.Suffix)) {
                 string snapshot=preparedPath==null ? null : preparedPath+WorldCache.Suffix;
+                bool repairSpatial=false;
                 if(snapshot!=null && store!=null && !store.IsBuilding && places!=null && !places.IsBuilding && roadTags!=null && !roadTags.IsBuilding && File.Exists(snapshot)) {
                     try {
                         progress("Открываю готовую дорожную сеть…");
-                        var ready=WorldCache.Load(snapshot);
-                        ready.DiskAddresses=store;
-                        ready.DiskPlaces=places;
-                        ready.DiskRoadTags=roadTags;
-                        ready.UseSpatialDisk(addressIndex,false);
-                        try { ready.PlaceSearch=PlaceSearchIndex.Open(addressIndex+".places-v1.bin"+PlaceSearchIndex.Suffix,places); }
-                        catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
-                        ready.OpenTextIndexes(addressIndex);
-                        return ready;
+                        return OpenSnapshot();
                     } catch(Exception error) {
                         if(error is OutOfMemoryException) throw;
-                        TryDeleteIndex(snapshot);
+                        if(repairSpatial) progress("Восстанавливаю вспомогательные индексы карты…");
+                        else TryDeleteIndex(snapshot);
                     }
                 }
-                return ImportSources(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,
-                    snapshot,store,places,roadTags);
+                var result=ImportSources(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,
+                    snapshot,store,places,roadTags,repairSpatial);
+                // Release the temporary import graph before reopening the paged world.
+                return repairSpatial ? OpenSnapshot() : result;
+
+                World OpenSnapshot() {
+                    var ready=WorldCache.Load(snapshot);
+                    ready.DiskAddresses=store;
+                    ready.DiskPlaces=places;
+                    ready.DiskRoadTags=roadTags;
+                    repairSpatial=true;
+                    ready.UseSpatialDisk(addressIndex,false);
+                    repairSpatial=false;
+                    try { ready.PlaceSearch=PlaceSearchIndex.Open(addressIndex+".places-v1.bin"+PlaceSearchIndex.Suffix,places); }
+                    catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
+                    ready.OpenTextIndexes(addressIndex);
+                    return ready;
+                }
             }
         }
 
         static World ImportSources(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
             Dictionary<string,string> labels,string addressIndex,string preparedPath,long spoolThreshold,
-            string snapshot,AddressStore store,AddressStore places,RoadTagStore roadTags) {
+            string snapshot,AddressStore store,AddressStore places,RoadTagStore roadTags,bool repairSpatial) {
             bool spill=files.Where(File.Exists).Sum(file=>new FileInfo(file).Length)>=spoolThreshold;
             var map=new MapImport {nodes=new ImportNodes(spill)};
             using(var originalNodes=map.nodes)
@@ -833,9 +854,10 @@ namespace AudioDrive {
                     }
                 }
                 if(snapshot!=null) {
-                    progress("Сохраняю готовую дорожную сеть…");
+                    if(!repairSpatial) progress("Сохраняю готовую дорожную сеть…");
                     try {
-                        result.UseSpatialDisk(addressIndex,true);
+                        result.UseSpatialDisk(addressIndex,!repairSpatial,repairSpatial);
+                        if(repairSpatial) return null;
                         WorldCache.Save(snapshot,result,progress);
                     } catch(InvalidDataException error) { throw new PreparedMapException(error); }
                       catch(IOException error) { throw new PreparedMapException(error); }

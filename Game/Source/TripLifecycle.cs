@@ -103,6 +103,7 @@ namespace AudioDrive {
         void Pause(bool checkpoint=true) {
             held.Clear(); controls.Clear(); sound.Throttle = false;
             if(session==null || !session.Pause()) return;
+            ClearHints();
             timer.Stop(); sound.Running = false; sound.SetRoadWarning(null); StopSapi();
             if(checkpoint) CheckpointTime();
         }
@@ -119,15 +120,17 @@ namespace AudioDrive {
                 if(!IsDisposed && owner==session && !owner.Closing) Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status);
             }
         }
-        void SaveTripTime() {
+        void SaveTripTime() => SaveTripTime(false);
+        void SaveTripTime(bool checkpoint) {
             if(tripProfiles==null || tripTime==null) return;
             tripProfiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
             tripProfiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
-            tripProfiles.Save(root);
+            if(checkpoint) tripProfiles.Checkpoint(root);
+            else tripProfiles.Save(root);
             simulation.ResetCheckpoint();
         }
         void CheckpointTime() {
-            try { SaveTripTime(); }
+            try { SaveTripTime(checkpoint:true); }
             catch(Exception error) { Diagnostics.Record(root,"profile.checkpoint",error); simulation.ResetCheckpoint(); Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status); }
         }
     }

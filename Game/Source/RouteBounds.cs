@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Buffers;
 using System.Threading;
 
 namespace AudioDrive {
@@ -14,19 +16,31 @@ namespace AudioDrive {
         readonly int count;
         readonly string path;
         readonly long[] offsets;
+        readonly byte[] checks;
+        internal static long HeaderSize(int count) => 20L+40L*BlockCount(count);
         static int BlockCount(int n) { return n==0 ? 0 : ((n-1)>>Shift)+1; }
         internal static void Write(BinaryWriter output,IEnumerable<Spot> nodes,int count) {
             long header=output.BaseStream.Position;
             output.Write(0L); output.Write(count);
             var directory=new long[BlockCount(count)+1];
             foreach(long value in directory) output.Write(value);
+            var hashes=new byte[32*(directory.Length-1)];
+            output.Write(hashes);
+            using var data=new MemoryStream();
+            using var page=new BinaryWriter(data);
             int index=0;
+            void FlushPage() {
+                if(data.Length==0) return;
+                SHA256.HashData(data.GetBuffer().AsSpan(0,(int)data.Length),hashes.AsSpan(((index-1)>>Shift)*32,32));
+                data.WriteTo(output.BaseStream);
+                data.SetLength(0);
+            }
             var turns=new List<int>();
             var info=new List<byte>();
             foreach(var p in nodes) {
                 var outgoing=p.ImportEdges(null);
                 foreach(var r in outgoing) {
-                    if((index&Mask)==0) directory[index>>Shift]=output.BaseStream.Position;
+                    if((index&Mask)==0) { FlushPage(); directory[index>>Shift]=output.BaseStream.Position; }
                     if(++index!=r.CacheId) throw new InvalidDataException("Routing id order");
                     turns.Clear(); info.Clear();
                     if(r.Allowed) foreach(var link in outgoing) {
@@ -42,18 +56,20 @@ namespace AudioDrive {
                     double meters=r.Ferry==null?r.Length:r.Ferry.Meters;
                     double seconds=r.Allowed?r.Length/RoutePlan.TravelSpeed(r,double.MaxValue):0;
                     // Round down, preserving a lower bound after conversion to float.
-                    output.Write((float)(meters*0.9999999));
-                    output.Write((float)(seconds*0.9999999));
-                    output.Write(turns.Count);
-                    for(int i=0;i<turns.Count;i++) { output.Write(turns[i]); output.Write(info[i]); }
+                    page.Write((float)(meters*0.9999999));
+                    page.Write((float)(seconds*0.9999999));
+                    page.Write(turns.Count);
+                    for(int i=0;i<turns.Count;i++) { page.Write(turns[i]); page.Write(info[i]); }
                 }
             }
+            FlushPage();
             long end=output.BaseStream.Position;
             output.BaseStream.Position=header;
             output.Write(end-header-8);
             directory[directory.Length-1]=end;
             output.Write(count);
             foreach(long value in directory) output.Write(value);
+            output.Write(hashes);
             output.BaseStream.Position=end;
         }
         internal RouteBounds(string path,BinaryReader input,CancellationToken cancel,int pageLimit=2048) {
@@ -62,10 +78,10 @@ namespace AudioDrive {
             long size=input.ReadInt64(),start=input.BaseStream.Position;
             count=input.ReadInt32();
             if(count<0 || count>int.MaxValue-2 || size>input.BaseStream.Length-start ||
-                size<4+8L*(BlockCount(count)+1)+count*12L)
+                size<HeaderSize(count)-8+count*12L)
                 throw new InvalidDataException("Routing index size");
             offsets=new long[BlockCount(count)+1];
-            long expected=input.BaseStream.Position+offsets.Length*8L;
+            long expected=start-8+HeaderSize(count);
             for(int i=0;i<offsets.Length;i++) {
                 long pos=input.ReadInt64();
                 if((i==0 ? pos!=expected : pos<=offsets[i-1]) || pos>start+size)
@@ -73,6 +89,8 @@ namespace AudioDrive {
                 offsets[i]=pos;
             }
             if(offsets[offsets.Length-1]!=start+size) throw new InvalidDataException("Routing extent");
+            checks=new byte[(offsets.Length-1)*32];
+            input.BaseStream.ReadExactly(checks);
             blocks=new Block[offsets.Length-1];
             limit=Math.Max(1,pageLimit);
         }
@@ -111,30 +129,42 @@ namespace AudioDrive {
                 int length=Math.Min(Width,count-(id<<Shift));
                 long bytes=offsets[id+1]-offsets[id]-length*12L;
                 if(bytes<0 || bytes%5!=0 || bytes>64L*1024*1024) throw new InvalidDataException("Routing page");
-                var input=cursor.Reader;
-                block=new Block {Roads=new Segment[length+1],Incoming=new int[bytes/5],Flags=new byte[bytes/5]};
-                input.BaseStream.Position=offsets[id];
-                int pos=0;
-                for(int i=0;i<length;i++) {
-                    block.Roads[i]=new Segment {Start=pos,Meters=input.ReadSingle(),Seconds=input.ReadSingle()};
-                    var segment=block.Roads[i];
-                    if(!float.IsFinite(segment.Meters) || !float.IsFinite(segment.Seconds) ||
-                        segment.Meters<0 || segment.Seconds<0) throw new InvalidDataException("Routing weight");
-                    int degree=input.ReadInt32();
-                    if(degree<0 || degree>block.Incoming.Length-pos) throw new InvalidDataException("Routing degree");
-                    for(int j=0;j<degree;j++,pos++) {
-                        int from=input.ReadInt32();
-                        if(from<1 || from>count) throw new InvalidDataException("Routing segment");
-                        block.Incoming[pos]=from; block.Flags[pos]=input.ReadByte();
-                    }
-                }
-                if(pos!=block.Incoming.Length) throw new InvalidDataException("Routing arc count");
-                block.Roads[length].Start=pos;
-                block.Node=recent.AddFirst(id);
-                blocks[id]=block;
-                if(recent.Count>limit) { blocks[recent.Last.Value]=null; recent.RemoveLast(); }
-                return block;
+                int size=(int)(offsets[id+1]-offsets[id]);
+                var buffer=ArrayPool<byte>.Shared.Rent(size);
+                try {
+                    var file=cursor.Reader.BaseStream;
+                    file.Position=offsets[id];
+                    WorldCache.ReadPage(path,file,buffer.AsSpan(0,size));
+                    Span<byte> hash=stackalloc byte[32];
+                    SHA256.HashData(buffer.AsSpan(0,size),hash);
+                    if(!hash.SequenceEqual(checks.AsSpan(id*32,32))) throw WorldCache.DamagedPage(path);
+                    using var input=new BinaryReader(new MemoryStream(buffer,0,size,false));
+                    return Decode(id,length,bytes,input);
+                } finally { ArrayPool<byte>.Shared.Return(buffer); }
             }
+        }
+        Block Decode(int id,int length,long bytes,BinaryReader input) {
+            var block=new Block {Roads=new Segment[length+1],Incoming=new int[bytes/5],Flags=new byte[bytes/5]};
+            int pos=0;
+            for(int i=0;i<length;i++) {
+                block.Roads[i]=new Segment {Start=pos,Meters=input.ReadSingle(),Seconds=input.ReadSingle()};
+                var segment=block.Roads[i];
+                if(!float.IsFinite(segment.Meters) || !float.IsFinite(segment.Seconds) ||
+                    segment.Meters<0 || segment.Seconds<0) throw new InvalidDataException("Routing weight");
+                int degree=input.ReadInt32();
+                if(degree<0 || degree>block.Incoming.Length-pos) throw new InvalidDataException("Routing degree");
+                for(int j=0;j<degree;j++,pos++) {
+                    int from=input.ReadInt32();
+                    if(from<1 || from>count) throw new InvalidDataException("Routing segment");
+                    block.Incoming[pos]=from; block.Flags[pos]=input.ReadByte();
+                }
+            }
+            if(pos!=block.Incoming.Length) throw new InvalidDataException("Routing arc count");
+            block.Roads[length].Start=pos;
+            block.Node=recent.AddFirst(id);
+            blocks[id]=block;
+            if(recent.Count>limit) { blocks[recent.Last.Value]=null; recent.RemoveLast(); }
+            return block;
         }
         // Allocate labels only for touched tiles, without a graph-sized array.
         internal sealed class Estimate {

@@ -13,6 +13,23 @@ static class AudioLifecycleSmoke {
     }
 
     internal static void Run(string game) {
+        var hints=new TripSpeech();
+        hints.Enqueue(SpeechGroup.Surroundings,"shop",0,1);
+        hints.Enqueue(SpeechGroup.Road,"old",0,1);
+        hints.Enqueue(SpeechGroup.Road,"new",10,1);
+        Check(hints.Take(20,out var next,out _) && next.Text=="new","latest street before landmarks");
+        hints.Started(20,2000);
+        hints.Enqueue(SpeechGroup.Navigation,"turn",30,1);
+        Check(hints.Take(40,out next,out bool interrupt) && interrupt && next.Text=="turn","navigation preempts street");
+        hints.Reserve(50,2000,false);
+        hints.Enqueue(SpeechGroup.Navigation,"outdated",60,10);
+        Check(!hints.Take(80,out _,out _) && !hints.Take(2051,out _,out _),"request protected and accelerated hints expire");
+        hints.Enqueue(SpeechGroup.Road,"before stop",2060,1);
+        hints.Reserve(2070,100,true);
+        Check(!hints.Take(2200,out _,out _),"stop clears stale hints");
+        hints.Enqueue(SpeechGroup.Navigation,"before menu",2300,1);
+        hints.Clear();
+        Check(!hints.Take(2400,out _,out _),"menu clears pending hints");
         var duck=new SpeechDucking();
         duck.Begin(24000,true);
         Check(duck.Active,"speech starts ducking");

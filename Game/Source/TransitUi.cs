@@ -591,11 +591,11 @@ namespace AudioDrive {
                     }
                 };
                 Action<Action> menu=action=>{
-                    modal=true;pressed.Clear();sound.TransitVehicle=0;sound.Beacon=0;
+                    modal=true;ClearHints();pressed.Clear();sound.TransitVehicle=0;sound.Beacon=0;
                     try {action();} finally {watch.Restart();modal=false;}
                 };
                 Func<Task> landmarks=async ()=>{
-                    modal=true;pressed.Clear();sound.TransitVehicle=0;sound.Beacon=0;
+                    modal=true;ClearHints();pressed.Clear();sound.TransitVehicle=0;sound.Beacon=0;
                     try {await ShowLandmarks();}
                     finally {watch.Restart();modal=false;}
                 };
@@ -724,6 +724,7 @@ namespace AudioDrive {
                 ticker.Tick+=(o,e)=>{
                     if(modal||!f.ContainsFocus)return;
                     try {
+                        DrainHints();
                         double real=watch.Elapsed.TotalSeconds;watch.Restart();
                         var before=tripTime.Now;
                         double speedBeforeTick=j.Speed;
@@ -812,7 +813,7 @@ namespace AudioDrive {
                 f.Shown+=(o,e)=>{field.Focus();say(taxi?"Поездка на такси.":"Рейс. "+LineName(line)+". F1 — управление.");watch.Restart();ticker.Start();};
                 try {f.ShowDialog(trip);}
                 finally {
-                    ticker.Stop();sound.SetRoadWarning(null);lastNotice=null;transitObserver=null;sound.Environment=null;transitForm=null;transitPosition=null;tripTime.Running=false;
+                    ClearHints();ticker.Stop();sound.SetRoadWarning(null);lastNotice=null;transitObserver=null;sound.Environment=null;transitForm=null;transitPosition=null;tripTime.Running=false;
                     sound.Surface=AudioMix.Classify(car.Lane.Surface);sound.Train=0;sound.Roughness=(float)car.Roughness;
                     sound.TransitVehicle=0;sound.TransitWindows=false;sound.WindowsOpen=car.WindowsOpen;sound.Beacon=0;tripTime.SetRate(0);
                 }

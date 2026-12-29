@@ -10,7 +10,7 @@ namespace AudioDrive {
 
     static class GameData {
         static readonly Regex Temporary=new Regex(@"\.[a-f0-9]{32}\.(tmp|part)$",RegexOptions.IgnoreCase);
-        static readonly Regex CacheFile=new Regex(@"^(?:(?:ways|seams)-v[0-9]+-[a-f0-9]+\.bin\.gz|region-v[0-9]+-[a-f0-9]+-[0-2]\.bin(?:\.gz)?|addresses-v[0-9]+-[a-f0-9]+\.bin(?:\.map-v[0-9]+\.gz(?:\.world-v[0-9]+\.(?:bin|gz))?|\.places-v[0-9]+\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|\.text-v[0-9]+\.bin|\.(?:barriers|tracks|acoustic|roads|road-tags)-v[0-9]+\.bin)?)$",RegexOptions.IgnoreCase);
+        static readonly Regex CacheFile=new Regex(@"^(?:(?:ways|seams)-v[0-9]+-[a-f0-9]+\.bin\.gz|region-v[0-9]+-[a-f0-9]+-[0-2]\.bin(?:\.gz)?|addresses-v[0-9]+-[a-f0-9]+\.bin(?:\.map-v[0-9]+\.gz(?:\.world-v[0-9]+\.(?:bin|gz)(?:\.invalid)?)?|\.places-v[0-9]+\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|\.text-v[0-9]+\.bin|\.(?:barriers|tracks|acoustic|roads|road-tags)-v[0-9]+\.bin)?)$",RegexOptions.IgnoreCase);
 
         static readonly Regex CacheScratch=new Regex(@"^ad-cache-[a-f0-9]{32}\.tmp$",RegexOptions.IgnoreCase);
         internal static string CacheTemporary(string target) {
@@ -66,7 +66,8 @@ namespace AudioDrive {
                     if(!same && group.Any(f=>f.LastWriteTimeUtc>=cutoff)) continue;
                     foreach(var file in group) {
                         if(same) {
-                            bool oldWorld=file.Name.Contains(".world-v") && !file.Name.EndsWith(WorldCache.Suffix,StringComparison.OrdinalIgnoreCase);
+                            bool oldWorld=file.Name.Contains(".world-v") && !file.Name.EndsWith(WorldCache.Suffix,StringComparison.OrdinalIgnoreCase) &&
+                                !file.Name.EndsWith(WorldCache.Suffix+".invalid",StringComparison.OrdinalIgnoreCase);
                             bool oldPlaces=file.Name.EndsWith(".places-v1.bin.types-v8.bin",StringComparison.OrdinalIgnoreCase) &&
                                 File.Exists(active+".places-v1.bin"+PlaceSearchIndex.Suffix);
                             bool oldAddresses=file.Name.Equals(current+".text-v1.bin",StringComparison.OrdinalIgnoreCase) &&

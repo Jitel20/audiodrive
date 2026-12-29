@@ -184,6 +184,7 @@ namespace AudioDrive {
             }
         }
         long sequence,completed;
+        internal void Checkpoint(string root) { Write(root,Snapshot(tripOnly:true),System.Threading.Interlocked.Increment(ref sequence)); }
         internal void Save(string root) { Write(root,Snapshot(),System.Threading.Interlocked.Increment(ref sequence)); }
         internal System.Threading.Tasks.Task AutoSave(string root,bool tripOnly=false) {
             long epoch=ProfileStore.Epoch(root);
