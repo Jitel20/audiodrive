@@ -86,6 +86,7 @@ namespace AudioDrive {
                 return "Регистрация в этом месте недоступна.";
             if(!FoodService.IsOpen(point,tripTime.Now))
                 return "Магазин закрыт. Часы работы: "+OpeningHours.Schedule(point)+".";
+            using var parked=sound.Radio.LeaveVehicle();
             string currency=money.CurrencyFor(brand.Country);
             var fee=money.AdministrationFee(brand.Country,20);
             string price=money.DescribeAmount(currency,fee);

@@ -116,6 +116,7 @@ namespace AudioDrive {
             if(item.FuelTenths>0 && !FuelPrices.Compatible(car.Vehicle.RequiredFuel,item.FuelType)) { ShowResult("Топливо в канистре не подходит автомобилю."); return; }
             int max=Math.Min(item.FuelTenths,InventoryRules.FuelRoom(car));
             if(max<=0) { ShowResult(item.FuelTenths==0 ? "Канистра пуста." : "В баке нет места для топлива."); return; }
+            using var parked=sound.Radio.LeaveVehicle();
             int amount=AskFuelAmount("Долить в бак",max);
             if(amount>0 && InventoryRules.Pour(driver,car,item,amount,SaveTripTime)) {
                 sound.Play(Cue.FuelFill);
@@ -123,7 +124,7 @@ namespace AudioDrive {
             }
         }
         int AskFuelAmount(string action,int max) {
-            using(var dialog=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
+            using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=action+". Введите литры от 0,1 до "+(max/10.0).ToString("0.#")})
             using(var ok=new Button {Text="Продолжить",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK})
             using(var cancel=new Button {Text="Назад",Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel}) {
@@ -190,6 +191,9 @@ namespace AudioDrive {
             return "Канистра заполнена. "+can.Label+".";
         }
         string InteractAt(Spot point) {
+            // A lay-by is the one point where the driver sleeps inside the car.
+            bool inCar=RoadRest.Bay(point);
+            using var visit=inCar ? null : sound.Radio.LeaveVehicle();
             var labels=new List<string>();
             var actions=new List<Func<string>>();
             var scenes=new List<IndoorSound>();
@@ -217,6 +221,7 @@ namespace AudioDrive {
             if(actions.Count==0) return MapLocation.Tag(point.Tags,"amenity")=="ferry_terminal" ? "Подъедьте к месту посадки парома по автомобильной дороге и нажмите F11." : null;
             int choice=actions.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,point.Name,labels.Concat(new[]{"Назад"}).ToArray());
             if(choice<0 || choice>=actions.Count) return null;
+            using var service=inCar && choice!=0 ? sound.Radio.LeaveVehicle() : null;
             sound.Indoor=scenes[choice];
             if(sound.Indoor==IndoorSound.Shop) sound.Play(Cue.ShopDoor);
             else if(sound.Indoor!=IndoorSound.None) sound.Play(Cue.HomeDoor);

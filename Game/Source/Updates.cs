@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static partial class Updates {
-        public const string VersionText="0.6.2";
+        public const string VersionText="0.6.3";
         internal const string ArchiveName="AudioDrive-Windows-x64.zip";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
@@ -252,7 +252,7 @@ namespace AudioDrive {
                 } finally { instance.ReleaseMutex(); }
             } catch(Exception error) {
                 Diagnostics.Record(install,"update.install",error);
-                MessageBox.Show("Не удалось установить обновление. "+error.Message,"Аудиодороги");
+                MessageBox.Show("Не удалось установить обновление. "+error.Message,Program.GameName);
                 return;
             }
             try {
@@ -261,7 +261,7 @@ namespace AudioDrive {
                 });
             } catch(Exception error) {
                 Diagnostics.Record(install,"update.restart",error);
-                MessageBox.Show("Обновление установлено. Запустите AudioDrive.exe вручную.","Аудиодороги");
+                MessageBox.Show("Обновление установлено. Запустите AudioDrive.exe вручную.",Program.GameName);
             }
         }
     }
@@ -277,7 +277,7 @@ namespace AudioDrive {
 
         UpdateProgress(string root,Updates.Release release,Action<string> announce) {
             this.announce=announce;
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             progress.AccessibleName="Скачивание обновления. Пробел сообщает прогресс";
             Size=new Size(560,130); StartPosition=FormStartPosition.CenterParent;
             Controls.Add(progress);
@@ -334,7 +334,7 @@ namespace AudioDrive {
         readonly ListBox notes=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true,AccessibleName="Список изменений"};
 
         UpdateOffer(Updates.Release release,bool hasTrip) {
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             Size=new Size(720,360); StartPosition=FormStartPosition.CenterParent;
             versionInfo.AccessibleName="Новая версия";
             versionInfo.HorizontalScrollbar=true;

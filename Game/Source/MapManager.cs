@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -251,10 +251,10 @@ namespace AudioDrive {
                         if(ChoiceScreen.Choose(owner,removal+". "+effect,"Отмена",removal+" "+Path.GetFileName(file))==1)
                             Remove(file);
                     }
-                } catch(IOException ex) { MessageBox.Show(owner,"Не удалось изменить карту. "+ex.Message,"Аудиодороги"); }
-                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,"Нет доступа к файлу карты. "+ex.Message,"Аудиодороги"); }
+                } catch(IOException ex) { MessageBox.Show(owner,"Не удалось изменить карту. "+ex.Message,Program.GameName); }
+                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,"Нет доступа к файлу карты. "+ex.Message,Program.GameName); }
             }
-            MessageBox.Show(owner,"Установленных карт нет.","Аудиодороги");
+            MessageBox.Show(owner,"Установленных карт нет.",Program.GameName);
         }
         bool IsManaged(string file) {
             return string.Equals(Path.GetDirectoryName(file),folder,StringComparison.OrdinalIgnoreCase);
@@ -285,14 +285,14 @@ namespace AudioDrive {
             SaveEnabled(file,true);
         }
         void AddLocal(IWin32Window owner) {
-            using(var file=new OpenFileDialog { Multiselect=true,Title="Аудиодороги",
+            using(var file=new OpenFileDialog { Multiselect=true,Title=Program.GameName,
                 Filter="Карты OpenStreetMap|*.osm.pbf;*.pbf;*.osm" }) {
                 if(file.ShowDialog(owner)!=DialogResult.OK) return;
                 try {
                     int count=Register(file.FileNames);
-                    if(count>0) MessageBox.Show(owner,"Добавлено карт: "+count+". Они доступны в меню «Начать поездку».","Аудиодороги");
-                } catch(IOException ex) { MessageBox.Show(owner,ex.Message,"Аудиодороги"); }
-                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,ex.Message,"Аудиодороги"); }
+                    if(count>0) MessageBox.Show(owner,"Добавлено карт: "+count+". Они доступны в меню «Начать поездку».",Program.GameName);
+                } catch(IOException ex) { MessageBox.Show(owner,ex.Message,Program.GameName); }
+                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,ex.Message,Program.GameName); }
             }
         }
         internal int Register(IEnumerable<string> files) {
@@ -338,7 +338,7 @@ namespace AudioDrive {
                     return;
                 }
                 var extract=CoordinateExtract(lat,lon==180 ? -180 : lon);
-                if(extract==null) { MessageBox.Show(owner,"Geofabrik не предоставляет карту для этой точки.","Аудиодороги"); return; }
+                if(extract==null) { MessageBox.Show(owner,"Geofabrik не предоставляет карту для этой точки.",Program.GameName); return; }
                 if(ChoiceScreen.Choose(owner,"Доступная карта Geofabrik: "+extract.label,"Скачать","Назад")==0)
                     Install(owner,extract.id,extract.label,new Uri(extract.url),announce);
                 return;
@@ -353,7 +353,7 @@ namespace AudioDrive {
             }
             if(!local.Contains(path,StringComparer.OrdinalIgnoreCase)) local.Add(path);
             MessageBox.Show(owner,name+(IsEnabled(path) ? ". Карта доступна в меню «Начать поездку»." :
-                ". Карта отключена. Её можно включить в меню «Установленные карты»."),"Аудиодороги");
+                ". Карта отключена. Её можно включить в меню «Установленные карты»."),Program.GameName);
         }
         internal static Button ButtonFor(string text) { return new Button { Text=text,AutoSize=true }; }
         internal static FlowLayoutPanel Buttons(params Control[] items) {
@@ -370,7 +370,7 @@ namespace AudioDrive {
     static class DownloadScreen {
         public static bool Run(IWin32Window owner,string name,Uri source,string path,Action<string> announce=null) {
             using(var cancel=new CancellationTokenSource())
-            using(var dialog=new Form { Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,Width=580,Height=155,StartPosition=FormStartPosition.CenterParent }) {
+            using(var dialog=new Form { Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=580,Height=155,StartPosition=FormStartPosition.CenterParent }) {
                 var heading=new MenuListBox {Dock=DockStyle.Top,Height=30,IntegralHeight=false,TabIndex=0};
                 heading.Items.Add("Загрузка карты. "+name+". Подключаюсь к источнику.");
                 heading.SelectedIndex=0;
@@ -398,7 +398,7 @@ namespace AudioDrive {
                     } catch(OperationCanceledException) {
                         running=false; dialog.DialogResult=DialogResult.Cancel;
                     } catch(Exception ex) {
-                        running=false; MessageBox.Show(dialog,"Не удалось загрузить карту. "+ex.Message,"Аудиодороги");
+                        running=false; MessageBox.Show(dialog,"Не удалось загрузить карту. "+ex.Message,Program.GameName);
                         dialog.DialogResult=DialogResult.Cancel;
                     }
                 };

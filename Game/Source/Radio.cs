@@ -166,7 +166,53 @@ namespace AudioDrive {
                 if(process==null && !connecting && Environment.TickCount64>=retryAfter) Start();
             }
         }
-        internal void ResetPosition() { lock(sync) { positioned=false; selected=null; Array.Clear(presets,0,presets.Length); distance=100; Stop(); } }
+        int tripId;
+        void ClearVehicle() {
+            Stop();
+            positioned=false;
+            selected=null;
+            Array.Clear(presets);
+            distance=100;
+            receptionLost=false;
+            noiseInterval=noiseRemaining=0;
+            tuneIndex=tuneSound?.Length??0;
+        }
+        internal void ResetPosition() {
+            lock(sync) {
+                tripId++;
+                ClearVehicle();
+            }
+        }
+        // A visit can contain another journey (base -> taxi -> service -> taxi).
+        // Only the occupied vehicle may own a decoder. Save tuning, never audio.
+        internal IDisposable LeaveVehicle() {
+            lock(sync) {
+                var parked=new ParkedRadio(this);
+                ClearVehicle();
+                Mode=RadioMode.Fm;
+                return parked;
+            }
+        }
+        sealed class ParkedRadio(RadioReceiver radio) : IDisposable {
+            readonly int trip=radio.tripId;
+            readonly RadioMode mode=radio.Mode;
+            readonly bool playing=radio.enabled;
+            readonly RadioStation[] stations=(RadioStation[])radio.presets.Clone();
+            bool returned;
+            public void Dispose() {
+                lock(radio.sync) {
+                    if(returned || radio.disposed || trip!=radio.tripId) return;
+                    returned=true;
+                    radio.ClearVehicle();
+                    radio.Mode=mode;
+                    stations.CopyTo(radio.presets,0);
+                    radio.selected=stations[(int)mode];
+                    radio.enabled=playing;
+                    // Position() will recheck coverage and game time before reconnecting.
+                    radio.retryAfter=0;
+                }
+            }
+        }
         internal string Status {
             get {
                 lock(sync) {
@@ -295,7 +341,7 @@ namespace AudioDrive {
         }
         internal void Mix(short[] output,bool speaking,bool muted,bool paused=false) {
             lock(sync) {
-                if(!enabled || disposed || receptionLost || selected==null || OutOfRange(selected,distance)) return;
+                if(!positioned || !enabled || disposed || receptionLost || selected==null || OutOfRange(selected,distance)) return;
                 bool wasFull=samples.Free<DecodeBytes/2;
                 if(muted) radioGain=0;
                 double gain=muted ? 0 : Volume*(speaking ? .22 : .65)*(paused ? .5 : 1);
@@ -337,7 +383,7 @@ namespace AudioDrive {
         internal Action<int> CopyStream;
         internal Action<RadioMode> ActivateMode;
         internal RadioScreen(RadioMode mode,IMenuSound feedback) {
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             AccessibleName="Радиоприёмник";
             StartPosition=FormStartPosition.CenterParent;
             Width=730;

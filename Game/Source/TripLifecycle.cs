@@ -84,6 +84,7 @@ namespace AudioDrive {
         void Resume() {
             if(trip==null || car==null || !session.TryResume(tripActive,trip.MenuOpen,transitBusy || busy,out var firstStart)) return;
             driving.Focus();
+            RadioPosition();
             clock.Restart(); timer.Start();
             sound.Ferry=car.RidingFerry!=null;
             sound.Speed = (float)car.Speed;

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -11,6 +11,7 @@ using System.Windows.Forms;
 
 namespace AudioDrive {
     static class Program {
+        internal const string GameName=nameof(AudioDrive);
         [STAThread] static void Main(string[] args) {
             int parentId;
             if(args.Length==3 && args[0]=="--apply-update" && int.TryParse(args[1],out parentId)) {
@@ -22,12 +23,12 @@ namespace AudioDrive {
                 if(eventArgs.ExceptionObject is Exception failure) Diagnostics.Record(root,"background",failure);
             };
             using var instance=InstanceLock(root);
-            if(!TryEnter(instance)) { MessageBox.Show("Игра уже запущена или устанавливается обновление.","Аудиодороги"); return; }
+            if(!TryEnter(instance)) { MessageBox.Show("Игра уже запущена или устанавливается обновление.",Program.GameName); return; }
             try {
                 try { Updates.RecoverInstall(root); }
                 catch(Exception error) {
                     Diagnostics.Record(root,"update.recover",error);
-                    MessageBox.Show("Не удалось восстановить прерванное обновление. Закройте другие копии игры и повторите запуск. Сохраните папку .updates. "+error.Message,"Аудиодороги");
+                    MessageBox.Show("Не удалось восстановить прерванное обновление. Закройте другие копии игры и повторите запуск. Сохраните папку .updates. "+error.Message,Program.GameName);
                     Environment.ExitCode=1;
                     return;
                 }
@@ -36,7 +37,7 @@ namespace AudioDrive {
             } catch(Exception error) {
                 Diagnostics.Record(root,"application",error);
                 Environment.ExitCode=1;
-                MessageBox.Show("Произошла ошибка. Игра будет закрыта. При повторном запуске доступно последнее успешное сохранение.","Аудиодороги");
+                MessageBox.Show("Произошла ошибка. Игра будет закрыта. При повторном запуске доступно последнее успешное сохранение.",Program.GameName);
             } finally { instance.ReleaseMutex(); }
         }
         internal static Mutex InstanceLock(string root) {
@@ -144,7 +145,7 @@ namespace AudioDrive {
             speech=new Speech(speechSettings);
             sapiInterruption=new SapiInterruption(StopSapi);
             Application.AddMessageFilter(this);
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
             Controls.Add(home);
             startupStatus.Items.Add("Проверка обновлений…");
@@ -248,7 +249,7 @@ namespace AudioDrive {
         bool checkingUpdates,updateStarted;
         async Task CheckUpdates(bool manual) {
             if(checkingUpdates) {
-                if(manual) MessageBox.Show(ActiveScreen,"Проверка обновлений уже выполняется.","Аудиодороги");
+                if(manual) MessageBox.Show(ActiveScreen,"Проверка обновлений уже выполняется.",Program.GameName);
                 return;
             }
             checkingUpdates=true;
@@ -256,13 +257,13 @@ namespace AudioDrive {
             try {
                 string repository=Updates.Repository(root);
                 if(repository==null) {
-                    if(manual) MessageBox.Show(ActiveScreen,"Источник обновлений GitHub ещё не настроен.","Аудиодороги");
+                    if(manual) MessageBox.Show(ActiveScreen,"Источник обновлений GitHub ещё не настроен.",Program.GameName);
                     return;
                 }
                 var release=await Task.Run(()=>Updates.Check(repository));
                 if(IsDisposed || Disposing || busy) return;
                 if(release==null) {
-                    if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.","Аудиодороги");
+                    if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.",Program.GameName);
                     return;
                 }
                 sound.SuppressMenuMusic=true;
@@ -281,7 +282,7 @@ namespace AudioDrive {
                 Close();
             } catch(Exception error) {
                 Diagnostics.Record(root,accepted ? "update.download" : "update.check",error);
-                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,"Не удалось обновить игру. "+error.Message,"Аудиодороги");
+                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,"Не удалось обновить игру. "+error.Message,Program.GameName);
             } finally {
                 sound.SuppressMenuMusic=false;
                 checkingUpdates=false;
@@ -303,7 +304,7 @@ namespace AudioDrive {
         }
         void ShowGameSounds() {
             if(!WarningAudioAvailable) {
-                MessageBox.Show(this,"Включите звуковые эффекты и установите громкость выше нуля в настройках.","Аудиодороги");
+                MessageBox.Show(this,"Включите звуковые эффекты и установите громкость выше нуля в настройках.",Program.GameName);
                 return;
             }
             GameSoundLesson.Show(this,sound);
@@ -465,14 +466,14 @@ namespace AudioDrive {
                         }));
                         if(IsDisposed) return;
                         if(loaded==null) {
-                            MessageBox.Show(this,"Не удалось прочитать карты: "+string.Join(", ",skipped),"Аудиодороги");
+                            MessageBox.Show(this,"Не удалось прочитать карты: "+string.Join(", ",skipped),Program.GameName);
                             return;
                         }
                         installedWorld=loaded;
                         // A temporarily unreadable region must be retried on the next launch.
                         installedVersions=skipped.Count==0 ? versions : new string[0];
                     }
-                    if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),"Аудиодороги");
+                    if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),Program.GameName);
                 } finally { if(!IsDisposed) SetBusy(false); }
                 world=installedWorld;
                 if(profiles==null) OpenTrip(true);
@@ -481,7 +482,7 @@ namespace AudioDrive {
         }
         async Task<Spot> RandomBaseAddress(DriverProfile driver) {
             string locality;
-            using(var dialog=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,StartPosition=FormStartPosition.CenterParent,Width=500,Height=140})
+            using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,StartPosition=FormStartPosition.CenterParent,Width=500,Height=140})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName="Населённый пункт. Оставьте пустым для выбора по всей стране."}) {
                 var ok=MapManager.ButtonFor("Предложить адрес");
                 var cancel=MapManager.ButtonFor("Назад");
@@ -781,7 +782,7 @@ namespace AudioDrive {
         bool ShowDataCleanup(IWin32Window owner) {
             const string title="Очистить данные игры";
             if(trip!=null) {
-                MessageBox.Show(ActiveScreen,"Завершите поездку, чтобы очистить данные игры.","Аудиодороги");
+                MessageBox.Show(ActiveScreen,"Завершите поездку, чтобы очистить данные игры.",Program.GameName);
                 return false;
             }
             var categories=new[]{DataCategory.Profiles,DataCategory.Settings,DataCategory.Maps,DataCategory.MapCache};
@@ -801,7 +802,7 @@ namespace AudioDrive {
                 }
                 var scope=selected==0 ? DataCategory.All : marked;
                 if(scope==0) {
-                    MessageBox.Show(screen.Window,"Выберите хотя бы одну категорию.","Аудиодороги");
+                    MessageBox.Show(screen.Window,"Выберите хотя бы одну категорию.",Program.GameName);
                     return true;
                 }
                 string summary=scope==DataCategory.All ? "Все данные игры" :
@@ -812,7 +813,7 @@ namespace AudioDrive {
                     explanation,"Отмена","Удалить данные")!=1) return true;
                 var errors=GameData.Clear(root,scope);
                 MessageBox.Show(screen.Window,errors.Length==0 ? "Выбранные данные удалены. Игра будет перезапущена." :
-                    "Очистка завершилась с ошибками. Игра будет перезапущена.\r\n"+string.Join("\r\n",errors),"Аудиодороги");
+                    "Очистка завершилась с ошибками. Игра будет перезапущена.\r\n"+string.Join("\r\n",errors),Program.GameName);
                 restarting=true;
                 return false;
             });
@@ -947,7 +948,7 @@ namespace AudioDrive {
             });
         }
         void ReportNoSapi() {
-            MessageBox.Show(ActiveScreen,"SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.","Аудиодороги");
+            MessageBox.Show(ActiveScreen,"SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.",Program.GameName);
         }
         void SaveSpeechSettings() {
             try { speechSettings.Save(speechSettingsPath); }
@@ -955,7 +956,7 @@ namespace AudioDrive {
             catch(UnauthorizedAccessException) { ReportSpeechSaveError(); }
         }
         void ReportSpeechSaveError() {
-            MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Аудиодороги");
+            MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.",Program.GameName);
         }
         const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, J — стеклоочистители, W — газ, S — тормоз, A и D — перестроение и съезд на обочину, стрелки влево и вправо — выбор поворота, пробел — ручной тормоз, R — передача, Shift плюс U — разворот, B — ремень безопасности, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, Shift+F3 — перекрёсток с именованной дорогой, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, Q — голод, жажда и бодрость, C — денежные средства, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон. Control плюс R — радио, Control плюс Page Up и Page Down — станции, Control плюс H — включить или выключить радио. Control плюс Shift плюс T — теги дороги. I — инвентарь, U — статус аксессуаров, Control плюс U — аксессуары.";
         void ShowHelp() {
@@ -989,7 +990,7 @@ namespace AudioDrive {
                     if(selected<0 || selected>=entries.Length) return;
                     DetailScreen.Show(this,labels[selected],new[]{entries[selected][1].Trim()});
                 }
-            } catch(IOException error) { MessageBox.Show(this,"Не удалось открыть журнал изменений. "+error.Message,"Аудиодороги"); }
+            } catch(IOException error) { MessageBox.Show(this,"Не удалось открыть журнал изменений. "+error.Message,Program.GameName); }
         }
         internal static string[][] ReadChangeLog() {
             using(var stream=typeof(GameWindow).Assembly.GetManifestResourceStream("ChangeLog.txt")) {
@@ -1005,10 +1006,10 @@ namespace AudioDrive {
         void SpeakStatus(string message,SpeechGroup group=SpeechGroup.Status) {
             if(IsDisposed || Disposing) return;
             if(trip!=null) Say(message,true,group);
-            else if(speech.Say(group,message,true)==SpeechResult.Unavailable) MessageBox.Show(this,message,"Аудиодороги");
+            else if(speech.Say(group,message,true)==SpeechResult.Unavailable) MessageBox.Show(this,message,Program.GameName);
         }
         void AnnounceStatus(string message) { speech.Say(SpeechGroup.Status,message,false); }
-        void ShowResult(string message,string title="Аудиодороги") {
+        void ShowResult(string message,string title=Program.GameName) {
             speech.QuietNvda();
             if(trip!=null) sound.Duck((int)Math.Max(700,Math.Min(8000,400+(message??"").Length*55)));
             ChoiceScreen.Choose(ActiveScreen,message,"Продолжить");
@@ -1849,7 +1850,7 @@ namespace AudioDrive {
 
     static class SpawnPosition {
         public static bool Ask(IWin32Window parent, ref double lat, ref double lon,bool tile=false) {
-            using (var window = new Form { Text="Аудиодороги",AccessibleRole=AccessibleRole.Window, Width=515, Height=205, MinimizeBox=false,
+            using (var window = new Form { Text=Program.GameName,AccessibleRole=AccessibleRole.Window, Width=515, Height=205, MinimizeBox=false,
                 MaximizeBox=false, StartPosition=FormStartPosition.CenterParent }) {
                 var field = new TextBox { AccessibleName="Широта и долгота", Width=400 };
                 var ok = new Button { Text=tile ? "Скачать участок" : "Открыть карту" };
@@ -1863,7 +1864,7 @@ namespace AudioDrive {
                 ok.Click += (s,e) => {
                     var parts = field.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
                     if ((tile || parts.Length != 0) && (parts.Length != 2 || !Parse(parts[0],90,out a) || !Parse(parts[1],180,out b))) {
-                        MessageBox.Show(window,"Введите, например, 55,75 37,60.","Аудиодороги");
+                        MessageBox.Show(window,"Введите, например, 55,75 37,60.",Program.GameName);
                         field.Focus(); return;
                     }
                     window.DialogResult=DialogResult.OK;

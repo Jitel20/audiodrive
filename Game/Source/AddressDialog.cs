@@ -17,7 +17,7 @@ namespace AudioDrive {
         public Tuple<Road,double> StartRoad { get; private set; }
         public AddressDialog(World world,double x,double y,bool start=false,IMenuSound sound=null,bool allMaps=false,
             Func<Spot,bool> filter=null,Action<string> announce=null) {
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             StartPosition=FormStartPosition.CenterParent;
             MinimumSize=new Size(590,330); Size=new Size(680,370);
             var query=new TextBox { AccessibleName=filter!=null ? "Адрес базы" : start ? "Адрес, название места или координаты" : "Адрес или название места",Dock=DockStyle.Fill };

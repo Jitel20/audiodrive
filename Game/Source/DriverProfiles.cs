@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -205,7 +205,7 @@ namespace AudioDrive {
             }
         }
         internal static string AskName(IWin32Window owner,string previous="") {
-            using(var dialog=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,Width=460,Height=136,StartPosition=FormStartPosition.CenterParent})
+            using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=460,Height=136,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {AccessibleName="Имя персонажа",Dock=DockStyle.Top,MaxLength=80,Text=previous}) {
                 var ok=MapManager.ButtonFor("Подтвердить");
                 var cancel=MapManager.ButtonFor("Отмена");
@@ -320,7 +320,7 @@ namespace AudioDrive {
         readonly ListBox activity=new MenuListBox {IntegralHeight=false,Height=150};
 
         internal DriverCreationScreen(string[] countries) {
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             ClientSize=new Size(760,470);
             StartPosition=FormStartPosition.CenterParent;
             var fields=new TableLayoutPanel {Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=2,RowCount=6};

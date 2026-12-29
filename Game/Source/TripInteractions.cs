@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
@@ -90,6 +90,7 @@ namespace AudioDrive {
                 else if(kind==InteractionKind.Registration)
                     feedback=FinishBrandRegistration(driver,registrations[index],out newMail);
                 else if(kind==InteractionKind.Delivery) {
+                    using var parked=delivery.GovernmentPassenger ? null : sound.Radio.LeaveVehicle();
                     bool delivering=delivery.Collected;
                     if(FoodService.AdvanceWithReceipt(world,car,driver,money,tripTime.Now,SaveTripTime,out var receipt)) {
                         newMail=receipt.NewMail;
@@ -204,7 +205,7 @@ namespace AudioDrive {
             if(target<0 || target>=targets.Length) return null;
             string to=targets[target], codeForInput=mode==0 ? from : to;
             string value;
-            using(var dialog=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
+            using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName="Введите сумму в "+codeForInput})
             using(var ok=new Button {Text="Продолжить",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK}) {
                 dialog.Controls.Add(input); dialog.Controls.Add(ok); dialog.AcceptButton=ok;

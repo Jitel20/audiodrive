@@ -80,7 +80,46 @@ static class AudioLifecycleSmoke {
             dial.Position(0.5,0);
             Check(dial.Available().Single()==far,"nearest station changes after movement");
         }
+        CheckVehicleChanges(game,near,far);
         CheckDecoder(game);
+    }
+
+    static void CheckVehicleChanges(string game,RadioStation car,RadioStation taxi) {
+        var night=new RadioStation(new[]{"Site","810","Night","0","0","","Mw"});
+        using var radio=new RadioReceiver(game,new[]{car,taxi,night});
+        radio.Position(0,0);
+        radio.Tune(car);
+        radio.ChangeMode(RadioMode.Am);
+        radio.Position(4,0,23);
+        radio.Tune(night);
+        using(radio.LeaveVehicle()) {
+            Check(radio.Status=="Радио выключено" && radio.Selected==null,"no car radio inside base");
+            for(int leg=0;leg<3;leg++) {
+                using(radio.LeaveVehicle()) {
+                    radio.Position(0,0);
+                    Check(radio.Mode==RadioMode.Fm && radio.Selected==null && radio.Status=="Радио выключено",
+                        "each taxi and service starts with a separate silent receiver");
+                    radio.Tune(taxi);
+                }
+                Check(radio.Status=="Радио выключено" && radio.TakeNotice()==null && radio.Selected==null,
+                    "no audio or notices between journeys or during the report");
+            }
+        }
+        radio.Position(4,0,12);
+        Check(radio.Mode==RadioMode.Am && radio.Selected==night && radio.TakeNotice()=="Сигнал потерян",
+            "coverage is recalculated at current time after overnight stay");
+        radio.Position(0,0);
+        radio.ChangeMode(RadioMode.Fm);
+        Check(radio.Selected==car,"the taxi cannot overwrite the private car preset");
+        radio.Stop();
+        using(radio.LeaveVehicle()) {}
+        radio.Position(0,0);
+        Check(radio.Status=="Радио выключено" && radio.Selected==car,"manual power off survives a visit");
+        radio.Toggle();
+        using(radio.LeaveVehicle()) radio.ResetPosition();
+        radio.Position(0,0);
+        Check(radio.Selected==null && radio.Status=="Радио выключено","closing a trip prevents stale receiver restoration");
+        Console.WriteLine("PASS car, base, taxis, service, report, AM time changes and trip cancellation.");
     }
 
     static void CheckDecoder(string game) {
@@ -118,8 +157,22 @@ static class AudioLifecycleSmoke {
         }
         Check(audible,"decoded channels retain polarity");
         Array.Clear(block);
+        receiver.Mix(block,false,false,paused:true);
+        Check(block[^2]>0 && block[^1]<0,"menu pause keeps playing stereo radio");
+        Array.Clear(block);
         receiver.Mix(block,false,true);
         Check(block.All(s=>s==0),"muting suppresses radio immediately");
+        using(receiver.LeaveVehicle()) {
+            Array.Clear(block);
+            receiver.Mix(block,false,false);
+            Check(block.All(s=>s==0) && receiver.TakeNotice()==null,"leaving silences buffered audio and tuning noise");
+        }
+        receiver.Position(0,0);
+        using var resumed=listener.AcceptTcpClientAsync().WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+        Check(receiver.Selected==station && receiver.Status.Contains("подключение"),"return reconnects to live station");
+        using(receiver.LeaveVehicle()) {
+            Check(receiver.Status=="Радио выключено" && receiver.TakeNotice()==null,"departure while connecting");
+        }
         receiver.Stop();
         Array.Clear(block);
         receiver.Mix(block,false,false);

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -62,7 +62,7 @@ namespace AudioDrive {
     sealed class SearchInputScreen : Form {
         readonly TextBox input;
         internal SearchInputScreen(string label,string previous) {
-            Text="Аудиодороги";
+            Text=Program.GameName;
             AccessibleRole=AccessibleRole.Window;
             Size=new Size(530,155);
             StartPosition=FormStartPosition.CenterParent;
@@ -174,7 +174,7 @@ namespace AudioDrive {
             Feedback=feedback;
             this.cancel=cancel;
             this.progress=progress;
-            Text="Аудиодороги";
+            Text=Program.GameName;
             AccessibleRole=AccessibleRole.Window;
             StartPosition=FormStartPosition.CenterParent;
             Size=new Size(650,150);
@@ -223,7 +223,7 @@ namespace AudioDrive {
             this.activate=activate;
             this.shortcut=shortcut;
             this.sound=sound;
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             firstOption=showHeading && !string.IsNullOrWhiteSpace(title) && (items.Length==1 || title.Length>45 || title.EndsWith("?") || title.Contains(". ") || title.Contains(":") || title.EndsWith("!")) ? 1 : 0;
             if(firstOption==0 && showHeading) AccessibleName=title;
@@ -297,7 +297,7 @@ namespace AudioDrive {
         public VolumeScreen(IMenuSound sound=null,Action<string> announce=null) {
             this.sound=sound;
             this.announce=announce;
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             Size=new Size(660,370);
             StartPosition=FormStartPosition.CenterParent;
             Controls.Add(rows);
@@ -364,7 +364,7 @@ namespace AudioDrive {
     sealed class DetailScreen : Form {
         readonly TextBox details;
         DetailScreen(string title,string content,Action onOpened) {
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             details=new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
                 Dock=DockStyle.Fill,Text=title+Environment.NewLine+content };
             Controls.Add(details);
@@ -435,7 +435,7 @@ namespace AudioDrive {
         [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool MenuLocked { get; set; }
         public TripScreen(DriveField surface,IMenuSound sound=null,bool character=false) {
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window; StartPosition=FormStartPosition.CenterScreen;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window; StartPosition=FormStartPosition.CenterScreen;
             Size=new Size(650,350); KeyPreview=true;
             // The surface is shared between trips. Closing from the menu leaves
             // it hidden, so restore it before the new window requests focus.
@@ -523,7 +523,7 @@ namespace AudioDrive {
         readonly ListBox rows=new ListBox {Dock=DockStyle.Fill,AccessibleName="Итоги рейса",HorizontalScrollbar=true};
         readonly Button close=new Button {Dock=DockStyle.Bottom,Text="Закрыть отчёт",DialogResult=DialogResult.OK};
         internal TransitReportScreen(string report) {
-            Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
+            Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             StartPosition=FormStartPosition.CenterParent;
             Size=new Size(690,390);
             rows.Items.AddRange(report.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries));

@@ -21,8 +21,10 @@ namespace AudioDrive {
             }
             return permanentBaseApproach!=null && MapLocation.Distance(permanentBaseApproach,car.X,car.Y)<=PointInteraction.Radius;
         }
-        string UseBase(RentalBase rental=null,bool initialEntry=false) {
+        string UseBase(RentalBase rental=null,bool initialEntry=false,string arrivalReport=null) {
             if(!initialEntry && ((rental==null ? !PermanentBaseNearby() : !NearbyRentals().Contains(rental)) || car.Speed>0.1)) return "Чтобы воспользоваться базой, остановитесь рядом.";
+            using var parked=sound.Radio.LeaveVehicle();
+            if(arrivalReport!=null) ShowResult(arrivalReport,"Возврат на базу");
             while(true) {
                 int area=ChoiceScreen.Choose(ActiveScreen,rental==null ? "Постоянная база" : rental.Label(tripTime.Now),rental==null ? new[]{"Жильё","Гараж","Специальные поручения","Покинуть базу"} : new[]{"Жильё","Специальные поручения","Покинуть базу"});
                 if(area==(rental==null?2:1)) {
@@ -179,10 +181,10 @@ namespace AudioDrive {
                 speedWarnings=new SpeedWarnings();
                 speedWarnings.Update(car.SpeedLimit,0,0,false);
                 environment=new EnvironmentDirector(); environmentClock=0;
-                ShowResult(("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
+                string report=("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
                     Math.Round(transfer.Seconds)+" секунд. Израсходовано "+transfer.Liters.ToString("0.00")+" л. "+
-                    driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd(),"Возврат на базу");
-                try { UseBase(rental); }
+                    driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd();
+                try { UseBase(rental,arrivalReport:report); }
                 catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
                 finally { if(trip!=null) trip.SetMenu(false); }
             }

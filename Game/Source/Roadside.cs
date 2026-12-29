@@ -98,6 +98,7 @@ namespace AudioDrive {
                 ". В бак поместится "+volume.ToString("0.##")+" л." : "Автомобиль будет доставлен к заправке.");
             if(PhoneChoose(message,"Подтвердить вызов","Назад")!=0) return false;
             if(!money.Debit(driver,currency,price)) { ShowResult("Недостаточно средств."); return false; }
+            using var parked=fuel ? null : sound.Radio.LeaveVehicle();
             double oldFuel=origin.FuelLiters;
             Drive arrival=origin;
             try {

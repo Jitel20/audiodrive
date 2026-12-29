@@ -182,7 +182,7 @@ namespace AudioDrive {
         TransitPath PrepareTransit(Func<TransitPath> build) {
             TransitPath result=null;
             Exception error=null;
-            using(var f=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,ControlBox=false,StartPosition=FormStartPosition.CenterParent}) {
+            using(var f=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,ControlBox=false,StartPosition=FormStartPosition.CenterParent}) {
                 f.Controls.Add(new Label {Text="Расчёт пути общественного транспорта",AutoSize=true});
                 bool ready=false;
                 f.FormClosing+=(o,e)=>e.Cancel=!ready;
@@ -375,7 +375,8 @@ namespace AudioDrive {
         }
         const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. В трамвае Shift+F3 — ближайшее пересечение с улицей. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl R — радио. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.";
         bool TransitScreen(TransitRun j,TransitLine line,TransitPath path,TransitSpec spec,bool taxi) {
-            using(var f=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
+            using var previousRadio=sound.Radio.LeaveVehicle();
+            using(var f=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
             using(var ticker=new Timer {Interval=25})
             using(var informer=new TransitInformer(sound))
             using(var interruption=new SapiInterruption(informer.Quiet)) {
@@ -815,7 +816,7 @@ namespace AudioDrive {
                         if(completed||!taxi&&j.Finished&&j.DoorLock<=0){completed=true;f.Close();}
                     } catch(Exception err){ticker.Stop();ShowResult("Рейс приостановлен. "+err.Message);f.Close();}
                 };
-                f.Shown+=(o,e)=>{field.Focus();say(taxi?"Поездка на такси.":"Рейс. "+LineName(line)+". F1 — управление.");watch.Restart();ticker.Start();};
+                f.Shown+=(o,e)=>{field.Focus();RadioPosition();say(taxi?"Поездка на такси.":"Рейс. "+LineName(line)+". F1 — управление.");watch.Restart();ticker.Start();};
                 try {f.ShowDialog(trip);}
                 finally {
                     ClearHints();ticker.Stop();sound.SetRoadWarning(null);lastNotice=null;transitObserver=null;sound.Environment=null;transitForm=null;transitPosition=null;tripTime.Running=false;
