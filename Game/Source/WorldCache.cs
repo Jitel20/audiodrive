@@ -180,6 +180,7 @@ namespace AudioDrive {
                 public void Dispose() {
                     lock(owner.recent) {
                         if(--owner.searches==0) {
+                            owner.activeBounds=null;
                             owner.searchFile?.Dispose();
                             owner.searchFile=null;
                         }
@@ -204,7 +205,17 @@ namespace AudioDrive {
             }
             readonly Dictionary<int,LinkedListNode<Block>> resident=new Dictionary<int,LinkedListNode<Block>>();
             readonly LinkedList<Block> recent=new LinkedList<Block>();
-            int misses;
+            int misses, lastCollection=GC.CollectionCount(0), sweepAt=128;
+            void SweepRoads() {
+                // Weak references can only expire during GC. Amortize a full
+                // scan over the number of entries still alive on a long trip.
+                int generation=GC.CollectionCount(0);
+                if(generation==lastCollection || misses<sweepAt) return;
+                lastCollection=generation;
+                foreach(var pair in roads)
+                    if(!pair.Value.IsAlive) roads.Remove(pair.Key);
+                sweepAt=misses+Math.Clamp(roads.Count/512,128,2048);
+            }
             internal int Resident { get { return resident.Count; } }
             internal Pages(string path,List<Spot> nodes,long[] offsets) {
                 this.path=path; Nodes=nodes; this.offsets=offsets;
@@ -212,17 +223,27 @@ namespace AudioDrive {
                     throw new InvalidDataException("Road page index");
                 for(int i=0;i<nodes.Count;i++) nodes[i].Attach(this,i);
             }
-            WeakReference bounds;
+            WeakReference<RouteBounds> bounds;
+            RouteBounds activeBounds;
+            internal bool HoldingBounds { get { lock(recent) return activeBounds!=null; } }
             internal RouteBounds Bounds(System.Threading.CancellationToken cancel) {
-                var result=bounds==null ? null : bounds.Target as RouteBounds;
-                if(result!=null) return result;
+                cancel.ThrowIfCancellationRequested();
+                lock(recent) {
+                    if(activeBounds!=null) return activeBounds;
+                    if(bounds==null || !bounds.TryGetTarget(out var result)) {
+                        result=ReadBounds(cancel);
+                        bounds=new WeakReference<RouteBounds>(result);
+                    }
+                    if(searches>0) activeBounds=result;
+                    return result;
+                }
+            }
+            RouteBounds ReadBounds(System.Threading.CancellationToken cancel) {
                 using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,262144))
                 using(var input=new BinaryReader(stream)) {
                     stream.Position=44;
                     ulong free=AvailableMiB();
-                    result=new RouteBounds(path,input,cancel,free<512 ? 256 : free<2048 ? 1024 : free<4096 ? 2048 : 4096);
-                    bounds=new WeakReference(result);
-                    return result;
+                    return new RouteBounds(path,input,cancel,free<512 ? 256 : free<2048 ? 1024 : free<4096 ? 2048 : 4096);
                 }
             }
             internal Road Existing(int id) {
@@ -242,7 +263,7 @@ namespace AudioDrive {
                         var data=LoadBlock(point.Page);
                         node=new LinkedListNode<Block>(data);
                         resident.Add(data.Id,node);
-                        if(++misses%128==0) foreach(int id in roads.Where(p=>!p.Value.IsAlive).Select(p=>p.Key).ToArray()) roads.Remove(id);
+                        if(++misses%128==0) SweepRoads();
                     }
                     recent.AddFirst(node);
                     Trim();
@@ -251,21 +272,25 @@ namespace AudioDrive {
             }
             Block LoadBlock(int id) {
                 long size=offsets[id]-offsets[id-1];
-                if(size<=0 || size>67108864) throw new InvalidDataException("Road block length");
+                if(size<=4 || size>67108864) throw new InvalidDataException("Road block length");
                 // At() serializes page misses. A nested search shares one handle until the last scope ends.
-                byte[] bytes=GC.AllocateUninitializedArray<byte>((int)size);
+                byte[] buffer=System.Buffers.ArrayPool<byte>.Shared.Rent((int)size);
+                try { return DecodeBlock(id,buffer,(int)size); }
+                finally { System.Buffers.ArrayPool<byte>.Shared.Return(buffer); }
+            }
+            Block DecodeBlock(int id,byte[] bytes,int size) {
                 if(searches>0) {
                     searchFile??=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1,FileOptions.RandomAccess);
                     searchFile.Position=offsets[id-1];
-                    searchFile.ReadExactly(bytes);
+                    searchFile.ReadExactly(bytes.AsSpan(0,size));
                 } else {
                     using var file=File.OpenRead(path);
                     file.Position=offsets[id-1];
-                    file.ReadExactly(bytes);
+                    file.ReadExactly(bytes.AsSpan(0,size));
                 }
                 int packed=BitConverter.ToInt32(bytes,0);
-                if(packed<=0 || packed>bytes.Length-4) throw new InvalidDataException("Tile data length");
-                using(var refs=new BinaryReader(new MemoryStream(bytes,4+packed,bytes.Length-4-packed,false)))
+                if(packed<=0 || packed>size-4) throw new InvalidDataException("Tile data length");
+                using(var refs=new BinaryReader(new MemoryStream(bytes,4+packed,size-4-packed,false)))
                 using(var gz=new GZipStream(new MemoryStream(bytes,4,packed,false),CompressionMode.Decompress))
                 using(var input=new BinaryReader(new BufferedStream(gz,Math.Clamp(packed*3,4096,32768)))) {
                     var codec=new WorldCache(input) {page=true,pages=this,referencesIn=refs};

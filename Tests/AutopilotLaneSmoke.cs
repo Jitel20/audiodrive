@@ -322,6 +322,35 @@ static class AutopilotLaneSmoke {
             }
         } finally { File.Delete(path); }
     }
+    static void BenchmarkDisk() {
+        var root=Directory.CreateTempSubdirectory("ad-disk-");
+        try {
+            var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+            var node=map.Start;
+            for(int i=1;i<=6000;i++) {
+                var next=new Spot {Y=i*50};
+                Edge(map,node,next,i,1);
+                Edge(map,node,new Spot {X=250,Y=node.Y},10000+i,1);
+                node=next;
+            }
+            map.Index();
+            var path=Path.Combine(root.FullName,"roads.bin");
+            WorldCache.Save(path,map);
+            for(int run=0;run<5;run++) {
+                var world=WorldCache.Load(path);
+                var first=world.Start.Roads.First(r=>r.WayId==1);
+                for(int pass=0;pass<2;pass++) {
+                    long before=GC.GetAllocatedBytesForCurrentThread();
+                    var watch=System.Diagnostics.Stopwatch.StartNew();
+                    var routes=RoutePlan.Alternatives(world,first,0,new Spot {Y=300000},null,0,180);
+                    watch.Stop();
+                    long allocated=GC.GetAllocatedBytesForCurrentThread()-before;
+                    Check(routes.Length==2 && routes.All(r=>Math.Abs(r.Meters-300000)<1),"disk route distance");
+                    Console.WriteLine($"Disk {run} {pass} {watch.Elapsed.TotalMilliseconds:F2} ms {allocated} bytes");
+                }
+            }
+        } finally { root.Delete(true); }
+    }
     static void BenchmarkNavigation() {
         var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
         var node=map.Start;
@@ -345,6 +374,7 @@ static class AutopilotLaneSmoke {
     }
     [STAThread] static void Main(string[] args) {
         if(args.Length==1 && args[0]=="--bases") { BenchmarkBases(); return; }
+        if(args.Length==1 && args[0]=="--disk") { BenchmarkDisk(); return; }
         if(args.Length==1 && args[0]=="--benchmark") { BenchmarkNavigation(); CheckOrderRouting(true); BenchmarkDirectory(); return; }
         UpdaterSmoke.Run(new[]{AppContext.BaseDirectory});
         CheckOrderRouting();
@@ -1572,6 +1602,24 @@ static class AutopilotLaneSmoke {
             }
             Check(double.IsPositiveInfinity(full.Remaining(chain[0].Back)),"unreachable direction");
         }
+        RouteBounds shared;
+        using(var input=new BinaryReader(File.OpenRead(path))) shared=new RouteBounds(path,input,CancellationToken.None);
+        var first=shared.Calculate(goals,false,false,false,CancellationToken.None);
+        using(var exclusive=File.Open(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None)) {
+            var warm=shared.Calculate(goals,true,false,false,CancellationToken.None);
+            Check(warm.Visits==first.Visits && warm.Remaining(chain[0])<first.Remaining(chain[0]),"warm search needs no disk access and recalculates costs");
+            using var reader=new BinaryReader(exclusive,System.Text.Encoding.UTF8,true);
+            var damaged=new RouteBounds(path,reader,CancellationToken.None);
+            exclusive.Position=12;
+            long page=reader.ReadInt64();
+            exclusive.Position=page;
+            exclusive.Write(BitConverter.GetBytes(float.NaN));
+            exclusive.Close();
+            bool rejected=false;
+            try { damaged.Calculate(goals,false,false,false,CancellationToken.None); }
+            catch(InvalidDataException) { rejected=true; }
+            Check(rejected,"invalid reverse costs rejected before entering queue");
+        }
         Console.WriteLine("PASS reverse routing tiles, eviction, lower bounds and early stopping (500 of 3000).");
     }
     static void CheckPaging() {
@@ -1602,7 +1650,23 @@ static class AutopilotLaneSmoke {
         Check(route!=null && route.Roads.Length==85 && Math.Abs(route.Meters-178500)<1,"route across 85 tiles");
         var variants=RoutePlan.Alternatives(ready,held,0,ready.Junctions.Last(),null,0,172);
         Check(variants.Length==2 && variants.All(r=>Math.Abs(r.Meters-178500)<1 && r.Roads.SequenceEqual(route.Roads)),"long indexed paths match full graph");
-        Check(pages.Resident<=48,"route calculation releases temporary pages");
+        Check(pages.Resident<=48 && !pages.HoldingBounds,"route calculation releases temporary pages");
+        using(var outer=pages.Search()) {
+            var index=pages.Bounds(CancellationToken.None);
+            using(var inner=pages.Search())
+                Check(pages.Bounds(CancellationToken.None)==index,"nested search shares bounds");
+            Check(pages.HoldingBounds,"outer search retains index");
+        }
+        Check(!pages.HoldingBounds,"outer search releases index");
+        using(var stop=new CancellationTokenSource()) {
+            int stage=0;
+            bool stopped=false;
+            try {
+                RoutePlan.Alternatives(ready,held,0,ready.Junctions.Last(),null,0,172,false,cancel:stop.Token,
+                    progress:_=>{ if(++stage==3) stop.Cancel(); });
+            } catch(OperationCanceledException) { stopped=true; }
+            Check(stopped && !pages.HoldingBounds && pages.Resident<=48,"cancel second alternative releases shared index");
+        }
         var car=new Drive(ready);
         car.SetRoute(route);
         Check(car.EnableAutopilot()==null,"autopilot starts on paged route");

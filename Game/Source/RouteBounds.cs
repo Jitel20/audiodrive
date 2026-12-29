@@ -86,7 +86,22 @@ namespace AudioDrive {
         readonly LinkedList<int> recent=new LinkedList<int>();
         readonly int limit;
         internal int Resident { get { lock(recent) return recent.Count; } }
-        Block Load(int id,BinaryReader input) {
+        // A search owns its cursor. A warm search needs no file handle.
+        sealed class Cursor(RouteBounds index) : IDisposable {
+            BinaryReader reader;
+            int page=-1;
+            Block current;
+            internal BinaryReader Reader => reader??=new BinaryReader(new FileStream(index.path,FileMode.Open,FileAccess.Read,FileShare.Read,32768));
+            internal Block Get(int id) {
+                if(page!=id) {
+                    current=index.Load(id,this);
+                    page=id;
+                }
+                return current;
+            }
+            public void Dispose() => reader?.Dispose();
+        }
+        Block Load(int id,Cursor cursor) {
             lock(recent) {
                 var block=blocks[id];
                 if(block!=null) {
@@ -95,12 +110,16 @@ namespace AudioDrive {
                 }
                 int length=Math.Min(Width,count-(id<<Shift));
                 long bytes=offsets[id+1]-offsets[id]-length*12L;
-                if(bytes<0 || bytes%5!=0 || bytes/5>int.MaxValue) throw new InvalidDataException("Routing page");
+                if(bytes<0 || bytes%5!=0 || bytes>64L*1024*1024) throw new InvalidDataException("Routing page");
+                var input=cursor.Reader;
                 block=new Block {Roads=new Segment[length+1],Incoming=new int[bytes/5],Flags=new byte[bytes/5]};
                 input.BaseStream.Position=offsets[id];
                 int pos=0;
                 for(int i=0;i<length;i++) {
                     block.Roads[i]=new Segment {Start=pos,Meters=input.ReadSingle(),Seconds=input.ReadSingle()};
+                    var segment=block.Roads[i];
+                    if(!float.IsFinite(segment.Meters) || !float.IsFinite(segment.Seconds) ||
+                        segment.Meters<0 || segment.Seconds<0) throw new InvalidDataException("Routing weight");
                     int degree=input.ReadInt32();
                     if(degree<0 || degree>block.Incoming.Length-pos) throw new InvalidDataException("Routing degree");
                     for(int j=0;j<degree;j++,pos++) {
@@ -166,10 +185,10 @@ namespace AudioDrive {
         internal Estimate Calculate(Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
             CancellationToken cancel,int start=0,int reverse=0) {
             cancel.ThrowIfCancellationRequested();
-            using(var input=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,32768)))
+            using(var input=new Cursor(this))
                 return Search(input,goals,fastest,avoidTolls,avoidFerries,cancel,start,reverse);
         }
-        Estimate Search(BinaryReader input,Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
+        Estimate Search(Cursor input,Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
             CancellationToken cancel,int start,int reverse) {
             int n=count+2;
             var cost=new Estimate(count,fastest);
@@ -200,12 +219,12 @@ namespace AudioDrive {
                 }
                 heap[k]=last; position[last]=k; position[v]=0;
                 int page=(v-1)>>Shift,local=(v-1)&Mask;
-                var block=Load(page,input);
+                var block=input.Get(page);
                 for(int j=block.Roads[local].Start;j<block.Roads[local+1].Start;j++) {
                     int flags=block.Flags[j];
                     if((flags&exclude)!=0) continue;
                     int u=block.Incoming[j],other=(u-1)>>Shift;
-                    var road=(other==page ? block : Load(other,input)).Roads[(u-1)&Mask];
+                    var road=(other==page ? block : input.Get(other)).Roads[(u-1)&Mask];
                     double next=cost[v]+(fastest?road.Seconds+(flags&63):road.Meters);
                     if(next>=cost[u]) continue;
                     cost[u]=next;

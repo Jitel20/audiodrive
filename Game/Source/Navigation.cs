@@ -334,9 +334,7 @@ namespace AudioDrive {
         }
 
         sealed class Entry {
-            public Spot Point;
-            public double Score,Cost;
-            public long Order;
+            public double Cost;
             public bool Superseded;
             public Road Edge;
             public TurnState Turns;
@@ -357,7 +355,6 @@ namespace AudioDrive {
             // temporary road pages only once the menu alternatives are ready.
             using(pages==null ? null : pages.Search()) {
                 if(progress!=null) progress("Проверяю дорожную сеть.");
-                var index=UseBounds(current,address) ? pages.Bounds(cancel) : null;
                 var plans=new List<RoutePlan>(2);
                 foreach(var mode in new[]{RouteMode.Fastest,RouteMode.Shortest}) {
                     if(progress!=null) progress(mode==RouteMode.Fastest ? "Ищу быстрый маршрут." : "Быстрый маршрут найден. Ищу короткий.");
@@ -366,7 +363,6 @@ namespace AudioDrive {
                     if(plan==null) break;
                     plans.Add(plan);
                 }
-                GC.KeepAlive(index);
                 return plans.ToArray();
             }
         }
@@ -571,9 +567,9 @@ namespace AudioDrive {
                     if(old.Cost<=cost) return;
                     old.Superseded=true;
                 }
-                var entry=new Entry {Point=p,Cost=cost,Score=cost+remaining,Order=order++,
+                var entry=new Entry {Cost=cost,
                     Edge=edge,Turns=turns,Previous=previous,Goal=target,Arrival=arrival};
-                best[key]=entry; queue.Enqueue(entry,(entry.Score,entry.Order));
+                best[key]=entry; queue.Enqueue(entry,(cost+remaining,order++));
             };
             Target direct;
             if(goalRoads.TryGetValue(current,out direct)) {
@@ -597,7 +593,7 @@ namespace AudioDrive {
                     result.Reverse();
                     return new RoutePlan(address,result.ToArray(),next.Arrival,next.Goal,next.Turns);
                 }
-                foreach(var edge in next.Point.Roads) {
+                foreach(var edge in next.Edge.To.Roads) {
                     if(edge==next.Edge.Back || !RoadLinks.Legal(next.Edge,edge)) continue;
                     if(avoidFerries && edge.Ferry!=null) continue;
                     if(avoidTolls && (RoadToll.At(next.Edge,edge)!=null || edge.Toll!=null && next.Edge.Toll==null)) continue;
