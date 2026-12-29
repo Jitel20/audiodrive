@@ -194,6 +194,25 @@ static class AutopilotLaneSmoke {
         Check(nested && returned && list.Page==null && list.Handle==handle && list.SelectedIndex==1 &&
             list.Text=="Настройки","nested settings keep native list and restore both selections");
         Check(window.Spoken.SequenceEqual(new[]{"Звук включён","105%"}),"one announcement per toggle and slider change");
+        var links=new List<System.Diagnostics.ProcessStartInfo>();
+        bool restored=false;
+        window.BeginInvoke(new Action(()=>{
+            System.Windows.Forms.Message msg=default;
+            void Select(int index) {
+                list.SelectedIndex=index;
+                list.Page.Command(ref msg,Keys.Enter);
+            }
+            window.BeginInvoke(new Action(()=>{ Select(0); Select(1); Select(2); }));
+            Select(0);
+            restored=list.Text=="Связаться с разработчиком" && list.Items[1].ToString()=="Перейти в русскоязычную Telegram группу игры";
+            Select(1);
+            Select(2);
+        }));
+        GameWindow.ShowContacts(window,links.Add);
+        Check(restored && list.Text=="Настройки" && links.All(link=>link.UseShellExecute && link.Arguments=="") &&
+            links.Select(link=>link.FileName).SequenceEqual(new[]{"mailto:jjitel20@gmail.com","https://t.me/Jitel20","https://t.me/+VNYgmV8_hQExM2E6"}),
+            "contact menus, shell targets and exact Telegram invitation");
+        Console.WriteLine("PASS developer contacts, Telegram group invitation and menu return.");
         int reports=0,cancels=0;
         using var progress=new ProgressMenu(window,"Строю маршрут.",()=>cancels++,()=>reports++);
         list.Enabled=false;

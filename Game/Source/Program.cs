@@ -192,7 +192,7 @@ namespace AudioDrive {
         void UpdateHome() {
             int index=Math.Max(0,home.SelectedIndex);
             home.Items.Clear();
-            home.Items.AddRange(new object[] {"Начать поездку","Справка и обучение","Управление картами","Настройки","Журнал изменений","Персонажи","Связаться с разработчиком","Выход"});
+            home.Items.AddRange(new object[] {"Начать поездку","Справка и обучение","Управление картами","Настройки","Журнал изменений","Персонажи",ContactsTitle,"Выход"});
             home.SelectedIndex=index;
         }
         bool IMessageFilter.PreFilterMessage(ref Message message) {
@@ -221,16 +221,29 @@ namespace AudioDrive {
                 case 3: ShowSettings(); break;
                 case 4: ShowChangeLog(); break;
                 case 5: await ShowDrivers(); break;
-                case 6: ContactDeveloper(); break;
+                case 6: ShowContacts(this,OpenContact); break;
                 case 7: Close(); break;
             }
         }
-        void ContactDeveloper() {
-            int choice;
-            while((choice=ChoiceScreen.Choose(this,"Связаться с разработчиком","Написать письмо на электронную почту","Telegram разработчика @Jitel20","Назад"))>=0 && choice<2) {
-                try { Process.Start(new ProcessStartInfo(choice==0 ? "mailto:jjitel20@gmail.com" : "https://t.me/Jitel20") {UseShellExecute=true}); }
-                catch(Exception error) { SpeakStatus("Не удалось открыть ссылку. "+error.Message,SpeechGroup.Requested); }
-            }
+        const string ContactsTitle="Контакты и группы";
+        internal static void ShowContacts(IWin32Window owner,Action<ProcessStartInfo> launch) {
+            void Open(string url) => launch(new ProcessStartInfo(url) {UseShellExecute=true});
+            const string developer="Связаться с разработчиком";
+            ChoiceScreen.Interact(owner,ContactsTitle,new[]{developer,"Перейти в русскоязычную Telegram группу игры","Назад"},(menu,choice)=>{
+                if(choice==0) {
+                    ChoiceScreen.Interact(menu,developer,new[]{"Написать письмо на электронную почту","Telegram разработчика @Jitel20","Назад"},(_,item)=>{
+                        if(item==2) return false;
+                        Open(item==0 ? "mailto:jjitel20@gmail.com" : "https://t.me/Jitel20");
+                        return true;
+                    });
+                } else if(choice==1) Open("https://t.me/+VNYgmV8_hQExM2E6");
+                else return false;
+                return true;
+            });
+        }
+        void OpenContact(ProcessStartInfo target) {
+            try { Process.Start(target)?.Dispose(); }
+            catch(Exception error) { SpeakStatus("Не удалось открыть ссылку. "+error.Message,SpeechGroup.Requested); }
         }
         bool checkingUpdates,updateStarted;
         async Task CheckUpdates(bool manual) {
