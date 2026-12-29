@@ -78,7 +78,7 @@ namespace AudioDrive {
         Drive car;
         World world;
         Road lastNotice;
-        bool paused=true,busy,atEnd,started,edgeNotice,routeNotice,forkNotice,barrierNotice,specialStopNotice;
+        bool busy,atEnd,edgeNotice,routeNotice,forkNotice,barrierNotice,specialStopNotice;
         double sceneClock;
         int lastGuidedTurn=-1;
         readonly Queue<int> steeringCommands=new Queue<int>(),turnCommands=new Queue<int>();
@@ -99,7 +99,9 @@ namespace AudioDrive {
         DriverProfiles tripProfiles;
         GameCurrencies money;
         DriverProfile sessionWallet;
-        GameClock tripTime;
+        TripSession session;
+        GameClock tripTime => session?.Clock;
+        bool paused => session==null || session.Paused;
         readonly TripLoop simulation;
         string tripCountry;
         double countryClock;
@@ -556,8 +558,7 @@ namespace AudioDrive {
             permanentBaseApproach=null; baseApproachResolved=false;
             workNavigation=null;
             sessionWallet=null;
-            tripTime=Realism.Clock;
-            simulation.ResetCheckpoint();
+            session=new TripSession(Realism.Clock,simulation);
             trainingTrip=training;
             trainingJourney=training ? new TrainingJourney(world) : null;
             car=next;
@@ -569,59 +570,13 @@ namespace AudioDrive {
             speedWarnings.Update(car.SpeedLimit,0,0,false);
             environment=new EnvironmentDirector(); environmentClock=0; sound.Environment=null;
             acousticRoad=null; roadAcoustics=new RoadAcoustics();
-            discovered.Clear(); discoveredAddresses.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=barrierNotice=specialStopNotice=false;
+            discovered.Clear(); discoveredAddresses.Clear(); lastNotice=null; atEnd=edgeNotice=routeNotice=forkNotice=barrierNotice=specialStopNotice=false;
             sound.Verge=0;
             pendingExitNotice=null; pendingSpeedCue=null; warningCueDelay=0;
             lastGuidedTurn=-1; sceneClock=0; steeringCommands.Clear(); turnCommands.Clear(); curveNotice=0; curveQuiet=0;
             journey=new JourneyAnnouncements(world,car);
             driving.Report(null,false);
-            var screen=new TripScreen(driving,this,profiles!=null);
-            trip=screen;
-            screen.KeyDown+=TripKeyDown;
-            screen.KeyUp+=(s,e)=>held.Remove(e.KeyCode);
-            screen.Deactivate+=(s,e)=>Pause();
-            screen.Activated+=(s,e)=>{ if(started) Resume(); };
-            screen.MenuChange+=open=>{ if(open) { speech.QuietNvda(); Pause(); } else Resume(); };
-            screen.MenuChoice+=TripMenuChoice;
-            screen.Shown+=(s,e)=>{
-                if(!openBase && (profiles==null||profiles.Active.TransitJob==null)) { Resume(); return; }
-                Pause();
-                screen.BeginInvoke(new Action(()=>{
-                    try {
-                        transitBusy=true;
-                        if(profiles.Active.TransitJob!=null) ResumeTransit();
-                        else UseBase(initialEntry:true);
-                        if(trip==null)return;
-                        profiles.Active.Started=true;
-                        SaveTripTime();
-                    }
-                    catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
-                    finally { transitBusy=false; if(trip==screen) Resume(); }
-                }));
-            };
-            screen.FormClosing+=(s,e)=>{
-                if(busy) { e.Cancel=true; return; }
-                Pause(false);
-                if(!updateStarted && tripProfiles!=null) {
-                    for(;;) {
-                        try { SaveTripTime(); break; }
-                        catch(Exception error) {
-                            int choice=ChoiceScreen.Choose(screen,"Не удалось сохранить поездку. "+error.Message,
-                                "Повторить сохранение","Остаться в поездке","Выйти без сохранения");
-                            if(choice==0) continue;
-                            if(choice==2) break;
-                            e.Cancel=true; Resume(); return;
-                        }
-                    }
-                }
-                screen.ReleaseSurface();
-            };
-            screen.FormClosed+=(s,e)=>{
-                trip=null; sound.EndTripAudio(); sound.MenuMusic=true; Show(); home.Focus();
-                tripProfiles=null;
-            };
-            sound.MenuMusic=false;
-            Hide(); screen.Show();
+            OpenTripScreen(profiles,openBase);
             return true;
         }
         async void TripMenuChoice(int choice) {
@@ -1087,7 +1042,7 @@ namespace AudioDrive {
                 if(IsDisposed) return false;
                 world=loaded;
                 car=new Drive(world);
-                discovered.Clear(); discoveredAddresses.Clear(); lastNotice=null; atEnd=started=edgeNotice=routeNotice=forkNotice=false;  sceneClock=0;
+                discovered.Clear(); discoveredAddresses.Clear(); lastNotice=null; atEnd=edgeNotice=routeNotice=forkNotice=false;  sceneClock=0;
                 lastGuidedTurn=-1;
                 driving.TabStop=true;
                 success=true;
@@ -1196,36 +1151,6 @@ namespace AudioDrive {
             Say("Маршрут очищен.",true,SpeechGroup.Requested);
         }
 
-        void Resume() {
-            if (transitBusy || busy || trip==null || trip.MenuOpen || !paused) return;
-            if (car==null) { SpeakStatus("Сначала откройте карты или учебный район."); return; }
-            driving.Focus();
-            paused = false;
-            tripTime.Running=true;
-            clock.Restart(); timer.Start();
-            sound.Ferry=car.RidingFerry!=null;
-            sound.Speed = (float)car.Speed;
-            sound.WindowsOpen=car.WindowsOpen;
-            sound.EngineRunning=car.EngineRunning;
-            sound.Surface = AudioMix.Classify(car.Lane.Surface);
-            acousticRoad=car.Lane; acousticTravel=car.Travel;
-            sound.Context=roadAcoustics.Sample(world,car.Lane,car.X,car.Y);
-            sound.Grade=(float)car.Grade; sound.Roughness=(float)car.Roughness; sound.Train=(float)car.RoadControls.Train;
-            if(environmentEnabled) sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,0,false,car.PhysicalLane,car.ShoulderMix);
-            sound.Running = true;
-            if(!started) {
-                started=true;
-                if(trainingJourney!=null) Say(trainingJourney.Instruction,true,SpeechGroup.Requested);
-                else Say(car.RidingFerry!=null ? "Вы на пароме. F11 сообщает время до прибытия." : JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);
-            }
-        }
-        void Pause(bool checkpoint=true) {
-            held.Clear(); steeringCommands.Clear(); turnCommands.Clear(); sound.Throttle = false;
-            if (paused) return;
-            paused = true; timer.Stop(); sound.Running = false; sound.SetRoadWarning(null); speech.Quiet();
-            if(tripTime!=null) tripTime.Running=false;
-            if(checkpoint) CheckpointTime();
-        }
         static DateTimeOffset DriverTime(DriverProfile driver) {
             DateTimeOffset time;
             if(!GameClock.TryRead(driver.GameTime,out time)) throw new InvalidDataException("Не удалось прочитать время персонажа.");
@@ -1234,31 +1159,9 @@ namespace AudioDrive {
         string FormatTime(DateTimeOffset time) {
             return new GameClock(time).Describe(speechSettings.TwelveHourClock,speechSettings.ClockSeconds,speechSettings.NumericDate);
         }
-        async void AutoCheckpoint() {
-            simulation.ResetCheckpoint();
-            var profiles=tripProfiles;
-            try {
-                profiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
-                profiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
-                await profiles.AutoSave(root,tripOnly:true);
-            } catch(Exception error) {
-                if(!IsDisposed && profiles==tripProfiles) Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status);
-            }
-        }
-        void SaveTripTime() {
-            if(tripProfiles==null || tripTime==null) return;
-            tripProfiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
-            tripProfiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
-            tripProfiles.Save(root);
-            simulation.ResetCheckpoint();
-        }
         string NeedsStatus() {
             return tripProfiles==null ? "Показатели доступны в поездке за персонажа." :
                 tripProfiles.Active.CurrentNeeds.Describe();
-        }
-        void CheckpointTime() {
-            try { SaveTripTime(); }
-            catch(Exception error) { simulation.ResetCheckpoint(); Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status); }
         }
         void SetTimeRate(int index) {
             tripTime.SetRate(index);
@@ -1938,7 +1841,7 @@ namespace AudioDrive {
             string radioNotice=sound.Radio.TakeNotice();
             if(trip!=null && radioNotice!=null) Say(radioNotice,false,SpeechGroup.Requested);
             if(paused || tripTime==null) return;
-            var duration=simulation.Advance(tripTime,real);
+            var duration=session.Advance(real);
             if(duration<=TimeSpan.Zero) return;
             if(tripProfiles!=null) {
                 var driver=tripProfiles.Active;

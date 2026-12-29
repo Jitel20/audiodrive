@@ -246,7 +246,9 @@ namespace AudioDrive {
         public TripScreen(DriveField surface,IMenuSound sound=null,bool character=false) {
             Text="Аудиодороги"; StartPosition=FormStartPosition.CenterScreen;
             Size=new Size(650,350); KeyPreview=true;
-            driving=surface; Controls.Add(driving); Controls.Add(menu);
+            // The surface is shared between trips. Closing from the menu leaves
+            // it hidden, so restore it before the new window requests focus.
+            driving=surface; driving.Show(); Controls.Add(driving); Controls.Add(menu);
             menuSound=sound;
             menu.Items.AddRange(new object[] {"Продолжить поездку","Навигатор","Настройки","Управление","Ориентиры","Местоположение","Автомобиль","Завершить поездку","Скорость игрового времени"});
             if(character) menu.Items.Add("Персонаж");

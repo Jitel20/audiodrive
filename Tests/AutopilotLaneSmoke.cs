@@ -3978,7 +3978,49 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS all-map landmarks, name translations, distance order, categories, filters, tags and routing.");
     }
 
+    static void CheckTripSession() {
+        var now=DateTimeOffset.UtcNow;
+        int calls=0;
+        var loop=new TripLoop(dt=>calls++);
+        var clock=new GameClock(now);
+        var trip=new TripSession(clock,loop);
+        Check(!trip.TryResume(true,false,false,out _),"activation before initial base or transit is ignored");
+        trip.Ready();
+        Check(!trip.TryResume(false,false,false,out _) && !trip.TryResume(true,true,false,out _) &&
+            !trip.TryResume(true,false,true,out _) && !clock.Running,"inactive window, menu and busy work block driving");
+        Check(trip.TryResume(true,false,false,out bool first) && first && clock.Running,"first active trip");
+        Check(!trip.TryResume(true,false,false,out _) && trip.Advance(0.03)==TimeSpan.FromMilliseconds(30),"duplicate activation");
+        Check(trip.Pause() && !trip.Pause() && !clock.Running,"deactivate checkpoints only once");
+        clock.Running=true;
+        Check(!trip.Pause() && clock.Running && trip.Advance(0.1)==TimeSpan.Zero && calls==1,"public transport owns shared clock");
+        clock.Running=false;
+        Check(trip.TryResume(true,false,false,out first) && !first,"return without repeating introduction");
+        Check(trip.BeginClose() && !trip.BeginClose() && !clock.Running,"exit stops time once");
+        trip.Ready();
+        Check(!trip.TryResume(true,false,false,out _) && trip.Advance(0.1)==TimeSpan.Zero,"save retry dialog cannot resume driving");
+        trip.CancelClose();
+        Check(!trip.TryResume(true,true,false,out _) && trip.TryResume(true,false,false,out first) && !first,"cancel exit respects open menu");
+        trip.BeginClose();
+        trip.End();
+        trip.CancelClose();
+        trip.Ready();
+        Check(!trip.TryResume(true,false,false,out _) && !clock.Running,"closed session never restarts");
+        var next=new TripSession(new GameClock(now),loop);
+        next.Ready();
+        Check(next.TryResume(true,false,false,out first) && first,"new trip has its own introduction");
+        next.End();
+        using var surface=new DriveField();
+        using(var screen=new TripScreen(surface)) {
+            screen.SetMenu(true);
+            screen.ReleaseSurface();
+        }
+        using(var screen=new TripScreen(surface)) screen.ReleaseSurface();
+        Check(surface.Visible,"drive field can receive focus after exit via trip menu");
+        Console.WriteLine("PASS trip session, focus, menu, shared clock, save retries and reused driving surface.");
+    }
+
     static void CheckGameTime() {
+        CheckTripSession();
         var start=new DateTimeOffset(2026,12,9,23,59,30,TimeSpan.FromHours(3));
         var testClock=new GameClock(start) {Running=true};
         testClock.SetRate(4);
