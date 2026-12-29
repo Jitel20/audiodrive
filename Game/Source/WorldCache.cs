@@ -16,7 +16,7 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v32.gz";
+        internal const string Suffix=".world-v33.gz";
         const int Magic=0x4144574D;
         sealed class Shape {
             public Type Type;

@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.IO;
+using System.Net.Http;
+using System.Xml.Linq;
+using System.Xml;
 using System.Numerics;
 using System.Text.RegularExpressions;
 
@@ -56,6 +60,7 @@ namespace AudioDrive {
         }
         sealed class FerryPart {
             public long Id,Group;
+            public int File;
             public long[] Nodes;
             public Dictionary<string,string> Tags;
             public string Source;
@@ -76,12 +81,63 @@ namespace AudioDrive {
             RecordWay(id,refs,tags);
             var merged=relation==null ? new Dictionary<string,string>() : new Dictionary<string,string>(relation.Tags);
             foreach(var tag in tags) merged[tag.Key]=tag.Value;
-            if(RoadAccess.Restricted(RoadAccess.Access(merged)) || Get(merged,"ferry")=="footway" ||
-                Get(merged,"ferry")=="cycleway" || Get(merged,"railway")=="ferry" || refs.Length<2) return true;
+            if(!CarFerry(merged) || refs.Length<2) return true;
             foreach(long reference in refs) nodes[reference]=RoadPending;
-            ferryParts.Add(new FerryPart {Id=id,Group=relation==null ? id : -relation.Id,Nodes=refs,Tags=merged,Source=mapNames[fileIndex]});
+            ferryParts.Add(new FerryPart {Id=id,Group=relation==null ? id : -relation.Id,File=fileIndex,Nodes=refs,Tags=merged,Source=mapNames[fileIndex]});
             return true;
         }
+        static readonly HttpClient ferryApi=new() {Timeout=TimeSpan.FromSeconds(6),MaxResponseContentBufferSize=2_000_000};
+        void CompleteClippedFerries() {
+            if(regionFolder==null) return;
+            foreach(var group in ferryParts.Where(p=>p.Group>0 &&
+                long.TryParse(Get(p.Tags,"ref:osm"),out long id) && id>0)
+                .GroupBy(p=>long.Parse(Get(p.Tags,"ref:osm"),CultureInfo.InvariantCulture))) {
+                var parts=group.ToArray();
+                if(parts.Select(p=>p.File).Distinct().Count()<2) continue;
+                var docks=parts.SelectMany(p=>new[]{p.Nodes[0],p.Nodes[^1]}).Distinct()
+                    .Select(id=>(Id:id,Point:nodes[id] as Spot))
+                    .Where(p=>p.Point!=null && p.Point.HasRoads).ToDictionary(p=>p.Id,p=>p.Point);
+                if(docks.Count<2 || parts.Any(p=>docks.ContainsKey(p.Nodes[0]) && docks.ContainsKey(p.Nodes[^1]))) continue;
+                string path=Path.Combine(regionFolder,"ferry-osm-"+group.Key+".xml");
+                try {
+                    string xml;
+                    bool cached=File.Exists(path);
+                    if(cached) {
+                        if(new FileInfo(path).Length>2_000_000) continue;
+                        xml=File.ReadAllText(path);
+                    } else {
+                        using var request=new HttpRequestMessage(HttpMethod.Get,"https://api.openstreetmap.org/api/0.6/way/"+group.Key+"/full");
+                        request.Headers.UserAgent.ParseAdd("AudioDrive/"+Updates.VersionText);
+                        using var reply=ferryApi.Send(request);
+                        if(!reply.IsSuccessStatusCode || reply.Content.Headers.ContentLength>2_000_000) continue;
+                        xml=reply.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    }
+                    if(xml.Length>2_000_000) continue;
+                    using var reader=XmlReader.Create(new StringReader(xml),new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,MaxCharactersInDocument=2_000_000});
+                    var osm=XDocument.Load(reader).Root;
+                    var way=osm?.Elements("way").SingleOrDefault(w=>(long?)w.Attribute("id")==group.Key);
+                    if(way==null) continue;
+                    var tags=way.Elements("tag").ToDictionary(t=>(string)t.Attribute("k"),t=>(string)t.Attribute("v"));
+                    if(Get(tags,"route")!="ferry" || !CarFerry(tags)) continue;
+                    var ids=way.Elements("nd").Select(n=>(long)n.Attribute("ref")).ToArray();
+                    if(ids.Length<2 || !docks.TryGetValue(ids[0],out var a) || !docks.TryGetValue(ids[^1],out var b)) continue;
+                    if(!parts.Any(p=>p.Nodes.Contains(ids[0])) || !parts.Any(p=>p.Nodes.Contains(ids[^1]))) continue;
+                    var points=osm.Elements("node").ToDictionary(n=>(long)n.Attribute("id"),
+                        n=>world.Location.Point((double)n.Attribute("lat"),(double)n.Attribute("lon")));
+                    if(ids.Any(id=>!points.ContainsKey(id)) || MapLocation.Distance(a,points[ids[0]].X,points[ids[0]].Y)>30 ||
+                        MapLocation.Distance(b,points[ids[^1]].X,points[ids[^1]].Y)>30) continue;
+                    var geometry=ids.Select(id=>points[id]).ToArray();
+                    geometry[0]=a; geometry[^1]=b;
+                    string direction=Get(tags,"oneway");
+                    if(!AddFerry(geometry,group.Key,tags,parts[0].Source,direction=="-1"?-1:direction is "yes" or "1" or "true"?1:0)) continue;
+                    if(!cached) File.WriteAllText(path,xml);
+                } catch(Exception error) when(error is IOException or UnauthorizedAccessException or HttpRequestException or
+                    OperationCanceledException or XmlException or FormatException or InvalidOperationException or ArgumentException or OverflowException) {}
+            }
+        }
+        static bool CarFerry(Dictionary<string,string> tags) =>
+            !RoadAccess.Restricted(RoadAccess.Access(tags)) && Get(tags,"ferry")!="footway" &&
+            Get(tags,"ferry")!="cycleway" && Get(tags,"railway")!="ferry";
         void BuildFerries() {
             foreach(var group in ferryParts.GroupBy(part=>part.Group)) {
                 var parts=group.GroupBy(p=>string.Join(",",p.Nodes)).Select(g=>g.First()).ToList();
@@ -105,24 +161,6 @@ namespace AudioDrive {
                     }
                     var points=path.Select(id=>nodes[id] as Spot).ToArray();
                     if(points.Any(p=>p==null)) continue;
-                    // Ferry services must have a land road connected at both terminals.
-                    var a=points.First(); var b=points.Last();
-                    if(a==b || !a.HasRoads || !b.HasRoads || !a.Roads.Any(r=>r.Allowed || r.Back.Allowed) ||
-                        !b.Roads.Any(r=>r.Allowed || r.Back.Allowed) || HasSegment(a,b,first.Group)) continue;
-                    var distances=new double[points.Length];
-                    for(int i=1;i<points.Length;i++) distances[i]=distances[i-1]+Math.Sqrt(Square(points[i],points[i-1].X,points[i-1].Y));
-                    double meters=distances.Last();
-                    if(meters<1) continue;
-                    var tags=first.Tags;
-                    double seconds=FerryInfo.Duration(Get(tags,"duration"));
-                    if(seconds<=0) seconds=Math.Max(60,meters/ (25.0/3.6));
-                    string charge=Get(tags,"charge:motorcar");
-                    if(charge=="") charge=Get(tags,"charge");
-                    var info=new FerryInfo {Meters=meters,Seconds=seconds,Path=points.Select(p=>new GeoPoint {X=p.X,Y=p.Y}).ToArray(),Distances=distances,Charge=charge,Source=first.Source,
-                        Country=Get(tags,"addr:country"),Hours=Get(tags,"opening_hours"),
-                        Free=Get(tags,"fee:motorcar")=="no" || Get(tags,"fee")=="no" || Get(tags,"toll")=="no" || Get(tags,"toll:motorcar")=="no"};
-                    string name=MapNames.First(tags);
-                    if(name=="") name="Паромная переправа";
                     bool forward=true,backward=true;
                     foreach(var part in used) {
                         string partOne=Get(part.Tags,"oneway");
@@ -132,16 +170,36 @@ namespace AudioDrive {
                     }
                     if(!forward && !backward) continue;
                     int direction=forward && backward ? 0 : forward ? 1 : -1;
-                    int count=a.Roads.Count;
-                    Connect(a,b,name,"",direction,way:first.Group);
-                    if(a.Roads.Count==count) continue;
-                    var road=a.Roads[count];
-                    road.Ferry=road.Back.Ferry=info;
-                    world.AddRoadTags(first.Group,tags);
-                    road.Control=road.Back.Control=null;
+                    AddFerry(points,first.Group,first.Tags,first.Source,direction);
                 }
             }
+            CompleteClippedFerries();
             ferryParts.Clear(); ferryRelations.Clear();
+        }
+        bool AddFerry(Spot[] points,long way,Dictionary<string,string> tags,string source,int direction) {
+            var a=points[0]; var b=points[^1];
+            if(a==b || !a.Roads.Any(r=>r.Ferry==null && (r.Allowed || r.Back.Allowed)) ||
+                !b.Roads.Any(r=>r.Ferry==null && (r.Allowed || r.Back.Allowed)) || HasSegment(a,b,way)) return false;
+            var distances=new double[points.Length];
+            for(int i=1;i<points.Length;i++) distances[i]=distances[i-1]+MapLocation.Distance(points[i],points[i-1].X,points[i-1].Y);
+            double meters=distances[^1];
+            if(meters<1) return false;
+            double seconds=FerryInfo.Duration(Get(tags,"duration"));
+            if(seconds<=0) seconds=Math.Max(60,meters/(25.0/3.6));
+            string charge=Get(tags,"charge:motorcar");
+            if(charge=="") charge=Get(tags,"charge");
+            var info=new FerryInfo {Meters=meters,Seconds=seconds,Path=points.Select(p=>new GeoPoint {X=p.X,Y=p.Y}).ToArray(),
+                Distances=distances,Charge=charge,Source=source,Country=Get(tags,"addr:country"),Hours=Get(tags,"opening_hours"),
+                Free=Get(tags,"fee:motorcar")=="no" || Get(tags,"fee")=="no" || Get(tags,"toll")=="no" || Get(tags,"toll:motorcar")=="no"};
+            string name=MapNames.First(tags);
+            int count=a.Roads.Count;
+            Connect(a,b,name==""?"Паромная переправа":name,"",direction,way:way);
+            if(a.Roads.Count==count) return false;
+            var road=a.Roads[count];
+            road.Ferry=road.Back.Ferry=info;
+            world.AddRoadTags(way,tags);
+            road.Control=road.Back.Control=null;
+            return true;
         }
     }
 
@@ -213,10 +271,17 @@ namespace AudioDrive {
                 return r.Name+", "+Math.Ceiling(r.Ferry.Seconds/60)+" мин., "+fee;
             }))+".";
         }
+        string FerryDockCountry(Spot dock) {
+            string country=CountryAccess.At(world,dock.X,dock.Y);
+            if(country!=null) return country;
+            var nearby=dock.Roads.Where(r=>r.Ferry==null).Select(r=>CountryAccess.At(world,r.To.X,r.To.Y))
+                .Where(code=>code!=null).Distinct().Take(2).ToArray();
+            return nearby.Length==1 ? nearby[0] : null;
+        }
         bool TryFerryPrice(Road ferry,out string country,out string code,out BigInteger price) {
             if(money==null) money=GameCurrencies.Load(root);
             var data=ferry.Ferry;
-            country=CountryAccess.At(world,ferry.Back.To.X,ferry.Back.To.Y)??CountryAccess.Normalize(data.Country);
+            country=FerryDockCountry(ferry.Back.To)??CountryAccess.Normalize(data.Country);
             string currency;
             if(!money.TryCurrencyFor(country,out currency)) country=new MapManager(root).CountryBySource(data.Source);
             money.TryCurrencyFor(country,out currency);
@@ -240,7 +305,7 @@ namespace AudioDrive {
                     ShowResult("Паром сейчас не работает. Часы работы: "+data.Hours+"."); return true;
                 }
                 var driver=TaxiDriver;
-                string arrival=CountryAccess.At(world,ferry.To.X,ferry.To.Y);
+                string arrival=FerryDockCountry(ferry.To);
                 if(driver!=null && arrival!=null && CountryAccess.Effective(driver,arrival).Status==CountryStatus.None) {
                     ShowResult("Для прибытия в другую страну требуется гостевой статус."); return true;
                 }

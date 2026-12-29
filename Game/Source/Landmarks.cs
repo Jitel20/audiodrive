@@ -187,6 +187,8 @@ namespace AudioDrive {
         }
         public static string[] Describe(World world,Drive car,bool includeCoordinates=true) {
             double x=car.X,y=car.Y;
+            bool atSea=car.RidingFerry!=null && world.Location!=null && CountryAccess.At(world,x,y)==null;
+            if(atSea && !includeCoordinates) return new[]{"Нейтральные воды"};
             int level=RoadLinks.Level(car.Lane);
             var rows=new List<string>();
             if(includeCoordinates) {
@@ -194,7 +196,8 @@ namespace AudioDrive {
                 else rows.Add("У этой учебной карты нет географических координат.");
             }
             rows.Add(car.RidingFerry!=null ? "На пароме: "+car.RidingFerry.Name+". До прибытия "+Math.Ceiling(car.FerryRemaining/60)+" мин." : "Текущая дорога: "+car.Lane.Name);
-            if(level!=0) rows.Add("Уровень дороги по карте: "+level);
+            if(atSea) { rows.Add("Нейтральные воды"); return rows.ToArray(); }
+            if(level!=0 && car.RidingFerry==null) rows.Add("Уровень дороги по карте: "+level);
             var areas=world.AreasAt(x,y).OrderBy(a=>a.Level).ToArray();
             foreach(var area in areas.GroupBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).Select(g=>g.First()))
                 rows.Add((area.Level==2 ? "Страна: " : "Административная территория: ")+area.Name);

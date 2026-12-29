@@ -495,6 +495,7 @@ static class AutopilotLaneSmoke {
         CheckFoodDelivery(Path.GetDirectoryName(args[0]));
         CheckGovernment(Path.GetDirectoryName(args[0]));
         CheckFerry(Path.GetDirectoryName(args[0]));
+        CheckClippedFerry();
         CheckTrolleyAudio(Path.GetDirectoryName(args[0]));
         CheckBusAudio(Path.GetDirectoryName(args[0]));
         CheckMetroAudio(Path.GetDirectoryName(args[0]));
@@ -3708,6 +3709,47 @@ static class AutopilotLaneSmoke {
         }
         Console.WriteLine("PASS metro traction, braking, 10x distance jumps, tunnel, single track, platform and accelerated departure.");
     }
+    static void CheckClippedFerry() {
+        var folder=Directory.CreateTempSubdirectory("ad-ferry-");
+        try {
+            var west=Path.Combine(folder.FullName,"west.osm");
+            var east=Path.Combine(folder.FullName,"east.osm");
+            File.WriteAllText(west,"""
+                <osm><node id="1" lat="0" lon="0"/><node id="2" lat="0" lon="0.001"/><node id="91" lat="0" lon="0.03"/>
+                <way id="50"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/></way>
+                <way id="100"><nd ref="2"/><nd ref="91"/><tag k="route" v="ferry"/><tag k="ref:osm" v="100"/></way></osm>
+                """);
+            File.WriteAllText(east,"""
+                <osm><node id="92" lat="0" lon="0.07"/><node id="4" lat="0" lon="0.1"/><node id="5" lat="0" lon="0.101"/>
+                <way id="51"><nd ref="4"/><nd ref="5"/><tag k="highway" v="residential"/></way>
+                <way id="100"><nd ref="92"/><nd ref="4"/><tag k="route" v="ferry"/><tag k="ref:osm" v="100"/></way></osm>
+                """);
+            File.WriteAllText(Path.Combine(folder.FullName,"ferry-osm-100.xml"),"""
+                <osm><node id="2" lat="0" lon="0.001"/><node id="3" lat="0.01" lon="0.05"/><node id="4" lat="0" lon="0.1"/>
+                <way id="100"><nd ref="2"/><nd ref="3"/><nd ref="4"/><tag k="route" v="ferry"/><tag k="motorcar" v="yes"/><tag k="duration" v="2"/></way></osm>
+                """);
+            var index=Path.Combine(folder.FullName,"addresses.bin");
+            var world=MapImport.Load(new[]{west,east},0,0,_=>{},addressIndex:index);
+            var roads=world.Junctions.SelectMany(p=>p.Roads).ToArray();
+            var ferry=roads.Single(r=>r.Ferry!=null && r.MappedForward);
+            Check(ferry.Back.Allowed && ferry.Ferry.Path.Length==3 && ferry.Ferry.Path[1].Y>1000,"original geometry joins both docks");
+            var approach=ferry.Back.To.Roads.Single(r=>r.Ferry==null).Back;
+            var target=ferry.To.Roads.Single(r=>r.Ferry==null).To;
+            Check(RoutePlan.Build(world,approach,approach.Length,target)?.Roads.Contains(ferry)==true,"routing across water");
+            var reverseApproach=target.Roads.Single(r=>r.Ferry==null);
+            Check(RoutePlan.Build(world,reverseApproach,reverseApproach.Length,approach.Back.To)?.Roads.Contains(ferry.Back)==true,"routing in reverse direction");
+            var car=new Drive(world);
+            car.SetStart(approach,approach.Length);
+            Check(car.BeginFerry(ferry),"boarding reconstructed ferry");
+            car.Tick(60,false,false,false);
+            Check(car.RidingFerry==ferry && car.Y>1000 &&
+                MapLocation.Describe(world,car,false).SequenceEqual(new[]{"Нейтральные воды"}),"simulated position in neutral waters");
+            car.Tick(60,false,false,false);
+            Check(car.FerryArrived && car.Lane.Back.To==ferry.To,"arrival at opposite dock");
+            Console.WriteLine("PASS clipped international ferry, routing, neutral waters and arrival.");
+        } finally { folder.Delete(true); }
+    }
+
     static void CheckFerry(string game) {
         string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"ferry.osm");
         File.WriteAllText(path,@"<osm version='0.6'>
