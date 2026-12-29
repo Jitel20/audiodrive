@@ -34,20 +34,25 @@ namespace AudioDrive {
             }
         }
         void TransitSettings(IWin32Window owner) {
-            while(true) {
-                int pick=ChoiceScreen.Choose(owner,"Общественный транспорт","Участие автопилота. "+levels[speechSettings.TransitLevel],
-                    "Показывать пройденные маршруты. "+Toggle(speechSettings.ShowCompleted),"Объявления и остановки","Назад");
+            string Autopilot() => "Участие автопилота. "+levels[speechSettings.TransitLevel];
+            string Completed() => "Показывать пройденные маршруты. "+Toggle(speechSettings.ShowCompleted);
+            ChoiceScreen.Interact(owner,"Общественный транспорт",new[]{Autopilot(),Completed(),"Объявления и остановки","Назад"},(screen,pick)=>{
                 if(pick==0) {
-                    int level=ChoiceScreen.ChooseAt(owner,"Участие автопилота",speechSettings.TransitLevel,
+                    int level=ChoiceScreen.ChooseAt(screen,"Участие автопилота",speechSettings.TransitLevel,
                         levels[0]+". Остановки, двери и объявления вручную",
                         levels[1]+". Двери и объявления вручную",
                         levels[2]+". Объявления вручную",levels[3],"Назад");
-                    if(level>=0&&level<4)speechSettings.TransitLevel=level;
-                } else if(pick==1)speechSettings.ShowCompleted=!speechSettings.ShowCompleted;
-                else if(pick==2)TransitAudio(owner);
-                else return;
+                    if(level<0 || level>=levels.Length) return true;
+                    speechSettings.TransitLevel=level;
+                    screen.UpdateItem(pick,Autopilot());
+                } else if(pick==1) {
+                    speechSettings.ShowCompleted=!speechSettings.ShowCompleted;
+                    screen.UpdateItem(pick,Completed());
+                } else if(pick==2) TransitAudio(screen);
+                else return false;
                 SaveSpeechSettings();
-            }
+                return true;
+            });
         }
         internal static string StopName(TransitLine line,int i) {
             var c=line.Calls[i];

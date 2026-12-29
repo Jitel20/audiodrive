@@ -115,7 +115,7 @@ namespace AudioDrive {
         World installedWorld;
         string[] installedVersions=new string[0];
 
-        readonly ListBox home=new MenuListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
+        readonly MenuListBox home=new MenuListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
         readonly MenuListBox startupStatus=new MenuListBox { Dock=DockStyle.Top,Height=30,IntegralHeight=false };
         TripScreen trip;
         bool trainingTrip,starting=true;
@@ -188,6 +188,7 @@ namespace AudioDrive {
             audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
         }
         public void MenuMoved() { sound.Play(Cue.MenuMove); }
+        public void AnnounceValue(string text) => speech.SayNvda(text,true);
         void UpdateHome() {
             int index=Math.Max(0,home.SelectedIndex);
             home.Items.Clear();
@@ -767,7 +768,7 @@ namespace AudioDrive {
         bool ShowDataCleanup(IWin32Window owner) {
             const string title="Очистить данные игры";
             if(trip!=null) {
-                MessageBox.Show(owner,"Завершите поездку, чтобы очистить данные игры.","Аудиодороги");
+                MessageBox.Show(ActiveScreen,"Завершите поездку, чтобы очистить данные игры.","Аудиодороги");
                 return false;
             }
             var categories=new[]{DataCategory.Profiles,DataCategory.Settings,DataCategory.Maps,DataCategory.MapCache};
@@ -787,7 +788,7 @@ namespace AudioDrive {
                 }
                 var scope=selected==0 ? DataCategory.All : marked;
                 if(scope==0) {
-                    MessageBox.Show(screen,"Выберите хотя бы одну категорию.","Аудиодороги");
+                    MessageBox.Show(screen.Window,"Выберите хотя бы одну категорию.","Аудиодороги");
                     return true;
                 }
                 string summary=scope==DataCategory.All ? "Все данные игры" :
@@ -797,7 +798,7 @@ namespace AudioDrive {
                 if(ChoiceScreen.Choose(screen,summary+". Данные будут удалены без возможности восстановления."+
                     explanation,"Отмена","Удалить данные")!=1) return true;
                 var errors=GameData.Clear(root,scope);
-                MessageBox.Show(screen,errors.Length==0 ? "Выбранные данные удалены. Игра будет перезапущена." :
+                MessageBox.Show(screen.Window,errors.Length==0 ? "Выбранные данные удалены. Игра будет перезапущена." :
                     "Очистка завершилась с ошибками. Игра будет перезапущена.\r\n"+string.Join("\r\n",errors),"Аудиодороги");
                 restarting=true;
                 return false;
@@ -826,6 +827,7 @@ namespace AudioDrive {
         }
         void ShowVolumeSettings(IWin32Window owner) {
             using(var screen=new VolumeScreen(owner as IMenuSound,value=>speech.SayNvda(value,true))) {
+                screen.AccessibleName="Настройки громкости";
                 screen.AddVolume("Громкость эффектов",speechSettings.EffectsVolume,5,value=>{
                     speechSettings.EffectsVolume=value; sound.Volume=value/100f;
                 });
@@ -1013,57 +1015,35 @@ namespace AudioDrive {
         async Task<T> LoadWithStatus<T>(string message,Func<Action<string>,Task<T>> load,string title="",
             CancellationTokenSource cancellation=null) {
             speech.QuietNvda();
-            using(var status=new Form {Text="Аудиодороги",AccessibleRole=AccessibleRole.Window,StartPosition=FormStartPosition.CenterParent,
-                ControlBox=false,Size=new Size(650,150),ShowInTaskbar=false})
-            using(var text=new MenuListBox {Dock=DockStyle.Fill,IntegralHeight=false,TabIndex=0})
-            using(var details=new Label {Dock=DockStyle.Bottom,Height=48,TabStop=false}) {
-                var result=new TaskCompletionSource<T>();
-                text.Items.Add(message);
-                text.SelectedIndex=0;
-                status.Controls.Add(text);
-                status.Controls.Add(details);
-                status.ActiveControl=text;
-                if(cancellation!=null) {
-                    var cancel=MapManager.ButtonFor("Отменить поиск");
-                    cancel.Dock=DockStyle.Bottom;
-                    cancel.TabIndex=1;
-                    cancel.Click+=(sender,args)=>{
-                        cancellation.Cancel();
-                        cancel.Text="Останавливаю поиск";
-                        cancel.Enabled=false;
-                    };
-                    status.Controls.Add(cancel);
-                    status.CancelButton=cancel;
-                    cancel.DialogResult=DialogResult.None;
-                }
-                if((title=="Навигатор" && cancellation!=null) || message.StartsWith("Загрузка карт.",StringComparison.Ordinal)) {
-                    var elapsed=System.Diagnostics.Stopwatch.StartNew();
-                    text.KeyDown+=(sender,e)=>{
-                        if(e.KeyCode!=Keys.Space) return;
-                        e.SuppressKeyPress=true;
-                        SpeakStatus((cancellation!=null && cancellation.IsCancellationRequested ? "Останавливаю поиск." : (details.Text.Length==0 ? message : details.Text))+
-                            " Прошло секунд: "+(long)elapsed.Elapsed.TotalSeconds+".",SpeechGroup.Requested);
-                    };
-                }
-                status.FormClosing+=(sender,args)=>args.Cancel=!result.Task.IsCompleted;
-                status.Shown+=async (sender,args)=>{
-                    text.Focus();
-                    await Task.Yield();
-                    try {
-                        if(speechSettings[SpeechGroup.Status]==SpeechChannel.Sapi) AnnounceStatus(message);
-                        var announcement=Task.Delay(message.StartsWith("Загрузка карт.",StringComparison.Ordinal) ? 1800 : 500);
-                        IProgress<string> progress=new Progress<string>(value=>{ if(!details.IsDisposed) details.Text=value; });
-                        var loaded=await load(progress.Report);
-                        await announcement;
-                        if(cancellation!=null) cancellation.Token.ThrowIfCancellationRequested();
-                        result.SetResult(loaded);
-                    } catch(OperationCanceledException) { result.SetCanceled(); }
-                    catch(Exception error) { result.SetException(error); }
-                    finally { status.Close(); }
-                };
-                status.ShowDialog(ActiveScreen);
-                return await result.Task;
+            string detail=message;
+            var elapsed=Stopwatch.StartNew();
+            void ReportProgress() {
+                string state=cancellation?.IsCancellationRequested==true ? "Останавливаю поиск." : detail;
+                SpeakStatus(state+" Прошло секунд: "+(long)elapsed.Elapsed.TotalSeconds+".",SpeechGroup.Requested);
             }
+            var owner=(Form)ActiveScreen;
+            using var status=new ProgressMenu(this,message,cancellation==null ? null : cancellation.Cancel,ReportProgress);
+            async Task<T> Run() {
+                await Task.Yield();
+                try {
+                    if(speechSettings[SpeechGroup.Status]==SpeechChannel.Sapi) AnnounceStatus(message);
+                    var announcement=Task.Delay(message.StartsWith("Загрузка карт.",StringComparison.Ordinal) ? 1800 : 500);
+                    IProgress<string> progress=new Progress<string>(value=>{ if(!string.IsNullOrEmpty(value)) detail=value; });
+                    var loaded=await load(progress.Report);
+                    await announcement;
+                    cancellation?.Token.ThrowIfCancellationRequested();
+                    return loaded;
+                } finally { status.DialogResult=DialogResult.OK; }
+            }
+            void BlockClose(object sender,FormClosingEventArgs args) {
+                if(args.CloseReason==CloseReason.UserClosing) args.Cancel=true;
+            }
+            owner.FormClosing+=BlockClose;
+            try {
+                var result=Run();
+                status.ShowPage(owner,owner==this ? home : null);
+                return await result;
+            } finally { owner.FormClosing-=BlockClose; }
         }
         async Task<bool> WithMap(Func<Action<string>,Task<World>> job,string name) {
             if(busy) return false;

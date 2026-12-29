@@ -6,8 +6,40 @@ using System.Windows.Forms;
 namespace AudioDrive {
     interface IMenuSound {
         void MenuMoved();
+        void AnnounceValue(string text) {}
     }
     sealed class MenuListBox : ListBox {
+        internal MenuPage Page;
+        internal bool Replacing;
+
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            if(Page==null) return base.ProcessCmdKey(ref message,key);
+            if(Page.DialogResult!=DialogResult.None) return true;
+            if(key==(Keys.Alt|Keys.F4)) key=Keys.Escape;
+            if((key==Keys.Escape || key==Keys.Enter) && (message.LParam.ToInt64()&(1L<<30))!=0) return true;
+            // Keep unhandled typing and arrow keys native, without invoking the
+            // parent window's Home/Trip shortcuts for the same keystroke.
+            return Page.Command(ref message,key) || (key&Keys.KeyCode) is Keys.Tab or Keys.F1;
+        }
+        protected override void OnDoubleClick(EventArgs args) {
+            if(Page==null) base.OnDoubleClick(args);
+            else { Message message=default; Page.Command(ref message,Keys.Enter); }
+        }
+        internal object[] Snapshot() {
+            var items=new object[Items.Count];
+            Items.CopyTo(items,0);
+            return items;
+        }
+        internal void Replace(object[] items,int selected,int top) {
+            Replacing=true;
+            BeginUpdate();
+            try {
+                Items.Clear();
+                Items.AddRange(items);
+                SelectedIndex=selected;
+                if(top>=0 && top<items.Length) TopIndex=top;
+            } finally { EndUpdate(); Replacing=false; }
+        }
         internal static bool HorizontalArrow(Keys key) { return key==Keys.Left || key==Keys.Right; }
         protected override bool IsInputKey(Keys keyData) {
             return HorizontalArrow(keyData&Keys.KeyCode) || base.IsInputKey(keyData);
@@ -21,7 +53,9 @@ namespace AudioDrive {
         public static void Bind(ListBox list,IMenuSound sound,Func<int,bool> actionable=null) {
             if(sound==null) return;
             list.SelectedIndexChanged+=(s,e)=>{
-                if(list.Focused && list.SelectedIndex>=0 && (actionable==null || actionable(list.SelectedIndex))) sound.MenuMoved();
+                if(!list.Focused || list.SelectedIndex<0 || list is MenuListBox {Replacing:true}) return;
+                if(list is MenuListBox {Page:{ } page}) page.Moved(list.SelectedIndex);
+                else if(actionable==null || actionable(list.SelectedIndex)) sound.MenuMoved();
             };
         }
     }
@@ -47,8 +81,139 @@ namespace AudioDrive {
             return screen.ShowDialog(owner)==DialogResult.OK?screen.input.Text.Trim():null;
         }
     }
-    sealed class ChoiceScreen : Form,IMenuSound {
-        readonly ListBox options=new MenuListBox { Dock=DockStyle.Fill,IntegralHeight=false };
+    // A menu entered from Home or the trip menu keeps the same focused native
+    // list. Standalone callers (e.g. the receiver) can still use a real dialog.
+    abstract class MenuPage : Form,IMenuSound {
+        readonly MenuListBox local=new() {Dock=DockStyle.Fill,IntegralHeight=false};
+        MenuListBox host;
+        protected MenuListBox Rows => host??local;
+        internal Form Window => host?.FindForm()??this;
+        protected abstract IMenuSound Feedback { get; }
+        public void MenuMoved() => Feedback?.MenuMoved();
+        public void AnnounceValue(string text) => Feedback?.AnnounceValue(text);
+        internal virtual void Moved(int index) => MenuMoved();
+        bool handling;
+        int restoreIndex=-1,restoreTop;
+        internal bool Command(ref Message message,Keys key) {
+            if(handling) return true;
+            handling=true;
+            try { return ProcessCmdKey(ref message,key); }
+            finally {
+                handling=false;
+                // The caller can update the row after a child returns. Focus it
+                // only once the new caption is ready, so UIA never reads the old value.
+                int index=restoreIndex;
+                restoreIndex=-1;
+                if(index>=0 && host is { IsDisposed:false } && DialogResult==DialogResult.None &&
+                    index<host.Items.Count && host.SelectedIndex<0) {
+                    host.Replacing=true;
+                    try {
+                        host.SelectedIndex=index;
+                        host.TopIndex=restoreTop;
+                    } finally { host.Replacing=false; }
+                }
+            }
+        }
+
+        [DllImport("user32.dll",SetLastError=true)]
+        static extern uint MsgWaitForMultipleObjectsEx(uint count,IntPtr handles,uint timeout,uint mask,uint flags);
+
+        public new DialogResult ShowDialog(IWin32Window owner) => ShowPage(owner,null);
+        internal DialogResult ShowPage(IWin32Window owner,MenuListBox target) {
+            if(owner is MenuPage parent) owner=parent.Window;
+            if(owner is not Form window || window is not IMenuSound) return base.ShowDialog(owner);
+            var list=target??window.ActiveControl as MenuListBox;
+            if(list==null || !list.Visible || (!list.Enabled && target==null)) return base.ShowDialog(owner);
+            bool wasEnabled=list.Enabled;
+            var previous=list.Page;
+            string previousName=list.AccessibleName;
+            var items=list.Snapshot();
+            int selected=list.SelectedIndex,top=list.TopIndex;
+            if(previous is {restoreIndex:>=0}) {
+                selected=previous.restoreIndex;
+                top=previous.restoreTop;
+            }
+            host=list;
+            list.Page=this;
+            DialogResult=DialogResult.None;
+            try {
+                list.AccessibleName=AccessibleName;
+                list.Replace(local.Snapshot(),local.SelectedIndex,-1);
+                if(!wasEnabled) list.Enabled=true;
+                if(!list.Focused) list.Focus();
+                // Keep the synchronous menu API while processing native focus,
+                // accessibility, timers and input. Sleep until a message arrives.
+                while(DialogResult==DialogResult.None && !window.IsDisposed && list.Visible) {
+                    Application.DoEvents();
+                    if(DialogResult!=DialogResult.None || window.IsDisposed || !list.Visible) break;
+                    const uint allInput=0x04ff,inputAvailable=4;
+                    if(MsgWaitForMultipleObjectsEx(0,IntPtr.Zero,uint.MaxValue,allInput,inputAvailable)==uint.MaxValue)
+                        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                }
+                return DialogResult==DialogResult.None ? DialogResult.Cancel : DialogResult;
+            } finally {
+                list.Page=previous;
+                host=null;
+                if(!list.IsDisposed) {
+                    if(!wasEnabled) list.Enabled=false;
+                    list.AccessibleName=previousName;
+                    if(previous is {handling:true}) {
+                        previous.restoreIndex=selected;
+                        previous.restoreTop=top;
+                        list.Replace(items,-1,-1);
+                    } else list.Replace(items,selected,top);
+                }
+            }
+        }
+    }
+    sealed class ProgressMenu : MenuPage {
+        protected override IMenuSound Feedback { get; }
+        readonly Action cancel,progress;
+        bool stopping;
+        public ProgressMenu(IMenuSound feedback,string message,Action cancel,Action progress) {
+            Feedback=feedback;
+            this.cancel=cancel;
+            this.progress=progress;
+            Text="Аудиодороги";
+            AccessibleRole=AccessibleRole.Window;
+            StartPosition=FormStartPosition.CenterParent;
+            Size=new Size(650,150);
+            ControlBox=false;
+            ShowInTaskbar=false;
+            Rows.Items.Add(message);
+            if(cancel!=null) Rows.Items.Add("Отменить поиск");
+            Rows.SelectedIndex=0;
+            Controls.Add(Rows);
+            ActiveControl=Rows;
+            Rows.DoubleClick+=(s,e)=>{ if(Rows.SelectedIndex==1) Cancel(); };
+            FormClosing+=(s,e)=>e.Cancel=DialogResult!=DialogResult.OK;
+        }
+        void Cancel() {
+            if(stopping || cancel==null) return;
+            stopping=true;
+            Rows.Items[1]="Останавливаю поиск";
+            cancel();
+            AnnounceValue("Останавливаю поиск.");
+        }
+        internal override void Moved(int index) { if(index==1 && !stopping) MenuMoved(); }
+        protected override bool ProcessCmdKey(ref Message message,Keys key) {
+            switch(key) {
+                case Keys.Escape: Cancel(); break;
+                case Keys.Enter: if(Rows.SelectedIndex==1) Cancel(); break;
+                case Keys.Space: progress?.Invoke(); break;
+                case Keys.Tab: case Keys.Shift|Keys.Tab:
+                    if(cancel!=null) Rows.SelectedIndex=1-Rows.SelectedIndex;
+                    break;
+                case Keys.Up: case Keys.Down: case Keys.Home: case Keys.End: return false;
+            }
+            return true;
+        }
+    }
+    sealed class ChoiceScreen : MenuPage {
+        MenuListBox options=>Rows;
+        readonly int firstAction;
+        protected override IMenuSound Feedback=>sound;
+        internal override void Moved(int index) { if(index>=firstAction) MenuMoved(); }
         readonly Func<ChoiceScreen,int,bool> activate;
         readonly IMenuSound sound;
         readonly int firstOption, initialOption;
@@ -61,11 +226,13 @@ namespace AudioDrive {
             Text="Аудиодороги"; AccessibleRole=AccessibleRole.Window;
             Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             firstOption=showHeading && !string.IsNullOrWhiteSpace(title) && (items.Length==1 || title.Length>45 || title.EndsWith("?") || title.Contains(". ") || title.Contains(":") || title.EndsWith("!")) ? 1 : 0;
+            if(firstOption==0 && showHeading) AccessibleName=title;
             initialOption=firstOption+Math.Max(0,Math.Min(items.Length-1,selected));
             if(firstOption!=0) options.Items.Add(title);
             options.Items.AddRange(items);
             if(options.Items.Count>0) options.SelectedIndex=firstOption!=0 ? 0 : initialOption;
-            MenuFeedback.Bind(options,sound,index=>index>=firstOption+(firstItemInformational ? 1 : 0));
+            firstAction=firstOption+(firstItemInformational ? 1 : 0);
+            MenuFeedback.Bind(options,sound,index=>index>=firstAction);
             Controls.Add(options);
             ActiveControl=options;
             Shown+=(s,e)=>options.Focus();
@@ -75,7 +242,6 @@ namespace AudioDrive {
                     e.SuppressKeyPress=true;
             };
         }
-        public void MenuMoved() { if(sound!=null) sound.MenuMoved(); }
         void SelectChoice() {
             if(options.SelectedIndex<0) return;
             if(options.SelectedIndex<firstOption) {
@@ -91,6 +257,7 @@ namespace AudioDrive {
             index+=firstOption;
             if(Equals(options.Items[index],text)) return;
             options.Items[index]=text;
+            if(options.SelectedIndex==index) AnnounceValue(text);
         }
         internal void UpdateQuestion(string heading,object[] items) {
             if(firstOption!=1 || items.Length+1!=options.Items.Count) throw new InvalidOperationException();
@@ -120,8 +287,9 @@ namespace AudioDrive {
                 dialog.ShowDialog(owner);
         }
     }
-    sealed class VolumeScreen : Form,IMenuSound {
-        readonly MenuListBox rows=new() {Dock=DockStyle.Fill,IntegralHeight=false};
+    sealed class VolumeScreen : MenuPage {
+        MenuListBox rows=>Rows;
+        protected override IMenuSound Feedback=>sound;
         readonly System.Collections.Generic.List<Action> actions=new();
         readonly System.Collections.Generic.Dictionary<int,Action<int>> sliders=new();
         readonly IMenuSound sound;
@@ -170,16 +338,17 @@ namespace AudioDrive {
             return index;
         }
         public void UpdateItem(int index,string text) {
-            if(!Equals(rows.Items[index],text)) rows.Items[index]=text;
+            if(Equals(rows.Items[index],text)) return;
+            rows.Items[index]=text;
+            if(rows.SelectedIndex==index && !sliders.ContainsKey(index)) announce?.Invoke(text);
         }
-        public void MenuMoved() { sound?.MenuMoved(); }
         public void AddBack() => AddAction("Назад",()=>DialogResult=DialogResult.OK);
         void ActivateSelection() {
             int index=rows.SelectedIndex;
             if(index>=0) actions[index]?.Invoke();
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
-            if(key==Keys.Escape) { Close(); return true; }
+            if(key==Keys.Escape) { DialogResult=DialogResult.Cancel; return true; }
             if(key==Keys.Left || key==Keys.Right) {
                 if(sliders.TryGetValue(rows.SelectedIndex,out var adjust)) adjust(key==Keys.Right?1:-1);
                 return true;
@@ -281,6 +450,7 @@ namespace AudioDrive {
             Deactivate+=(s,e)=>{ capsHeld=insertHeld=false; };
         }
         public void MenuMoved() { if(menuSound!=null) menuSound.MenuMoved(); }
+        public void AnnounceValue(string text) => menuSound?.AnnounceValue(text);
         void Register(bool enable) {
             var device=new Device { Page=1,Usage=6,Flags=enable ? 0u : 1u,Target=enable ? Handle : IntPtr.Zero };
             raw=RegisterRawInputDevices(new[] {device},1,(uint)Marshal.SizeOf(typeof(Device))) && enable;

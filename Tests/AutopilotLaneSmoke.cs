@@ -151,6 +151,68 @@ static class AutopilotLaneSmoke {
         });
         Check(car.Arrived && car.Lane==done,"crosses a road with no lane-count data");
     }
+    sealed class MenuHost : System.Windows.Forms.Form,IMenuSound {
+        public readonly List<string> Spoken=new();
+        public void MenuMoved() {}
+        public void AnnounceValue(string text) => Spoken.Add(text);
+    }
+    static void CheckNestedMenus() {
+        using var window=new MenuHost {Opacity=0,ShowInTaskbar=false};
+        var list=new MenuListBox();
+        list.Items.AddRange(new object[]{"Начать","Настройки"});
+        list.SelectedIndex=1;
+        window.Controls.Add(list);
+        window.ActiveControl=list;
+        window.Show();
+        var handle=list.Handle;
+        int count=System.Windows.Forms.Application.OpenForms.Count;
+        bool nested=false,returned=false;
+        using var settings=new ChoiceScreen("Настройки",new object[]{"Подсказки","Звук"},sound:window,activate:(parent,index)=>{
+            parent.UpdateItem(index,"Звук включён");
+            parent.UpdateItem(index,"Звук включён");
+            using var volume=new VolumeScreen(parent,window.AnnounceValue);
+            volume.AddSlider("Скорость",100,25,600,5,_=>{});
+            window.BeginInvoke(new Action(()=>{
+                nested=list.Page==volume && handle==list.Handle && window.ActiveControl==list &&
+                    System.Windows.Forms.Application.OpenForms.Count==count;
+                System.Windows.Forms.Message msg=default;
+                volume.Command(ref msg,Keys.Right);
+                volume.Command(ref msg,Keys.Escape);
+            }));
+            volume.ShowDialog(parent);
+            parent.UpdateItem(index,"Новый голос");
+            return true;
+        });
+        window.BeginInvoke(new Action(()=>{
+            list.SelectedIndex=1;
+            System.Windows.Forms.Message msg=default;
+            settings.Command(ref msg,Keys.Enter);
+            returned=list.Page==settings && list.SelectedIndex==1 && list.Text=="Новый голос";
+            settings.Command(ref msg,Keys.Escape);
+        }));
+        settings.ShowDialog(window);
+        Check(nested && returned && list.Page==null && list.Handle==handle && list.SelectedIndex==1 &&
+            list.Text=="Настройки","nested settings keep native list and restore both selections");
+        Check(window.Spoken.SequenceEqual(new[]{"Звук включён","105%"}),"one announcement per toggle and slider change");
+        int reports=0,cancels=0;
+        using var progress=new ProgressMenu(window,"Строю маршрут.",()=>cancels++,()=>reports++);
+        list.Enabled=false;
+        bool loading=false;
+        window.BeginInvoke(new Action(()=>{
+            loading=list.Page==progress && list.Enabled && list.Text=="Строю маршрут." && list.Items.Count==2;
+            System.Windows.Forms.Message msg=default;
+            progress.Command(ref msg,Keys.Space);
+            progress.Command(ref msg,Keys.Tab);
+            progress.Command(ref msg,Keys.Enter);
+            progress.Command(ref msg,Keys.Escape);
+            progress.DialogResult=System.Windows.Forms.DialogResult.OK;
+        }));
+        progress.ShowPage(window,list);
+        Check(loading && reports==1 && cancels==1 && !list.Enabled && list.SelectedIndex==1 &&
+            list.Text=="Настройки" && window.Spoken.Last()=="Останавливаю поиск.","progress, cancellation and disabled host restoration");
+        Console.WriteLine("PASS nested menus, focus restoration, single announcements, progress and cancellation.");
+    }
+
     static void CheckMenuAccessibility() {
         using var screen=new ChoiceScreen("Зарегистрироваться в приложении?",new object[]{"Да","Нет"});
         var list=(MenuListBox)screen.ActiveControl;
@@ -383,6 +445,7 @@ static class AutopilotLaneSmoke {
         CheckSpillMerge();
         CheckRandomBases();
         CheckMenuAccessibility();
+        CheckNestedMenus();
         SegmentedApproach();
         Reduction(2,1,false,null,null);
         Reduction(3,1,false,null,null);
@@ -2462,8 +2525,7 @@ static class AutopilotLaneSmoke {
         Check(countries.Length==196 && countries.All(country=>bank.Questions(country.Key).Length==10 &&
             bank.Questions(country.Key).All(q=>q.Options.Length==4 && q.Options.Distinct().Count()==4 && q.Correct>=0 && q.Correct<4)), "complete bank for 196 countries");
         using(var screen=new ChoiceScreen("Вопрос 1 из 10. Тест?",new object[]{"Первый","Второй","Третий","Четвёртый"})) {
-            var list=(System.Windows.Forms.ListBox)typeof(ChoiceScreen).GetField("options",
-                System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).GetValue(screen);
+            var list=(MenuListBox)screen.ActiveControl;
             Check(list.Items.Count==5 && list.SelectedIndex==0 && list.Items[0].ToString().StartsWith("Вопрос 1"),"question is initial accessible list item");
             list.SelectedIndex=2;
             screen.UpdateQuestion("Вопрос 2 из 10. Следующий?",new object[]{"А","Б","В","Г"});
