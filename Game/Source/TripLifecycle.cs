@@ -35,8 +35,11 @@ namespace AudioDrive {
                     if(trip!=screen || session.Closing) return;
                     try {
                         transitBusy=true;
-                        if(profiles.Active.TransitJob!=null) ResumeTransit();
-                        else UseBase(initialEntry:true);
+                        if(profiles.Active.TransitJob!=null) {
+                            screen.SetMenu(true);
+                            try { ResumeTransit(); }
+                            finally { if(trip==screen) screen.SetMenu(false); }
+                        } else UseBase(initialEntry:true);
                         if(trip!=screen) return;
                         profiles.Active.Started=true;
                         SaveTripTime();

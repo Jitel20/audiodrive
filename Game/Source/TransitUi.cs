@@ -143,7 +143,10 @@ namespace AudioDrive {
                             while(true) {
                                 int action=ChoiceScreen.Choose(ActiveScreen,info,"Принять поручение","Просмотреть остановки","Информация о маршруте","Назад");
                                 if(action==1) {ShowCalls(line,path);continue;}
-                                if(action==2) {DetailScreen.Show(ActiveScreen,"Маршрут",new[]{info,line.Name,line.Inferred?"Конечные определены по пути.":line.Ways.Length==0?"Путь рассчитан по остановкам.":"Путь из OpenStreetMap."});continue;}
+                                if(action==2) {
+                                    ShowTransitDetails("Маршрут",new[]{info,line.Name,line.Inferred?"Конечные определены по пути.":line.Ways.Length==0?"Путь рассчитан по остановкам.":"Путь из OpenStreetMap."},"Назад");
+                                    continue;
+                                }
                                 if(action!=0)break;
                                 if(CountryAccess.Effective(d,country).Status<CountryStatus.Work){ShowResult("Для работы в стране отправления нужно разрешение.");break;}
                                 if(path.Points.Any(p=>{string c=TransitCountry(p,false);return c!=null&&c!=country&&CountryAccess.Effective(d,c).Status==CountryStatus.None;})){
@@ -180,20 +183,18 @@ namespace AudioDrive {
             return r==null?null:new MapManager(root).CountryBySource(r.Item1.To.MapSource);
         }
         TransitPath PrepareTransit(Func<TransitPath> build) {
-            TransitPath result=null;
-            Exception error=null;
-            using(var f=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,ControlBox=false,StartPosition=FormStartPosition.CenterParent}) {
-                f.Controls.Add(new Label {Text="Расчёт пути общественного транспорта",AutoSize=true});
-                bool ready=false;
-                f.FormClosing+=(o,e)=>e.Cancel=!ready;
-                f.Shown+=async (o,e)=>{
-                    try {result=await Task.Run(build);} catch(Exception ex){error=ex;}
-                    finally {ready=true;f.Close();}
-                };
-                f.ShowDialog(ActiveScreen);
+            try {
+                return LoadWithStatus("Расчёт пути общественного транспорта.",_=>Task.Run(build)).GetAwaiter().GetResult();
+            } catch(Exception error) {
+                ShowResult("Не удалось рассчитать путь. "+error.Message);
+                return null;
             }
-            if(error!=null)ShowResult("Не удалось рассчитать путь. "+error.Message);
-            return result;
+        }
+        void ShowTransitDetails(string title,IEnumerable<string> lines,string close) {
+            var rows=lines.Where(line=>!string.IsNullOrWhiteSpace(line)).Append(close).ToArray();
+            using var screen=new ChoiceScreen(title,rows,sound:ActiveScreen as IMenuSound,
+                activate:(_,index)=>index!=rows.Length-1,showHeading:false,firstItemInformational:true);
+            screen.ShowDialog(ActiveScreen);
         }
         static bool SameMetroLine(TransitLine first,TransitLine second) {
             return first.Id==second.Id || first.MasterId!=0&&first.MasterId==second.MasterId ||
@@ -277,7 +278,7 @@ namespace AudioDrive {
                 }
                 if(job.Stage=="return") {
                     if(!job.ReportRead&&!string.IsNullOrEmpty(job.Report)) {
-                        using(var report=new TransitReportScreen(job.Report))report.ShowDialog(ActiveScreen);
+                        ShowTransitDetails("Итоги рейса",job.Report.Split('\n'),"Закрыть отчёт");
                         job.ReportRead=true;
                         SaveTripTime();
                     }

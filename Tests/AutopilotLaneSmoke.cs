@@ -542,6 +542,7 @@ static class AutopilotLaneSmoke {
         }
         CheckDriverCreationTabOrder();
         CheckTripMenuGroups();
+        CheckBaseTransitMenu();
         CheckSpeechMenuSlider();
         CheckSearchScreens();
         AudioLifecycleSmoke.Run(Path.GetDirectoryName(args[0]));
@@ -1214,6 +1215,28 @@ static class AutopilotLaneSmoke {
         }
     }
 
+    static void CheckBaseTransitMenu() {
+        using var driving=new DriveField();
+        using var trip=new TripScreen(driving,character:true) {Opacity=0,ShowInTaskbar=false};
+        trip.Show();
+        Check(!trip.MenuOpen,"new trip starts with the driving surface");
+        trip.SetMenu(true);
+        var list=(MenuListBox)trip.ActiveControl;
+        int windows=System.Windows.Forms.Application.OpenForms.Count;
+        var items=new object[]{"Жильё","Специальные поручения","Покинуть базу"};
+        using var page=new ChoiceScreen("База",items,selected:1);
+        bool hosted=false;
+        trip.BeginInvoke(new Action(()=>{
+            hosted=trip.ActiveControl==list && list.Page==page && list.Text=="Специальные поручения" &&
+                System.Windows.Forms.Application.OpenForms.Count==windows;
+            page.DialogResult=System.Windows.Forms.DialogResult.Cancel;
+        }));
+        page.ShowDialog(trip);
+        trip.SetMenu(false);
+        Check(hosted && list.Page==null && trip.ActiveControl==driving,
+            "base and transit choices reuse the trip list and restore the driving surface");
+    }
+
     static void CheckRadioCoverage(string game) {
         using(var receiver=new RadioReceiver(AppDomain.CurrentDomain.BaseDirectory)) {
             Check(receiver.Available().Length==0,"no FM stations without a geographical position");
@@ -1301,7 +1324,7 @@ static class AutopilotLaneSmoke {
                 estonianDab.GroupBy(s=>s.MultiplexKey).All(g=>g.Select(s=>s.Name).Distinct().Count()==(g.First().Multiplex=="2002"?1:12)) &&
                 estonianDab.Where(s=>s.Url!="").Select(s=>s.Name).Distinct().Count()==23,"Estonian DAB+ catalogue");
             var amRows=entries.Where(row=>row[6]=="Mw" || row[6]=="Lw").ToArray();
-            Check(amRows.Length==19 && amRows.Count(row=>row[6]=="Lw")==1 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
+            Check(amRows.Length==22 && amRows.Count(row=>row[6]=="Lw")==1 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
                 amRows.Count(row=>row[1]=="765" && row[5]!="")==8 &&
                 amRows.Count(row=>row[7]=="RU" && (row[1]=="1485" || row[1]=="1584"))==2,"FMscan AM catalogue");
             var finnish=entries.Where(row=>row.Length==8 && row[7]=="FI").Select(row=>new RadioStation(row)).ToArray();
@@ -1333,7 +1356,14 @@ static class AutopilotLaneSmoke {
                 russian.Count(s=>s.Band==RadioBand.Oirt)==89 && russian.Count(s=>s.Band==RadioBand.Vhf)==59 && russian.Count(s=>s.Band==RadioBand.Fm)==9107 &&
                 russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524,
                 "all 89 Russian regions are present without duplicated stations");
-            Check(entries.Length==12492 && entries.All(row=>row.Length>=7),
+            var addedFm=new Dictionary<string,int>{{"KG",199},{"SG",18},{"LI",1},{"BN",17},{"LU",43}};
+            Check(addedFm.All(country=>entries.Count(row=>row.Length==8 && row[7]==country.Key && row[6]=="FM")==country.Value),
+                "five new FM catalogues");
+            var luxDigital=entries.Where(row=>row.Length==11 && row[10]=="LU").Select(row=>new RadioStation(row)).ToArray();
+            Check(luxDigital.Length==108 && luxDigital.GroupBy(s=>s.MultiplexKey).Count()==9 &&
+                luxDigital.All(s=>s.Block=="7D") && amRows.Count(row=>row[7]=="KG")==3,
+                "Luxembourg digital multiplex sites and Kyrgyzstan MW");
+            Check(entries.Length==12881 && entries.All(row=>row.Length>=7),
                 $"world radio catalogue row count and format. Actual rows: {entries.Length}");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});

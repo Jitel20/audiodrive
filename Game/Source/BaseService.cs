@@ -23,6 +23,13 @@ namespace AudioDrive {
         }
         string UseBase(RentalBase rental=null,bool initialEntry=false,string arrivalReport=null) {
             if(!initialEntry && ((rental==null ? !PermanentBaseNearby() : !NearbyRentals().Contains(rental)) || car.Speed>0.1)) return "Чтобы воспользоваться базой, остановитесь рядом.";
+            var screen=trip;
+            bool opened=screen!=null && !screen.MenuOpen;
+            if(opened) screen.SetMenu(true);
+            try { return BaseMenu(rental,arrivalReport); }
+            finally { if(opened && trip==screen) screen.SetMenu(false); }
+        }
+        string BaseMenu(RentalBase rental,string arrivalReport) {
             using var parked=sound.Radio.LeaveVehicle();
             if(arrivalReport!=null) ShowResult(arrivalReport,"Возврат на базу");
             while(true) {
