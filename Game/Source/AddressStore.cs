@@ -29,12 +29,13 @@ namespace AudioDrive {
         static extern bool GetFileInformationByHandleEx(Microsoft.Win32.SafeHandles.SafeFileHandle handle,
             int kind,out FileBasicInfo info,int bytes);
         // LastWriteTime alone can survive a replacement. NTFS records changes to
-        // the file separately. Fall back to a content digest for other volumes.
+        // the file separately. Hash small maps directly because timestamp updates
+        // may be coalesced on fast successive writes. Fall back to hashing on other volumes.
         internal static string SourceVersion(string path) {
             using(var file=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536)) {
                 FileBasicInfo info;
                 string token;
-                if(file.Length>65536 && GetFileInformationByHandleEx(file.SafeFileHandle,0,out info,
+                if(file.Length>1048576 && GetFileInformationByHandleEx(file.SafeFileHandle,0,out info,
                     System.Runtime.InteropServices.Marshal.SizeOf(typeof(FileBasicInfo))) && info.Change>0)
                     token=info.Creation+"|"+info.Change;
                 else using(var sha=SHA256.Create()) token=BitConverter.ToString(sha.ComputeHash(file));
