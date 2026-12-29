@@ -79,12 +79,13 @@ namespace AudioDrive {
             {"car_repair",new[]{"Перевозка автомобилиста в автосервис","Доставка инструментов"}},
             {"fuel",new[]{"Доставка топлива водителю"}}, {"charity",new[]{"Доставка одежды в благотворительную организацию","Перевозка волонтёра"}}, {"rehabilitation",new[]{"Перевозка посетителя реабилитационного центра"}}, {"road_service",new[]{"Перевозка сотрудника дорожной службы","Доставка инструментов коммунальным работникам"}}
         };
+        static readonly string[] taskKeys={"amenity","tourism","leisure","railway","aeroway","shop","office","healthcare"};
         internal static string[] Tasks(Spot point) {
-            foreach(string key in new[]{"amenity","tourism","leisure","railway","aeroway","shop","office","healthcare"}) {
+            foreach(string key in taskKeys) {
                 string[] labels;
                 if(tasks.TryGetValue(MapLocation.Tag(point.Tags,key),out labels)) return labels;
             }
-            return PermitPlaces.Government(point) ? tasks["townhall"] : new string[0];
+            return PermitPlaces.Government(point) ? tasks["townhall"] : Array.Empty<string>();
         }
         static IEnumerable<Spot> Sample(IEnumerable<Spot> source,int limit,Random random,CancellationToken cancel) {
             var result=new List<Spot>(); int seen=0;
@@ -101,7 +102,9 @@ namespace AudioDrive {
             if(world.Location==null || car.RidingFerry!=null || account==null || !account.Registered || driver.TaxiOrder!=null || driver.FoodOrder!=null || CountryAccess.Effective(driver,country).Status<CountryStatus.Guest) return new FoodOrder[0];
             if(CountryAccess.At(world,car.X,car.Y)!=country) return new FoodOrder[0];
             Func<Spot,bool> local=p=>TaxiService.Country(world,p,sourceCountry)==country;
-            var facilities=Sample(world.Around(car.X,car.Y,10000).Where(p=>Tasks(p).Length>0 && local(p)),32,random,cancel).ToArray();
+            var facilities=Sample(world.PlacesFor(new[]{"government-job"},car.X,car.Y,10000,cancel)
+                .Where(p=>MapLocation.Distance(p,car.X,car.Y)<=10000 && Tasks(p).Length>0 && local(p)),32,random,cancel).ToArray();
+            if(facilities.Length==0) return Array.Empty<FoodOrder>();
             var addressSource=world.DiskAddresses==null ? world.Around(car.X,car.Y,10000,false) : world.DiskAddresses.RandomAddresses(random,car.X,car.Y,10000);
             var addressCandidates=addressSource.Where(p=>{
                 cancel.ThrowIfCancellationRequested();
@@ -110,6 +113,7 @@ namespace AudioDrive {
             var addresses=Sample(world.DiskAddresses==null ? addressCandidates : addressCandidates.Take(192),48,random,cancel).ToArray();
             var offers=new List<FoodOrder>(); int limit=random.Next(1,6);
             var usedPickups=new List<Spot>(); var usedDropoffs=new List<Spot>();
+            using var routes=new RoutePlan.OrderRouting(world,car,cancel,avoidTolls,avoidFerries);
             var pickupRoutes=new Dictionary<Spot,RoutePlan>();
             foreach(var facility in facilities) {
                 cancel.ThrowIfCancellationRequested();
@@ -133,13 +137,12 @@ namespace AudioDrive {
                             usedPickups.Any(p=>TaxiService.SameStop(p,pickup)) || usedDropoffs.Any(p=>TaxiService.SameStop(p,drop))) continue;
                         RoutePlan first;
                         if(!pickupRoutes.TryGetValue(pickup,out first)) {
-                            first=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approachNodes:world.RoadsNear(pickup.X,pickup.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:10000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+                            first=routes.Pickup(pickup,10000,country);
                             pickupRoutes[pickup]=first;
                         }
                         if(first==null) continue;
                         if(Tasks(pickup).Length>0 && !FoodService.OpenThroughPickup(pickup,now,first.EstimatedSeconds)) continue;
-                        var road=first.Roads.Last(); double offset=first.DestinationOffset;
-                        var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:50000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+                        var route=routes.Delivery(first,drop,50000,country);
                         if(route==null || route.Meters<400) continue;
                         if(Tasks(drop).Length>0 && !FoodService.OpenThroughPickup(drop,now.AddSeconds(first.EstimatedSeconds+route.EstimatedSeconds),0)) continue;
                         int meters=(int)Math.Round(route.Meters);

@@ -64,15 +64,8 @@ namespace AudioDrive {
                     using(var input=Open(path)) {
                         end=input.ReadInt64();
                         Latitude=input.ReadDouble(); Longitude=input.ReadDouble();
-                        if(end<HeaderSize || end>input.BaseStream.Length || (input.BaseStream.Length-end)%16!=0 ||
-                            !(Math.Abs(Latitude)<=90) || !(Math.Abs(Longitude)<=180))
-                            throw new InvalidDataException();
-                        input.BaseStream.Position=end;
-                        while(input.BaseStream.Position<input.BaseStream.Length) {
-                            long key=input.ReadInt64(),offset=input.ReadInt64();
-                            if(offset<HeaderSize || offset>=end || cells.ContainsKey(key)) throw new InvalidDataException();
-                            cells.Add(key,offset);
-                        }
+                        if(!(Math.Abs(Latitude)<=90) || !(Math.Abs(Longitude)<=180)) throw new InvalidDataException();
+                        IndexDirectory.ReadCells(input.BaseStream,end,HeaderSize,cells);
                     }
                     return;
                 } catch(InvalidDataException) { cells.Clear(); }
@@ -119,6 +112,7 @@ namespace AudioDrive {
         }
         public void Complete(double latitude,double longitude) {
             if(writer==null) return;
+            Latitude=latitude; Longitude=longitude;
             end=writer.BaseStream.Position;
             foreach(var cell in cells) { writer.Write(cell.Key); writer.Write(cell.Value); }
             writer.BaseStream.Position=0;
@@ -128,13 +122,13 @@ namespace AudioDrive {
             try { File.Move(temporary,path); }
             catch(IOException) { if(!File.Exists(path)) throw; File.Replace(temporary,path,null); }
         }
-        internal IEnumerable<Tuple<long,Spot>> Records() {
+        internal IEnumerable<(long Offset,Spot Point)> Records() {
             using(var input=Open(path)) {
                 input.BaseStream.Position=HeaderSize;
                 while(input.BaseStream.Position<end) {
                     long offset=input.BaseStream.Position;
                     input.ReadInt64();
-                    yield return Tuple.Create(offset,Read(input));
+                    yield return (offset,Read(input));
                 }
             }
         }

@@ -150,6 +150,115 @@ static class AutopilotLaneSmoke {
         });
         Check(car.Arrived && car.Lane==done,"crosses a road with no lane-count data");
     }
+    static void CheckMenuAccessibility() {
+        using var screen=new ChoiceScreen("Зарегистрироваться в приложении?",new object[]{"Да","Нет"});
+        var list=(MenuListBox)screen.ActiveControl;
+        _=list.Handle;
+        var accessible=list.AccessibilityObject;
+        Check(accessible.Role==System.Windows.Forms.AccessibleRole.List,"menu exposes native list role");
+        Check(accessible.GetChildCount()==3 && accessible.GetChild(0).Name=="Зарегистрироваться в приложении?" &&
+            accessible.GetChild(1).Name=="Да" && accessible.GetChild(2).Name=="Нет","NVDA menu names and question order");
+        using var field=new DriveField();
+        Check(field.AccessibilityObject.Role==System.Windows.Forms.AccessibleRole.Pane &&
+            field.AccessibilityObject.Name=="Управление автомобилем","driving surface accessible role and name");
+        Console.WriteLine("PASS accessible menu roles, prompt order, items and driving surface.");
+    }
+
+    static void CheckSpillMerge() {
+        string root=AppContext.BaseDirectory;
+        foreach(bool sort in new[]{false,true}) {
+            byte[] baseline=null;
+            foreach(int limit in new[]{10000,541,7}) {
+                string path=Path.Combine(root,"merge-test.bin");
+                using(var index=new IndexBuilder<long>(path,StringComparer.Ordinal,(writer,item)=>writer.Write(item),
+                    reader=>reader.ReadInt64(),sort ? (a,b)=>a.CompareTo(b) : null,limit)) {
+                    for(int i=3001;i>=0;i--) index.Add(i==2014?"once":i%19==0?"rare":"common",i%211);
+                    index.Save(42,sizeof(long));
+                }
+                var bytes=File.ReadAllBytes(path);
+                baseline??=bytes;
+                Check(bytes.SequenceEqual(baseline),"external merge preserves duplicates, key offsets and order");
+            }
+        }
+        var invalid=Path.Combine(root,"invalid-header.bin");
+        foreach(var kind in new[]{"oversized","overlap","duplicate","trailing"}) {
+            using(var writer=new BinaryWriter(File.Create(invalid))) {
+                writer.Write(42); writer.Write(kind=="oversized"?int.MaxValue:2);
+                writer.Write("a"); writer.Write(36L); writer.Write(1);
+                writer.Write(kind=="duplicate"?"a":"b"); writer.Write(kind=="overlap"?36L:44L); writer.Write(1);
+                writer.Write(1L); writer.Write(2L);
+                if(kind=="trailing") writer.Write((byte)1);
+            }
+            bool rejected=false;
+            try { IndexDirectory.Read(invalid,42,8,new Dictionary<string,IndexRange>()); }
+            catch(InvalidDataException) { rejected=true; }
+            Check(rejected,"invalid header: "+kind);
+        }
+        using(var data=new MemoryStream()) {
+            using var writer=new BinaryWriter(data);
+            writer.Write(0L);
+            for(int i=0;i<4097;i++) { writer.Write((long)i); writer.Write(4L); }
+            var entries=new Dictionary<long,long>();
+            IndexDirectory.ReadCells(data,8,4,entries);
+            Check(entries.Count==4097 && entries[4096]==4,"cell directory spans two batches");
+            data.Position=data.Length; writer.Write(0L); writer.Write(4L);
+            entries.Clear();
+            bool rejected=false;
+            try { IndexDirectory.ReadCells(data,8,4,entries); } catch(InvalidDataException) { rejected=true; }
+            Check(rejected,"duplicate cell across batches");
+        }
+        Console.WriteLine("PASS multi-run index merge, identical text postings and corrupt directory rejection.");
+    }
+    static void CheckOrderRouting(bool benchmark=false) {
+        var world=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+        var first=Edge(world,world.Start,new Spot {Y=2000},1,1);
+        for(int i=0;i<80;i++) Edge(world,new Spot {X=i+100,Y=1900},new Spot {X=i+100,Y=2100},2+i,1);
+        world.Index();
+        var car=new Drive(world);
+        car.SetStart(first,0);
+        var door=new Spot {X=5,Y=1850};
+        using var token=new CancellationTokenSource();
+        using var batch=new RoutePlan.OrderRouting(world,car,token.Token,false,false);
+        Check(batch.Pickup(door,1000,null)==null,"pickup distance budget enforced");
+        var route=batch.Pickup(new Spot {X=5,Y=1850},2000,null);
+        Check(route!=null && batch.Lookups==1,"same entrance shares projection but respects a new budget");
+        Check(!batch.Reachable(new Spot {X=5,Y=1850,Level=1}) && batch.Lookups==2,"different levels do not share approaches");
+        Check(batch.Delivery(route,new Spot {Y=500},3000,null)==null,"delivery keeps one-way direction");
+        if(benchmark) {
+            for(int i=0;i<6;i++) {
+                long start=GC.GetAllocatedBytesForCurrentThread();
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                for(int j=0;j<1000;j++) {
+                    var result=i%2==0 ? RoutePlan.Build(world,car.Lane,car.Offset,door,car.Turns,car.PhysicalLane,
+                        mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:2000) : batch.Pickup(door,2000,null);
+                    Check(result!=null && result.Meters==route.Meters,"order benchmark route length");
+                }
+                Console.WriteLine((i%2==0?"direct":"batch")+" 1000 pickups "+watch.ElapsedMilliseconds+" ms "+(GC.GetAllocatedBytesForCurrentThread()-start)+" bytes");
+            }
+        }
+        token.Cancel();
+        bool cancelled=false;
+        try { batch.Reachable(door); } catch(OperationCanceledException) { cancelled=true; }
+        Check(cancelled,"cached projection responds to cancellation");
+        Console.WriteLine("PASS order batches, approach reuse, distance limits, road levels, direction and cancellation.");
+    }
+    static void BenchmarkDirectory() {
+        string path=Path.Combine(Path.GetTempPath(),"ad-"+Guid.NewGuid().ToString("N")+".bin");
+        try {
+            using(var writer=new BinaryWriter(File.Create(path))) {
+                writer.Write(24L+64*100000); writer.Write(0d); writer.Write(0d);
+                writer.BaseStream.Position=24L+64*100000;
+                for(int i=0;i<100000;i++) { writer.Write(World.GridKey(i%1000,i/1000)); writer.Write(24L+i*64); }
+            }
+            for(int i=0;i<4;i++) {
+                long start=GC.GetAllocatedBytesForCurrentThread();
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                using var store=new AddressStore(path);
+                Check(!store.IsBuilding,"warm directory");
+                Console.WriteLine("100000 cells "+watch.ElapsedMilliseconds+" ms "+(GC.GetAllocatedBytesForCurrentThread()-start)+" bytes");
+            }
+        } finally { File.Delete(path); }
+    }
     static void BenchmarkNavigation() {
         var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
         var node=map.Start;
@@ -172,8 +281,11 @@ static class AutopilotLaneSmoke {
         }
     }
     [STAThread] static void Main(string[] args) {
-        if(args.Length==1 && args[0]=="--benchmark") { BenchmarkNavigation(); return; }
+        if(args.Length==1 && args[0]=="--benchmark") { BenchmarkNavigation(); CheckOrderRouting(true); BenchmarkDirectory(); return; }
         UpdaterSmoke.Run(new[]{AppContext.BaseDirectory});
+        CheckOrderRouting();
+        CheckSpillMerge();
+        CheckMenuAccessibility();
         SegmentedApproach();
         Reduction(2,1,false,null,null);
         Reduction(3,1,false,null,null);
@@ -1482,7 +1594,14 @@ static class AutopilotLaneSmoke {
         var old=Path.Combine(cache,"addresses-v8-abc.bin");
         var current=Path.Combine(cache,"addresses-v8-def.bin");
         foreach(var name in new[]{old,current}) { File.WriteAllText(name,"test"); File.SetLastWriteTimeUtc(name,DateTime.UtcNow.AddDays(-40)); }
+        string oldTypes=current+".places-v1.bin.types-v8.bin";
+        string newTypes=current+".places-v1.bin"+PlaceSearchIndex.Suffix;
+        File.WriteAllText(oldTypes,"previous");
         GameData.RetireIndexes(current);
+        Check(File.Exists(oldTypes),"retain old places until replacement exists");
+        File.WriteAllText(newTypes,"new");
+        GameData.RetireIndexes(current);
+        Check(!File.Exists(oldTypes) && File.Exists(newTypes),"only prior places index retired");
         Check(File.Exists(current) && !File.Exists(old),"only unused expired indexes removed");
         var keep=new[]{"addresses-v10-abc.bin","region-v6-abc-0.bin.gz","unknown.txt","region-v7-abc-0.bin.gz","test.osm"};
         foreach(var name in keep.Concat(new[]{"region-v4-abc-0.bin.gz"})) File.WriteAllText(Path.Combine(cache,name),"test");
@@ -1832,6 +1951,16 @@ static class AutopilotLaneSmoke {
         var ready=MapImport.Load(new[]{source},double.NaN,0,readySteps.Add,addressIndex:index);
         Check(readySteps.Count==1 && readySteps[0].Contains("готовую"),"warm map bypasses OSM replay");
         Check(ready.Junctions.Count==before.Junctions.Count && File.Exists(archive+WorldCache.Suffix),"ready graph works without source");
+        Check(before.DiskAddresses.Latitude==ready.DiskAddresses.Latitude && before.DiskAddresses.Longitude==ready.DiskAddresses.Longitude &&
+            before.DiskPlaces.Latitude==ready.DiskPlaces.Latitude && before.DiskPlaces.Longitude==ready.DiskPlaces.Longitude,
+            "fresh and reopened stores use the same origin");
+        var types=index+".places-v1.bin"+PlaceSearchIndex.Suffix;
+        File.WriteAllBytes(types,new byte[4]);
+        File.WriteAllBytes(index+TextSearchIndex.Suffix,new byte[2]);
+        readySteps.Clear();
+        var repaired=MapImport.Load(new[]{source},double.NaN,0,readySteps.Add,addressIndex:index,spoolThreshold:0);
+        Check(repaired.PlaceSearch!=null && repaired.AddressSearch!=null && readySteps.Count==1 &&
+            RoutePlan.SearchStart(repaired,"Финишная улица 1").Any(),"repair secondary indexes without OSM or road replay");
         File.Delete(index);
         var after=MapImport.Load(new[]{source},double.NaN,0,_=>{},addressIndex:index);
         Check(after.Junctions.Count==before.Junctions.Count &&
@@ -1992,6 +2121,8 @@ static class AutopilotLaneSmoke {
         using(var places=new AddressStore(placePath)) {
             var shop=new Spot {X=10,Y=20,IndexKinds=1,Name="Пятёрочка",Tags=new Dictionary<string,string>{{"brand:wikidata","Q1768969"},{"shop","supermarket"}}};
             places.Add(shop);
+            places.Add(new Spot {X=10,Y=12,IndexKinds=1,Name="School",Tags=new Dictionary<string,string>{{"amenity","school"}}});
+            places.Add(new Spot {X=10,Y=14,IndexKinds=1,Name="Airfield",Tags=new Dictionary<string,string>{{"aeroway","aerodrome"}}});
             places.Add(new Spot {X=10,Y=30,IndexKinds=4,Entrance=true});
             places.Complete(0,0);
             var lookup=PlaceSearchIndex.Open(placePath+PlaceSearchIndex.Suffix,places);
@@ -1999,6 +2130,8 @@ static class AutopilotLaneSmoke {
                 file.Position=4; file.Write(new byte[4],0,4);
             }
             lookup=PlaceSearchIndex.Open(placePath+PlaceSearchIndex.Suffix,places);
+            Check(lookup.Near(new[]{"government-job"},0,0,50).Any(p=>p.Name=="School") &&
+                lookup.Near(new[]{"aerodrome"},0,0,50).Single().Name=="Airfield","government and airport secondary index");
             Check(lookup.Near(new[]{"brand-id:Q1768969"},0,0,50).Single().Name==shop.Name &&
                 lookup.Near(new[]{"entrance"},0,0,50).Single().Entrance &&
                 !lookup.Near(new[]{"brand-id:Q1768969"},0,0,5).Any(),"disk app index retains tags and entrance points and filters the search radius");
@@ -2728,6 +2861,9 @@ static class AutopilotLaneSmoke {
         var pool=new OrderPool {Slot=OrderPool.Period(now),Food=new[]{order}};
         pool.SetPosition(world,car);
         Check(pool.AtPosition(world,car,false,false) && !pool.AtPosition(world,car,true,false),"saved offers track navigation preferences");
+        pool.ValidatedTurns="previous multi-way turn";
+        Check(!pool.AtPosition(world,car,false,false),"same road and lane but different turn restrictions need revalidation");
+        pool.SetPosition(world,car);
         car.SetStart(road,100);
         var refreshed=order.Refresh(world,car,money,null,CancellationToken.None,false,false);
         Check(!pool.AtPosition(world,car,false,false) && refreshed!=null && refreshed.PickupMeters==200 &&

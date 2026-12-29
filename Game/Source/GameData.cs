@@ -14,7 +14,7 @@ namespace AudioDrive {
 
         static readonly Regex CacheScratch=new Regex(@"^ad-cache-[a-f0-9]{32}\.tmp$",RegexOptions.IgnoreCase);
         internal static string CacheTemporary(string target) {
-            return Path.Combine(Path.GetDirectoryName(target),"ad-cache-"+Guid.NewGuid().ToString("N")+".tmp");
+            return IndexDirectory.Temporary(target);
         }
         internal static string[] Clear(string root,DataCategory category) {
             var errors=new List<string>();
@@ -65,7 +65,12 @@ namespace AudioDrive {
                     bool same=string.Equals(group.Key,current,StringComparison.OrdinalIgnoreCase);
                     if(!same && group.Any(f=>f.LastWriteTimeUtc>=cutoff)) continue;
                     foreach(var file in group) {
-                        if(same && (!file.Name.Contains(".world-v") || file.Name.EndsWith(WorldCache.Suffix,StringComparison.OrdinalIgnoreCase))) continue;
+                        if(same) {
+                            bool oldWorld=file.Name.Contains(".world-v") && !file.Name.EndsWith(WorldCache.Suffix,StringComparison.OrdinalIgnoreCase);
+                            bool oldPlaces=file.Name.EndsWith(".places-v1.bin.types-v8.bin",StringComparison.OrdinalIgnoreCase) &&
+                                File.Exists(active+".places-v1.bin"+PlaceSearchIndex.Suffix);
+                            if(!oldWorld && !oldPlaces) continue;
+                        }
                         if((file.Attributes&FileAttributes.ReparsePoint)==0) file.Delete();
                     }
                 }

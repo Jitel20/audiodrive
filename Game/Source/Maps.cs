@@ -312,8 +312,9 @@ namespace AudioDrive {
             try { NameSearch=TextSearchIndex.Open(path+".places-v1.bin"+TextSearchIndex.Suffix,DiskPlaces,this); }
             catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
         }
-        internal IEnumerable<Spot> PlacesFor(IEnumerable<string> keys,double x,double y,double radius) {
-            return PlaceSearch==null ? Around(x,y,radius) : PlaceSearch.Near(keys,x,y,radius);
+        internal IEnumerable<Spot> PlacesFor(IEnumerable<string> keys,double x,double y,double radius,System.Threading.CancellationToken cancel=default) {
+            cancel.ThrowIfCancellationRequested();
+            return PlaceSearch==null ? Around(x,y,radius) : PlaceSearch.Near(keys,x,y,radius,cancel);
         }
         internal IEnumerable<Spot> AllPlaces { get { return DiskPlaces==null ? Places : DiskPlaces.All().Where(p=>(p.IndexKinds&1)!=0); } }
         internal IEnumerable<Spot> AllLandmarks { get { return DiskPlaces==null ? Places.Concat(NamedPlaces).Distinct() : DiskPlaces.All().Where(p=>(p.IndexKinds&3)!=0); } }
@@ -356,7 +357,7 @@ namespace AudioDrive {
             foreach(var spot in Places) AddTo(cells,spot);
             foreach(var spot in Addresses) AddTo(addressCells,spot);
             localityCells.Clear();
-            foreach(var point in Localities.Where(p=>new[]{"city","town","village","hamlet","isolated_dwelling"}.Contains(MapLocation.Tag(p.Tags,"place")))) {
+            foreach(var point in Localities.Where(p=>MapLocation.Tag(p.Tags,"place") is "city" or "town" or "village" or "hamlet" or "isolated_dwelling")) {
                 long key=GridKey((int)Math.Floor(point.X/5000),(int)Math.Floor(point.Y/5000));
                 List<Spot> points; if(!localityCells.TryGetValue(key,out points)) localityCells.Add(key,points=new List<Spot>());
                 points.Add(point);
@@ -764,14 +765,6 @@ namespace AudioDrive {
         static World LoadCore(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
             Dictionary<string,string> labels,string addressIndex,string preparedPath,long spoolThreshold) {
             files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            bool spill=files.Where(File.Exists).Sum(file=>new FileInfo(file).Length)>=spoolThreshold;
-            var map=new MapImport {nodes=new ImportNodes(spill)};
-            using(var originalNodes=map.nodes)
-            using(map.waySpool=spill &&
-                (preparedPath==null || (files.Length==1 && File.Exists(preparedPath))) ? OpenWaySpool() : null)
-            using(map.wayWriter=map.waySpool==null ? null : new BinaryWriter(map.waySpool,Encoding.UTF8,true))
-            using(var joinSpool=map.waySpool==null ? null : OpenWaySpool())
-            using(map.joinWriter=joinSpool==null ? null : new BinaryWriter(joinSpool,Encoding.UTF8,true))
             using(var store=addressIndex==null ? null : new AddressStore(addressIndex))
             using(var places=addressIndex==null ? null : new AddressStore(addressIndex+".places-v1.bin"))
             using(var roadTags=addressIndex==null ? null : new RoadTagStore(addressIndex+RoadTagStore.Suffix)) {
@@ -793,6 +786,22 @@ namespace AudioDrive {
                         TryDeleteIndex(snapshot);
                     }
                 }
+                return ImportSources(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,
+                    snapshot,store,places,roadTags);
+            }
+        }
+
+        static World ImportSources(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
+            Dictionary<string,string> labels,string addressIndex,string preparedPath,long spoolThreshold,
+            string snapshot,AddressStore store,AddressStore places,RoadTagStore roadTags) {
+            bool spill=files.Where(File.Exists).Sum(file=>new FileInfo(file).Length)>=spoolThreshold;
+            var map=new MapImport {nodes=new ImportNodes(spill)};
+            using(var originalNodes=map.nodes)
+            using(map.waySpool=spill &&
+                (preparedPath==null || (files.Length==1 && File.Exists(preparedPath))) ? OpenWaySpool() : null)
+            using(map.wayWriter=map.waySpool==null ? null : new BinaryWriter(map.waySpool,Encoding.UTF8,true))
+            using(var joinSpool=map.waySpool==null ? null : OpenWaySpool())
+            using(map.joinWriter=joinSpool==null ? null : new BinaryWriter(joinSpool,Encoding.UTF8,true)) {
                 map.world.DiskAddresses=store;
                 map.world.DiskPlaces=places;
                 map.world.DiskRoadTags=roadTags;

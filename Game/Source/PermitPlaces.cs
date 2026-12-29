@@ -8,7 +8,7 @@ namespace AudioDrive {
         internal static bool Government(Spot point) {
             return Tag(point,"office")=="government" || Tag(point,"building")=="government" ||
                 Tag(point,"government")!="" && Tag(point,"government")!="no" ||
-                new[]{"townhall","courthouse","public_building","police","ranger_station"}.Contains(Tag(point,"amenity"));
+                Tag(point,"amenity") is "townhall" or "courthouse" or "public_building" or "police" or "ranger_station";
         }
         internal static string DiplomaticCountry(Spot point) {
             if(Tag(point,"office")!="diplomatic" && Tag(point,"amenity")!="embassy" && Tag(point,"diplomatic")=="") return null;

@@ -8,6 +8,7 @@ namespace AudioDrive {
     sealed class SpatialCellStore<T> {
         const int Magic=0x41444331, SharedMagic=0x41444332;
         readonly bool shared;
+        readonly long end;
         readonly Dictionary<long,T> recentObjects=new Dictionary<long,T>();
         readonly Queue<long> objectOrder=new Queue<long>();
         readonly string path;
@@ -22,15 +23,8 @@ namespace AudioDrive {
                 int magic=input.ReadInt32();
                 if(magic!=Magic && magic!=SharedMagic) throw new InvalidDataException("Spatial cache version");
                 shared=magic==SharedMagic;
-                long end=input.ReadInt64();
-                if(end<12 || end>input.BaseStream.Length || (input.BaseStream.Length-end)%16!=0)
-                    throw new InvalidDataException("Spatial cache bounds");
-                input.BaseStream.Position=end;
-                while(input.BaseStream.Position<input.BaseStream.Length) {
-                    long key=input.ReadInt64(),offset=input.ReadInt64();
-                    if(offset<12 || offset>=end) throw new InvalidDataException("Spatial cache offset");
-                    offsets.Add(key,offset);
-                }
+                end=input.ReadInt64();
+                IndexDirectory.ReadCells(input.BaseStream,end,12,offsets);
             }
         }
         internal static void Save(string path,Dictionary<long,List<T>> cells,Action<BinaryWriter,T> write) {
@@ -65,7 +59,7 @@ namespace AudioDrive {
                 using(var input=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,4096))) {
                     input.BaseStream.Position=offset;
                     int count=input.ReadInt32();
-                    if(count<0 || count>10000000) throw new InvalidDataException("Spatial cache count");
+                    if(count<0 || count>10000000 || (long)count*(shared ? 8 : 4)>end-offset-4) throw new InvalidDataException("Spatial cache count");
                     group=new List<T>(count);
                     if(!shared) { for(int i=0;i<count;i++) group.Add(read(input)); }
                     else {

@@ -68,16 +68,16 @@ namespace AudioDrive {
             bool matches=id!="" && ids.Count>0 ? ids.Contains(id) : aliases.Contains(Normalize(brand));
             return matches;
         }
-        internal IEnumerable<Spot> Candidates(World world,double x,double y,double radius) {
+        internal IEnumerable<Spot> Candidates(World world,double x,double y,double radius,CancellationToken cancel=default) {
             var keys=aliases.Select(alias=>"brand-name:"+alias).Concat(ids.Select(id=>"brand-id:"+id));
             if(Id=="Q11247682") keys=keys.Concat(new[]{"brand-id:Q1191685"});
-            return world.PlacesFor(keys,x,y,radius);
+            return world.PlacesFor(keys,x,y,radius,cancel);
         }
         internal TaxiPoint Nearest(World world,Drive car,Func<string,string> sourceCountry,CancellationToken cancel) {
             const int radius=50000;
             Spot nearest=null;
             double distance=radius;
-            foreach(var point in Candidates(world,car.X,car.Y,radius)) {
+            foreach(var point in Candidates(world,car.X,car.Y,radius,cancel)) {
                 cancel.ThrowIfCancellationRequested();
                 double candidate=MapLocation.Distance(point,car.X,car.Y);
                 if(candidate>distance || !Matches(point) || TaxiService.Country(world,point,sourceCountry)!=Country) continue;

@@ -7,7 +7,7 @@ namespace AudioDrive {
     // then by record offset. Both retain the existing on-disk layout.
     sealed class IndexBuilder<T> : IDisposable where T:struct {
         sealed class Group {
-            internal List<T> Items=new List<T>();
+            internal List<T> Items;
             internal readonly List<Run> Runs=new List<Run>();
             internal int Count;
         }
@@ -35,6 +35,7 @@ namespace AudioDrive {
         readonly int limit;
         readonly string path;
         FileStream scratch;
+        readonly List<Group> pending=new();
         int buffered;
         internal IndexBuilder(string path,StringComparer keys,Action<BinaryWriter,T> write,
             Func<BinaryReader,T> read,Comparison<T> compare,int limit) {
@@ -45,48 +46,51 @@ namespace AudioDrive {
         internal void Add(string key,T item) {
             Group group;
             if(!groups.TryGetValue(key,out group)) groups.Add(key,group=new Group());
+            if(group.Items==null) {
+                group.Items=new List<T>();
+                pending.Add(group);
+            }
             group.Items.Add(item);
             group.Count=checked(group.Count+1);
             if(++buffered>=limit) Spill();
         }
         void Spill() {
-            if(scratch==null) scratch=new FileStream(GameData.CacheTemporary(path),FileMode.CreateNew,
+            if(scratch==null) scratch=new FileStream(IndexDirectory.Temporary(path),FileMode.CreateNew,
                 FileAccess.ReadWrite,FileShare.None,65536,FileOptions.DeleteOnClose);
             using(var writer=new BinaryWriter(scratch,System.Text.Encoding.UTF8,true)) {
-                foreach(var g in groups.Values) {
-                    if(g.Items.Count==0) continue;
+                foreach(var g in pending) {
                     if(compare!=null) g.Items.Sort(compare);
                     g.Runs.Add(new Run {Position=scratch.Position,Left=g.Items.Count});
                     foreach(var item in g.Items) write(writer,item);
-                    g.Items=new List<T>();
+                    g.Items=null;
                 }
             }
+            pending.Clear();
             buffered=0;
         }
         void Merge(Group group,BinaryWriter output,BinaryReader input) {
-            if(compare==null) {
+            if(compare==null || group.Runs.Count==1) {
                 foreach(var run in group.Runs) {
                     scratch.Position=run.Position;
                     for(int i=0;i<run.Left;i++) write(output,read(input));
                 }
             } else {
-                var queue=new SortedSet<Run>(Comparer<Run>.Create((a,b)=>{
+                var queue=new PriorityQueue<Run,Run>(group.Runs.Count,Comparer<Run>.Create((a,b)=>{
                     int order=compare(a.Buffer[a.Index],b.Buffer[b.Index]);
                     return order!=0 ? order : a.Position.CompareTo(b.Position);
                 }));
-                foreach(var run in group.Runs) if(run.Advance(input,read)) queue.Add(run);
+                foreach(var run in group.Runs) if(run.Advance(input,read)) queue.Enqueue(run,run);
                 while(queue.Count>0) {
-                    var run=queue.Min;
-                    queue.Remove(run);
+                    var run=queue.Dequeue();
                     write(output,run.Buffer[run.Index]);
-                    if(run.Advance(input,read)) queue.Add(run);
+                    if(run.Advance(input,read)) queue.Enqueue(run,run);
                     else run.Buffer=null;
                 }
             }
         }
         internal void Save(int magic,int itemSize) {
             if(scratch!=null && buffered>0) Spill();
-            string temporary=GameData.CacheTemporary(path);
+            string temporary=IndexDirectory.Temporary(path);
             try {
                 using(var input=scratch==null ? null : new BinaryReader(scratch,System.Text.Encoding.UTF8,true))
                 using(var output=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,1048576))) {

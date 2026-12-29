@@ -74,7 +74,7 @@ namespace AudioDrive {
     }
     enum RouteMode { Existing, Fastest, Shortest }
 
-    sealed class RoutePlan {
+    sealed partial class RoutePlan {
         internal RouteMode Mode { get; private set; }
         internal double Meters { get; private set; }
         internal double EstimatedSeconds { get; private set; }
@@ -244,10 +244,11 @@ namespace AudioDrive {
             public double Penalty { get { return Math.Sqrt(DistanceSquared)*3.4; } }
         }
         static List<Target> Targets(World world,Spot address,double radius,bool nearestOnly=false,Func<double,double,bool> allowed=null,
-            IEnumerable<Spot> approachNodes=null,bool terminalAccess=false) {
+            IEnumerable<Spot> approachNodes=null,bool terminalAccess=false,CancellationToken cancel=default) {
             var targets=new List<Target>();
             double bound=radius*radius;
             foreach(var point in approachNodes??world.RoadsNear(address.X,address.Y,radius)) {
+                cancel.ThrowIfCancellationRequested();
                 foreach(var edge in point.Roads) {
                     if(edge.Ferry!=null || !edge.Allowed || edge.Back.Allowed && !edge.MappedForward) continue;
                     if(terminalAccess ? edge.Motorway || edge.Features!=null && edge.Features.Exit ||
@@ -348,7 +349,7 @@ namespace AudioDrive {
         }
         internal static RoutePlan[] Alternatives(World world,Road current,double offset,Spot address,TurnState turns,int lane,double maxSpeed,bool avoidTolls,bool avoidFerries=false,CancellationToken cancel=default(CancellationToken),string country=null,Action<string> progress=null) {
             cancel.ThrowIfCancellationRequested();
-            var targets=Targets(world,address,MaxApproachDistance);
+            var targets=Targets(world,address,MaxApproachDistance,cancel:cancel);
             if(targets.Count==0) return new RoutePlan[0];
             var locked=LockedRoads(current,lane);
             var pages=current.To.Pages;
@@ -373,7 +374,7 @@ namespace AudioDrive {
             IEnumerable<Spot> approachNodes=null,RouteMode mode=RouteMode.Existing,double maxSpeed=180,
             double maxCost=double.PositiveInfinity,CancellationToken cancel=default(CancellationToken),bool avoidTolls=false,bool avoidFerries=false,string country=null) {
             cancel.ThrowIfCancellationRequested();
-            var targets=Targets(world,address,MaxApproachDistance,approachNodes:approachNodes);
+            var targets=Targets(world,address,MaxApproachDistance,approachNodes:approachNodes,cancel:cancel);
             return Prepared(world,current,offset,address,turnState,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,targets,LockedRoads(current,startLane),country,false);
         }
         static HashSet<Road> LockedRoads(Road current,int startLane) {

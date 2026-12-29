@@ -394,7 +394,7 @@ namespace AudioDrive {
         OrderPool RemainingPool(OrderPool pool,TaxiOrder[] taxi,FoodOrder[] food) {
             return new OrderPool {Slot=pool.Slot,Taxi=taxi,Food=food,Latitude=pool.Latitude,Longitude=pool.Longitude,
                 AvoidTolls=pool.AvoidTolls,AvoidFerries=pool.AvoidFerries,IgnoredClosures=pool.IgnoredClosures,ValidatedWorld=pool.ValidatedWorld,
-                ValidatedRoad=pool.ValidatedRoad,ValidatedLane=pool.ValidatedLane};
+                ValidatedRoad=pool.ValidatedRoad,ValidatedLane=pool.ValidatedLane,ValidatedTurns=pool.ValidatedTurns};
         }
         async Task<TaxiOrder[]> RefreshTaxiOffers(TaxiAccount account,string key,OrderPool pool) {
             bool tolls=speechSettings.AvoidTolls,ferries=speechSettings.AvoidFerries;
