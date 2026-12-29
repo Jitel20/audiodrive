@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Web.Script.Serialization;
+using System.Text.Json;
 using System.Windows.Forms;
 
 namespace AudioDrive {
@@ -92,7 +92,9 @@ namespace AudioDrive {
             return profile;
         }
         internal bool Recovered;
-        static JavaScriptSerializer Json() { return new JavaScriptSerializer {MaxJsonLength=int.MaxValue}; }
+        internal static readonly JsonSerializerOptions SaveFormat=new JsonSerializerOptions {
+            IncludeFields=true, IgnoreReadOnlyProperties=true
+        };
         internal static DriverProfiles Load(string root) {
             string path=Path.Combine(root,"Drivers.json");
             Exception failure=null;
@@ -118,7 +120,7 @@ namespace AudioDrive {
             public List<DriverProfile> Drivers {get;set;}
         }
         static DriverProfiles Read(string path) {
-            var saved=Json().Deserialize<SavedProfiles>(File.ReadAllText(path));
+            var saved=JsonSerializer.Deserialize<SavedProfiles>(File.ReadAllBytes(path),SaveFormat);
             var data=saved==null ? null : new DriverProfiles {Version=saved.Version,Drivers=saved.Drivers,ActiveId=saved.ActiveId};
             if(data!=null && data.Version>1) throw new NotSupportedException("Сохранение создано в более новой версии игры.");
             if(data==null || data.Version!=1 || data.Drivers==null ||
@@ -155,7 +157,7 @@ namespace AudioDrive {
                             app.OfferPools.Remove(key);
                 }
             }
-            return Json().Serialize(this);
+            return JsonSerializer.Serialize(this,SaveFormat);
         }
         static readonly object disk=new object();
         long sequence,completed;

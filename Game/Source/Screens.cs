@@ -241,6 +241,7 @@ namespace AudioDrive {
         public event Action<int> MenuChoice;
         public event Action<bool> MenuChange;
         public bool MenuOpen { get { return menu.Visible; } }
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public bool MenuLocked { get; set; }
         public TripScreen(DriveField surface,IMenuSound sound=null,bool character=false) {
             Text="Аудиодороги"; StartPosition=FormStartPosition.CenterScreen;

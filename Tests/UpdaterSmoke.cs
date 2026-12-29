@@ -6,7 +6,7 @@ using System.IO.Compression;
 using AudioDrive;
 static class UpdaterSmoke {
     static void Check(bool ok,string label) { if(!ok) throw new Exception(label); }
-    [STAThread] static void Main(string[] args) {
+    internal static void Run(string[] args) {
         Check(UpdateProgress.ProgressText(35,100)=="Скачано 35 процентов.","known download length");
         Check(UpdateProgress.ProgressText(2*1048576,0).Contains("2"),"unknown download length");
         Check(UpdateProgress.ProgressText(-1,0).Contains("Проверяю"),"validation progress");

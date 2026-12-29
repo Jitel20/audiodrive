@@ -59,7 +59,7 @@ namespace AudioDrive {
                 if(choice<0 || choice>=Skills.Books.Length) return;
                 var book=Skills.Books[choice];
                 bool alreadyRead=Skills.Level(driver,book.Kind)>0;
-                DetailScreen.Show(ActiveScreen,book.Title,book.Card.Concat(new[]{alreadyRead ? "Книга уже прочитана." : "Стоимость: 100 опыта. Время: 5 часов."}));
+                DetailScreen.Show(ActiveScreen,book.Title,book.CreateCard().Concat(new[]{alreadyRead ? "Книга уже прочитана." : "Стоимость: 100 опыта. Время: 5 часов."}));
                 if(alreadyRead) continue;
                 if(ChoiceScreen.Choose(ActiveScreen,book.Title+". "+Skills.Effect(book.Kind,1)+". Стоимость 100 опыта, 5 часов.","Прочитать книгу","Назад")==0) CompleteLearning(driver,book,point,LearningPlace.Library);
             }

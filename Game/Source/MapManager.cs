@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
-using System.Web.Script.Serialization;
+using System.Text.Json;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
@@ -218,8 +218,7 @@ namespace AudioDrive {
                 if(resource==null) return null;
                 using(var unzip=new GZipStream(resource,CompressionMode.Decompress))
                 using(var reader=new StreamReader(unzip)) {
-                    var serializer=new JavaScriptSerializer {MaxJsonLength=int.MaxValue,RecursionLimit=32};
-                    var all=serializer.Deserialize<GeoExtract[]>(reader.ReadToEnd());
+                    var all=JsonSerializer.Deserialize<GeoExtract[]>(reader.ReadToEnd(),new JsonSerializerOptions {MaxDepth=32});
                     GeoExtract best=null; double bestArea=double.PositiveInfinity;
                     foreach(var extract in all) {
                         if(!extract.polygons.Any(p=>p.Length>0 && Inside(p[0],lon,lat) && !p.Skip(1).Any(r=>Inside(r,lon,lat)))) continue;

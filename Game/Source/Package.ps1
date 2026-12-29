@@ -2,7 +2,8 @@ param([Parameter(Mandatory=$true)][string]$Destination,[string]$ArchiveDirectory
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 New-Item -ItemType Directory -Force $Destination | Out-Null
-foreach($file in 'AudioDrive.exe','README.txt') { Copy-Item (Join-Path $root $file) $Destination -Force }
+Copy-Item (Join-Path $root '../dist/publish/AudioDrive.exe') $Destination -Force
+Copy-Item (Join-Path $root 'README.txt') $Destination -Force
 $support=Join-Path $Destination 'Support'
 New-Item -ItemType Directory -Force $support | Out-Null
 Copy-Item (Join-Path $root 'Support/Leg.txt') $support -Force

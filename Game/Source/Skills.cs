@@ -15,7 +15,7 @@ namespace AudioDrive {
         public SkillBook(SkillKind kind,string name,string title,string author,int year,string description) {
             Kind=kind; Name=name; Title=title; Author=author; Year=year; Description=description;
         }
-        public string[] Card { get { return new[]{"Название: "+Title,"Автор: "+Author,"Год издания: "+Year,"Описание: "+Description,"Открываемый навык: "+Name}; } }
+        public string[] CreateCard() { return new[]{"Название: "+Title,"Автор: "+Author,"Год издания: "+Year,"Описание: "+Description,"Открываемый навык: "+Name}; }
     }
     sealed class LearningRecord {
         public string Skill {get;set;}

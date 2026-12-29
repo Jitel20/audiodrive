@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using AudioDrive;
+using System.Text.Json;
 
 static class AutopilotLaneSmoke {
     static void Check(bool condition,string message) {
@@ -150,6 +151,7 @@ static class AutopilotLaneSmoke {
         Check(car.Arrived && car.Lane==done,"crosses a road with no lane-count data");
     }
     [STAThread] static void Main(string[] args) {
+        UpdaterSmoke.Run(new[]{AppContext.BaseDirectory});
         SegmentedApproach();
         Reduction(2,1,false,null,null);
         Reduction(3,1,false,null,null);
@@ -696,8 +698,7 @@ static class AutopilotLaneSmoke {
             for(int n=0;n<800 && !bus.Detached;n++)bus.Step(.03,true,false,1);
             Check(bus.Detached && job.Index==1,"manual wrong turn");
             Check(bus.Plan(true) && !bus.Detached && job.Index==1,"service reroute");
-            var json=new System.Web.Script.Serialization.JavaScriptSerializer();
-            job=json.Deserialize<TransitRun>(json.Serialize(job));
+            job=JsonSerializer.Deserialize<TransitRun>(JsonSerializer.Serialize(job,DriverProfiles.SaveFormat),DriverProfiles.SaveFormat);
             var rerouted=new TransitRoad(map,job,line,spec,new Drive(map));
             Check(rerouted.Car.Lane.WayId==bus.Car.Lane.WayId && Math.Abs(rerouted.Car.Offset-bus.Car.Offset)<.01,"save after detour");
         }
@@ -1464,8 +1465,7 @@ static class AutopilotLaneSmoke {
         OrderPool.Store(account,"taxi-0",pool,()=>{});
         Check(OrderPool.Find(account,"taxi-0",now)==pool && OrderPool.Find(account,"taxi-0",now.AddSeconds(1))==null,"orders change at five-minute boundary");
         Check(OrderPool.Next(now).Contains("12:05"),"next pool timestamp");
-        var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
-        var restored=serializer.Deserialize<TaxiAccount>(serializer.Serialize(account));
+        var restored=JsonSerializer.Deserialize<TaxiAccount>(JsonSerializer.Serialize(account,DriverProfiles.SaveFormat),DriverProfiles.SaveFormat);
         Check(OrderPool.Find(restored,"taxi-0",now).Taxi.Length==1,"pool persists across restart");
         var driver=new DriverProfile {Country="UA"};
         var first=GroceryBrand.Find("UA/Q4491805");
@@ -2940,10 +2940,9 @@ static class AutopilotLaneSmoke {
         Check(new DriverNeeds {Hunger=90,Thirst=70}.TaxiExperience(TaxiService.QuoteExperience(TaxiTariff.Metro,8000))==5 &&
             new DriverNeeds {Hunger=70}.TaxiExperience(TaxiService.QuoteExperience(TaxiTariff.Intercity,100000))==34,
             "penalties apply before the only rounding operation");
-        var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
-        var saved=serializer.Deserialize<TaxiOrder>(serializer.Serialize(new TaxiOrder {QuotedExperience=9.9m,PickupExperience=5}));
+        var saved=JsonSerializer.Deserialize<TaxiOrder>(JsonSerializer.Serialize(new TaxiOrder {QuotedExperience=9.9m,PickupExperience=5},DriverProfiles.SaveFormat),DriverProfiles.SaveFormat);
         Check(saved.BaseExperience==9.9m && saved.AwardedExperience==5 &&
-            serializer.Deserialize<TaxiOrder>("{\"Tariff\":7,\"TripMeters\":100000}").BaseExperience==12,
+            JsonSerializer.Deserialize<TaxiOrder>("{\"Tariff\":7,\"TripMeters\":100000}").BaseExperience==12,
             "decimal quotes survive reload and legacy orders retain their original reward");
     }
     static void CheckTransferStations() {

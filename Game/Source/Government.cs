@@ -116,31 +116,39 @@ namespace AudioDrive {
                 var labels=Tasks(facility); string task=labels[random.Next(labels.Length)];
                 bool passenger=task.StartsWith("Перевозка",StringComparison.Ordinal);
                 bool fromFacility=random.Next(2)==0;
-                if(task.Contains(" в ") || task.Contains(" на экзамен") || task.Contains(" на обследование") || task.Contains("на избирательный участок")) fromFacility=false;
-                if(task.Contains("водителю") || task.Contains("на дом")) fromFacility=true;
+                bool toFacilityOnly=task.Contains(" в ") || task.Contains(" на экзамен") || task.Contains(" на обследование") || task.Contains("на избирательный участок");
+                bool fromFacilityOnly=task.Contains("водителю") || task.Contains("на дом");
+                if(toFacilityOnly || fromFacilityOnly) fromFacility=fromFacilityOnly;
                 IEnumerable<Spot> targets=task.Contains("между библиотеками") ? facilities.Where(p=>MapLocation.Tag(p.Tags,"amenity")=="library" && p!=facility) :
                     task.Contains("между учреждениями") ? facilities.Where(p=>PermitPlaces.Government(p) && p!=facility) : addresses;
-                foreach(var address in targets.OrderBy(p=>random.Next()).Take(12)) {
-                    var pickup=fromFacility ? facility : address; var drop=fromFacility ? address : facility;
-                    if(MapLocation.Distance(pickup,car.X,car.Y)>10000 || MapLocation.Distance(pickup,drop.X,drop.Y)<400 ||
-                        usedPickups.Any(p=>TaxiService.SameStop(p,pickup)) || usedDropoffs.Any(p=>TaxiService.SameStop(p,drop))) continue;
-                    RoutePlan first;
-                    if(!pickupRoutes.TryGetValue(pickup,out first)) {
-                        first=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approachNodes:world.RoadsNear(pickup.X,pickup.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:10000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
-                        pickupRoutes[pickup]=first;
+                var candidates=targets.OrderBy(p=>random.Next()).Take(12).ToArray();
+                // A one-way street can make only one direction possible for a flexible task.
+                int before=offers.Count;
+                for(int attempt=0;attempt<(toFacilityOnly || fromFacilityOnly ? 1 : 2) && offers.Count==before;attempt++) {
+                    if(attempt==1) fromFacility=!fromFacility;
+                    cancel.ThrowIfCancellationRequested();
+                    foreach(var address in candidates) {
+                        var pickup=fromFacility ? facility : address; var drop=fromFacility ? address : facility;
+                        if(MapLocation.Distance(pickup,car.X,car.Y)>10000 || MapLocation.Distance(pickup,drop.X,drop.Y)<400 ||
+                            usedPickups.Any(p=>TaxiService.SameStop(p,pickup)) || usedDropoffs.Any(p=>TaxiService.SameStop(p,drop))) continue;
+                        RoutePlan first;
+                        if(!pickupRoutes.TryGetValue(pickup,out first)) {
+                            first=RoutePlan.Build(world,car.Lane,car.Offset,pickup,car.Turns,car.PhysicalLane,approachNodes:world.RoadsNear(pickup.X,pickup.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:10000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+                            pickupRoutes[pickup]=first;
+                        }
+                        if(first==null) continue;
+                        if(Tasks(pickup).Length>0 && !FoodService.OpenThroughPickup(pickup,now,first.EstimatedSeconds)) continue;
+                        var road=first.Roads.Last(); double offset=first.DestinationOffset;
+                        var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:50000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
+                        if(route==null || route.Meters<400) continue;
+                        if(Tasks(drop).Length>0 && !FoodService.OpenThroughPickup(drop,now.AddSeconds(first.EstimatedSeconds+route.EstimatedSeconds),0)) continue;
+                        int meters=(int)Math.Round(route.Meters);
+                        offers.Add(new FoodOrder {GovernmentTask=task,GovernmentPassenger=passenger,Country=country,Currency=money.CurrencyFor(country),
+                            Pickup=TaxiPoint.From(world,pickup),Dropoff=TaxiPoint.From(world,drop),PickupMeters=(int)Math.Round(first.Meters),PickupTravelSeconds=first.EstimatedSeconds,DeliveryTravelSeconds=route.EstimatedSeconds,DeliveryMeters=meters,
+                            Fare=Compensation(money,fuel,car.Vehicle,country,meters).ToString(CultureInfo.InvariantCulture)});
+                        usedPickups.Add(pickup); usedDropoffs.Add(drop);
+                        break;
                     }
-                    if(first==null) continue;
-                    if(Tasks(pickup).Length>0 && !FoodService.OpenThroughPickup(pickup,now,first.EstimatedSeconds)) continue;
-                    var road=first.Roads.Last(); double offset=first.DestinationOffset;
-                    var route=RoutePlan.Build(world,road,offset,drop,first.ArrivalTurns,approachNodes:world.RoadsNear(drop.X,drop.Y,RoutePlan.MaxApproachDistance),mode:RouteMode.Shortest,maxSpeed:car.Vehicle.MaxSpeedKph,maxCost:50000,cancel:cancel,avoidTolls:avoidTolls,avoidFerries:avoidFerries,country:country);
-                    if(route==null || route.Meters<400) continue;
-                    if(Tasks(drop).Length>0 && !FoodService.OpenThroughPickup(drop,now.AddSeconds(first.EstimatedSeconds+route.EstimatedSeconds),0)) continue;
-                    int meters=(int)Math.Round(route.Meters);
-                    offers.Add(new FoodOrder {GovernmentTask=task,GovernmentPassenger=passenger,Country=country,Currency=money.CurrencyFor(country),
-                        Pickup=TaxiPoint.From(world,pickup),Dropoff=TaxiPoint.From(world,drop),PickupMeters=(int)Math.Round(first.Meters),PickupTravelSeconds=first.EstimatedSeconds,DeliveryTravelSeconds=route.EstimatedSeconds,DeliveryMeters=meters,
-                        Fare=Compensation(money,fuel,car.Vehicle,country,meters).ToString(CultureInfo.InvariantCulture)});
-                    usedPickups.Add(pickup); usedDropoffs.Add(drop);
-                    break;
                 }
                 if(offers.Count>=limit) break;
             }

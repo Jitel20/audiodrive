@@ -56,7 +56,7 @@ namespace AudioDrive {
                 var fields=new List<FieldInfo>();
                 for(var current=type;current!=null && current!=typeof(object);current=current.BaseType)
                     fields.AddRange(current.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly)
-                        .Where(field=>!field.IsNotSerialized && field.FieldType!=typeof(RoadTagStore) && field.FieldType!=typeof(AddressStore) && field.FieldType!=typeof(PlaceSearchIndex) && field.FieldType!=typeof(TextSearchIndex) && !(field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition()==typeof(SpatialCellStore<>))).OrderBy(field=>field.Name,StringComparer.Ordinal));
+                        .Where(field=>!field.IsDefined(typeof(NonSerializedAttribute),false) && field.FieldType!=typeof(RoadTagStore) && field.FieldType!=typeof(AddressStore) && field.FieldType!=typeof(PlaceSearchIndex) && field.FieldType!=typeof(TextSearchIndex) && !(field.FieldType.IsGenericType && field.FieldType.GetGenericTypeDefinition()==typeof(SpatialCellStore<>))).OrderBy(field=>field.Name,StringComparer.Ordinal));
                 shape.Fields=fields.ToArray();
                 if(!type.IsValueType) { CompileFields(shape); shape.Create=Constructor(type); }
                 foreach(var field in shape.Fields) add(field.FieldType);
@@ -66,7 +66,7 @@ namespace AudioDrive {
         }
         static Func<object> Constructor(Type type) {
             var ctor=type.GetConstructor(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,Type.EmptyTypes,null);
-            return ctor==null ? (Func<object>)(()=>FormatterServices.GetUninitializedObject(type)) :
+            return ctor==null ? (Func<object>)(()=>RuntimeHelpers.GetUninitializedObject(type)) :
                 Expression.Lambda<Func<object>>(Expression.Convert(Expression.New(ctor),typeof(object))).Compile();
         }
         static Func<int,object> CollectionConstructor(Type type,bool grid) {

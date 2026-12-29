@@ -4,17 +4,17 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Net;
+using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using System.Web.Script.Serialization;
+using System.Text.Json;
 using System.Windows.Forms;
 using System.Drawing;
 using System.Threading.Tasks;
 
 namespace AudioDrive {
     static class Updates {
-        public const string VersionText="0.5.1";
+        public const string VersionText="0.6";
         internal const string ArchiveName="AudioDrive-Windows-x64.zip";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
@@ -100,23 +100,27 @@ namespace AudioDrive {
                 catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
         }
-        static HttpWebRequest Request(string url,string accept) {
+        static readonly HttpClient Client=new HttpClient { Timeout=TimeSpan.FromSeconds(15), MaxResponseContentBufferSize=4*1024*1024 };
+        static HttpResponseMessage Request(string url,string accept,bool stream=false) {
             var uri=new Uri(url);
             if(uri.Scheme!="https" || (uri.Host!="api.github.com" && uri.Host!="github.com"))
                 throw new InvalidDataException("Некорректный адрес GitHub.");
-            ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
-            var request=(HttpWebRequest)WebRequest.Create(uri);
-            request.UserAgent="AudioDrive/"+VersionText;
-            request.Accept=accept;
-            request.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
-            request.Timeout=15000;
-            request.ReadWriteTimeout=20000;
-            return request;
+            using var request=new HttpRequestMessage(HttpMethod.Get,uri);
+            request.Headers.UserAgent.ParseAdd("AudioDrive/"+VersionText);
+            request.Headers.Accept.ParseAdd(accept);
+            request.Headers.CacheControl=new System.Net.Http.Headers.CacheControlHeaderValue { NoCache=true, NoStore=true };
+            var response=Client.Send(request,stream ? HttpCompletionOption.ResponseHeadersRead : HttpCompletionOption.ResponseContentRead);
+            try { return response.EnsureSuccessStatusCode(); }
+            catch { response.Dispose(); throw; }
+        }
+        static int ReadChunk(Stream input,byte[] buffer) {
+            using var timeout=new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20));
+            return input.ReadAsync(buffer,0,buffer.Length,timeout.Token).GetAwaiter().GetResult();
         }
         public static Release Check(string repository) {
-            using(var response=Request("https://api.github.com/repos/"+repository+"/releases/latest","application/vnd.github+json").GetResponse())
-            using(var input=new StreamReader(response.GetResponseStream())) {
-                var release=new JavaScriptSerializer().Deserialize<Release>(input.ReadToEnd());
+            using(var response=Request("https://api.github.com/repos/"+repository+"/releases/latest","application/vnd.github+json"))
+            using(var input=new StreamReader(response.Content.ReadAsStream())) {
+                var release=JsonSerializer.Deserialize<Release>(input.ReadToEnd());
                 return IsNewPublicRelease(release) ? release : null;
             }
         }
@@ -144,14 +148,14 @@ namespace AudioDrive {
             Directory.CreateDirectory(stage);
             var zip=Path.Combine(stage,"release.zip");
             try {
-                using(var response=Request(asset.browser_download_url,"application/octet-stream").GetResponse())
-                using(var input=response.GetResponseStream())
+                using(var response=Request(asset.browser_download_url,"application/octet-stream",true))
+                using(var input=response.Content.ReadAsStream())
                 using(var output=File.Create(zip)) {
                     var buffer=new byte[65536];
-                    long total=response.ContentLength>0 ? response.ContentLength : asset.size;
+                    long total=response.Content.Headers.ContentLength is long length && length>0 ? length : asset.size;
                     if(progress!=null) progress(0,total);
                     int count;
-                    while((count=input.Read(buffer,0,buffer.Length))>0) {
+                    while((count=ReadChunk(input,buffer))>0) {
                         if(output.Length+count>256*1024*1024) throw new InvalidDataException("Слишком большой архив обновления.");
                         output.Write(buffer,0,count);
                         if(progress!=null) progress(output.Length,total);
