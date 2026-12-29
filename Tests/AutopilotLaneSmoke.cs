@@ -150,7 +150,29 @@ static class AutopilotLaneSmoke {
         });
         Check(car.Arrived && car.Lane==done,"crosses a road with no lane-count data");
     }
+    static void BenchmarkNavigation() {
+        var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
+        var node=map.Start;
+        for(int i=1;i<=3000;i++) {
+            var next=new Spot {Y=i*100};
+            Edge(map,node,next,i,1);
+            Edge(map,node,new Spot {X=200,Y=node.Y},i+4000,1);
+            node=next;
+        }
+        map.Index();
+        var origin=map.Start.Roads[0];
+        for(int pass=0;pass<4;pass++) {
+            long start=GC.GetAllocatedBytesForCurrentThread();
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            for(int i=0;i<10;i++) {
+                var route=RoutePlan.Build(map,origin,0,node,mode:RouteMode.Shortest);
+                Check(route!=null && route.Roads.Length==3000,"300 km routing benchmark");
+            }
+            Console.WriteLine("300 km x 10: "+watch.ElapsedMilliseconds+" ms, "+(GC.GetAllocatedBytesForCurrentThread()-start)+" bytes");
+        }
+    }
     [STAThread] static void Main(string[] args) {
+        if(args.Length==1 && args[0]=="--benchmark") { BenchmarkNavigation(); return; }
         UpdaterSmoke.Run(new[]{AppContext.BaseDirectory});
         SegmentedApproach();
         Reduction(2,1,false,null,null);
@@ -1114,8 +1136,8 @@ static class AutopilotLaneSmoke {
             Realism.IgnoreClosures=true;
             RewardedWork.RecordTravel(driver);
         } finally { Realism.IgnoreClosures=false; }
-        profiles.Save(folder); profiles.Save(folder);
         var file=Path.Combine(folder,"Drivers.json");
+        File.WriteAllText(file+".bak1",JsonSerializer.Serialize(profiles,DriverProfiles.SaveFormat));
         foreach(var bad in new[]{"{}","{\"Version\":1}","{\"Version\":1,\"Drivers\":[{}]}",
             "{\"Version\":1,\"ActiveId\":\"a\",\"Drivers\":[{\"Id\":\"a\"},{\"Id\":\"a\"}]}"}) {
             File.WriteAllText(file,bad);
@@ -1433,18 +1455,29 @@ static class AutopilotLaneSmoke {
         driver.Name="Third"; profiles.Save(folder);
         driver.Name="Fourth"; profiles.Save(folder);
         driver.Name="Last"; profiles.Save(folder);
-        string path=Path.Combine(folder,"Drivers.json");
-        Check(Directory.GetFiles(folder,"Drivers.json.bak*").Length==3,"three backups");
-        File.WriteAllText(path,"{broken");
-        File.WriteAllText(path+".bak1","[]");
+        string path=Path.Combine(folder,ProfileStore.Name);
+        using(var db=new Microsoft.Data.Sqlite.SqliteConnection("Pooling=False;Data Source="+path)) {
+            db.Open();
+            using var cmd=db.CreateCommand();
+            cmd.CommandText="SELECT count(*) FROM revisions";
+            Check((long)cmd.ExecuteScalar()==4,"current revision and three backups");
+            cmd.CommandText="UPDATE revisions SET manifest=x'FF' WHERE id IN (SELECT id FROM revisions ORDER BY id DESC LIMIT 2)";
+            cmd.ExecuteNonQuery();
+        }
         var recovered=DriverProfiles.Load(folder);
         Check(recovered.Recovered && recovered.Active.Name=="Third","falls back to second backup");
         recovered.Save(folder);
         var task=recovered.AutoSave(folder);
         recovered.Active.Name="Latest"; recovered.Save(folder); task.Wait();
         Check(DriverProfiles.Load(folder).Active.Name=="Latest","older autosave cannot overwrite new snapshot");
-        GameData.Clear(folder,DataCategory.Profiles);
-        Check(!Directory.GetFiles(folder,"Drivers.json*").Any(),"profile cleanup includes backups");
+        CheckProfileStore(folder,recovered);
+        System.Threading.Tasks.Task delayed;
+        lock(ProfileStore.Gate) {
+            delayed=DriverProfiles.Load(folder).AutoSave(folder);
+            GameData.Clear(folder,DataCategory.Profiles);
+        }
+        delayed.GetAwaiter().GetResult();
+        Check(!Directory.GetFiles(folder,"Drivers*").Any(),"profile cleanup includes backups");
         var cache=Directory.CreateDirectory(Path.Combine(folder,"MapCache")).FullName;
         var old=Path.Combine(cache,"addresses-v8-abc.bin");
         var current=Path.Combine(cache,"addresses-v8-def.bin");
@@ -1506,7 +1539,7 @@ static class AutopilotLaneSmoke {
         profiles.Save(root);
         var loaded=DriverProfiles.Load(root);
         Check(loaded.Drivers.Count==7 && loaded.Drivers[3].InventoryCapacity==14 && loaded.Drivers[0].TaxiApps["RU"].Registered,"advantages survive reload");
-        Check(!File.ReadAllText(Path.Combine(root,"Drivers.json")).Contains("StartingActivity"),"activity choice itself is not persisted");
+        Check(!JsonSerializer.Serialize(loaded,DriverProfiles.SaveFormat).Contains("StartingActivity"),"activity choice itself is not persisted");
         Console.WriteLine("PASS seven initial activities, exact skill levels, app ranks, starting money, inventory and persistence.");
     }
     static void CheckMapMigration() {
@@ -2540,6 +2573,49 @@ static class AutopilotLaneSmoke {
         PhoneData.Migrate(legacy);
         Check(legacy.TaxiApps.Count==1 && legacy.TaxiApps["RU"].Reputation==92 && legacy.TaxiApps["RU"].Registered &&
             legacy.TaxiOrder.Country=="RU","legacy account is moved to the active order country exactly once");
+    }
+    static void CheckProfileStore(string folder,DriverProfiles profiles) {
+        var path=Path.Combine(folder,ProfileStore.Name);
+        using(var db=new Microsoft.Data.Sqlite.SqliteConnection("Pooling=False;Data Source="+path)) {
+            db.Open();
+            using var cmd=db.CreateCommand();
+            cmd.CommandText="CREATE TRIGGER interrupted BEFORE INSERT ON revisions BEGIN SELECT RAISE(ABORT,'test'); END";
+            cmd.ExecuteNonQuery();
+            profiles.Active.Name="Should roll back";
+            bool failed=false;
+            try { profiles.Save(folder); } catch(IOException ex) when(ex.InnerException is Microsoft.Data.Sqlite.SqliteException) { failed=true; }
+            Check(failed && DriverProfiles.Load(folder).Active.Name=="Latest","transaction rollback");
+            cmd.CommandText="DROP TRIGGER interrupted";
+            cmd.ExecuteNonQuery();
+            cmd.CommandText="PRAGMA user_version=2";
+            cmd.ExecuteNonQuery();
+            bool future=false;
+            try { DriverProfiles.Load(folder); } catch(NotSupportedException) { future=true; }
+            Check(future,"future database must not silently fall back");
+            cmd.CommandText="PRAGMA user_version=1";
+            cmd.ExecuteNonQuery();
+        }
+        File.WriteAllText(path,"broken database");
+        var backup=DriverProfiles.Load(folder);
+        Check(backup.Recovered && backup.Active.Id==profiles.Active.Id,"independent physical backup");
+        backup.Save(folder);
+        Check(!DriverProfiles.Load(folder).Recovered,"repair physical corruption");
+        var id=backup.Active.Id;
+        var second=backup.Add("Second","М","RU");
+        backup.Save(folder);
+        for(int i=1;i<=6;i++) {
+            second.Experience=i;
+            backup.AutoSave(folder,tripOnly:true).GetAwaiter().GetResult();
+        }
+        var saved=DriverProfiles.Load(folder);
+        Check(saved.Active.Experience==6 && saved.Drivers.Count==2 && saved.Drivers[0].Id==id,"inactive profile retained across history eviction");
+        using(var db=new Microsoft.Data.Sqlite.SqliteConnection("Pooling=False;Data Source="+path)) {
+            db.Open();
+            using var cmd=db.CreateCommand();
+            cmd.CommandText="SELECT count(*) FROM profiles";
+            Check((long)cmd.ExecuteScalar()==5,"inactive profile stored once, four active revisions");
+        }
+        Console.WriteLine("PASS SQLite rollback, schema, physical recovery, deduplication and repair.");
     }
     static void CheckGovernment(string game) {
         var countries=PhoneData.Countries(game);
@@ -3602,6 +3678,21 @@ static class AutopilotLaneSmoke {
 
     static void CheckGameTime() {
         var start=new DateTimeOffset(2026,12,9,23,59,30,TimeSpan.FromHours(3));
+        var testClock=new GameClock(start) {Running=true};
+        testClock.SetRate(4);
+        int calls=0;
+        TripLoop loop=null;
+        loop=new TripLoop(dt=>{
+            calls++;
+            Check(loop.Advance(testClock,0.02)==TimeSpan.Zero,"no nested simulation");
+            if(calls==3) testClock.Running=false;
+        });
+        Check(loop.Advance(testClock,0.1)==TimeSpan.FromMilliseconds(90) && calls==3,"pause interrupts accelerated tick");
+        Check(loop.Advance(testClock,1)==TimeSpan.Zero,"clock stays paused");
+        Check(DrivingWarnings.Combine(null,null,null)==null && DrivingWarnings.Combine("A",null,"B")=="A B","warning order");
+        var failedOrder=new FoodOrder {ReducedExperience=7,ReducedRemainder=0.5m};
+        try { failedOrder.ConfirmPickup(new DriverProfile(),()=>throw new IOException()); } catch(IOException) { }
+        Check(!failedOrder.Collected && failedOrder.ReducedExperience==7 && failedOrder.ReducedRemainder==0.5m,"pickup rollback includes both rewards");
         var normal=new GameClock(start) {Running=true};
         var fast=new GameClock(start) {Running=true};
         fast.SetRate(4);

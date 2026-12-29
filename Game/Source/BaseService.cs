@@ -100,7 +100,7 @@ namespace AudioDrive {
                 PlayNeedsChange(oldNeeds,driver.Needs);
             }
             tripTime.JumpTo(time);
-            clockSaveElapsed=0;
+            simulation.ResetCheckpoint();
             if(vehicle==car) CheckAlarm();
         }
         internal static Spot HomeAddress(World map,DriverProfile driver,RentalBase rental) {

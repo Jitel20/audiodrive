@@ -36,43 +36,58 @@ namespace AudioDrive {
             public string Name;
             public int Channels,Offset,Length;
         }
-        static byte[] Decode(string decoder,byte[] compressed,int count) {
+        void Decode(string decoder,byte[] compressed,int count,IEnumerable<Entry> entries) {
             using(var process=new Process {StartInfo=new ProcessStartInfo(decoder,"-nostdin -v error -f ogg -i pipe:0 -ac "+count+" -ar 22050 -f s16le pipe:1") {
                     UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true }}) {
                 process.Start();
-                var errors=Task.Factory.StartNew(()=>process.StandardError.ReadToEnd());
-                var input=Task.Factory.StartNew(()=>{using(var stream=process.StandardInput.BaseStream) stream.Write(compressed,0,compressed.Length);});
-                using(var output=new MemoryStream()) {
-                    process.StandardOutput.BaseStream.CopyTo(output);
-                    input.Wait(); process.WaitForExit();
-                    if(process.ExitCode!=0) throw new InvalidDataException("Не удалось декодировать звуки: "+errors.Result);
-                    return output.ToArray();
+                var errors=process.StandardError.ReadToEndAsync();
+                var input=Task.Run(()=>{using var stream=process.StandardInput.BaseStream; stream.Write(compressed);});
+                using var deadline=new System.Threading.Timer(_=>{
+                    try { process.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {}
+                },null,60000,System.Threading.Timeout.Infinite);
+                try {
+                    var output=process.StandardOutput.BaseStream;
+                    var padding=new byte[4096];
+                    int position=0;
+                    foreach(var entry in entries.Where(e=>e.Channels==count).OrderBy(e=>e.Offset)) {
+                        if(entry.Offset<position || entry.Length<0 || entry.Length%2!=0 ||
+                            (long)entry.Offset+entry.Length>512L*1024*1024)
+                            throw new InvalidDataException("Некорректная длина звука "+entry.Name);
+                        while(position<entry.Offset) {
+                            int skip=Math.Min(padding.Length,entry.Offset-position);
+                            output.ReadExactly(padding.AsSpan(0,skip));
+                            position+=skip;
+                        }
+                        var clip=GC.AllocateUninitializedArray<short>(entry.Length/2);
+                        output.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(clip.AsSpan()));
+                        position+=entry.Length;
+                        sounds.Add(entry.Name,clip);
+                        channels.Add(entry.Name,count);
+                    }
+                    output.CopyTo(Stream.Null);
+                    process.WaitForExit();
+                    if(process.ExitCode!=0) throw new InvalidDataException("Не удалось декодировать звуки: "+errors.GetAwaiter().GetResult());
+                } finally {
+                    if(!process.HasExited) process.Kill();
+                    try { input.GetAwaiter().GetResult(); } catch(IOException) when(process.HasExited && process.ExitCode!=0) {}
                 }
             }
         }
         AudioArchive(Stream resource,string decoder) {
-            using(var envelope=new MemoryStream()) {
-                resource.CopyTo(envelope);
-                using(var reader=new BinaryReader(new MemoryStream(Decrypt(envelope.ToArray())))) {
-                    if(reader.ReadInt32()!=Magic) throw new InvalidDataException("Неизвестный звуковой контейнер.");
-                    int count=reader.ReadInt32();
-                    if(count<1 || count>2000) throw new InvalidDataException("Некорректный каталог звуков.");
-                    var entries=new Entry[count];
-                    for(int i=0;i<count;i++) entries[i]=new Entry {Name=reader.ReadString(),Channels=reader.ReadInt32(),Offset=reader.ReadInt32(),Length=reader.ReadInt32()};
-                    for(int group=1;group<=2;group++) {
-                        int length=reader.ReadInt32();
-                        if(length<1 || length>100*1024*1024) throw new InvalidDataException("Некорректный звуковой поток.");
-                        byte[] pcm=Decode(decoder,reader.ReadBytes(length),group);
-                        foreach(var entry in entries.Where(e=>e.Channels==group)) {
-                            if(entry.Offset<0 || entry.Length<0 || entry.Length%2!=0 || (long)entry.Offset+entry.Length>pcm.Length)
-                                throw new InvalidDataException("Некорректная длина звука "+entry.Name);
-                            var clip=new short[entry.Length/2];
-                            Buffer.BlockCopy(pcm,entry.Offset,clip,0,entry.Length);
-                            sounds.Add(entry.Name,clip); channels.Add(entry.Name,group);
-                        }
-                    }
-                    if(sounds.Count!=entries.Length) throw new InvalidDataException("Неполный звуковой каталог.");
+            var envelope=GC.AllocateUninitializedArray<byte>(checked((int)resource.Length));
+            resource.ReadExactly(envelope);
+            using(var reader=new BinaryReader(new MemoryStream(Decrypt(envelope)))) {
+                if(reader.ReadInt32()!=Magic) throw new InvalidDataException("Неизвестный звуковой контейнер.");
+                int count=reader.ReadInt32();
+                if(count<1 || count>2000) throw new InvalidDataException("Некорректный каталог звуков.");
+                var entries=new Entry[count];
+                for(int i=0;i<count;i++) entries[i]=new Entry {Name=reader.ReadString(),Channels=reader.ReadInt32(),Offset=reader.ReadInt32(),Length=reader.ReadInt32()};
+                for(int group=1;group<=2;group++) {
+                    int length=reader.ReadInt32();
+                    if(length<1 || length>100*1024*1024) throw new InvalidDataException("Некорректный звуковой поток.");
+                    Decode(decoder,reader.ReadBytes(length),group,entries);
                 }
+                if(sounds.Count!=entries.Length) throw new InvalidDataException("Неполный звуковой каталог.");
             }
         }
         internal static AudioArchive Open(string folder) {

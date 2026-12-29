@@ -100,7 +100,7 @@ namespace AudioDrive {
         GameCurrencies money;
         DriverProfile sessionWallet;
         GameClock tripTime;
-        double clockSaveElapsed;
+        readonly TripLoop simulation;
         string tripCountry;
         double countryClock;
         IWin32Window ActiveScreen { get { return transitForm!=null ? (IWin32Window)transitForm : trip==null ? (IWin32Window)this : trip; } }
@@ -141,12 +141,13 @@ namespace AudioDrive {
                 try { CountryAccess.Load(Path.Combine(root,"CountryAccess.tsv")); }
                 catch(Exception error) { SpeakStatus("Не удалось прочитать таблицу соглашений. "+error.Message); }
                 try { ReadDriverProfiles(); }
-                catch(Exception error) { SpeakStatus("Не удалось загрузить кошельки персонажей. "+error.Message); }
+                catch(Exception error) { SpeakStatus("Не удалось загрузить данные персонажей. "+error.Message); }
                 try { MapManager.Migrate(root); }
                 catch(IOException error) { SpeakStatus("Не удалось перенести карты в Maps. "+error.Message); }
                 catch(UnauthorizedAccessException error) { SpeakStatus("Не удалось перенести карты в Maps. "+error.Message); }
             };
             home.DoubleClick+=async (s,e)=>await SelectHome();
+            simulation=new TripLoop(Step,SlowTimeIfNeeded);
             timer.Tick+=(s,e)=>Tick();
             audioMonitor.Tick+=(s,e)=>MonitorSound(); audioMonitor.Start();
             FormClosed+=(s,e)=>{ Application.RemoveMessageFilter(this); timer.Stop(); audioMonitor.Dispose(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
@@ -542,7 +543,7 @@ namespace AudioDrive {
             workNavigation=null;
             sessionWallet=null;
             tripTime=Realism.Clock;
-            clockSaveElapsed=0;
+            simulation.ResetCheckpoint();
             trainingTrip=training;
             trainingJourney=training ? new TrainingJourney(world) : null;
             car=next;
@@ -1220,12 +1221,12 @@ namespace AudioDrive {
             return new GameClock(time).Describe(speechSettings.TwelveHourClock,speechSettings.ClockSeconds,speechSettings.NumericDate);
         }
         async void AutoCheckpoint() {
-            clockSaveElapsed=0;
+            simulation.ResetCheckpoint();
             var profiles=tripProfiles;
             try {
                 profiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
                 profiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
-                await profiles.AutoSave(root);
+                await profiles.AutoSave(root,tripOnly:true);
             } catch(Exception error) {
                 if(!IsDisposed && profiles==tripProfiles) Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status);
             }
@@ -1235,7 +1236,7 @@ namespace AudioDrive {
             tripProfiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
             tripProfiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
             tripProfiles.Save(root);
-            clockSaveElapsed=0;
+            simulation.ResetCheckpoint();
         }
         string NeedsStatus() {
             return tripProfiles==null ? "Показатели доступны в поездке за персонажа." :
@@ -1243,7 +1244,7 @@ namespace AudioDrive {
         }
         void CheckpointTime() {
             try { SaveTripTime(); }
-            catch(Exception error) { clockSaveElapsed=0; Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status); }
+            catch(Exception error) { simulation.ResetCheckpoint(); Say("Не удалось сохранить поездку. "+error.Message,false,SpeechGroup.Status); }
         }
         void SetTimeRate(int index) {
             tripTime.SetRate(index);
@@ -1923,13 +1924,12 @@ namespace AudioDrive {
             string radioNotice=sound.Radio.TakeNotice();
             if(trip!=null && radioNotice!=null) Say(radioNotice,false,SpeechGroup.Requested);
             if(paused || tripTime==null) return;
-            SlowTimeIfNeeded(true);
-            var before=tripTime.Now;
-            tripTime.Advance(real,dt=>{ Step(dt); SlowTimeIfNeeded(false); });
-            if(tripProfiles!=null && tripTime.Now>before) {
+            var duration=simulation.Advance(tripTime,real);
+            if(duration<=TimeSpan.Zero) return;
+            if(tripProfiles!=null) {
                 var driver=tripProfiles.Active;
                 var previous=driver.CurrentNeeds;
-                driver.Needs=previous.After(tripTime.Now-before,driver.Gender,NeedsActivity.Awake,driver);
+                driver.Needs=previous.After(duration,driver.Gender,NeedsActivity.Awake,driver);
                 PruneDiscountVisits(driver);
                 string warning=driver.Needs.WarningsSince(previous);
                 PlayNeedsChange(previous,driver.Needs);
@@ -1938,8 +1938,7 @@ namespace AudioDrive {
             if(trainingJourney!=null) AdvanceTraining();
             RadioPosition();
             CheckAlarm();
-            clockSaveElapsed+=real;
-            if(tripProfiles!=null && clockSaveElapsed>=30) AutoCheckpoint();
+            if(tripProfiles!=null && simulation.CheckpointDue) AutoCheckpoint();
         }
         void PlayNeedsChange(DriverNeeds before,DriverNeeds after) {
             if((before.Hunger<70 && after.Hunger>=70) || (before.Hunger<90 && after.Hunger>=90)) sound.Play(Cue.Hunger);
@@ -2088,15 +2087,14 @@ namespace AudioDrive {
             if(speedNotice==null && car.CruiseLowered)
                 speedNotice="Круиз снижен до "+SpeedRule.Unit(car.CruiseTarget)+".";
             if(car.NarrowingNotice!=null && AlertWithSignal(WarningKind.Narrowing)) sound.Play(Cue.Narrowing);
-            var notices=new[] {controlNotice,
-                AlertWithVoice(WarningKind.Narrowing) ? car.NarrowingNotice : null,
+            var notices=DrivingWarnings.Combine(controlNotice,
+                car.NarrowingNotice!=null && AlertWithVoice(WarningKind.Narrowing) ? car.NarrowingNotice : null,
                 car.LaneSituation,
                 newBarrier ? "Физический разделитель. Перестроение закрыто." : null,
                 car.MarkedCrossing ? "Пересечение сплошной разметки." : null,
-                speedNotice}
-                .Where(message=>message!=null).ToArray();
-            if(notices.Length>0) {
-                Say(string.Join(" ",notices),true,SpeechGroup.Warning);
+                speedNotice);
+            if(notices!=null) {
+                Say(notices,true,SpeechGroup.Warning);
                 return;
             }
             if(controlSound || speedSound) return;

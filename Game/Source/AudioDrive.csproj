@@ -16,6 +16,8 @@
     <NuGetAudit>true</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Core/AudioDrive.Core.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="System.Speech" Version="11.0.1" />
     <InternalsVisibleTo Include="AudioDrive.Tests" />
     <EmbeddedResource Include="GeofabrikMaps.tsv;GeofabrikAreas.json.gz;LegacySourceFiles.txt;ChangeLog.txt;CitizenshipQuestions.tsv;TaxiDescriptions.tsv;GroceryBrands.tsv;../Countries.tsv;../Regions.tsv;../junction-course.osm;../Audio.dat;../Espeak.zip;../RadioStations.tsv;../Currencies.tsv;../FuelPrices.tsv;../Economy.tsv;../CountryAccess.tsv">

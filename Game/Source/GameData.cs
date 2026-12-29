@@ -19,7 +19,12 @@ namespace AudioDrive {
         internal static string[] Clear(string root,DataCategory category) {
             var errors=new List<string>();
             if((category&DataCategory.Profiles)!=0)
-                ClearFiles(root,name=>Matches(name,"Drivers.json") || Matches(name,"Drivers.json.bak1") || Matches(name,"Drivers.json.bak2") || Matches(name,"Drivers.json.bak3"),errors);
+                lock(ProfileStore.Gate) {
+                    ProfileStore.Invalidate(root);
+                    ClearFiles(root,name=>Matches(name,ProfileStore.Name) || Matches(name,ProfileStore.Name+".bak") ||
+                    Matches(name,ProfileStore.Name+"-journal") || Matches(name,ProfileStore.Name+"-wal") ||
+                    Matches(name,ProfileStore.Name+"-shm") || Matches(name,"Drivers.json") || Matches(name,"Drivers.json.bak1") || Matches(name,"Drivers.json.bak2") || Matches(name,"Drivers.json.bak3"),errors);
+                }
             if((category&DataCategory.Settings)!=0) {
                 ClearFiles(root,name=>Matches(name,"SpeechSettings.ini") || Matches(name,"LandmarkSettings.ini") ||
                     name.Equals("LandmarkSettings.ini.tmp",StringComparison.OrdinalIgnoreCase),errors);

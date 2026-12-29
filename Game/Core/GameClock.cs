@@ -25,7 +25,7 @@ namespace AudioDrive {
         internal void Advance(double realSeconds,Action<double> simulate) {
             if(!Running) return;
             double remaining=Math.Min(0.10,realSeconds);
-            while(remaining>0.000000001) {
+            while(Running && remaining>0.000000001) {
                 int rate=Rate;
                 double step=Math.Min(0.03,remaining*rate);
                 simulate(step);

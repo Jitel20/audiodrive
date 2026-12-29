@@ -720,6 +720,7 @@ namespace AudioDrive {
                             break;
                     }
                 };
+                var transitLoop=new TripLoop(step);
                 ticker.Tick+=(o,e)=>{
                     if(modal||!f.ContainsFocus)return;
                     try {
@@ -727,7 +728,7 @@ namespace AudioDrive {
                         var before=tripTime.Now;
                         double speedBeforeTick=j.Speed;
                         double previousDistance=j.Distance;
-                        tripTime.Running=true;tripTime.Advance(real,step);
+                        tripTime.Running=true;transitLoop.Advance(tripTime,real);
                         if(!taxi && Realism.IgnoreClosures && j.Distance!=previousDistance) j.UsedRelaxedDriving=true;
                         d.Needs=d.CurrentNeeds.After(tripTime.Now-before,d.Gender,NeedsActivity.Awake,d);
                         CheckAlarm();

@@ -76,7 +76,7 @@ namespace AudioDrive {
             }
         }
         void Speak(Request request) {
-            byte[] raw;
+            short[] input;
             int sampleRate=SampleRate;
             using(var synth=new SpeechSynthesizer())
             using(var pcm=new MemoryStream())
@@ -97,10 +97,9 @@ namespace AudioDrive {
                 }
                 synth.SetOutputToNull();
                 if(!Current(request)) return;
-                raw=pcm.ToArray();
+                input=GC.AllocateUninitializedArray<short>(checked((int)pcm.Length/2));
+                Buffer.BlockCopy(pcm.GetBuffer(),0,input,0,input.Length*2);
             }
-            var input=new short[raw.Length/2];
-            Buffer.BlockCopy(raw,0,input,0,input.Length*2);
             var samples=Compress(input,request.Factor,sampleRate);
             if(samples.Length==0 || !Current(request)) return;
             Play(samples,sampleRate,request);

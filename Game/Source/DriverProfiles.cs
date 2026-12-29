@@ -71,7 +71,12 @@ namespace AudioDrive {
         public List<DriverProfile> Drivers {get;set;}
         internal bool PrimaryMigrationPending;
         public DriverProfiles() { Version=1; Drivers=new List<DriverProfile>(); }
-        internal DriverProfile Active { get { return Drivers.FirstOrDefault(p=>p.Id==ActiveId); } }
+        internal DriverProfile Active {
+            get {
+                foreach(var driver in Drivers) if(driver.Id==ActiveId) return driver;
+                return null;
+            }
+        }
         internal DriverProfile[] ActiveFirst() {
             return Drivers.OrderByDescending(p=>p.Id==ActiveId).ToArray();
         }
@@ -95,7 +100,9 @@ namespace AudioDrive {
         internal static readonly JsonSerializerOptions SaveFormat=new JsonSerializerOptions {
             IncludeFields=true, IgnoreReadOnlyProperties=true
         };
-        internal static DriverProfiles Load(string root) {
+        internal bool ReplaceDatabase;
+        internal static DriverProfiles Load(string root) => ProfileStore.Load(root);
+        internal static DriverProfiles ReadLegacy(string root) {
             string path=Path.Combine(root,"Drivers.json");
             Exception failure=null;
             for(int i=0;i<=3;i++) {
@@ -122,6 +129,9 @@ namespace AudioDrive {
         static DriverProfiles Read(string path) {
             var saved=JsonSerializer.Deserialize<SavedProfiles>(File.ReadAllBytes(path),SaveFormat);
             var data=saved==null ? null : new DriverProfiles {Version=saved.Version,Drivers=saved.Drivers,ActiveId=saved.ActiveId};
+            return Validate(data);
+        }
+        internal static DriverProfiles Validate(DriverProfiles data) {
             if(data!=null && data.Version>1) throw new NotSupportedException("Сохранение создано в более новой версии игры.");
             if(data==null || data.Version!=1 || data.Drivers==null ||
                 data.Drivers.Any(d=>d==null || string.IsNullOrWhiteSpace(d.Id)) ||
@@ -146,44 +156,51 @@ namespace AudioDrive {
             }
             return data;
         }
-        internal string Snapshot() {
-            foreach(var driver in Drivers) {
-                DateTimeOffset now;
-                if(!GameClock.TryRead(driver.GameTime,out now)) continue;
-                foreach(var apps in new[]{driver.TaxiApps,driver.FoodApps,driver.BrandApps,driver.GovApps}) {
-                    if(apps==null) continue;
-                    foreach(var app in apps.Values) if(app!=null && app.OfferPools!=null)
-                        foreach(var key in app.OfferPools.Where(p=>p.Value==null || p.Value.Slot<OrderPool.Period(now)).Select(p=>p.Key).ToArray())
-                            app.OfferPools.Remove(key);
-                }
+        // Between checkpoints only the driver on the trip changes. Explicit saves
+        // always capture the full roster, including edits made in the main menu.
+        volatile ProfileIndex committed;
+        ProfileSnapshot Snapshot(bool tripOnly=false) {
+            var prior=tripOnly ? committed : null;
+            if(prior!=null && (prior.ActiveId!=ActiveId || prior.Keys.Count!=Drivers.Count)) prior=null;
+            var buffers=new byte[Drivers.Count][];
+            var ids=new string[Drivers.Count];
+            for(int i=0;i<Drivers.Count;i++) {
+                var driver=Drivers[i];
+                ids[i]=driver.Id;
+                if(prior!=null && driver.Id!=ActiveId && prior.Keys.ContainsKey(driver.Id)) continue;
+                PruneOffers(driver);
+                buffers[i]=JsonSerializer.SerializeToUtf8Bytes(driver,SaveFormat);
             }
-            return JsonSerializer.Serialize(this,SaveFormat);
+            return new ProfileSnapshot(ActiveId,ids,buffers,prior);
         }
-        static readonly object disk=new object();
+        static void PruneOffers(DriverProfile driver) {
+            DateTimeOffset now;
+            if(!GameClock.TryRead(driver.GameTime,out now)) return;
+            foreach(var apps in new[]{driver.TaxiApps,driver.FoodApps,driver.BrandApps,driver.GovApps}) {
+                if(apps==null) continue;
+                foreach(var app in apps.Values) if(app!=null && app.OfferPools!=null)
+                    foreach(var key in app.OfferPools.Where(p=>p.Value==null || p.Value.Slot<OrderPool.Period(now)).Select(p=>p.Key).ToArray())
+                        app.OfferPools.Remove(key);
+            }
+        }
         long sequence,completed;
         internal void Save(string root) { Write(root,Snapshot(),System.Threading.Interlocked.Increment(ref sequence)); }
-        internal System.Threading.Tasks.Task AutoSave(string root) {
-            var json=Snapshot();
+        internal System.Threading.Tasks.Task AutoSave(string root,bool tripOnly=false) {
+            long epoch=ProfileStore.Epoch(root);
+            var snapshot=Snapshot(tripOnly);
             long id=System.Threading.Interlocked.Increment(ref sequence);
-            return System.Threading.Tasks.Task.Run(()=>Write(root,json,id));
+            return System.Threading.Tasks.Task.Run(()=>{
+                lock(ProfileStore.Gate) {
+                    if(ProfileStore.Epoch(root)==epoch) Write(root,snapshot,id);
+                }
+            });
         }
-        void Write(string root,string json,long id) {
-            lock(disk) {
+        void Write(string root,ProfileSnapshot snapshot,long id) {
+            lock(ProfileStore.Gate) {
                 if(id<=completed) return;
-                string path=Path.Combine(root,"Drivers.json");
-                string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-                try {
-                    File.WriteAllText(temp,json);
-                    if(File.Exists(path)) {
-                        if(!Recovered) {
-                            for(int i=2;i>=1;i--) if(File.Exists(path+".bak"+i)) File.Copy(path+".bak"+i,path+".bak"+(i+1),true);
-                        }
-                        File.Replace(temp,path,Recovered ? null : path+".bak1");
-                    } else File.Move(temp,path);
-                    completed=id;
-                    Recovered=false;
-                    PrimaryMigrationPending=false;
-                } finally { if(File.Exists(temp)) File.Delete(temp); }
+                committed=ProfileStore.Save(root,snapshot,ReplaceDatabase);
+                completed=id;
+                ReplaceDatabase=Recovered=PrimaryMigrationPending=false;
             }
         }
         internal static string AskName(IWin32Window owner,string previous="") {

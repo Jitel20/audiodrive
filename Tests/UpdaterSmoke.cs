@@ -79,6 +79,8 @@ static class UpdaterSmoke {
         File.WriteAllText(Path.Combine(app,"SpeechSettings.ini"),"old speech");
         File.WriteAllText(Path.Combine(app,"LandmarkSettings.ini"),"old landmark");
         File.WriteAllText(Path.Combine(app,"Drivers.json"),"old drivers");
+        File.WriteAllText(Path.Combine(app,"Drivers.sqlite"),"current");
+        File.WriteAllText(Path.Combine(app,"Drivers.sqlite.bak"),"backup");
         File.WriteAllText(Path.Combine(app,"Admin.key"),"existing local file");
         File.WriteAllText(Path.Combine(app,"Карты","world.pbf"),"old map");
         File.WriteAllText(Path.Combine(app,"Карты","Внешние карты.txt"),"old registry");
@@ -86,7 +88,7 @@ static class UpdaterSmoke {
         using(var archive=ZipFile.Open(zip,ZipArchiveMode.Create)) {
             foreach(var file in new[]{"AudioDrive.exe","Support/nvdaControllerClient.dll","Support/Leg.txt","README.txt","Countries.tsv",
                 "Regions.tsv","Economy.tsv","FuelPrices.tsv","demo.osm","junction-course.osm","UpdateRepository.txt","Audio/engine-idle.wav",
-                "SpeechSettings.ini","LandmarkSettings.ini","Drivers.json","Admin.key","Карты/world.pbf","../outside.txt","Audio/../outside.txt",
+                "SpeechSettings.ini","LandmarkSettings.ini","Drivers.json","Drivers.sqlite","Drivers.sqlite.bak","Admin.key","Карты/world.pbf","../outside.txt","Audio/../outside.txt",
                 "Support/ffmpeg.exe","Support/avcodec-62.dll","Support/avdevice-62.dll","Support/avfilter-11.dll","Support/avformat-62.dll","Support/avutil-60.dll","Support/swresample-6.dll","Support/swscale-9.dll","Support/extra.exe"})
                 using(var writer=new StreamWriter(archive.CreateEntry("AudioDrive/"+file).Open())) writer.Write("new");
         }
@@ -108,6 +110,8 @@ static class UpdaterSmoke {
         Check(File.ReadAllText(Path.Combine(app,"SpeechSettings.ini"))=="old speech" &&
             File.ReadAllText(Path.Combine(app,"LandmarkSettings.ini"))=="old landmark" &&
             File.ReadAllText(Path.Combine(app,"Drivers.json"))=="old drivers" &&
+            File.ReadAllText(Path.Combine(app,"Drivers.sqlite"))=="current" &&
+            File.ReadAllText(Path.Combine(app,"Drivers.sqlite.bak"))=="backup" &&
             File.ReadAllText(Path.Combine(app,"Карты","world.pbf"))=="old map" &&
             File.ReadAllText(Path.Combine(app,"Карты","Внешние карты.txt"))=="old registry","player data preserved");
         Directory.CreateDirectory(Path.Combine(app,"RadioDecoder"));

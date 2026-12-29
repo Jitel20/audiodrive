@@ -31,7 +31,7 @@ namespace AudioDrive {
         }
     }
 
-    sealed class FoodOrder : RewardedWork {
+    sealed class FoodOrder : PickupWork {
         public TaxiPoint Pickup {get;set;}
         public TaxiPoint Dropoff {get;set;}
         public string Country {get;set;}
@@ -47,15 +47,7 @@ namespace AudioDrive {
         public double? DeliveryTravelSeconds {get;set;}
         public int DeliveryMeters {get;set;}
         public string Fare {get;set;}
-        public int? PickupExperience {get;set;}
-        public decimal? PickupExperienceRemainder {get;set;}
-        public int? ReducedExperience {get;set;}
-        public decimal? ReducedRemainder {get;set;}
-        internal int PickupReward { get {
-            int full=PickupExperience.GetValueOrDefault();
-            return Reduced ? ReducedExperience??Math.Max(0,full-(int)Math.Floor(BaseExperience/2m)) : full;
-        } }
-        internal decimal? EarnedRemainder { get { return Reduced ? ReducedRemainder??PickupExperienceRemainder : PickupExperienceRemainder; } }
+        internal override decimal ExperienceBasis => BaseExperience;
         internal bool Collected { get { return PickupExperience.HasValue; } }
         internal TaxiPoint Current { get { return Collected ? Dropoff : Pickup; } }
         internal string Action { get { return GovernmentPassenger ? (Collected ? "Высадить пассажира" : "Забрать пассажира") : Collected ? "Передать заказ" : "Забрать заказ"; } }
@@ -231,13 +223,7 @@ namespace AudioDrive {
             if(account==null || !account.Registered || CountryAccess.Effective(driver,order.Country).Status<(order.IsGovernment ? CountryStatus.Guest : CountryStatus.Work)) return false;
             if(!order.Collected) {
                 // A confirmed order is already reserved for the courier, regardless of later closing hours.
-                decimal remainder;
-                var previousPickupRemainder=order.PickupExperienceRemainder;
-                order.ReducedExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder,50);
-                order.ReducedRemainder=remainder;
-                order.PickupExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder,0);
-                order.PickupExperienceRemainder=remainder;
-                try { save(); } catch { order.PickupExperience=null; order.PickupExperienceRemainder=previousPickupRemainder; throw; }
+                order.ConfirmPickup(driver,save);
                 return true;
             }
             long previousExperience=driver.Experience,previousReputation=account.Reputation;

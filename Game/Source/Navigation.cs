@@ -336,6 +336,7 @@ namespace AudioDrive {
             public Spot Point;
             public double Score,Cost;
             public long Order;
+            public bool Superseded;
             public Road Edge;
             public TurnState Turns;
             public Entry Previous;
@@ -553,11 +554,8 @@ namespace AudioDrive {
                 bounds=pages.Bounds(cancel).Calculate(goals,mode==RouteMode.Fastest,avoidTolls,avoidFerries,cancel,current.CacheId,reverse ? current.Back.CacheId : 0);
             }
             double minimumPenalty=targets.Min(t=>endpoint(t)-Math.Sqrt(t.DistanceSquared)*heuristicScale);
-            var queue=new SortedSet<Entry>(Comparer<Entry>.Create((a,b)=>{
-                int compare=a.Score.CompareTo(b.Score);
-                return compare==0 ? a.Order.CompareTo(b.Order) : compare;
-            }));
-            var best=new Dictionary<Tuple<Road,string,bool>,Entry>();
+            var queue=new PriorityQueue<Entry,(double Score,long Order)>();
+            var best=new Dictionary<(Road Edge,string Turns,bool Goal),Entry>();
             long order=0;
             Action<Spot,double,Road,TurnState,Entry,Target,double> visit=(p,cost,edge,turns,previous,target,arrival)=>{
                 double remaining=target!=null ? 0 : bounds!=null ? bounds.Remaining(edge) : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
@@ -566,15 +564,15 @@ namespace AudioDrive {
                     target==null ? edge.Length : arrival);
                 if(cost+remaining>maxCost+0.001) return;
                 if(permitted!=null && !permitted(edge,previous!=null ? 0 : edge==current ? offset : current.Length-offset,target==null ? edge.Length : arrival)) return;
-                var key=Tuple.Create(edge,turns.Key,target!=null);
+                var key=(edge,turns.Key,target!=null);
                 Entry old;
                 if(best.TryGetValue(key,out old)) {
                     if(old.Cost<=cost) return;
-                    queue.Remove(old);
+                    old.Superseded=true;
                 }
                 var entry=new Entry {Point=p,Cost=cost,Score=cost+remaining,Order=order++,
                     Edge=edge,Turns=turns,Previous=previous,Goal=target,Arrival=arrival};
-                best[key]=entry; queue.Add(entry);
+                best[key]=entry; queue.Enqueue(entry,(entry.Score,entry.Order));
             };
             Target direct;
             if(goalRoads.TryGetValue(current,out direct)) {
@@ -590,8 +588,8 @@ namespace AudioDrive {
             if(reverse) visit(current.Back.To,weight(current.Back,offset)+(mode==RouteMode.Shortest ? 0 : 12),current.Back,TurnState.Empty,null,null,0);
             while(queue.Count>0) {
                 cancel.ThrowIfCancellationRequested();
-                var next=queue.Min;
-                queue.Remove(next);
+                var next=queue.Dequeue();
+                if(next.Superseded) continue;
                 if(next.Goal!=null) {
                     var result=new List<Road>();
                     for(var item=next;item!=null;item=item.Previous) result.Add(item.Edge);

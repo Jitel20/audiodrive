@@ -170,6 +170,7 @@ namespace AudioDrive {
             // frontier only for the lifetime of the search, not for the entire trip.
             int SearchLimit=320;
             int searches;
+            FileStream searchFile;
             sealed class SearchScope : IDisposable {
                 readonly Pages owner;
                 internal SearchScope(Pages owner) {
@@ -177,7 +178,13 @@ namespace AudioDrive {
                     lock(owner.recent) owner.searches++;
                 }
                 public void Dispose() {
-                    lock(owner.recent) { owner.searches--; owner.Trim(); }
+                    lock(owner.recent) {
+                        if(--owner.searches==0) {
+                            owner.searchFile?.Dispose();
+                            owner.searchFile=null;
+                        }
+                        owner.Trim();
+                    }
                 }
             }
             internal IDisposable Search() { return new SearchScope(this); }
@@ -245,17 +252,22 @@ namespace AudioDrive {
             Block LoadBlock(int id) {
                 long size=offsets[id]-offsets[id-1];
                 if(size<=0 || size>67108864) throw new InvalidDataException("Road block length");
-                byte[] bytes;
-                using(var input=new BinaryReader(File.OpenRead(path))) {
-                    input.BaseStream.Position=offsets[id-1];
-                    bytes=input.ReadBytes((int)size);
-                    if(bytes.Length!=size) throw new EndOfStreamException();
+                // At() serializes page misses. A nested search shares one handle until the last scope ends.
+                byte[] bytes=GC.AllocateUninitializedArray<byte>((int)size);
+                if(searches>0) {
+                    searchFile??=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1,FileOptions.RandomAccess);
+                    searchFile.Position=offsets[id-1];
+                    searchFile.ReadExactly(bytes);
+                } else {
+                    using var file=File.OpenRead(path);
+                    file.Position=offsets[id-1];
+                    file.ReadExactly(bytes);
                 }
                 int packed=BitConverter.ToInt32(bytes,0);
                 if(packed<=0 || packed>bytes.Length-4) throw new InvalidDataException("Tile data length");
                 using(var refs=new BinaryReader(new MemoryStream(bytes,4+packed,bytes.Length-4-packed,false)))
                 using(var gz=new GZipStream(new MemoryStream(bytes,4,packed,false),CompressionMode.Decompress))
-                using(var input=new BinaryReader(new BufferedStream(gz,32768))) {
+                using(var input=new BinaryReader(new BufferedStream(gz,Math.Clamp(packed*3,4096,32768)))) {
                     var codec=new WorldCache(input) {page=true,pages=this,referencesIn=refs};
                     var block=new Block {Id=id};
                     int count=codec.Count();

@@ -105,7 +105,7 @@ namespace AudioDrive {
                 HasLevel=entrance.HasLevel,Tags=venue.Tags,MapSource=venue.MapSource,OsmType=venue.OsmType,OsmId=venue.OsmId};
         }
     }
-    sealed class TaxiOrder : RewardedWork {
+    sealed class TaxiOrder : PickupWork {
         public TaxiPoint Pickup {get;set;}
         public TaxiPoint Dropoff {get;set;}
         public string Country {get;set;}
@@ -115,15 +115,7 @@ namespace AudioDrive {
         public int PickupMeters {get;set;}
         public int TripMeters {get;set;}
         public bool OnBoard {get;set;}
-        public int? PickupExperience {get;set;}
-        public decimal? PickupExperienceRemainder {get;set;}
-        public int? ReducedExperience {get;set;}
-        public decimal? ReducedRemainder {get;set;}
-        internal int PickupReward { get {
-            int full=PickupExperience.GetValueOrDefault();
-            return Reduced ? ReducedExperience??Math.Max(0,full-(int)Math.Floor(BaseExperience/2m)) : full;
-        } }
-        internal decimal? EarnedRemainder { get { return Reduced ? ReducedRemainder??PickupExperienceRemainder : PickupExperienceRemainder; } }
+        internal override decimal ExperienceBasis => BaseExperience;
         public decimal? QuotedExperience {get;set;}
         public TaxiTariff Tariff {get;set;}
         internal TaxiRank Terms { get { return TaxiRank.For(Tariff); } }
@@ -563,15 +555,9 @@ namespace AudioDrive {
             if(account==null || !account.Registered) return false;
             if(!order.OnBoard) {
                 if(order.Tariff==TaxiTariff.Child && !car.Accessories.Contains(ItemKind.ChildSeat)) return false;
-                var before=order.PickupExperience;
-                var previousRemainder=order.PickupExperienceRemainder;
-                decimal remainder;
-                order.ReducedExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder,50);
-                order.ReducedRemainder=remainder;
-                order.PickupExperience=Skills.ExperienceQuote(driver,driver.CurrentNeeds,order.BaseExperience,out remainder,0);
-                order.PickupExperienceRemainder=remainder;
                 order.OnBoard=true;
-                try { save(); } catch { order.OnBoard=false; order.PickupExperience=before; order.PickupExperienceRemainder=previousRemainder; throw; }
+                try { order.ConfirmPickup(driver,save); }
+                catch { order.OnBoard=false; throw; }
             } else {
                 long previousExperience=driver.Experience, previousReputation=account.Reputation;
                 decimal previousExperienceRemainder=driver.SkillExperienceRemainder;
