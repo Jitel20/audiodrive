@@ -10,7 +10,7 @@ namespace AudioDrive {
             var screen=new TripScreen(driving,this,profiles!=null);
             trip=screen;
             screen.KeyDown+=TripKeyDown;
-            screen.KeyUp+=(s,e)=>held.Remove(e.KeyCode);
+            screen.KeyUp+=TripKeyUp;
             screen.Deactivate+=(s,e)=>{
                 if(trip!=screen) return;
                 tripActive=false;
@@ -97,7 +97,7 @@ namespace AudioDrive {
             }
         }
         void Pause(bool checkpoint=true) {
-            held.Clear(); steeringCommands.Clear(); turnCommands.Clear(); sound.Throttle = false;
+            held.Clear(); controls.Clear(); sound.Throttle = false;
             if(session==null || !session.Pause()) return;
             timer.Stop(); sound.Running = false; sound.SetRoadWarning(null); speech.Quiet();
             if(checkpoint) CheckpointTime();

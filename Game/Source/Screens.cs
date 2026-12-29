@@ -201,7 +201,7 @@ namespace AudioDrive {
             Keys key=keyData&Keys.KeyCode;
             return MovementKey(key) || key==Keys.Space || key==Keys.PageUp || key==Keys.PageDown || base.IsInputKey(keyData);
         }
-        internal static bool MovementKey(Keys key) { return key==Keys.W || key==Keys.A || key==Keys.S || key==Keys.D || key==Keys.Left || key==Keys.Right; }
+        internal static bool MovementKey(Keys key) => TripKeys.ControlFor(key) is not (DrivingControl.None or DrivingControl.Handbrake);
         public void Report(string text,bool notify) {
             AccessibleDescription=text;
             if(notify && Focused) AccessibilityNotifyClients(AccessibleEvents.DescriptionChange,-1);
@@ -293,27 +293,19 @@ namespace AudioDrive {
                 GetAsyncKeyState((int)Keys.CapsLock)<0 || GetAsyncKeyState((int)Keys.Insert)<0;
         }
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
-            if(key==Keys.F1 || key==(Keys.Control|Keys.F1) || key==(Keys.Shift|Keys.W)) {
-                if((message.LParam.ToInt64()&(1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
-                return true;
-            }
+            bool repeat=(message.LParam.ToInt64()&(1L<<30))!=0;
             if(key==Keys.Tab || key==Keys.Escape) {
                 if(ModifiersHeld()) return base.ProcessCmdKey(ref message,key);
-                if(!MenuLocked) SetMenu(!MenuOpen);
+                if(!repeat && !MenuLocked) SetMenu(!MenuOpen);
                 return true;
             }
-            if(MenuOpen && key==Keys.Enter) { SelectMenu(); return true; }
-            if(!MenuOpen && driving.Focused && (key==(Keys.Control|Keys.M) || key==(Keys.Control|Keys.T) ||
-                key==(Keys.Control|Keys.R) || key==(Keys.Control|Keys.H) || key==(Keys.Control|Keys.PageUp) || key==(Keys.Control|Keys.PageDown) || key==(Keys.Control|Keys.N) || key==(Keys.Control|Keys.Shift|Keys.T) || key==(Keys.Control|Keys.U) || key==Keys.F11)) {
-                if((message.LParam.ToInt64() & (1L<<30))==0) OnKeyDown(new KeyEventArgs(key));
+            if(MenuOpen && key==Keys.Enter) {
+                if(!repeat && !MenuLocked) SelectMenu();
                 return true;
             }
-            if(!MenuOpen && driving.Focused && (key==Keys.K || key==Keys.T || key==Keys.Oemplus || key==Keys.OemMinus ||
-                key==Keys.Add || key==Keys.Subtract || key==Keys.D0 || key>=Keys.F2 && key<=Keys.F10 ||
-                key==Keys.B || key==Keys.F || key==Keys.L || key==Keys.Q || key==Keys.I || key==Keys.J || key==Keys.U || key==(Keys.Shift|Keys.U) || key==(Keys.Shift|Keys.L) || key==Keys.PageUp || key==Keys.PageDown)) {
-                var keyEvent=new KeyEventArgs(key);
-                OnKeyDown(keyEvent);
-                return keyEvent.Handled;
+            if(TripKeys.IsHelp(key) || (!MenuOpen && driving.Focused && TripKeys.IsCommand(key))) {
+                if(!repeat) OnKeyDown(new KeyEventArgs(key));
+                return true;
             }
             return base.ProcessCmdKey(ref message,key);
         }

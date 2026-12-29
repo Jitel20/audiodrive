@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using Keys=System.Windows.Forms.Keys;
 using System.Threading;
 using AudioDrive;
 using System.Text.Json;
@@ -3978,7 +3979,43 @@ static class AutopilotLaneSmoke {
         Console.WriteLine("PASS all-map landmarks, name translations, distance order, categories, filters, tags and routing.");
     }
 
+    static void CheckDrivingInput() {
+        var input=new DrivingInput();
+        var left=TripKeys.ControlFor(Keys.A);
+        var rightTurn=TripKeys.ControlFor(Keys.Right);
+        Check(left==DrivingControl.LaneLeft && rightTurn==DrivingControl.TurnRight &&
+            TripKeys.ControlFor(Keys.D)==DrivingControl.LaneRight && TripKeys.ControlFor(Keys.Left)==DrivingControl.TurnLeft,"turn and lane mapping");
+        Check(input.Press(left) && !input.Press(left),"raw and WinForms duplicate press");
+        input.Release(left);
+        input.Press(rightTurn);
+        input.Release(rightTurn);
+        input.Press(left);
+        Check(input.Next() is {Lane:-1,Turn:0} && input.Next() is {Lane:0,Turn:1} &&
+            input.Next().Lane==-1 && input.Next()==default,"rapid lane and turn presses stay ordered");
+        input.Clear();
+        for(int i=0;i<10;i++) {
+            Check(input.Press(rightTurn)==(i<8),"bounded command queue");
+            input.Release(rightTurn);
+        }
+        Check(input.Press(DrivingControl.Brake) && input.Next().Braking,"braking bypasses maneuver queue");
+        input.Clear();
+        Check(input.Next()==default,"pause discards queued turns and pedals");
+        input.Press(DrivingControl.Gas);
+        Check(input.Next().Gas && input.Next().Gas,"continuous throttle");
+        input.BlockGasUntilRelease();
+        Check(!input.Press(DrivingControl.Gas) && !input.Next().Gas,"release Shift first does not accelerate");
+        input.Release(DrivingControl.Gas);
+        Check(input.Press(DrivingControl.Gas) && input.Next().Gas,"fresh W press accelerates");
+        Check(TripKeys.IsCommand(Keys.Shift|Keys.F3) && TripKeys.IsShortcut(Keys.Shift|Keys.F3) &&
+            TripKeys.IsCommand(Keys.F3) && !TripKeys.IsShortcut(Keys.Control|Keys.F3),"named crossing shortcut and modifier filtering");
+        Check(!TripKeys.IsCommand(Keys.Alt|Keys.F4) && !TripKeys.IsCommand(Keys.Control|Keys.W),"unbound keys pass through");
+        Check(TripKeys.BlockedOnFerry(Keys.PageDown) && !TripKeys.BlockedOnFerry(Keys.Control|Keys.PageDown)
+            && !TripKeys.BlockedOnFerry(Keys.Oemplus) && TripKeys.IsRadio(Keys.Control|Keys.PageUp),"ferry radio and time remain available");
+        Console.WriteLine("PASS keyboard mappings, distinct presses, ordered maneuvers, throttle, ferry and Shift+F3.");
+    }
+
     static void CheckTripSession() {
+        CheckDrivingInput();
         var now=DateTimeOffset.UtcNow;
         int calls=0;
         var loop=new TripLoop(dt=>calls++);

@@ -81,7 +81,7 @@ namespace AudioDrive {
         bool busy,atEnd,edgeNotice,routeNotice,forkNotice,barrierNotice,specialStopNotice;
         double sceneClock;
         int lastGuidedTurn=-1;
-        readonly Queue<int> steeringCommands=new Queue<int>(),turnCommands=new Queue<int>();
+        readonly DrivingInput controls=new();
         JourneyAnnouncements journey;
         int curveNotice;
         double curveQuiet,warningCueDelay;
@@ -573,7 +573,7 @@ namespace AudioDrive {
             discovered.Clear(); discoveredAddresses.Clear(); lastNotice=null; atEnd=edgeNotice=routeNotice=forkNotice=barrierNotice=specialStopNotice=false;
             sound.Verge=0;
             pendingExitNotice=null; pendingSpeedCue=null; warningCueDelay=0;
-            lastGuidedTurn=-1; sceneClock=0; steeringCommands.Clear(); turnCommands.Clear(); curveNotice=0; curveQuiet=0;
+            lastGuidedTurn=-1; sceneClock=0; controls.Clear(); curveNotice=0; curveQuiet=0;
             journey=new JourneyAnnouncements(world,car);
             driving.Report(null,false);
             OpenTripScreen(profiles,openBase);
@@ -669,7 +669,7 @@ namespace AudioDrive {
                 Say(error,true,SpeechGroup.Requested);
                 return;
             }
-            steeringCommands.Clear(); turnCommands.Clear();
+            controls.Clear();
             if(trip.MenuOpen) trip.SetMenu(false);
             else if(paused) Resume();
             Say("Автопилот включён. Для ручного управления нажмите клавишу вождения или P.",true,SpeechGroup.Vehicle);
@@ -1862,16 +1862,16 @@ namespace AudioDrive {
             if((before.Alertness>30 && after.Alertness<=30) || (before.Alertness>10 && after.Alertness<=10)) sound.Play(Cue.Yawn);
         }
         void Step(double dt) {
-            int command=steeringCommands.Count==0 ? 0 : steeringCommands.Dequeue();
+            var input=controls.Next();
             bool wasCruising=car.CruiseActive;
             bool wasAutopilot=car.AutopilotActive;
-            bool braking=held.Contains(Keys.S) || held.Contains(Keys.Space);
+            bool braking=input.Braking;
             bool hadFuel=!car.OutOfFuel;
             double travelBefore=car.Travel;
             var activeDriver=TaxiDriver;
             var job=activeDriver==null ? null : activeDriver.FoodOrder;
             car.SetDeliveryTarget(world,job!=null && job.Collected && !job.GovernmentPassenger ? job.Dropoff : null);
-            car.Tick(dt,held.Contains(Keys.W),held.Contains(Keys.S),held.Contains(Keys.Space),steerPressed:command,turnPressed:turnCommands.Count==0 ? 0 : turnCommands.Dequeue());
+            car.Tick(dt,input.Gas,input.Brake,input.Handbrake,steerPressed:input.Lane,turnPressed:input.Turn);
             if(car.Travel>travelBefore) RewardedWork.RecordTravel(activeDriver);
             if(car.RidingFerry!=null) { sound.Ferry=true; sound.Speed=0; sound.EngineRunning=false; sound.Wipers=false; sound.Environment=null; return; }
             sound.Ferry=false;
@@ -1977,7 +1977,7 @@ namespace AudioDrive {
                 environmentClock=0;
             }
             sound.Throttle=car.AutopilotActive ? car.AutopilotAccelerating :
-                car.CruiseActive ? car.CruiseAccelerating : held.Contains(Keys.W) && !braking;
+                car.CruiseActive ? car.CruiseAccelerating : input.Gas && !braking;
             if (car.Blocked && !atEnd) {
                 atEnd = true;
                 sound.Play(Cue.RoadEnd);
@@ -2065,174 +2065,6 @@ namespace AudioDrive {
             sound.WindowsOpen=next;
             sound.Play(next?Cue.WindowOpen:Cue.WindowClose,-.45f);
             return next;
-        }
-        void TripKeyDown(object sender,KeyEventArgs e) {
-            if(e.KeyData==(Keys.Shift|Keys.W)) {
-                e.SuppressKeyPress=true;
-                held.Remove(Keys.W);
-                if(!busy&&trip!=null&&!trip.MenuOpen&&car!=null&&car.RidingFerry==null&&!trip.ModifiersHeld(true))
-                    car.WindowsOpen=ToggleCabinWindows(car.WindowsOpen);
-                return;
-            }
-            bool fullHelp=e.KeyData==(Keys.Control|Keys.F1);
-            bool phone=e.KeyData==(Keys.Control|Keys.T), landmarks=e.KeyData==(Keys.Control|Keys.M),
-                navigator=e.KeyData==(Keys.Control|Keys.N), accessories=e.KeyData==(Keys.Control|Keys.U);
-            bool roadTags=e.KeyData==(Keys.Control|Keys.Shift|Keys.T);
-            bool radio=e.KeyData==(Keys.Control|Keys.R) || e.KeyData==(Keys.Control|Keys.H) || e.KeyData==(Keys.Control|Keys.PageUp) || e.KeyData==(Keys.Control|Keys.PageDown);
-            bool control=radio || fullHelp || phone || landmarks || navigator || accessories || roadTags;
-            bool fullLocation=e.KeyData==(Keys.Shift|Keys.L);
-            bool turnaround=e.KeyData==(Keys.Shift|Keys.U);
-            bool allowShift=fullLocation || turnaround || roadTags;
-            if(car!=null && car.RidingFerry!=null && !control && (DriveField.MovementKey(e.KeyCode) || turnaround || e.KeyCode==Keys.E || e.KeyCode==Keys.J || e.KeyCode==Keys.R || e.KeyCode==Keys.K || e.KeyCode==Keys.P || e.KeyCode==Keys.Space)) { e.Handled=true; return; }
-            if(trip==null || busy || (!allowShift && !control && e.Modifiers!=Keys.None) || trip.ModifiersHeld(allowShift,control)) return;
-            if(e.KeyCode==Keys.F1) {
-                e.Handled=true;
-                if(fullHelp) ShowHelp();
-                else SpeakStatus(HotkeySummary,SpeechGroup.Requested);
-                return;
-            }
-            if(car==null || trip.MenuOpen) return;
-            if (!driving.Focused) return;
-            if(control) {
-                e.Handled=true;
-                if(radio) { RadioPosition(); if(e.KeyCode==Keys.R) { trip.SetMenu(true); try { RadioMenu(); } finally { if(trip!=null) trip.SetMenu(false); } } else Say(e.KeyCode==Keys.H ? sound.Radio.Toggle() : sound.Radio.Step(e.KeyCode==Keys.PageUp ? 1 : -1),true,SpeechGroup.Requested); }
-                else if(roadTags) ShowCurrentRoadTags();
-                else if(phone) OpenTripApp(ShowPhone);
-                else if(landmarks) OpenLandmarksShortcut();
-                else if(accessories) OpenInventoryShortcut(true);
-                else OpenTripApp(Navigator);
-                return;
-            }
-            if(e.KeyCode==Keys.P) {
-                e.Handled=true;
-                if(held.Add(Keys.P)) {
-                    ToggleAutopilot();
-                    held.Add(Keys.P);
-                }
-                return;
-            }
-            if(car.AutopilotActive && (DriveField.MovementKey(e.KeyCode) || e.KeyCode==Keys.Space ||
-                e.KeyCode==Keys.R || turnaround || e.KeyCode==Keys.K)) {
-                car.StopAutopilot();
-                Say("Ручное управление.",true,SpeechGroup.Vehicle);
-            }
-            switch (e.KeyCode) {
-                case Keys.B:
-                    e.Handled=true;
-                    if(held.Add(e.KeyCode)) {
-                        if(!car.SeatBeltFastened && car.Accessories.Contains(ItemKind.BeltPlug)) {
-                            Say("Снимите заглушку ремня безопасности через меню аксессуаров.",true,SpeechGroup.Requested); return;
-                        }
-                        car.ToggleSeatBelt();
-                        if(WarningAudioAvailable) sound.Play(car.SeatBeltFastened ? Cue.BeltFastened : Cue.BeltReleased);
-                        else Say(SeatBeltStatus(),true,SpeechGroup.Requested);
-                    }
-                    return;
-                case Keys.I:
-                    e.Handled=true;
-                    if(held.Add(e.KeyCode)) OpenInventoryShortcut(false);
-                    return;
-                case Keys.C:
-                    e.Handled=true;
-                    if(held.Add(e.KeyCode)) Say(TaxiDriver==null ? "Кошелёк доступен в поездке за персонажа." : string.Join(" ",money.DescribeWallet(TaxiDriver)),true,SpeechGroup.Requested);
-                    return;
-                case Keys.Q:
-                    e.Handled=true;
-                    if(held.Add(e.KeyCode)) Say(NeedsStatus(),true,SpeechGroup.Requested);
-                    return;
-                case Keys.T:
-                    e.Handled=true;
-                    if(held.Add(e.KeyCode)) Say(FormatTime(tripTime.Now),true,SpeechGroup.Requested);
-                    return;
-                case Keys.Oemplus: case Keys.Add: case Keys.OemMinus: case Keys.Subtract: case Keys.D0:
-                    e.Handled=true;
-                    if(held.Add(e.KeyCode)) {
-                        int change=e.KeyCode==Keys.Oemplus || e.KeyCode==Keys.Add ? 1 : -1;
-                        SetTimeRate(e.KeyCode==Keys.D0 ? 0 : tripTime.RateIndex+change);
-                    }
-                    return;
-                case Keys.F:
-                    e.Handled=true;
-                    if(held.Add(Keys.F)) Say(FuelStatus(),true,SpeechGroup.Requested);
-                    return;
-                case Keys.F11:
-                    e.Handled=true;
-                    if(held.Add(Keys.F11)) InteractWithPoint();
-                    return;
-                case Keys.F2: e.Handled=true; if (held.Add(e.KeyCode)) Say(SpeedStatus(),true,SpeechGroup.Requested); return;
-                case Keys.F3: e.Handled=true; if (held.Add(e.KeyCode)) Say(e.Shift ? car.NamedJunction(NamedRoad) : Junction(car.NextJunction()),true,SpeechGroup.Requested); return;
-                case Keys.F4: e.Handled=true; if (held.Add(e.KeyCode)) Say(RoadStatus(),true,SpeechGroup.Requested); return;
-                case Keys.F5: e.Handled=true; if (held.Add(e.KeyCode)) Say(Surroundings(),true,SpeechGroup.Requested); return;
-                case Keys.F6: e.Handled=true; if (held.Add(e.KeyCode)) Say(VehicleSummary(),true,SpeechGroup.Requested); return;
-                case Keys.F7: e.Handled=true; if (held.Add(e.KeyCode) && lastMessage != "") Say(lastMessage,true,SpeechGroup.Requested); return;
-                case Keys.F8: e.Handled=true; if(held.Add(e.KeyCode)) ReportRoute(); return;
-                case Keys.F9: e.Handled=true; if(held.Add(e.KeyCode))
-                    Say(car.UpcomingLaneStatus()+car.AccessStatus()+car.RoadGeometryStatus()+car.RoadControls.Describe(),true,SpeechGroup.Requested); return;
-                case Keys.K:
-                    e.Handled=true; if(!paused && held.Add(e.KeyCode)) ToggleCruise(); return;
-                case Keys.PageUp: case Keys.PageDown:
-                    e.Handled=true; if(!paused && held.Add(e.KeyCode)) ChangeCruise(e.KeyCode==Keys.PageUp ? 5 : -5); return;
-                case Keys.L:
-                    e.Handled=true;
-                    if(held.Add(Keys.L)) {
-                        if(fullLocation) { trip.SetMenu(true); ShowMapLocation(); }
-                        else Say(string.Join(". ",MapLocation.Describe(world,car,false))+".",true,SpeechGroup.Requested);
-                    }
-                    return;
-                case Keys.F10: e.Handled=true; if(held.Add(e.KeyCode)) RebuildShortcut(); return;
-            }
-            if (paused) return;
-            switch (e.KeyCode) {
-                case Keys.Space: case Keys.S:
-                    if(held.Add(e.KeyCode)) {
-                        if(e.KeyCode==Keys.Space) sound.Play(Cue.Handbrake);
-                        if(car.CruiseActive) { car.CancelCruise(); Say("Круиз выключен тормозом.",true); }
-                    }
-                    break;
-                case Keys.Left: case Keys.Right:
-                    if(held.Add(e.KeyCode) && turnCommands.Count<8) turnCommands.Enqueue(e.KeyCode==Keys.Left ? -1 : 1);
-                    break;
-                case Keys.A: case Keys.D:
-                    if(held.Add(e.KeyCode) && steeringCommands.Count<8) steeringCommands.Enqueue(e.KeyCode==Keys.A ? -1 : 1);
-                    break;
-                case Keys.E:
-                    if(held.Add(Keys.E)) ToggleIgnition();
-                    break;
-                case Keys.J:
-                    if(held.Add(Keys.J)) {
-                        if(!car.EngineRunning) { sound.Play(Cue.SteeringRejected); break; }
-                        sound.Wipers=!sound.Wipers;
-                        Say(sound.Wipers ? "Стеклоочистители включены." : "Стеклоочистители выключены.",true,SpeechGroup.Requested);
-                    }
-                    break;
-                case Keys.W:
-                    held.Add(Keys.W);
-                    break;
-                case Keys.R:
-                    if (held.Add(e.KeyCode)) {
-                        if (car.Speed > 0.1) Say("Остановитесь для смены передачи.",true);
-                        else { car.Reverse = !car.Reverse; atEnd = false; sound.Play(Cue.Gear); Say(car.Reverse ? "Задний ход." : "Передний ход.",true); }
-                    }
-                    break;
-                case Keys.U:
-                    if(!turnaround) {
-                        if(held.Add(e.KeyCode)) Say(AccessoriesStatus(),true,SpeechGroup.Requested);
-                        e.Handled=true; return;
-                    }
-                    if (held.Add(e.KeyCode)) {
-                        bool turned = car.TurnAround();
-                        if (turned) { atEnd=false; lastNotice=null; }
-                        Say(turned ? "Разворот. " + RoadStatus() : "Для разворота нужна остановка на двусторонней дороге.",true);
-                    }
-                    break;
-                case Keys.H: if (held.Add(e.KeyCode)) sound.Play(Cue.Horn); break;
-                default: return;
-            }
-            e.Handled=true;
-        }
-        async void RebuildShortcut() {
-            if(car.Route!=null) trip.SetMenu(true);
-            await RebuildRoute();
         }
     }
 
