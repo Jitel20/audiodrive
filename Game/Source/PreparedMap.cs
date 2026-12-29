@@ -187,7 +187,10 @@ namespace AudioDrive {
             layerBatch.Clear(); layerNodes=0;
         }
         void ImportLayer(string file,int region,bool clipped,Action read,Action<string> progress) {
-            string key=WorldCache.Suffix+Path.GetFileName(RegionPath(file,0))+"\n"+MapNames.CacheKey+"\n"+drivingSide+"\n"+mapNames[region];
+            // The regional way schema is unchanged. Keep its original key
+            // independent of changes to the final compressed road snapshot.
+            const string waySchema=".world-v30.gz";
+            string key=waySchema+Path.GetFileName(RegionPath(file,0))+"\n"+MapNames.CacheKey+"\n"+drivingSide+"\n"+mapNames[region];
             using(var sha=System.Security.Cryptography.SHA256.Create())
                 layers[region]=Path.Combine(regionFolder,"ways-v2-"+BitConverter.ToString(
                     sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).Replace("-","").Substring(0,32)+".bin.gz");

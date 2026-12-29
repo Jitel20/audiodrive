@@ -322,7 +322,7 @@ static class AutopilotLaneSmoke {
             }
         } finally { File.Delete(path); }
     }
-    static void BenchmarkDisk() {
+    static void BenchmarkDisk(string export=null) {
         var root=Directory.CreateTempSubdirectory("ad-disk-");
         try {
             var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
@@ -336,6 +336,7 @@ static class AutopilotLaneSmoke {
             map.Index();
             var path=Path.Combine(root.FullName,"roads.bin");
             WorldCache.Save(path,map);
+            if(export!=null) File.Copy(path,export);
             for(int run=0;run<5;run++) {
                 var world=WorldCache.Load(path);
                 var first=world.Start.Roads.First(r=>r.WayId==1);
@@ -374,7 +375,7 @@ static class AutopilotLaneSmoke {
     }
     [STAThread] static void Main(string[] args) {
         if(args.Length==1 && args[0]=="--bases") { BenchmarkBases(); return; }
-        if(args.Length==1 && args[0]=="--disk") { BenchmarkDisk(); return; }
+        if(args.Length is 1 or 2 && args[0]=="--disk") { BenchmarkDisk(args.ElementAtOrDefault(1)); return; }
         if(args.Length==1 && args[0]=="--benchmark") { BenchmarkNavigation(); CheckOrderRouting(true); BenchmarkDirectory(); return; }
         UpdaterSmoke.Run(new[]{AppContext.BaseDirectory});
         CheckOrderRouting();
@@ -1575,7 +1576,38 @@ static class AutopilotLaneSmoke {
         }
         Console.WriteLine("PASS portable tiles, shifted road and node IDs, changed access and damaged prior snapshot.");
     }
+    static void CheckCompression() {
+        static void RoundTrip(int length) {
+            using var source=new MemoryStream();
+            var bytes=new byte[length];
+            new Random(length).NextBytes(bytes);
+            source.Write(bytes);
+            var packed=RoadCompression.Pack(source);
+            bool zstd=length>=16384 && length<=4194304;
+            Check((BitConverter.ToUInt32(packed)==0x315A4441)==zstd,"road codec choice");
+            var decoded=RoadCompression.Open(packed,0,packed.Length,out var scratch);
+            try {
+                using var input=decoded;
+                var copy=new byte[length];
+                input.ReadExactly(copy);
+                Check(input.ReadByte()==-1 && copy.SequenceEqual(bytes),"road codec round trip");
+            } finally { if(scratch!=null) System.Buffers.ArrayPool<byte>.Shared.Return(scratch); }
+            if(!zstd) return;
+            foreach(int replacement in new[]{-1,int.MaxValue,length-1,length}) {
+                BitConverter.GetBytes(replacement).CopyTo(packed,4);
+                if(replacement==length) packed[8]^=1;
+                bool rejected=false;
+                try { using var bad=RoadCompression.Open(packed,0,packed.Length,out _); }
+                catch(InvalidDataException) { rejected=true; }
+                Check(rejected,"reject invalid zstd length or frame");
+            }
+        }
+        foreach(int size in new[]{1,16383,16384,16385,4194304,4194305}) RoundTrip(size);
+        System.Threading.Tasks.Parallel.For(0,32,i=>RoundTrip(20000+i));
+        Console.WriteLine("PASS mixed road compression, size limits, damaged frames and concurrent reuse.");
+    }
     static void CheckRoutingTiles() {
+        CheckCompression();
         var map=new World {Start=new Spot(),Location=new MapLocation(0,0,111195)};
         var node=map.Start;
         var chain=new List<Road>();

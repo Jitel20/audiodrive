@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -14,12 +15,8 @@ namespace AudioDrive {
     // References are read and written in breadth-first order, so large cyclic road graphs
     // do not recurse through the connected road network.
     sealed class WorldCache {
-        internal const string Suffix=".world-v30.gz";
+        internal const string Suffix=".world-v31.gz";
         const int Magic=0x4144574C;
-        sealed class Identity : IEqualityComparer<object> {
-            public new bool Equals(object a,object b) { return ReferenceEquals(a,b); }
-            public int GetHashCode(object value) { return RuntimeHelpers.GetHashCode(value); }
-        }
         sealed class Shape {
             public Type Type;
             public FieldInfo[] Fields;
@@ -112,16 +109,44 @@ namespace AudioDrive {
         readonly BinaryWriter writer;
         readonly BinaryReader reader;
         readonly Dictionary<object,int> written;
-        readonly Queue<object> pending=new Queue<object>();
-        readonly List<object> objects=new List<object>();
-        readonly Dictionary<string,int> stringIds=new Dictionary<string,int>(StringComparer.Ordinal);
-        readonly List<string> strings=new List<string>();
-        readonly List<Action> deferred=new List<Action>();
-        WorldCache(BinaryWriter writer) { this.writer=writer; written=new Dictionary<object,int>(new Identity()); }
-        WorldCache(BinaryReader reader) { this.reader=reader; }
+        readonly Queue<object> pending;
+        readonly ObjectTable objects;
+        readonly Dictionary<string,int> stringIds;
+        readonly List<string> strings;
+        List<Action> deferred;
+        WorldCache(BinaryWriter writer) {
+            this.writer=writer;
+            written=new Dictionary<object,int>(ReferenceEqualityComparer.Instance);
+            pending=new();
+            stringIds=new(StringComparer.Ordinal);
+        }
+        WorldCache(BinaryReader reader,ObjectTable table) {
+            this.reader=reader;
+            objects=table;
+            strings=new();
+        }
+        // IDs are sequential. Growing one contiguous list would copy every
+        // reference and briefly retain two map-sized arrays during loading.
+        sealed class ObjectTable : IDisposable {
+            const int Shift=10, Width=1<<Shift;
+            readonly List<object[]> blocks=new();
+            internal int Count { get; private set; }
+            internal object this[int i] => blocks[i>>Shift][i&(Width-1)];
+            internal void Add(object value) {
+                int slot=Count&(Width-1);
+                if(slot==0) blocks.Add(ArrayPool<object>.Shared.Rent(Width));
+                blocks[^1][slot]=value;
+                Count++;
+            }
+            public void Dispose() {
+                foreach(var block in blocks) ArrayPool<object>.Shared.Return(block,clearArray:true);
+                blocks.Clear();
+                Count=0;
+            }
+        }
 
         // The root contains the junction directory and map-wide metadata. Road lists
-        // are independent gzip members. A road may also occur in the adjacent tile
+        // are independently compressed. A road may also occur in the adjacent tile
         // through Back, a lane connection or a turn restriction.
         bool page;
         // Snapshot-specific references are consumed in the same traversal order
@@ -139,7 +164,7 @@ namespace AudioDrive {
             return last=(int)value;
         }
         Pages pages;
-        readonly Dictionary<int,object> aliases=new Dictionary<int,object>();
+        Dictionary<int,object> aliases;
         void FlushObjects() {
             while(pending.Count!=0) WriteBody(pending.Dequeue());
             writer.Write(Magic);
@@ -148,7 +173,7 @@ namespace AudioDrive {
             for(int i=0;i<objects.Count;i++) ReadBody(objects[i]);
             if(reader.ReadInt32()!=Magic || (requireEnd && reader.BaseStream.ReadByte()!=-1))
                 throw new InvalidDataException("Map cache truncated");
-            foreach(var finish in deferred) finish();
+            if(deferred!=null) foreach(var finish in deferred) finish();
         }
         internal static void WriteWays(BinaryWriter writer,List<MapImport.Way> batch) {
             var codec=new WorldCache(writer);
@@ -158,7 +183,8 @@ namespace AudioDrive {
         }
         internal static MapImport.Way[] ReadWays(BinaryReader reader,int count) {
             if(count<1 || count>512) throw new InvalidDataException("Regional batch size");
-            var codec=new WorldCache(reader);
+            using var table=new ObjectTable();
+            var codec=new WorldCache(reader,table);
             var result=new MapImport.Way[count];
             for(int i=0;i<count;i++) result[i]=(MapImport.Way)codec.Read(typeof(MapImport.Way));
             codec.FinishObjects(false);
@@ -290,10 +316,12 @@ namespace AudioDrive {
                 }
                 int packed=BitConverter.ToInt32(bytes,0);
                 if(packed<=0 || packed>size-4) throw new InvalidDataException("Tile data length");
-                using(var refs=new BinaryReader(new MemoryStream(bytes,4+packed,size-4-packed,false)))
-                using(var gz=new GZipStream(new MemoryStream(bytes,4,packed,false),CompressionMode.Decompress))
-                using(var input=new BinaryReader(new BufferedStream(gz,Math.Clamp(packed*3,4096,32768)))) {
-                    var codec=new WorldCache(input) {page=true,pages=this,referencesIn=refs};
+                var stream=RoadCompression.Open(bytes,4,packed,out var scratch);
+                try {
+                    using var input=new BinaryReader(stream);
+                    using var refs=new BinaryReader(new MemoryStream(bytes,4+packed,size-4-packed,false));
+                    using var table=new ObjectTable();
+                    var codec=new WorldCache(input,table) {page=true,pages=this,referencesIn=refs};
                     var block=new Block {Id=id};
                     int count=codec.Count();
                     if(count<1 || count>512) throw new InvalidDataException("Road page");
@@ -305,10 +333,11 @@ namespace AudioDrive {
                     codec.FinishObjects();
                     if(refs.BaseStream.Position!=refs.BaseStream.Length) throw new InvalidDataException("Unused tile references");
                     // Never replace a road still held by a drive, route, or another tile.
-                    foreach(var edge in codec.objects.OfType<Road>()) if(Existing(edge.CacheId)==null)
-                        roads[edge.CacheId]=new WeakReference(edge);
+                    for(int i=0;i<table.Count;i++)
+                        if(table[i] is Road edge && Existing(edge.CacheId)==null)
+                            roads[edge.CacheId]=new WeakReference(edge);
                     return block;
-                }
+                } finally { if(scratch!=null) ArrayPool<byte>.Shared.Return(scratch); }
             }
         }
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
@@ -417,10 +446,7 @@ namespace AudioDrive {
                         Key=hash.ComputeHash(raw.GetBuffer(),0,(int)raw.Length);
                     Packed=prior.Find(Key);
                     if(Packed!=null) return;
-                    using(var data=new MemoryStream()) {
-                        using(var gz=new GZipStream(data,CompressionLevel.Fastest,true)) raw.WriteTo(gz);
-                        Packed=data.ToArray();
-                    }
+                    Packed=RoadCompression.Pack(raw);
                 }
             }
         }
@@ -566,7 +592,8 @@ namespace AudioDrive {
                 stream.Position+=64L*(count-1);
                 using(var compressed=new GZipStream(stream,CompressionMode.Decompress))
                 using(var reader=new BinaryReader(new BufferedStream(compressed,1048576))) {
-                    var codec=new WorldCache(reader);
+                    using var table=new ObjectTable();
+                    var codec=new WorldCache(reader,table);
                     var world=(World)codec.Read(typeof(World));
                     codec.FinishObjects();
                     new Pages(path,world.Junctions,offsets);
@@ -639,7 +666,7 @@ namespace AudioDrive {
             }
             if(id>0) {
                 object canonical;
-                if(aliases.TryGetValue(id,out canonical)) return canonical;
+                if(aliases!=null && aliases.TryGetValue(id,out canonical)) return canonical;
                 if(id>objects.Count) throw new InvalidDataException("Map cache reference");
                 return objects[id-1];
             }
@@ -661,7 +688,7 @@ namespace AudioDrive {
                 edge.CacheId=ReadRef(ref lastRoad);
                 if(edge.CacheId<=0) throw new InvalidDataException("Invalid road identifier");
                 var existing=pages.Existing(edge.CacheId);
-                if(existing!=null) { aliases.Add(-id,existing); return existing; }
+                if(existing!=null) { (aliases??=new()).Add(-id,existing); return existing; }
             }
             return result;
         }
@@ -711,7 +738,7 @@ namespace AudioDrive {
                 int count=Count();
                 for(int i=0;i<count;i++) {
                     var item=Read(shape.Arguments[0]);
-                    deferred.Add(()=>shape.Add.Invoke(value,new[]{item}));
+                    (deferred??=new()).Add(()=>shape.Add.Invoke(value,new[]{item}));
                 }
             }
         }
