@@ -47,13 +47,13 @@ namespace AudioDrive {
             if(InsideReversible)
                 return LaneSignals.Describe(RawLaneSignal(Lane),true,SpecialRoad.WholeReversible(Lane))+" ";
             if(SpecialRoad.Reversible(Lane)) return LaneSignals.Describe(RawLaneSignal(Lane),false,false)+" ";
-            if(SharedTurn) return GameLanguage.Text("Общая центральная полоса только для поворота. ","Shared centre lane for turns only. ");
+            if(SharedTurn) return GameLanguage.Text("Общая центральная полоса только для поворота. ","Shared center turn lane. ");
             return SpecialRoad.TwoPlusOne(Lane) ? GameLanguage.Text("Дорога два плюс один. Попутных полос ","Two-plus-one road. Lanes in your direction: ")+Lane.Rules.Toward+". " : "";
         }
         public string UpcomingLaneStatus() {
             if(gateRoad!=null && SpecialRoad.WholeReversible(gateRoad)) {
                 var state=RawLaneSignal(gateRoad);
-                if(state!=LaneSignal.Open) return GameLanguage.Text("Через ","In ")+Math.Round(gateDistance)+GameLanguage.Text(" метров. "," metres. ")+LaneSignals.Describe(state,false,true)+" ";
+                if(state!=LaneSignal.Open) return GameLanguage.Text("Через ","In ")+Math.Round(gateDistance)+GameLanguage.Text(" метров. "," meters. ")+LaneSignals.Describe(state,false,true)+" ";
             }
             return LaneStatus();
         }
@@ -73,7 +73,7 @@ namespace AudioDrive {
             bool same=lastSignalRoad!=null && SpecialRoad.SameCorridor(lastSignalRoad,road);
             if(!same || state!=lastSignal) {
                 lastSignalRoad=road; lastSignal=state;
-                string range=distance>4 ? GameLanguage.Text("Через ","In ")+Math.Round(distance)+GameLanguage.Text(" метров. "," metres. ") : "";
+                string range=distance>4 ? GameLanguage.Text("Через ","In ")+Math.Round(distance)+GameLanguage.Text(" метров. "," meters. ") : "";
                 SpecialMessage(range+LaneSignals.Describe(state,road==Lane && InsideReversible,SpecialRoad.WholeReversible(road)));
             }
         }

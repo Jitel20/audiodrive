@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static partial class Updates {
-        public const string VersionText="0.7";
+        public const string VersionText="0.7.1";
         internal const string ArchiveName="AudioDrive-Windows-x64.zip";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
@@ -52,6 +52,7 @@ namespace AudioDrive {
                 if(name!=RepositoryFile && name!="demo.osm" && name!="RadioSources.txt" && typeof(Updates).Assembly.GetManifestResourceInfo(name)==null) continue;
                 try { File.Delete(Path.Combine(root,name)); } catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
+            InstallReadmes(root);
             CleanOldSupport(root);
             string source=Path.Combine(root,"Source");
             using(var manifest=typeof(Updates).Assembly.GetManifestResourceStream("LegacySourceFiles.txt")) {
@@ -76,6 +77,21 @@ namespace AudioDrive {
             }
             try { if(!Directory.EnumerateFileSystemEntries(updates).Any()) Directory.Delete(updates); }
             catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+        internal static void InstallReadmes(string root) {
+            try {
+                foreach(string name in new[]{"Readme-Ru.txt","Readme-eng.txt"}) {
+                    using var source=typeof(Updates).Assembly.GetManifestResourceStream(name);
+                    if(source==null) return;
+                    using var content=new MemoryStream();
+                    source.CopyTo(content);
+                    string target=Path.Combine(root,name);
+                    byte[] bytes=content.ToArray();
+                    if(!File.Exists(target) || !File.ReadAllBytes(target).SequenceEqual(bytes))
+                        File.WriteAllBytes(target,bytes);
+                }
+                File.Delete(Path.Combine(root,"README.txt"));
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
         static bool AbandonedDownload(string stage) {
             // Startup holds the application mutex. Never collect a stage handed to the installer.
@@ -381,7 +397,17 @@ namespace AudioDrive {
             return base.ProcessCmdKey(ref message,key);
         }
         internal static string FormatNotes(string body) {
-            if(string.IsNullOrWhiteSpace(body)) return "Автор релиза не указал список изменений.";
+            if(string.IsNullOrWhiteSpace(body)) return GameLanguage.Text("Автор релиза не указал список изменений.","The release author did not provide release notes.");
+            var sections=Regex.Matches(body,@"(?ms)^#{1,6}[ \t]+(?:\[)?(ru|en|Русский|English)(?:\])?[ \t]*\r?$\n(.*?)(?=^#{1,6}[ \t]+(?:\[)?(?:ru|en|Русский|English)(?:\])?[ \t]*\r?$|\z)",RegexOptions.IgnoreCase);
+            if(sections.Count>0) {
+                var selected=sections.Cast<Match>().FirstOrDefault(section=>
+                    GameLanguage.Code==GameLanguage.English ?
+                    section.Groups[1].Value.Equals("en",StringComparison.OrdinalIgnoreCase) ||
+                    section.Groups[1].Value.Equals("English",StringComparison.OrdinalIgnoreCase) :
+                    section.Groups[1].Value.Equals("ru",StringComparison.OrdinalIgnoreCase) ||
+                    section.Groups[1].Value.Equals("Русский",StringComparison.OrdinalIgnoreCase));
+                body=(selected??sections[0]).Groups[2].Value;
+            }
             return Regex.Replace(body.Trim().Replace("\r\n","\n"),@"(?m)^#{1,6}\s+", "").Replace("\n","\r\n");
         }
         public static bool Confirm(IWin32Window owner,Updates.Release release,bool hasTrip) {

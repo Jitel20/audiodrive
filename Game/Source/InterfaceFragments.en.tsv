@@ -39,13 +39,13 @@
 Не удалось завершить поездку до базы. 	Could not complete the trip to base. 
 Автопилот остановился. 	Autopilot stopped. 
 Государственное приложение страны 	Government app for 
-. Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.	. View your personal profile, government reputation and complete community service orders. Registration is free within the country.
+. Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.	. View your personal profile, government reputation and complete community service jobs. Registration is free within the country.
 Пол: 	Gender: 
 Первичное гражданство: 	Primary citizenship: 
 Страна: 	Country: 
 Статус: 	Status: 
 Подходящих заказов нет. 	No suitable orders are available. 
-Государственные заказы. 	Government orders. 
+Государственные заказы. 	Government jobs. 
 Пропущена папка-ссылка 	Skipped linked folder 
 Следующий уровень при 	Next level at 
  репутации.	 reputation.
@@ -114,7 +114,7 @@ Geofabrik предоставляет эту территорию в состав
 Следующее действие. 	Next action. 
 Сначала завершите или отмените заказ в приложении 	First complete or cancel your order in the app 
 . Откроется при 	. Unlocks at 
-Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. 	There are no orders from nearby open venues with a drivable pickup and delivery address. 
+Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. 	No nearby open businesses have orders with a pickup you can drive to and a delivery address. 
 Заказы на доставку. 	Delivery orders. 
 От места остановки до выбранной точки примерно 	The selected point is approximately 
 Объект OSM. 	OSM feature. 
@@ -142,7 +142,7 @@ Geofabrik предоставляет эту территорию в состав
 Недостаточно средств. Взнос: 	Insufficient funds. Registration fee: 
 Сначала завершите или отмените доставку в приложении 	First complete or cancel your delivery in the app 
 Эта служба принимает заказы только в своей стране. 	This service only accepts orders in its own country. 
-На включённых картах нет подходящих заказов выбранного вида. 	There are no suitable orders of the selected type on the enabled maps. 
+На включённых картах нет подходящих заказов выбранного вида. 	No matching orders of this type are available on the enabled maps. 
 Заказы такси. 	Taxi orders. 
 » нужен внешний вид от 	” requires vehicle appearance of at least 
  Регистрация нужна для получения заказов сети. Она доступна в стране приложения при наличии права на работу. Игра найдёт ближайший филиал в пределах 50 км и предложит маршрут. 	 Registration is required to receive orders from the chain. You can register in the app's country if you are authorized to work. The game will locate the nearest branch within 50 km and offer to plan a route. 
@@ -167,7 +167,7 @@ Geofabrik предоставляет эту территорию в состав
 Не удалось сохранить оплату. 	Could not save the payment. 
  Нажмите F11.	 Press F11.
 За оставшееся расстояние списано 	Charged for the remaining distance: 
-Пункт оплаты. Тариф за первый километр 	Toll station. First kilometre rate: 
+Пункт оплаты. Тариф за первый километр 	Toll station. First kilometer rate: 
 Недостаточно средств или автомобиль уже не у пункта оплаты. Стоимость проезда 	Insufficient funds or the car is no longer at the toll station. Toll: 
 Проезд оплачен. 	Toll paid. 
 Не удалось записать данные персонажей. Код SQLite 	Could not save character data. SQLite code 
@@ -205,8 +205,8 @@ Geofabrik предоставляет эту территорию в состав
 Безымянные дороги в автоматических объявлениях: 	Unnamed roads in automatic announcements: 
 Голос SAPI: 	SAPI voice: 
  Прошло секунд: 	 Seconds elapsed: 
-Не удалось открыть каталог карт. 	Could not open the map catalogue. 
-Нет доступа к каталогу карт. 	Cannot access the map catalogue. 
+Не удалось открыть каталог карт. 	Could not open the map catalog. 
+Нет доступа к каталогу карт. 	Cannot access the map catalog. 
  км. Примерно 	 km. Approximately 
 Скорость игрового времени. 	Game time speed. 
  Средний расход за поездку: 	 Average fuel consumption for this trip: 
@@ -232,11 +232,11 @@ Geofabrik предоставляет эту территорию в состав
 Перекрёсток через 	Junction in 
  м. 	 m. 
 Задний ход. До начала участка 	Reversing. Distance to start of segment: 
- метров.	 metres.
+ метров.	 meters.
 До перекрёстка 	Distance to junction: 
 Развилка через 	Fork in 
- метров. 	 metres. 
-Разрешённые манёвры. 	Permitted manoeuvres. 
+ метров. 	 meters. 
+Разрешённые манёвры. 	Permitted maneuvers. 
 Выбранное направление: 	Selected direction: 
 Автоматические объявления: 	Automatic announcements: 
 Дальность автоматических объявлений: 	Automatic announcement range: 
@@ -260,7 +260,7 @@ Geofabrik предоставляет эту территорию в состав
 Количество. 	Quantity. 
 Купить 	Buy 
 Залить 	Fill with 
-Канистра заполнена. 	Canister filled. 
+Канистра заполнена. 	Gas can filled. 
 Камера скорости через 	Speed camera in 
 Лимит камеры: 	Camera speed limit: 
 Лимит дороги: 	Road speed limit: 
@@ -269,7 +269,7 @@ Geofabrik предоставляет эту территорию в состав
 , направление 	, direction 
 Не удалось прочитать теги дороги. 	Could not read the road tags. 
 Пункт оплаты через 	Toll station in 
- метров. Автомобиль остановится. Для оплаты нажмите F11.	 metres. The car will stop. Press F11 to pay.
+ метров. Автомобиль остановится. Для оплаты нажмите F11.	 meters. The car will stop. Press F11 to pay.
  км. Стоимость 	 km. Cost: 
 . Ожидаемое время 	. Estimated time: 
  мин. 	 min. 
@@ -332,7 +332,7 @@ Geofabrik предоставляет эту территорию в состав
 Обмен выполнен. 	Exchange completed. 
 Заправить 	Refuel with 
 Недостаточно средств в валюте 	Insufficient funds in currency 
-Заправлено 	Refuelled 
+Заправлено 	Refueled 
  л. Списано 	 L. Charged 
 Поесть за 	Eat for 
 Приём пищи завершён. Списано 	Meal completed. Charged 

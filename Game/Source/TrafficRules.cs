@@ -11,7 +11,7 @@ namespace AudioDrive {
         public readonly SpeedSource Source;
         public SpeedRule(double kph,SpeedSource source) { Kph=kph; Source=source; }
         public static string Number(double kph) { return kph.ToString("0.#",GameLanguage.Culture); }
-        public static string Unit(double kph) { return Number(kph)+GameLanguage.Text(" километров в час"," kilometres per hour"); }
+        public static string Unit(double kph) { return Number(kph)+GameLanguage.Text(" километров в час"," kilometers per hour"); }
         public string Describe() {
             if(GameLanguage.Code==GameLanguage.English) {
                 if(Source==SpeedSource.Unrestricted) return "No fixed speed limit.";

@@ -123,13 +123,13 @@ namespace AudioDrive {
             int amount=AskFuelAmount("Долить в бак",max);
             if(amount>0 && InventoryRules.Pour(driver,car,item,amount,SaveTripTime)) {
                 sound.Play(Cue.FuelFill);
-                ShowResult(GameLanguage.Text("Долито ","Added ")+(amount/10.0).ToString("0.#")+GameLanguage.Text(" л. "," litres. ")+FuelStatus());
+                ShowResult(GameLanguage.Text("Долито ","Added ")+(amount/10.0).ToString("0.#")+GameLanguage.Text(" л. "," liters. ")+FuelStatus());
             }
         }
         int AskFuelAmount(string action,int max) {
             using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=InterfaceText.Translate(action)+GameLanguage.Text(
-                $". Введите литры от 0,1 до {max/10.0:0.#}",$". Enter litres from 0.1 to {max/10.0:0.#}")})
+                $". Введите литры от 0,1 до {max/10.0:0.#}",$". Enter liters from 0.1 to {max/10.0:0.#}")})
             using(var ok=new Button {Text=GameLanguage.Text("Продолжить","Continue"),Dock=DockStyle.Bottom,DialogResult=DialogResult.OK})
             using(var cancel=new Button {Text=GameLanguage.Text("Назад","Back"),Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel}) {
                 dialog.Controls.Add(input); dialog.Controls.Add(ok); dialog.Controls.Add(cancel);
@@ -187,7 +187,7 @@ namespace AudioDrive {
             int amount=(int)Math.Round(ChooseFuelVolume((InventoryItem.CanCapacity-can.FuelTenths)/10.0,"Заполнить канистру полностью")*10);
             if(amount<=0) return null;
             var price=Skills.Discount(FuelMarket.Cost(money,country,currency,fuel.Value,amount/10.0),discount);
-            if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Залить ","Fill with ")+(amount/10.0).ToString("0.#")+GameLanguage.Text(" л "," litres of ")+FuelPrices.Name(fuel.Value)+GameLanguage.Text(". Стоимость ",". Cost: ")+money.DescribeAmount(currency,price)+"."+DiscountLabel(discount),
+            if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Залить ","Fill with ")+(amount/10.0).ToString("0.#")+GameLanguage.Text(" л "," liters of ")+FuelPrices.Name(fuel.Value)+GameLanguage.Text(". Стоимость ",". Cost: ")+money.DescribeAmount(currency,price)+"."+DiscountLabel(discount),
                 "Назад","Оплатить")!=1) return null;
             if(!InventoryRules.Fill(driver,money,currency,can,fuel.Value,amount,price,SaveTripTime)) return "Недостаточно средств.";
             sound.Play(Cue.FuelFill);

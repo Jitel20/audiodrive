@@ -79,7 +79,7 @@ namespace AudioDrive {
             return choice>=0 && choice<available.Length ? (FuelKind?)available[choice] : null;
         }
         double ChooseFuelVolume(double room,string fullLabel) {
-            int choice=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Свободный объём ","Available capacity: ")+room.ToString("0.##")+GameLanguage.Text(" л."," litres."),fullLabel,"Указать количество","Назад");
+            int choice=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Свободный объём ","Available capacity: ")+room.ToString("0.##")+GameLanguage.Text(" л."," liters."),fullLabel,"Указать количество","Назад");
             if(choice==0) return room;
             if(choice!=1) return 0;
             int max=(int)Math.Floor(room*10+1e-8);

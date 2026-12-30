@@ -8,7 +8,7 @@ namespace AudioDrive {
     sealed partial class GameWindow {
         static string GovernmentDescription(string country) {
             if(GameLanguage.Code==GameLanguage.English)
-                return $"Government app for {InterfaceText.Translate(country)}. View your personal profile and government reputation, and complete public service assignments. Registration is free while in the country.";
+                return $"Government app for {InterfaceText.Translate(country)}. View your profile, check your reputation with the government, and find public service jobs. You can register for free while you are in the country.";
             return "Государственное приложение страны "+country+". Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.";
         }
         async Task<bool> ShowGovernmentCard(DriverProfile driver,KeyValuePair<string,string> country) {

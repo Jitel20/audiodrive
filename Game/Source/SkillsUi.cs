@@ -80,7 +80,7 @@ namespace AudioDrive {
             }
         }
         void CompleteLearning(DriverProfile driver,SkillBook book,Spot point,LearningPlace place) {
-            if(!PointInteraction.IsOpen(point,tripTime.Now)) { ShowResult(GameLanguage.Text("Заведение закрыто. Часы работы: ","The facility is closed. Opening hours: ")+OpeningHours.Schedule(point)+"."); return; }
+            if(!PointInteraction.IsOpen(point,tripTime.Now)) { ShowResult(GameLanguage.Text("Заведение закрыто. Часы работы: ","This location is closed. Hours: ")+OpeningHours.Schedule(point)+"."); return; }
             int next=Skills.Level(driver,book.Kind)+1;
             if(next>5 || driver.Experience<Skills.Cost(next)) { ShowResult("Недостаточно опыта для обучения."); return; }
             string country=CountryAccess.At(world,point.X,point.Y)??MapLocation.Tag(point.Tags,"addr:country");

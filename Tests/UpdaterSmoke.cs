@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
@@ -197,6 +197,10 @@ static class UpdaterSmoke {
         File.WriteAllText(Path.Combine(app,"nvdaControllerClient.dll"),"old nvda");
         File.WriteAllText(Path.Combine(app,"NVDA-LICENSE.txt"),"old license");
         Updates.CleanLegacyFiles(app);
+        Check(!File.Exists(Path.Combine(app,"README.txt")) &&
+            File.ReadAllText(Path.Combine(app,"Readme-Ru.txt")).Contains("Портативная аудиоигра") &&
+            File.ReadAllText(Path.Combine(app,"Readme-eng.txt")).Contains("A portable audio game"),
+            "bilingual readmes replace legacy readme after an update");
         Check(!Directory.Exists(Path.Combine(app,"RadioDecoder")) && !Directory.Exists(Path.Combine(app,"Audio")) &&
             !File.Exists(Path.Combine(app,"nvdaControllerClient.dll")) && !File.Exists(Path.Combine(app,"NVDA-LICENSE.txt")) &&
             File.Exists(Path.Combine(app,"Support","Leg.txt")) && File.Exists(Path.Combine(app,"Drivers.json")),

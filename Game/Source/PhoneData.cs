@@ -202,13 +202,13 @@ namespace AudioDrive {
             account.Registered=true;
             var letter=Send(driver,country,"Вы зарегистрированы",food ?
                 "Здравствуйте, "+driver.FullName+"! Профиль курьера активирован. Вступительный взнос: "+
-                money.DescribeAmount(currency,price)+". Начните с продуктовых магазинов. За доставки вы получите репутацию и доступ к новым заказам." :
+                money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+". Начните с продуктовых магазинов. За доставки вы получите репутацию и доступ к новым заказам." :
                 "Здравствуйте, "+driver.FullName+"! Ваш профиль водителя активирован. Вступительный взнос: "+
-                money.DescribeAmount(currency,price)+
+                money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+
                 ". Вам доступен тариф «Эконом». За выполненные заказы начисляется репутация. До встречи на дороге!\r\nДиспетчерская служба",now,food,
                 englishSubject:"You're registered",englishBody:food ?
-                    $"Hello, {driver.FullName}! Your courier profile is active. Registration fee: {money.DescribeAmount(currency,price)}. Start with grocery orders. Complete deliveries to earn reputation and unlock new orders." :
-                    $"Hello, {driver.FullName}! Your driver profile is active. Registration fee: {money.DescribeAmount(currency,price)}. You can now accept Economy rides. Complete rides to earn reputation. See you on the road!\r\nDispatch");
+                    $"Hello, {driver.FullName}! Your courier profile is active. Registration fee: {money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("en-US"))}. Start by delivering groceries. As you complete deliveries and build your reputation, more types of jobs will open up." :
+                    $"Hello, {driver.FullName}! Your driver profile is active. Registration fee: {money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("en-US"))}. You can now accept Economy rides. Each completed ride builds your reputation. See you out there!\r\nDispatch");
             try { save(); }
             catch {
                 account.Registered=false;

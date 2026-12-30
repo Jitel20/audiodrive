@@ -113,8 +113,8 @@ namespace AudioDrive {
             account.RegistrationPoint=null;
             var letter=PhoneData.Send(driver,Country,"Регистрация завершена",
                 driver.FullName+", теперь вы можете доставлять заказы из магазинов нашей сети. Оплачен взнос: "+
-                money.DescribeAmount(currency,fee)+".",now,true,Name,englishSubject:"Registration complete",
-                englishBody:$"{driver.FullName}, you can now deliver orders from our stores. Registration fee paid: {money.DescribeAmount(currency,fee)}.");
+                money.DescribeAmount(currency,fee,System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+".",now,true,Name,englishSubject:"Registration complete",
+                englishBody:$"{driver.FullName}, you can now deliver orders from our stores. Registration fee paid: {money.DescribeAmount(currency,fee,System.Globalization.CultureInfo.GetCultureInfo("en-US"))}.");
             try { save(); }
             catch {
                 account.Registered=false;

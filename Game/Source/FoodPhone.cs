@@ -8,7 +8,7 @@ namespace AudioDrive {
     sealed partial class GameWindow {
         static string FoodDescription(KeyValuePair<string,string> country) {
             if(GameLanguage.Code==GameLanguage.English)
-                return $"Food and grocery delivery service in {InterfaceText.Translate(country.Value)}. Pick up prepared orders from businesses and deliver them to addresses. Earning reputation unlocks new delivery categories.";
+                return $"Food and grocery delivery service in {InterfaceText.Translate(country.Value)}. Pick up orders from local businesses and deliver them to customers. Build your reputation to unlock more types of deliveries.";
             return "Игровая служба доставки еды и продуктов. Страна: "+country.Value+
                 ". Забирайте готовые заказы в заведениях и отвозите их по адресам. Репутация в этой службе открывает новые категории.";
         }
@@ -100,7 +100,7 @@ namespace AudioDrive {
                 offers=pool.Food;
                 offers=offers.Where(item=>FoodService.CanOffer(world,item,tripTime.Now)).ToArray();
                 if(offers.Length==0) {
-                    ShowResult(GameLanguage.Text("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. ","No open nearby businesses have an accessible order and delivery address. ")+OrderPool.Next(tripTime.Now),name);
+                    ShowResult(GameLanguage.Text("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. ","No nearby businesses are open for pickup with a reachable delivery address. ")+OrderPool.Next(tripTime.Now),name);
                     continue;
                 }
                 sound.Play(Cue.OrderFound);

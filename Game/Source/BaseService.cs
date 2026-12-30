@@ -175,7 +175,7 @@ namespace AudioDrive {
                 catch(Exception error) {
                     if(driver.TaxiOrder!=null) driver.TaxiOrder.UsedRelaxedDriving=oldTaxi;
                     if(driver.FoodOrder!=null) driver.FoodOrder.UsedRelaxedDriving=oldFood;
-                    foreach(var fee in transfer.Fees) money.Credit(driver,fee.Key,fee.Value); SpeakStatus(GameLanguage.Text("Не удалось сохранить возврат на базу. ","Could not save the return to base. ")+error.Message,SpeechGroup.Requested); return; }
+                    foreach(var fee in transfer.Fees) money.Credit(driver,fee.Key,fee.Value); SpeakStatus(GameLanguage.Text("Не удалось сохранить возврат на базу. ","Could not save your return to base. ")+error.Message,SpeechGroup.Requested); return; }
                 if(car.SeatBeltFastened) transfer.Arrival.ToggleSeatBelt();
                 car=transfer.Arrival;
                 CheckAlarm();
@@ -188,8 +188,8 @@ namespace AudioDrive {
                 speedWarnings=new SpeedWarnings();
                 speedWarnings.Update(car.SpeedLimit,0,0,false);
                 environment=new EnvironmentDirector(); environmentClock=0;
-                string report=(GameLanguage.Text("Вы вернулись на базу. Расстояние ","You have returned to base. Distance: ")+Math.Round(transfer.Meters)+GameLanguage.Text(" м. Прошло "," metres. Time elapsed: ")+
-                    Math.Round(transfer.Seconds)+GameLanguage.Text(" секунд. Израсходовано "," seconds. Fuel used: ")+transfer.Liters.ToString("0.00")+GameLanguage.Text(" л. "," litres. ")+
+                string report=(GameLanguage.Text("Вы вернулись на базу. Расстояние ","You have returned to base. Distance: ")+Math.Round(transfer.Meters)+GameLanguage.Text(" м. Прошло "," meters. Time elapsed: ")+
+                    Math.Round(transfer.Seconds)+GameLanguage.Text(" секунд. Израсходовано "," seconds. Fuel used: ")+transfer.Liters.ToString("0.00")+GameLanguage.Text(" л. "," liters. ")+
                     driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd();
                 try { UseBase(rental,arrivalReport:report); }
                 catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }

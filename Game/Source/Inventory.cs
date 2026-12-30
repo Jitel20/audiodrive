@@ -16,7 +16,7 @@ namespace AudioDrive {
                 if(Kind!=ItemKind.FuelCan) return name;
                 string fuel=FuelTenths>0 ? ", "+InterfaceText.Translate(FuelPrices.Name(FuelType)) : "";
                 return name+GameLanguage.Text($". {FuelTenths/10.0:0.#} из {CanCapacity/10} л",
-                    $". {FuelTenths/10.0:0.#} of {CanCapacity/10} litres")+fuel;
+                    $". {FuelTenths/10.0:0.#} of {CanCapacity/10} liters")+fuel;
             }
         }
     }

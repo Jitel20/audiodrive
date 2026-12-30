@@ -3,7 +3,10 @@ $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 New-Item -ItemType Directory -Force $Destination | Out-Null
 Copy-Item (Join-Path $root '../dist/publish/AudioDrive.exe') $Destination -Force
-Copy-Item (Join-Path $root 'README.txt') $Destination -Force
+# README.txt is needed by updaters shipped before the bilingual documentation.
+Copy-Item (Join-Path $root 'Readme-Ru.txt') (Join-Path $Destination 'README.txt') -Force
+Copy-Item (Join-Path $root 'Readme-Ru.txt') $Destination -Force
+Copy-Item (Join-Path $root 'Readme-eng.txt') $Destination -Force
 $support=Join-Path $Destination 'Support'
 New-Item -ItemType Directory -Force $support | Out-Null
 Copy-Item (Join-Path $root 'Support/Leg.txt') $support -Force

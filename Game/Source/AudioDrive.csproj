@@ -5,7 +5,7 @@
     <OutputType>WinExe</OutputType>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.7</Version>
+    <Version>0.7.1</Version>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
@@ -24,6 +24,7 @@
     <EmbeddedResource Include="GeofabrikMaps.tsv;GeofabrikAreas.json.gz;LegacySourceFiles.txt;ChangeLog.txt;CitizenshipQuestions.tsv;TaxiDescriptions.tsv;GroceryBrands.tsv;../Countries.tsv;../Regions.tsv;../junction-course.osm;../Audio.dat;../Espeak.zip;../RadioStations.tsv;../Currencies.tsv;../FuelPrices.tsv;../Economy.tsv;../CountryAccess.tsv">
       <LogicalName>%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="../Readme-Ru.txt;../Readme-eng.txt" WithCulture="false"><LogicalName>%(Filename)%(Extension)</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="*.en.tsv;*.en.txt" WithCulture="false">
       <LogicalName>%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

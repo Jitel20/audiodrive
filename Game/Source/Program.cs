@@ -195,9 +195,7 @@ namespace AudioDrive {
 
         async Task<bool> ChooseStartupLanguage() {
             try {
-                var parts=new[]{Tuple.Create("Выберите язык.",GameLanguage.Russian),
-                    Tuple.Create("Choose a language.",GameLanguage.English)};
-                var samples=await Task.Run(()=>TransitInformer.Render(parts,100,75,CancellationToken.None,true));
+                var samples=await Task.Run(()=>TransitInformer.ArrivalSignal(75));
                 if(IsDisposed || Disposing) return false;
                 if(sound.DeviceReady) {
                     sound.PassengerAnnouncement=samples;
@@ -284,7 +282,7 @@ namespace AudioDrive {
         internal static void ShowContacts(IWin32Window owner,Action<ProcessStartInfo> launch) {
             void Open(string url) => launch(new ProcessStartInfo(url) {UseShellExecute=true});
             const string developer="Связаться с разработчиком";
-            ChoiceScreen.Interact(owner,ContactsTitle,new[]{developer,"Перейти в русскоязычную Telegram группу игры","Назад"},(menu,choice)=>{
+            ChoiceScreen.Interact(owner,ContactsTitle,new[]{developer,"Перейти в русскоязычную Telegram группу игры",GameLanguage.Text("Англоязычная Telegram группа игры","English-language Telegram group"),"Назад"},(menu,choice)=>{
                 if(choice==0) {
                     ChoiceScreen.Interact(menu,developer,new[]{"Написать письмо на электронную почту","Telegram разработчика @Jitel20","Назад"},(_,item)=>{
                         if(item==2) return false;
@@ -292,6 +290,7 @@ namespace AudioDrive {
                         return true;
                     });
                 } else if(choice==1) Open("https://t.me/+VNYgmV8_hQExM2E6");
+                else if(choice==2) Open("https://t.me/+X9V9Iek5tY80Nzdi");
                 else return false;
                 return true;
             });
@@ -1039,10 +1038,10 @@ namespace AudioDrive {
                     "Getting started",
                     "Download a region in Manage maps. Under Characters, create a driver and choose a permanent home base in their country of primary citizenship. A new character starts inside their home base. In Free drive, choose any available address or place. The training map is under Help and training.",
                     "", "Driving and keyboard shortcuts", EnglishHotkeys,
-                    "Press A or D once to change lanes. A sound confirms the manoeuvre and the game announces your new lane, counted from the left. Use the Left and Right arrow keys to choose an exit from a suitable lane. From the outer lane, press A or D to pull onto an available shoulder at up to 20 km/h. A short sound on the attempted side warns of the road edge or oncoming traffic. Lane changes stay within your direction of travel. In reverse you can move to an available lane in your direction if the map has one. A falling tone on the side of a bend warns that you are approaching it too fast.",
+                    "Press A or D once to change lanes. A sound confirms the maneuver and the game announces your new lane, counted from the left. Use the Left and Right arrow keys to choose an exit from a suitable lane. From the outer lane, press A or D to pull onto an available shoulder at up to 20 km/h. A short sound on the attempted side warns of the road edge or oncoming traffic. Lane changes stay within your direction of travel. In reverse you can move to an available lane in your direction if the map has one. A falling tone on the side of a bend warns that you are approaching it too fast.",
                     "Brake to cancel cruise control. Press a driving key to take over from autopilot. The drive menu and other windows pause your drive.",
                     "", "Navigation and nearby places",
-                    "Open Navigation to select an address or a place. Use Points of interest to search the map, inspect tags or plan a route. To interact with a place, stop within 50 metres, unbuckle with B and press F11.",
+                    "Open Navigation to select an address or a place. Use Points of interest to search the map, inspect tags or plan a route. To interact with a place, stop within 50 meters, unbuckle with B and press F11.",
                     "", "Public transport",
                     "At a permanent or rented home base, open Special assignments, then Public transport. One end of the route must be within 50 km. You need work permission in the country of departure. In Settings, you can show completed services again.",
                     EnglishTransitHelp,
@@ -1333,7 +1332,7 @@ namespace AudioDrive {
             int lane=car.PhysicalLane;
             double relative=car.Lateral-car.Lane.Rules.Center(lane,car.Lane.HalfWidth);
             string alignment=Math.Abs(relative)<0.32 ? (lane>0 ? GameLanguage.Text("По центру полосы. ","Centred in the lane. ") : GameLanguage.Text("По центру дороги. ","Centred on the road. ")) :
-                Math.Round(Math.Abs(relative),1)+GameLanguage.Text(" метра "," metres ")+(relative<0 ? GameLanguage.Text("левее","left of") : GameLanguage.Text("правее","right of"))+(lane>0 ? GameLanguage.Text(" центра полосы. "," the lane centre. ") : GameLanguage.Text(" центра дороги. "," the road centre. "));
+                Math.Round(Math.Abs(relative),1)+GameLanguage.Text(" метра "," meters ")+(relative<0 ? GameLanguage.Text("левее","left of") : GameLanguage.Text("правее","right of"))+(lane>0 ? GameLanguage.Text(" центра полосы. "," the lane centre. ") : GameLanguage.Text(" центра дороги. "," the road centre. "));
             string flow=car.CurrentFlow==LaneFlow.Shared && !car.SharedTurn && !SpecialRoad.WholeReversible(car.Lane) ?
                 GameLanguage.Text("Общая полоса. ","Shared lane. ") : "";
             return InterfaceText.Translate(car.Lane.Name)+". "+flow+car.LaneStatus()+car.Lane.Rules.Describe(car.Lateral,car.Lane.HalfWidth)+" "+
@@ -1344,7 +1343,7 @@ namespace AudioDrive {
             if(GameLanguage.Code==GameLanguage.English) {
                 string gear=car.Reverse ? "reverse" : "forward";
                 string autopilot=car.AutopilotActive ? "on" : "off";
-                string average=car.Travel>=1000 ? $" Average consumption: {car.FuelUsed*100000/car.Travel:0.0} litres per 100 km." : "";
+                string average=car.Travel>=1000 ? $" Average consumption: {car.FuelUsed*100000/car.Travel:0.0} liters per 100 km." : "";
                 return $"{car.Vehicle.Name}. {EngineStatus()} {SeatBeltStatus()} Gear: {gear}. {FuelStatus()} "+
                     $"{car.AppearanceStatus} {CruiseStatus()} Autopilot: {autopilot}. Trip distance: {car.Travel/1000:0.00} km.{average}";
             }
@@ -1363,7 +1362,7 @@ namespace AudioDrive {
             if(GameLanguage.Code==GameLanguage.English)
                 return "Required fuel: "+InterfaceText.Translate(FuelPrices.Name(car.Vehicle.RequiredFuel))+". Fuel remaining: "+
                     (car.FuelLiters<0.1 ? "less than 0.1" : car.FuelLiters.ToString("0.#",GameLanguage.Culture))+
-                    " litres out of "+car.Vehicle.TankLiters+", "+percent+" percent.";
+                    " liters out of "+car.Vehicle.TankLiters+", "+percent+" percent.";
             return "Требуемое топливо: "+FuelPrices.Name(car.Vehicle.RequiredFuel)+". Остаток топлива: "+liters+" л из "+car.Vehicle.TankLiters+" л, "+percent+" процентов.";
         }
 
@@ -1380,19 +1379,19 @@ namespace AudioDrive {
                 car.SpeedLimit.Describe(),
                 FuelStatus(),
                 car.AppearanceStatus,
-                GameLanguage.Text($"Объём бака: {vehicle.TankLiters} л.",$"Tank capacity: {vehicle.TankLiters} litres."),
+                GameLanguage.Text($"Объём бака: {vehicle.TankLiters} л.",$"Tank capacity: {vehicle.TankLiters} liters."),
                 GameLanguage.Text($"Пробег за поездку: {car.Travel/1000:0.00} км.",$"Trip distance: {car.Travel/1000:0.00} km."),
                 CruiseStatus(),
                 car.AutopilotActive ? "Автопилот включён." : "Автопилот выключен.",
                 GameLanguage.Text("Двигатель: ","Engine: ")+InterfaceText.Translate(vehicle.Engine)+".",
                 GameLanguage.Text("Коробка автомобиля: ","Transmission: ")+InterfaceText.Translate(vehicle.Transmission)+".",
-                GameLanguage.Text($"Паспортный разгон от 0 до 100 км/ч: {vehicle.ZeroToHundred} с.",$"Rated acceleration from 0 to 100 km/h: {vehicle.ZeroToHundred} seconds."),
+                GameLanguage.Text($"Паспортный разгон от 0 до 100 км/ч: {vehicle.ZeroToHundred} с.",$"0 to 100 km/h: {vehicle.ZeroToHundred} seconds."),
                 GameLanguage.Text($"Паспортный расход в смешанном цикле: {vehicle.CombinedConsumption} л на 100 км.",
-                    $"Rated combined fuel consumption: {vehicle.CombinedConsumption} litres per 100 km.")
+                    $"Combined fuel consumption: {vehicle.CombinedConsumption} liters per 100 km.")
             };
             if(car.Travel>=1000)
                 rows.Insert(9,GameLanguage.Text($"Средний расход за поездку: {car.FuelUsed*100000/car.Travel:0.0} л на 100 км.",
-                    $"Average trip consumption: {car.FuelUsed*100000/car.Travel:0.0} litres per 100 km."));
+                    $"Average trip consumption: {car.FuelUsed*100000/car.Travel:0.0} liters per 100 km."));
             DetailScreen.Show(ActiveScreen,"Статус автомобиля",rows);
         }
         string EngineStatus() {
@@ -1512,7 +1511,7 @@ namespace AudioDrive {
                 var descriptions=new[] { JunctionSideDescription(left,"Налево"), JunctionSideDescription(right,"Направо") }
                     .Where(description=>description!="").ToArray();
                 if(descriptions.Length>0) {
-                    Say(GameLanguage.Text("Перекрёсток через ","Intersection in ")+Math.Round(next.Item2)+GameLanguage.Text(" м. "," metres. ")+string.Join(". ",descriptions)+".",false,SpeechGroup.Road);
+                    Say(GameLanguage.Text("Перекрёсток через ","Intersection in ")+Math.Round(next.Item2)+GameLanguage.Text(" м. "," meters. ")+string.Join(". ",descriptions)+".",false,SpeechGroup.Road);
                     voiced=true;
                 }
             }
@@ -1524,20 +1523,20 @@ namespace AudioDrive {
             return names.Length==0 ? "" : InterfaceText.Translate(direction)+" — "+string.Join(", ",names);
         }
         string Junction(Tuple<Road,double> next) {
-            if (MapVehicle.Reverse) return GameLanguage.Text("Задний ход. До начала участка ","Reversing. Distance to the start of this section: ") + Math.Round(next.Item2) + GameLanguage.Text(" метров."," metres.");
+            if (MapVehicle.Reverse) return GameLanguage.Text("Задний ход. До начала участка ","Reversing. Distance to the start of this section: ") + Math.Round(next.Item2) + GameLanguage.Text(" метров."," meters.");
             var choices = MapVehicle.Choices(next.Item1);
             string special=MapVehicle.UpcomingLaneStatus()+MapVehicle.AccessStatus()+MapVehicle.RoadGeometryStatus()+MapVehicle.NearbyExitStatus();
             bool restricted=Drive.HasRestrictedTurn(next.Item1,choices.Count);
-            if (choices.Count == 0) return special+(restricted ? GameLanguage.Text("Дальнейшие манёвры с этого подхода запрещены. ","No further manoeuvres are permitted from this approach. ") : GameLanguage.Text("Конец доступной дороги. ","End of the accessible road. ")) +
-                GameLanguage.Text("До перекрёстка ","Distance to the intersection: ")+Math.Round(next.Item2)+GameLanguage.Text(" метров."," metres.");
+            if (choices.Count == 0) return special+(restricted ? GameLanguage.Text("Дальнейшие манёвры с этого подхода запрещены. ","No turns or through movements are permitted from this approach. ") : GameLanguage.Text("Конец доступной дороги. ","End of the drivable road. ")) +
+                GameLanguage.Text("До перекрёстка ","Distance to the intersection: ")+Math.Round(next.Item2)+GameLanguage.Text(" метров."," meters.");
             if (choices.Count == 1 && !restricted && MapVehicle.MedianFor(next.Item1,choices[0])==null)
                 return special=="" ? "В пределах поиска развилка не найдена." : special;
             var options=choices.GroupBy(r=>Drive.BranchSide(next.Item1,r)).Select(group=>
                 InterfaceText.Translate(group.Key<0 ? "Налево" : group.Key>0 ? "Направо" : "Прямо")+" — "+string.Join(", ",group.Select(r=>
                     MapVehicle.MedianFor(next.Item1,r)!=null ? GameLanguage.Text("разворот через разделительный проезд","U-turn through the median opening") : r.Name).Distinct()));
             var intended=MapVehicle.IntendedBranch(next.Item1);
-            return special+GameLanguage.Text("Развилка через ","Junction in ")+Math.Round(next.Item2)+GameLanguage.Text(" метров. "," metres. ")+(restricted ? GameLanguage.Text("Разрешённые манёвры. ","Permitted manoeuvres. ") : "")+string.Join(". ",options)+". "+
-                (intended==null ? GameLanguage.Text("Выберите нужный поворот из крайней полосы стрелкой влево или вправо.","Use the left or right arrow from the appropriate outer lane to select a turn.") : GameLanguage.Text("Выбранное направление: ","Selected direction: ")+intended.Name+".");
+            return special+GameLanguage.Text("Развилка через ","Junction in ")+Math.Round(next.Item2)+GameLanguage.Text(" метров. "," meters. ")+(restricted ? GameLanguage.Text("Разрешённые манёвры. ","Permitted maneuvers. ") : "")+string.Join(". ",options)+". "+
+                (intended==null ? GameLanguage.Text("Выберите нужный поворот из крайней полосы стрелкой влево или вправо.","Move to the appropriate outer lane, then press Left or Right to select a turn.") : GameLanguage.Text("Выбранное направление: ","Selected direction: ")+intended.Name+".");
         }
         void ShowLandmarkSettings(IWin32Window owner) {
             Func<string[]> items=()=>new[]{

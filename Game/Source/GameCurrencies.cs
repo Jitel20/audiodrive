@@ -109,12 +109,13 @@ namespace AudioDrive {
             code=found ? byCountry[CountryAccess.Normalize(country)].Code : null;
             return found;
         }
-        internal string DescribeAmount(string code,BigInteger amount) {
+        internal string DescribeAmount(string code,BigInteger amount,CultureInfo culture=null) {
+            culture??=GameLanguage.Culture;
             var currency=currencies[code];
             BigInteger remainder;
             var whole=BigInteger.DivRem(amount,currency.MinorScale,out remainder);
-            string formatted=whole.ToString("N0",GameLanguage.Culture);
-            if(!remainder.IsZero) formatted+=GameLanguage.Culture.NumberFormat.NumberDecimalSeparator+
+            string formatted=whole.ToString("N0",culture);
+            if(!remainder.IsZero) formatted+=culture.NumberFormat.NumberDecimalSeparator+
                 remainder.ToString("D"+currency.Digits,Invariant);
             return formatted+" "+currency.Code;
         }

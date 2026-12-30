@@ -104,7 +104,7 @@ namespace AudioDrive {
             if(Math.Abs(ShoulderMix)>0.42) return RoadShoulder(Math.Sign(Lateral)).Label+". ";
             int level=RoadLinks.Level(Lane);
             string height=level==0 ? "" : level>0 ? GameLanguage.Text("Над уровнем улицы. ","Above street level. ") : GameLanguage.Text("Ниже уровня улицы. ","Below street level. ");
-            string result=gateApproach==null ? "" : GameLanguage.Text("Ограждение через ","Barrier in ")+Math.Round(gateGap)+GameLanguage.Text(" метров. "," metres. ")+
+            string result=gateApproach==null ? "" : GameLanguage.Text("Ограждение через ","Barrier in ")+Math.Round(gateGap)+GameLanguage.Text(" метров. "," meters. ")+
                 GateDescription(gateApproach,gateWasClosed)+" ";
             if(Lane.Access==null || PhysicalLane<=0) return height+result;
             var current=UseAt(Lane,PhysicalLane);
@@ -198,7 +198,7 @@ namespace AudioDrive {
                 distance+=next.Length; road=next;
             }
             if(gate!=null && (gate!=gateApproach || closed!=gateWasClosed || requestedFrom!=previousRequest)) {
-                string range=gate!=gateApproach && gap>4 ? GameLanguage.Text($"Через {Math.Round(gap)} метров. ",$"In {Math.Round(gap)} metres. ") : "";
+                string range=gate!=gateApproach && gap>4 ? GameLanguage.Text($"Через {Math.Round(gap)} метров. ",$"In {Math.Round(gap)} meters. ") : "";
                 SpecialMessage(range+GateDescription(gate,closed));
             }
             GateClosingSound=gate!=null && gate==gateApproach && closed && !gateWasClosed && gap<=12;

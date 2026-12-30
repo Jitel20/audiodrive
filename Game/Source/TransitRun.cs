@@ -162,7 +162,7 @@ namespace AudioDrive {
                 start=stop;
             }
             return name==null?GameLanguage.Text("В ближайшем километре пересечение с именованной улицей не найдено.","No junction with a named street found within the next kilometre."):
-                GameLanguage.Text("Через ","In ")+Math.Round(nearest)+GameLanguage.Text(" м пересечение. Улица — "," metres, junction with ")+name+".";
+                GameLanguage.Text("Через ","In ")+Math.Round(nearest)+GameLanguage.Text(" м пересечение. Улица — "," meters, junction with ")+name+".";
         }
     }
     sealed class TransitPath {

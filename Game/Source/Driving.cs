@@ -427,7 +427,7 @@ namespace AudioDrive {
                             group.Key>0?GameLanguage.Text("Направо","Right"):GameLanguage.Text("Прямо","Straight ahead"))+
                             " — "+string.Join(", ",group.Select(exit=>exit.Name).Distinct())).ToArray();
                     if(names.Length>0) return GameLanguage.Text($"Перекрёсток через {Math.Round(distance)} м. ",
-                        $"Intersection in {Math.Round(distance)} metres. ")+string.Join(". ",names)+".";
+                        $"Intersection in {Math.Round(distance)} meters. ")+string.Join(". ",names)+".";
                 }
                 var next=choices.Count==1?choices[0]:Choose(road,choices)??Continuation(road,choices);
                 if(next==null) break;
@@ -450,7 +450,7 @@ namespace AudioDrive {
             if(Arrived) return Route.ApproachNote=="" ? GameLanguage.Text("Вы прибыли.","You have arrived.") :
                 GameLanguage.Text("Вы прибыли к месту остановки. ","You have reached the stopping point. ")+Route.ApproachNote;
             if(OffRoute) return GameLanguage.Text("Вы отклонились от маршрута. F10 перестроит маршрут.","You are off route. Press F10 to recalculate.");
-            if(Reverse) return GameLanguage.Text("Включите переднюю передачу для движения по маршруту.","Select forward gear to follow the route.");
+            if(Reverse) return GameLanguage.Text("Включите переднюю передачу для движения по маршруту.","Shift into drive to follow the route.");
             if(RouteIndex<0) return GameLanguage.Text("Маршрут начинается в обратном направлении. Остановитесь и развернитесь сочетанием Shift+U.",
                 "The route starts in the opposite direction. Stop and press Shift+U to turn around.");
             double distance;
@@ -463,7 +463,7 @@ namespace AudioDrive {
                 index=exitIndex;
                 return close;
             }
-            if(index<0) return GameLanguage.Text($"До цели примерно {Math.Round(distance)} м.",$"About {Math.Round(distance)} metres to your destination.");
+            if(index<0) return GameLanguage.Text($"До цели примерно {Math.Round(distance)} м.",$"About {Math.Round(distance)} meters to your destination.");
             var from=Route.Roads[index-1]; var to=Route.Roads[index];
             string direction=side<0 ? GameLanguage.Text("поверните налево","turn left") :
                 side>0 ? GameLanguage.Text("поверните направо","turn right") : GameLanguage.Text("продолжайте прямо","continue straight");
@@ -484,7 +484,7 @@ namespace AudioDrive {
                     .Where(lane=>connection.Carry(from,to,lane).HasValue).ToArray();
                 if(suitable.Length>0) lanes=GameLanguage.Text(" Подходящие полосы, счёт слева: "," Suitable lanes, counting from the left: ")+string.Join(", ",suitable)+".";
             }
-            return GameLanguage.Text($"Через {Math.Round(distance)} м {direction}.",$"In {Math.Round(distance)} metres, {direction}.")+lanes;
+            return GameLanguage.Text($"Через {Math.Round(distance)} м {direction}.",$"In {Math.Round(distance)} meters, {direction}.")+lanes;
         }
 
         int RoundaboutExit(int start,TurnState turns) {

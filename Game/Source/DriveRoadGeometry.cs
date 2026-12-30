@@ -178,8 +178,8 @@ namespace AudioDrive {
             if(passage==null) { mappedPassage=passageAnnounced=null; return; }
             if(!passage.Same(passageAnnounced)) {
                 passageAnnounced=passage;
-                NarrowingNotice=GameLanguage.Text("Сужение через ","Road narrows in ")+Math.Round(passage.Distance)+GameLanguage.Text(" метров. "," metres. ")+
-                    (passage.SignOnly ? "" : passage.Closed ? GameLanguage.Text("Проезд слишком узок для машины.","The passage is too narrow for this vehicle.") :
+                NarrowingNotice=GameLanguage.Text("Сужение через ","Road narrows in ")+Math.Round(passage.Distance)+GameLanguage.Text(" метров. "," meters. ")+
+                    (passage.SignOnly ? "" : passage.Closed ? GameLanguage.Text("Проезд слишком узок для машины.","This section of the road is too narrow for your vehicle.") :
                         passage.Single ? GameLanguage.Text("Проезд шириной в одну полосу.","The passage is one lane wide.") : GameLanguage.Text("Следите за краями полосы.","Watch the lane edges."));
             }
             mappedPassage=passage.Geometry ? passage : null;
@@ -187,8 +187,8 @@ namespace AudioDrive {
         }
         public string RoadGeometryStatus() {
             if(upcomingPassage!=null)
-                return GameLanguage.Text("Сужение через ","Road narrows in ")+Math.Round(upcomingPassage.Distance)+GameLanguage.Text(" метров. "," metres. ")+
-                    (upcomingPassage.Closed ? GameLanguage.Text("Проезд слишком узок для машины. ","The passage is too narrow for this vehicle. ") : "");
+                return GameLanguage.Text("Сужение через ","Road narrows in ")+Math.Round(upcomingPassage.Distance)+GameLanguage.Text(" метров. "," meters. ")+
+                    (upcomingPassage.Closed ? GameLanguage.Text("Проезд слишком узок для машины. ","This section of the road is too narrow for your vehicle. ") : "");
             return lastNarrowHalf<Lane.HalfWidth-0.30 || IsNarrowWay(Lane) || activePassage==Lane ? GameLanguage.Text("Узкий участок дороги. ","Narrow section of road. ") : "";
         }
         void CarryPassage(Road next) {
@@ -305,7 +305,7 @@ namespace AudioDrive {
             if(routeIndex<0) return "";
             int index=Array.IndexOf(series.Options,series.Target);
             if(GameLanguage.Code==GameLanguage.English)
-                return $"In {Math.Round(distance)} metres, take exit {index+1} on the {(series.Target.Side<0 ? "left" : "right")}.";
+                return $"In {Math.Round(distance)} meters, take exit {index+1} on the {(series.Target.Side<0 ? "left" : "right")}.";
             return "Через "+Math.Round(distance)+" м "+ExitOrdinal(index)+
                 " съезд "+(series.Target.Side<0 ? "налево." : "направо.");
         }
@@ -313,13 +313,13 @@ namespace AudioDrive {
             if(manualExitSeries!=null && manualExitSeries.FirstPassed) {
                 int chosen=Array.IndexOf(manualExitSeries.Options,manualExitSeries.Target);
                 return GameLanguage.Text("Выбран ","Selected ")+ExitName(manualExitSeries.Target,chosen)+", "+
-                    Math.Round(Math.Max(0,manualExitSeries.TargetStation-RoadStation))+GameLanguage.Text(" метров. "," metres. ");
+                    Math.Round(Math.Max(0,manualExitSeries.TargetStation-RoadStation))+GameLanguage.Text(" метров. "," meters. ");
             }
             if(exitSeries!=null && exitSeries.FirstPassed) return PlannedCloseExit()+" ";
             foreach(int side in new[] {-1,1}) {
                 var nearby=NearbyExits(side);
                 if(nearby.Count<2 || nearby[0].Distance>155) continue;
-                string list=string.Join(". ",nearby.Select((exit,i)=>ExitName(exit,i)+", "+Math.Round(exit.Distance)+GameLanguage.Text(" метров"," metres")));
+                string list=string.Join(". ",nearby.Select((exit,i)=>ExitName(exit,i)+", "+Math.Round(exit.Distance)+GameLanguage.Text(" метров"," meters")));
                 var armed=nearby.FindIndex(exit=>exit.Approach==branchApproach && exit.Link==branchExit);
                 return list+". "+(armed<0 ? "" : GameLanguage.Text("Выбран ","Selected ")+ExitName(nearby[armed],armed)+". ");
             }

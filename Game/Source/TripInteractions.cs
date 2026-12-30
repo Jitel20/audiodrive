@@ -139,10 +139,10 @@ namespace AudioDrive {
             while(true) {
                 string openHours;
                 bool available=PointInteraction.Availability(point,tripTime.Now,out openHours)==OpeningState.Open;
-                int action=ChoiceScreen.Choose(ActiveScreen,point.Name,GameLanguage.Text("Войти в ","Enter ")+point.Name+(available ? "" : GameLanguage.Text(". Закрыто",". Closed")),GameLanguage.Text("Просмотреть информацию о ","View information about ")+point.Name,"Назад");
+                int action=ChoiceScreen.Choose(ActiveScreen,point.Name,GameLanguage.Text("Войти в ","Enter ")+point.Name+(available ? "" : GameLanguage.Text(". Закрыто",". Closed")),GameLanguage.Text("Просмотреть информацию о ","About ")+point.Name,"Назад");
                 if(action==0) {
                     if(available) return InteractAt(point);
-                    ShowResult(GameLanguage.Text("Точка сейчас недоступна. Часы работы: ","This location is unavailable. Opening hours: ")+openHours+".",point.Name);
+                    ShowResult(GameLanguage.Text("Точка сейчас недоступна. Часы работы: ","This location is closed. Hours: ")+openHours+".",point.Name);
                 } else if(action==1) {
                     var description=MapLocation.Tag(point.Tags,"description:ru");
                     if(string.IsNullOrWhiteSpace(description)) description=MapLocation.Tag(point.Tags,"description");
@@ -236,7 +236,7 @@ namespace AudioDrive {
             if(volume<=0) return null;
             var price=Skills.Discount(FuelMarket.Cost(money,country,code,fuel.Value,volume),discount);
             string amount=money.DescribeAmount(code,price);
-            if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Заправить ","Refuel with ")+volume.ToString("0.##")+GameLanguage.Text(" л "," litres of ")+FuelPrices.Name(fuel.Value)+GameLanguage.Text(". Стоимость ",". Cost: ")+amount+"."+DiscountLabel(discount),"Оплатить","Назад")!=0) return null;
+            if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Заправить ","Refuel with ")+volume.ToString("0.##")+GameLanguage.Text(" л "," liters of ")+FuelPrices.Name(fuel.Value)+GameLanguage.Text(". Стоимость ",". Cost: ")+amount+"."+DiscountLabel(discount),"Оплатить","Назад")!=0) return null;
             var driver=PointWallet(country);
             if(!money.Debit(driver,code,price)) return GameLanguage.Text("Недостаточно средств в валюте ","Insufficient funds in currency ")+code+GameLanguage.Text(". Стоимость ",". Cost: ")+amount+".";
             double previousFuel=car.FuelLiters;
@@ -245,7 +245,7 @@ namespace AudioDrive {
             catch { car.RestoreFuel(previousFuel); money.Credit(driver,code,price); throw; }
             sound.Play(Cue.FuelFill);
             sound.Play(Cue.Cash,delayMs:1800);
-            return GameLanguage.Text("Заправлено ","Refuelled ")+volume.ToString("0.##")+GameLanguage.Text(" л. Списано "," litres. Charged ")+amount+". "+FuelStatus();
+            return GameLanguage.Text("Заправлено ","Refuelled ")+volume.ToString("0.##")+GameLanguage.Text(" л. Списано "," liters. Charged ")+amount+". "+FuelStatus();
         }
         string EatAt(Spot venue) {
             string country,code;

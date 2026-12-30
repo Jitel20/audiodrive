@@ -587,7 +587,7 @@ namespace AudioDrive {
                         " репутации в нашей службе. Теперь вам доступны заказы «"+after.Label+
                         "». Ваша диспетчерская желает вам удачных поездок.",time??DateTimeOffset.Now,
                         englishSubject:"New rank: "+InterfaceText.English(after.Name),
-                        englishBody:$"Congratulations, {driver.FullName}! You have earned {reputation} reputation. You can now accept {InterfaceText.English(after.Label)} rides. Safe travels from Dispatch!");
+                        englishBody:$"Congratulations, {driver.FullName}! Your reputation is now {reputation}. You can now accept {InterfaceText.English(after.Label)} rides. Drive safely!\r\nDispatch");
                 },save);
             }
             return true;

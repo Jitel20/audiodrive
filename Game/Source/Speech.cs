@@ -134,6 +134,8 @@ namespace AudioDrive {
                 "TransitVolume="+TransitVolume,"TransitRate="+TransitRate,"TransitLanguage="+TransitLanguage,"TransitAutoLanguage="+TransitAutoLanguage,
                 "TransitBeacon="+TransitBeacon,"TransitApproach="+TransitApproach,"TransitReady="+TransitReady,
                 "TransitCounts="+TransitCounts,"TransitPrompt="+TransitPrompt,"TransitLevel="+TransitLevel,"ShowCompleted="+ShowCompleted,"AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"IgnoreClosures="+IgnoreClosures,"LocalMapNames="+LocalMapNames};
+            string language=File.Exists(path) ? File.ReadLines(path).LastOrDefault(line=>line.StartsWith("GameLanguage=",StringComparison.Ordinal)) : null;
+            if(language!=null) lines=lines.Append(language).ToArray();
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try {
                 File.WriteAllLines(temporary,lines.Concat(Enum.GetValues(typeof(SpeechGroup)).Cast<SpeechGroup>()

@@ -98,7 +98,7 @@ namespace AudioDrive {
                 ". В бак поместится "+volume.ToString("0.##")+" л." : "Автомобиль будет доставлен к заправке.");
             if(GameLanguage.Code==GameLanguage.English) {
                 string service=fuel ?
-                    $"Delivery of 20 litres of {InterfaceText.Translate(FuelPrices.Name(origin.Vehicle.RequiredFuel))}. The tank can take {volume:0.##} litres." :
+                    $"Delivery of 20 liters of {InterfaceText.Translate(FuelPrices.Name(origin.Vehicle.RequiredFuel))}. The tank can take {volume:0.##} liters." :
                     "Your car will be towed to the fuel station.";
                 message=$"{name}. {plan.Meters/1000:0.##} km. Cost: {money.DescribeAmount(currency,price)}. Expected wait: {minutes} min. {service}";
             }
@@ -143,7 +143,7 @@ namespace AudioDrive {
             if(fuel) sound.Play(Cue.FuelFill,delayMs:1800);
             sound.Play(Cue.Cash,delayMs:fuel ? 3600 : 1800);
             string result=fuel ? GameLanguage.Text($"Звонок службы помощи. Помощь оказана. Долито {volume:0.##} л. ",
-                $"Roadside assistance complete. Added {volume:0.##} litres. ")+FuelStatus() :
+                $"Roadside assistance complete. Added {volume:0.##} liters. ")+FuelStatus() :
                 GameLanguage.Text("Звонок службы помощи. Эвакуация завершена. Автомобиль у заправки. ",
                     "Towing complete. Your car is at the fuel station. ")+name+".";
             ShowResult(result+GameLanguage.Text(" Списано "," Charged ")+money.DescribeAmount(currency,price)+".");

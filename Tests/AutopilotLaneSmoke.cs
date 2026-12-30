@@ -207,10 +207,11 @@ static class AutopilotLaneSmoke {
             restored=list.Text=="Связаться с разработчиком" && list.Items[1].ToString()=="Перейти в русскоязычную Telegram группу игры";
             Select(1);
             Select(2);
+            Select(3);
         }));
         GameWindow.ShowContacts(window,links.Add);
         Check(restored && list.Text=="Настройки" && links.All(link=>link.UseShellExecute && link.Arguments=="") &&
-            links.Select(link=>link.FileName).SequenceEqual(new[]{"mailto:jjitel20@gmail.com","https://t.me/Jitel20","https://t.me/+VNYgmV8_hQExM2E6"}),
+            links.Select(link=>link.FileName).SequenceEqual(new[]{"mailto:jjitel20@gmail.com","https://t.me/Jitel20","https://t.me/+VNYgmV8_hQExM2E6","https://t.me/+X9V9Iek5tY80Nzdi"}),
             "contact menus, shell targets and exact Telegram invitation");
         Console.WriteLine("PASS developer contacts, Telegram group invitation and menu return.");
         int reports=0,cancels=0;
@@ -3664,6 +3665,18 @@ static class AutopilotLaneSmoke {
             var restoredLetter=System.Text.Json.JsonSerializer.Deserialize<PhoneLetter>(
                 System.Text.Json.JsonSerializer.Serialize(bilingualLetter));
             Check(restoredLetter.DisplayBody==bilingualLetter.Body,"saved mail displays its Russian version");
+            string languageSettings=Path.Combine(languageRoot,"SpeechSettings.ini");
+            File.WriteAllText(Path.Combine(languageRoot,"Language.txt"),"en");
+            File.WriteAllText(languageSettings,"Volume=42");
+            GameLanguage.Load(languageRoot);
+            Check(GameLanguage.Choice=="en" && !File.Exists(Path.Combine(languageRoot,"Language.txt")) &&
+                SpeechSettings.Load(languageSettings).Volume==42,"legacy language migrates without losing settings");
+            var savedSpeech=SpeechSettings.Load(languageSettings);
+            savedSpeech.Volume=56;
+            savedSpeech.Save(languageSettings);
+            GameLanguage.Load(languageRoot);
+            Check(GameLanguage.Choice=="en" && SpeechSettings.Load(languageSettings).Volume==56,"speech settings preserve language");
+            Check(UpdateOffer.FormatNotes("## ru\n- Изменение\n\n## en\n- English change")=="- English change","English release notes select only English");
             GameLanguage.Save(languageRoot,GameLanguage.English);
             GameLanguage.Load(languageRoot);
             Check(restoredLetter.DisplaySubject=="Registration complete" && restoredLetter.DisplayBody=="Your profile is active.",
@@ -3721,10 +3734,11 @@ static class AutopilotLaneSmoke {
                     "English language persists, translates menu captions and prefers English map names");
             }
             GameLanguage.Save(languageRoot,GameLanguage.Russian);
+            Check(UpdateOffer.FormatNotes("## ru\n- Изменение\n\n## en\n- English change")=="- Изменение","Russian release notes select only Russian");
             GameLanguage.Load(languageRoot);
             Check(GameLanguage.Code=="ru" && MapNames.First(names)=="Минск","switching back to Russian restores map name preferences");
         } finally {
-            File.Delete(Path.Combine(languageRoot,"Language.txt"));
+            File.Delete(Path.Combine(languageRoot,"SpeechSettings.ini"));
             GameLanguage.Load(languageRoot);
         }
         Console.WriteLine("PASS random base indexes, source road tags, opposing lane rejection, fuel compatibility, roadside quotes and SAPI speed");

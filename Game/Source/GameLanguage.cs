@@ -11,21 +11,39 @@ namespace AudioDrive {
         internal static string Code => Choice??Russian;
         internal static string Region => new RegionInfo(Culture.Name).TwoLetterISORegionName;
 
+        const string SettingsFile="SpeechSettings.ini";
+        const string Key="GameLanguage=";
         internal static void Load(string root) {
-            string path=Path.Combine(root,"Language.txt");
-            string value=File.Exists(path)?File.ReadAllText(path).Trim():null;
+            string settings=Path.Combine(root,SettingsFile);
+            string legacy=Path.Combine(root,"Language.txt");
+            string value=null;
+            if(File.Exists(settings))
+                foreach(string line in File.ReadLines(settings))
+                    if(line.StartsWith(Key,StringComparison.Ordinal)) value=line.Substring(Key.Length).Trim();
             Choice=value is Russian or English ? value : null;
+            if(!File.Exists(legacy)) return;
+            if(Choice==null) {
+                value=File.ReadAllText(legacy).Trim();
+                if(value is Russian or English) Save(root,value);
+            }
+            if(Choice!=null) File.Delete(legacy);
         }
 
         internal static void Save(string root,string code) {
             if(code is not (Russian or English)) throw new ArgumentOutOfRangeException(nameof(code));
-            string path=Path.Combine(root,"Language.txt");
-            string pending=path+".tmp";
-            File.WriteAllText(pending,code);
-            File.Move(pending,path,true);
-            Choice=code;
+            string path=Path.Combine(root,SettingsFile);
+            string[] lines=File.Exists(path) ? File.ReadAllLines(path) : Array.Empty<string>();
+            var updated=new List<string>();
+            foreach(string line in lines)
+                if(!line.StartsWith(Key,StringComparison.Ordinal)) updated.Add(line);
+            updated.Add(Key+code);
+            string pending=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            try {
+                File.WriteAllLines(pending,updated);
+                File.Move(pending,path,true);
+                Choice=code;
+            } finally { File.Delete(pending); }
         }
-
         internal static string Text(string russian,string english) => Code==English?english:russian;
 
         internal static Dictionary<string,string[]> LocalizedRows(string name,int columns,int keyColumn,bool loadRegardlessOfLanguage=false) {

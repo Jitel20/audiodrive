@@ -90,7 +90,7 @@ namespace AudioDrive {
         }
         public string ApproachNote {
             get { return DestinationDistance>=1 ? GameLanguage.Text("От места остановки до выбранной точки примерно ","Straight-line distance from the stopping point to the destination: ")+
-                Math.Round(DestinationDistance)+GameLanguage.Text(" м по прямой."," metres in a straight line.") : ""; }
+                Math.Round(DestinationDistance)+GameLanguage.Text(" м по прямой."," meters in a straight line.") : ""; }
         }
 
         public static IEnumerable<Spot> Search(World world,string query,double x,double y) {

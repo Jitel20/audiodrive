@@ -45,6 +45,7 @@ namespace AudioDrive {
         }
         static readonly Lazy<short[]> arrivalSignal=new Lazy<short[]>(()=>AudioMix.ReadWave(
             Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Audio"),"transit-arrival"));
+        internal static short[] ArrivalSignal(int volume) => arrivalSignal.Value.Select(sample=>(short)(sample*volume/125)).ToArray();
         internal static short[] Render(IEnumerable<Tuple<string,string>> parts,int rate,int volume,CancellationToken cancel,bool arrival=false) {
             string dir=runtime.Value, job=Path.Combine(dir,Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(job);
@@ -60,10 +61,12 @@ namespace AudioDrive {
                     File.WriteAllText(source,part.Item1,new UTF8Encoding(false));
                     File.Delete(output);
                     string voice=part.Item2=="zh"?"cmn":Languages.Contains(part.Item2)?part.Item2:"ru";
-                    string args="--path=\""+dir+"\" -v "+voice+" -b 1 -s "+Math.Max(80,Math.Min(450,175*rate/100))+
-                        " -w \""+output+"\" -f \""+source+"\"";
+                    // The Windows CLI cannot reliably decode Unicode paths in its arguments.
+                    // .NET supplies the executable and working directory through Unicode APIs.
+                    string args="--path=.. -v "+voice+" -b 1 -s "+Math.Max(80,Math.Min(450,175*rate/100))+
+                        " -w speech.wav -f speech.txt";
                     using(var process=Process.Start(new ProcessStartInfo(Path.Combine(dir,"espeak-ng.exe"),args) {
-                        UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=dir
+                        UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=job
                     })) {
                         if(process==null)throw new IOException();
                         int elapsed=0;
@@ -74,7 +77,7 @@ namespace AudioDrive {
                                 throw new IOException();
                             }
                         }
-                        if(process.ExitCode!=0)throw new IOException();
+                        if(process.ExitCode!=0)throw new IOException("eSpeak NG exited with an error.",process.ExitCode);
                     }
                     using(var wave=new BinaryReader(File.OpenRead(output))) {
                         wave.BaseStream.Position=12;
@@ -120,7 +123,10 @@ namespace AudioDrive {
                 var audio=await Task.Run(()=>Render(parts,rate,volume,request.Token,arrival));
                 if(active==request) sound.PassengerAnnouncement=audio;
             } catch(OperationCanceledException) {}
-              catch(Exception) {if(active==request)failed();}
+              catch(Exception error) {
+                  Diagnostics.Record(AppContext.BaseDirectory,"transit.announcement",error);
+                  if(active==request)failed();
+              }
             finally {
                 if(active==request)active=null;
                 request.Dispose();
