@@ -282,7 +282,7 @@ namespace AudioDrive {
         internal static void ShowContacts(IWin32Window owner,Action<ProcessStartInfo> launch) {
             void Open(string url) => launch(new ProcessStartInfo(url) {UseShellExecute=true});
             const string developer="Связаться с разработчиком";
-            ChoiceScreen.Interact(owner,ContactsTitle,new[]{developer,"Перейти в русскоязычную Telegram группу игры",GameLanguage.Text("Англоязычная Telegram группа игры","English-language Telegram group"),"Назад"},(menu,choice)=>{
+            ChoiceScreen.Interact(owner,ContactsTitle,new[]{developer,"Открыть русскоязычную группу игры в Telegram",GameLanguage.Text("Открыть англоязычную группу игры в Telegram","Open the game’s English-language Telegram group"),"Назад"},(menu,choice)=>{
                 if(choice==0) {
                     ChoiceScreen.Interact(menu,developer,new[]{"Написать письмо на электронную почту","Telegram разработчика @Jitel20","Назад"},(_,item)=>{
                         if(item==2) return false;

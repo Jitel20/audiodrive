@@ -204,7 +204,7 @@ static class AutopilotLaneSmoke {
             }
             window.BeginInvoke(new Action(()=>{ Select(0); Select(1); Select(2); }));
             Select(0);
-            restored=list.Text=="Связаться с разработчиком" && list.Items[1].ToString()=="Перейти в русскоязычную Telegram группу игры";
+            restored=list.Text=="Связаться с разработчиком" && list.Items[1].ToString()=="Открыть русскоязычную группу игры в Telegram";
             Select(1);
             Select(2);
             Select(3);

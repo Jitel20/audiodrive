@@ -1,3 +1,6 @@
+Version 0.7.1.1
+- Minor fixes
+
 Version 0.7.1
 - Revised the English text in menus, guidance, mail, help, and citizenship exams.
 - Fixed eSpeak NG passenger announcements when the temporary folder path contains non-Latin characters.

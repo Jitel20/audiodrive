@@ -19,7 +19,7 @@ namespace AudioDrive {
             ["Контакты и группы"]="Contacts and communities",
             ["Выход"]="Exit",
             ["Связаться с разработчиком"]="Contact the developer",
-            ["Перейти в русскоязычную Telegram группу игры"]="Open the game's Russian-language Telegram group",
+            ["Открыть русскоязычную группу игры в Telegram"]="Open the game’s Russian-language Telegram group",
             ["Написать письмо на электронную почту"]="Send an email",
             ["Telegram разработчика @Jitel20"]="Developer's Telegram @Jitel20",
             ["Справка"]="Help",
