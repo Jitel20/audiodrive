@@ -1356,14 +1356,14 @@ static class AutopilotLaneSmoke {
                 russian.Count(s=>s.Band==RadioBand.Oirt)==89 && russian.Count(s=>s.Band==RadioBand.Vhf)==59 && russian.Count(s=>s.Band==RadioBand.Fm)==9107 &&
                 russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524,
                 "all 89 Russian regions are present without duplicated stations");
-            var addedFm=new Dictionary<string,int>{{"KG",199},{"SG",18},{"LI",1},{"BN",17},{"LU",43}};
+            var addedFm=new Dictionary<string,int>{{"KG",199},{"SG",18},{"LI",1},{"BN",17},{"LU",43},{"UZ",150}};
             Check(addedFm.All(country=>entries.Count(row=>row.Length==8 && row[7]==country.Key && row[6]=="FM")==country.Value),
                 "five new FM catalogues");
             var luxDigital=entries.Where(row=>row.Length==11 && row[10]=="LU").Select(row=>new RadioStation(row)).ToArray();
             Check(luxDigital.Length==108 && luxDigital.GroupBy(s=>s.MultiplexKey).Count()==9 &&
                 luxDigital.All(s=>s.Block=="7D") && amRows.Count(row=>row[7]=="KG")==3,
                 "Luxembourg digital multiplex sites and Kyrgyzstan MW");
-            Check(entries.Length==12881 && entries.All(row=>row.Length>=7),
+            Check(entries.Length==13031 && entries.All(row=>row.Length>=7),
                 $"world radio catalogue row count and format. Actual rows: {entries.Length}");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
