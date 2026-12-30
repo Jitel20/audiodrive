@@ -51,7 +51,7 @@ namespace AudioDrive {
                             if(rental!=null && tripTime.Now.AddHours(8)>rental.Expires) { ShowResult("До окончания аренды осталось меньше восьми часов."); continue; }
                             string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
                             sound.Play(Cue.Yawn);
-                            ShowResult(("Вы поспали 8 часов. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
+                            ShowResult((GameLanguage.Text("Вы поспали 8 часов. ","You slept for 8 hours. ")+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
                             if(rental!=null && !rental.Active(tripTime.Now)) return "Срок аренды завершён.";
                         }
                     } finally { sound.Indoor=IndoorSound.None; storageRental=null; }
@@ -62,13 +62,13 @@ namespace AudioDrive {
                     sound.Indoor=IndoorSound.Garage;
                     try {
                         while(true) {
-                            int action=ChoiceScreen.Choose(ActiveScreen,"Гараж. "+car.AppearanceStatus,
+                            int action=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Гараж. ","Garage. ")+car.AppearanceStatus,
                                 "Осмотреть автомобиль. 15 минут","Привести автомобиль в порядок","Назад");
                             if(action==0) {
                                 string warning=AdvanceAtBase(TimeSpan.FromMinutes(15));
                                 sound.Play(Cue.Boot);
                                 sound.Play(Cue.BootClose,delayMs:1800);
-                                ShowResult(("Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. "+warning).TrimEnd(),"Гараж");
+                                ShowResult((GameLanguage.Text("Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. ","Inspection complete. The car is in good condition. 15 minutes have passed. ")+warning).TrimEnd(),"Гараж");
                             } else if(action==1) {
                                 string result=RestoreAppearanceAt(null);
                                 if(result!=null) ShowResult(result,"Гараж");
@@ -124,7 +124,7 @@ namespace AudioDrive {
             if(tripProfiles==null || trip==null) return;
             var driver=tripProfiles.Active;
             var rented=driver.Rentals.Where(r=>r.Reserved(tripTime.Now)).ToArray();
-            var labels=(driver.Base==null ? new string[0] : new[]{"Постоянная база. "+driver.Base.Address}).Concat(rented.Select(r=>r.Label(tripTime.Now))).ToArray();
+            var labels=(driver.Base==null ? new string[0] : new[]{GameLanguage.Text("Постоянная база. ","Permanent base. ")+driver.Base.Address}).Concat(rented.Select(r=>r.Label(tripTime.Now))).ToArray();
             if(labels.Length==0) { SpeakStatus("Нет доступных баз."); return; }
             int selected=labels.Length==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,"Выберите базу",labels.Concat(new[]{"Назад"}).ToArray());
             if(selected<0 || selected>=labels.Length) return;
@@ -134,7 +134,7 @@ namespace AudioDrive {
                 Spot home;
                 SetBusy(true);
                 try { home=await LoadWithStatus("Ищу адрес базы.",_=>Task.Run(()=>HomeAddress(current,driver,rental))); }
-                catch(Exception error) { ShowResult("Не удалось найти базу. "+error.Message); return; }
+                catch(Exception error) { ShowResult(GameLanguage.Text("Не удалось найти базу. ","Could not find the base. ")+error.Message); return; }
                 finally { if(!IsDisposed) SetBusy(false); }
                 if(IsDisposed || trip==null) return;
                 if(home==null) ShowResult("Адрес базы недоступен на включённых картах.");
@@ -157,7 +157,7 @@ namespace AudioDrive {
                             });
                     }),"Возврат на базу");
                 } catch(Exception error) {
-                    transfer=new BaseTransfer {Error="Не удалось рассчитать поездку. "+error.Message};
+                    transfer=new BaseTransfer {Error=GameLanguage.Text("Не удалось рассчитать поездку. ","Could not calculate the journey. ")+error.Message};
                 } finally { if(!IsDisposed) SetBusy(false); }
                 if(IsDisposed || trip==null) return;
                 if(transfer.Error!=null) { SpeakStatus(transfer.Error,SpeechGroup.Requested); return; }
@@ -165,8 +165,8 @@ namespace AudioDrive {
                 var previousNeeds=driver.CurrentNeeds;
                 if(money==null) money=GameCurrencies.Load(root);
                 string fees=string.Join(", ",transfer.Fees.Select(f=>money.DescribeAmount(f.Key,f.Value)));
-                if(transfer.Fees.Any(f=>money.Balance(driver,f.Key)<f.Value)) { SpeakStatus("Недостаточно средств для оплаты проезда. "+fees,SpeechGroup.Requested); return; }
-                if(transfer.Fees.Count>0 && ChoiceScreen.Choose(ActiveScreen,"Плата за проезд: "+fees+".","Оплатить и вернуться","Отмена")!=0) return;
+                if(transfer.Fees.Any(f=>money.Balance(driver,f.Key)<f.Value)) { SpeakStatus(GameLanguage.Text("Недостаточно средств для оплаты проезда. ","Insufficient funds to pay the toll. ")+fees,SpeechGroup.Requested); return; }
+                if(transfer.Fees.Count>0 && ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Плата за проезд: ","Toll: ")+fees+".","Оплатить и вернуться","Отмена")!=0) return;
                 foreach(var fee in transfer.Fees) money.Debit(driver,fee.Key,fee.Value);
                 bool oldTaxi=driver.TaxiOrder!=null && driver.TaxiOrder.UsedRelaxedDriving;
                 bool oldFood=driver.FoodOrder!=null && driver.FoodOrder.UsedRelaxedDriving;
@@ -175,7 +175,7 @@ namespace AudioDrive {
                 catch(Exception error) {
                     if(driver.TaxiOrder!=null) driver.TaxiOrder.UsedRelaxedDriving=oldTaxi;
                     if(driver.FoodOrder!=null) driver.FoodOrder.UsedRelaxedDriving=oldFood;
-                    foreach(var fee in transfer.Fees) money.Credit(driver,fee.Key,fee.Value); SpeakStatus("Не удалось сохранить возврат на базу. "+error.Message,SpeechGroup.Requested); return; }
+                    foreach(var fee in transfer.Fees) money.Credit(driver,fee.Key,fee.Value); SpeakStatus(GameLanguage.Text("Не удалось сохранить возврат на базу. ","Could not save the return to base. ")+error.Message,SpeechGroup.Requested); return; }
                 if(car.SeatBeltFastened) transfer.Arrival.ToggleSeatBelt();
                 car=transfer.Arrival;
                 CheckAlarm();
@@ -188,8 +188,8 @@ namespace AudioDrive {
                 speedWarnings=new SpeedWarnings();
                 speedWarnings.Update(car.SpeedLimit,0,0,false);
                 environment=new EnvironmentDirector(); environmentClock=0;
-                string report=("Вы вернулись на базу. Расстояние "+Math.Round(transfer.Meters)+" м. Прошло "+
-                    Math.Round(transfer.Seconds)+" секунд. Израсходовано "+transfer.Liters.ToString("0.00")+" л. "+
+                string report=(GameLanguage.Text("Вы вернулись на базу. Расстояние ","You have returned to base. Distance: ")+Math.Round(transfer.Meters)+GameLanguage.Text(" м. Прошло "," metres. Time elapsed: ")+
+                    Math.Round(transfer.Seconds)+GameLanguage.Text(" секунд. Израсходовано "," seconds. Fuel used: ")+transfer.Liters.ToString("0.00")+GameLanguage.Text(" л. "," litres. ")+
                     driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd();
                 try { UseBase(rental,arrivalReport:report); }
                 catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
@@ -318,7 +318,7 @@ namespace AudioDrive {
                 elapsed+=step;
             }
             if(!car.Arrived) return new BaseTransfer {Error=car.OutOfFuel ?
-                "Недостаточно топлива, чтобы вернуться на базу." : "Не удалось завершить поездку до базы. "+(car.AutopilotNotice??"")};
+                "Недостаточно топлива, чтобы вернуться на базу." : GameLanguage.Text("Не удалось завершить поездку до базы. ","Could not complete the journey to base. ")+(car.AutopilotNotice??"")};
             if(car.TollJourney!=null && car.TollJourney.Balance>0) {
                 result.AddFee(car.TollJourney.Currency,car.TollJourney.Balance);
                 car.TollJourney.MarkSettled();
@@ -332,7 +332,9 @@ namespace AudioDrive {
     sealed partial class Drive {
         double appearance=100;
         internal double Appearance { get { return appearance; } }
-        internal string AppearanceStatus { get { return "Внешний вид: "+Math.Floor(Appearance+1e-8)+" процентов."; } }
+        internal string AppearanceStatus => GameLanguage.Text(
+            $"Внешний вид: {Math.Floor(Appearance+1e-8)} процентов.",
+            $"Exterior condition: {Math.Floor(Appearance+1e-8)} percent.");
         internal void RestoreAppearance(double value) {
             appearance=double.IsNaN(value) ? 100 : Math.Max(0,Math.Min(100,value));
         }

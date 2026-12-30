@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static partial class Updates {
-        public const string VersionText="0.6.7";
+        public const string VersionText="0.7";
         internal const string ArchiveName="AudioDrive-Windows-x64.zip";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
@@ -252,7 +252,7 @@ namespace AudioDrive {
                 } finally { instance.ReleaseMutex(); }
             } catch(Exception error) {
                 Diagnostics.Record(install,"update.install",error);
-                MessageBox.Show("Не удалось установить обновление. "+error.Message,Program.GameName);
+                MessageBox.Show(GameLanguage.Text("Не удалось установить обновление. ","Could not install the update. ")+error.Message,Program.GameName);
                 return;
             }
             try {
@@ -261,13 +261,13 @@ namespace AudioDrive {
                 });
             } catch(Exception error) {
                 Diagnostics.Record(install,"update.restart",error);
-                MessageBox.Show("Обновление установлено. Запустите AudioDrive.exe вручную.",Program.GameName);
+                MessageBox.Show(GameLanguage.Text("Обновление установлено. Запустите AudioDrive.exe вручную.","The update is installed. Start AudioDrive.exe manually."),Program.GameName);
             }
         }
     }
 
     sealed class UpdateProgress : Form {
-        readonly Button progress=new Button {Text="Сообщить ход скачивания",Dock=DockStyle.Bottom};
+        readonly Button progress=new Button {Text=GameLanguage.Text("Сообщить ход скачивания","Report download progress"),Dock=DockStyle.Bottom};
         readonly Action<string> announce;
         readonly object progressLock=new object();
         long bytes,total;
@@ -278,7 +278,8 @@ namespace AudioDrive {
         UpdateProgress(string root,Updates.Release release,Action<string> announce) {
             this.announce=announce;
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
-            progress.AccessibleName="Скачивание обновления. Пробел сообщает прогресс";
+            progress.AccessibleName=GameLanguage.Text("Скачивание обновления. Пробел сообщает прогресс",
+                "Downloading update. Press Space for progress");
             Size=new Size(560,130); StartPosition=FormStartPosition.CenterParent;
             Controls.Add(progress);
             progress.Click+=(s,e)=>ReportProgress();
@@ -295,6 +296,12 @@ namespace AudioDrive {
             lock(progressLock) { bytes=received; total=size; }
         }
         internal static string ProgressText(long received,long size) {
+            if(GameLanguage.Code==GameLanguage.English) {
+                if(received<0) return "Download complete. Checking the archive.";
+                if(size>0) return $"Downloaded {Math.Min(100,received*100/size)} percent.";
+                if(received==0) return "Connecting to GitHub.";
+                return $"Downloaded {received/1048576.0:0.0} megabytes.";
+            }
             if(received<0) return "Скачивание завершено. Проверяю архив.";
             if(size>0) return "Скачано "+Math.Min(100,received*100/size)+" процентов.";
             if(received==0) return "Подключаюсь к GitHub.";
@@ -328,18 +335,20 @@ namespace AudioDrive {
 
     sealed class UpdateOffer : Form {
         readonly ListBox versionInfo=new ListBox {Dock=DockStyle.Top,Height=30,IntegralHeight=false};
-        readonly Button install=new Button {Text="Обновить и перезапустить",Dock=DockStyle.Top};
-        readonly Button later=new Button {Text="Отказаться от обновления",Dock=DockStyle.Top};
+        readonly Button install=new Button {Text=GameLanguage.Text("Обновить и перезапустить","Update and restart"),Dock=DockStyle.Top};
+        readonly Button later=new Button {Text=GameLanguage.Text("Отказаться от обновления","Decline update"),Dock=DockStyle.Top};
         readonly Control[] stops;
-        readonly ListBox notes=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true,AccessibleName="Список изменений"};
+        readonly ListBox notes=new MenuListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true,AccessibleName=GameLanguage.Text("Список изменений","Release notes")};
 
         UpdateOffer(Updates.Release release,bool hasTrip) {
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             Size=new Size(720,360); StartPosition=FormStartPosition.CenterParent;
-            versionInfo.AccessibleName="Новая версия";
+            versionInfo.AccessibleName=GameLanguage.Text("Новая версия","New version");
             versionInfo.HorizontalScrollbar=true;
-            versionInfo.Items.Add("Доступна версия "+release.tag_name+". Установлена версия "+Updates.VersionText+
-                (hasTrip ? ". Текущая поездка завершится при обновлении." : "."));
+            versionInfo.Items.Add(GameLanguage.Text(
+                $"Доступна версия {release.tag_name}. Установлена версия {Updates.VersionText}.",
+                $"Version {release.tag_name} is available. Installed version is {Updates.VersionText}.")+
+                (hasTrip ? GameLanguage.Text(" Текущая поездка завершится при обновлении."," Updating will end the current drive.") : ""));
             versionInfo.SelectedIndex=0;
             install.DialogResult=DialogResult.OK; later.DialogResult=DialogResult.Cancel;
             notes.Items.AddRange(FormatNotes(release.body).Split(new[]{"\r\n"},StringSplitOptions.RemoveEmptyEntries));

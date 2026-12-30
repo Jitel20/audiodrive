@@ -46,7 +46,8 @@ namespace AudioDrive {
             if(status==CountryStatus.Citizen) return CitizenshipAt(driver,target,countries.First(c=>c.Key==target).Value);
             var price=status>=CountryStatus.Residence ? System.Numerics.BigInteger.Zero : status==CountryStatus.Work ? money.AdministrationFee(country,200) : money.Price(country,currency,EconomyCategory.Administration,diplomatic ? 2500 : 5000);
             price=Skills.Discount(price,5*Skills.Level(driver,SkillKind.Bureaucracy));
-            string label=CountryAccess.Label(status)+". "+countries.First(c=>c.Key==target).Value+(price.IsZero ? ". Бесплатно." : ". Стоимость "+money.DescribeAmount(currency,price)+".");
+            string label=CountryAccess.Label(status)+". "+InterfaceText.Translate(countries.First(c=>c.Key==target).Value)+
+                (price.IsZero ? GameLanguage.Text(". Бесплатно.",". Free of charge.") : GameLanguage.Text(". Стоимость ",". Cost: ")+money.DescribeAmount(currency,price)+".");
             if(ChoiceScreen.Choose(ActiveScreen,label,"Оформить","Назад")!=0) return null;
             CountryRecord previous=null;
             if(driver.Countries!=null) driver.Countries.TryGetValue(target,out previous);
@@ -59,7 +60,7 @@ namespace AudioDrive {
             catch { if(previous==null) driver.Countries.Remove(target); else driver.Countries[target]=previous; money.Credit(driver,currency,price); throw; }
             sound.Play(Cue.Stamp);
             sound.Play(Cue.Cash,delayMs:650);
-            return CountryAccess.Label(status)+" оформлен. "+countries.First(c=>c.Key==target).Value+".";
+            return CountryAccess.Label(status)+GameLanguage.Text(" оформлен. "," granted. ")+InterfaceText.Translate(countries.First(c=>c.Key==target).Value)+".";
         }
     }
 }

@@ -26,6 +26,11 @@ namespace AudioDrive {
         internal bool Available(long reputation,bool administrator) { return administrator || reputation>=Threshold; }
         internal static string Progress(long reputation) {
             var next=ranks.FirstOrDefault(rank=>rank.Threshold>reputation);
+            if(GameLanguage.Code==GameLanguage.English) {
+                string progress=$"Level {Array.IndexOf(ranks,Current(reputation))+1}. Reputation: {reputation}";
+                return next==null ? progress+". All categories unlocked." :
+                    progress+$" of {next.Threshold}. Next category: {InterfaceText.English(next.Label)}.";
+            }
             return "Уровень "+(Array.IndexOf(ranks,Current(reputation))+1)+". Репутация: "+reputation+
                 (next==null ? ". Открыты все категории." : " из "+next.Threshold+". Следующая категория: "+next.Label+".");
         }
@@ -44,7 +49,7 @@ namespace AudioDrive {
         internal override decimal ExperienceBasis => BaseExperience;
         internal bool Collected { get { return PickupExperience.HasValue; } }
         internal override TaxiPoint Current { get { return Collected ? Dropoff : Pickup; } }
-        internal string Action { get { return GovernmentPassenger ? (Collected ? "Высадить пассажира" : "Забрать пассажира") : Collected ? "Передать заказ" : "Забрать заказ"; } }
+        internal string Action { get { return InterfaceText.Translate(GovernmentPassenger ? (Collected ? "Высадить пассажира" : "Забрать пассажира") : Collected ? "Передать заказ" : "Забрать заказ"); } }
         internal override (int Points,int Remainder) ReputationQuote(DriverProfile driver,double appearance,TaxiAccount account) =>
             IsGovernment ? (Drive.AppearanceReputation(Government.Reputation(DeliveryMeters),appearance,RewardPenalty),account?.ReputationRemainder??0)
                 : Skills.ReputationQuote(driver,Rank.Reputation,appearance,true,account,RewardPenalty);
@@ -66,6 +71,18 @@ namespace AudioDrive {
         internal string Describe(GameCurrencies money,DriverNeeds needs,double appearance=100,DriverProfile driver=null) {
             var brand=BrandAppKey==null ? null : GroceryBrand.Find(BrandAppKey);
             var account=driver==null ? null : brand==null ? PhoneData.Account(driver,Country,true) : brand.Account(driver);
+            if(GameLanguage.Code==GameLanguage.English) {
+                string category=IsGovernment ? InterfaceText.Translate(GovernmentTask)+". " :
+                    BrandAppKey==null ? InterfaceText.Translate(Rank.Label)+". " : "";
+                string pickup=IsGovernment ? (GovernmentPassenger ? "Pick up passenger" : "Pick up cargo") : "Pickup";
+                string payment=IsGovernment ? "Fuel reimbursement" : "Pay";
+                string reputation=IsGovernment ? "Government reputation" : "Reputation";
+                int experience=Collected ? PickupReward : Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty);
+                return $"{category}{pickup}: {Pickup.Label}. Destination: {Dropoff.Label}. "+
+                    $"Pickup distance: {PickupMeters/1000.0:0.#} km. Journey: {DeliveryMeters/1000.0:0.#} km. "+
+                    $"{payment}: {money.DescribeAmount(Currency,Payment)}. XP: {experience}. "+
+                    $"{reputation}: {ReputationQuote(driver,appearance,account).Points}.";
+            }
             if(IsGovernment) return GovernmentTask+". "+(GovernmentPassenger ? "Забрать пассажира: " : "Забрать груз: ")+Pickup.Label+". Доставить: "+Dropoff.Label+". До точки "+(PickupMeters/1000.0).ToString("0.#")+" км. Маршрут "+(DeliveryMeters/1000.0).ToString("0.#")+" км. Компенсация топлива: "+money.DescribeAmount(Currency,Payment)+". Опыт: "+(Collected ? PickupReward : Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty))+". Государственная репутация: "+ReputationQuote(driver,appearance,null).Points+".";
             return (BrandAppKey==null ? Rank.Label+". " : "")+"Забрать: "+Pickup.Label+". Доставить: "+Dropoff.Label+
                 ". До заведения "+(PickupMeters/1000.0).ToString("0.#")+" км. Доставка "+
@@ -219,17 +236,20 @@ namespace AudioDrive {
                 if(order.IsGovernment) {
                     if(Government.Level(driver,order.Country)==oldLevel) return null;
                     return PhoneData.Send(driver,order.Country,"Новый государственный ранг",
-                        Government.Progress(driver,order.Country),now,sender:Government.Name(order.Country));
+                        Government.Progress(driver,order.Country,false),now,sender:Government.Name(order.Country),
+                        englishSubject:"New government rank",englishBody:Government.Progress(driver,order.Country,true));
                 }
                 if(brand!=null) {
                     if(GroceryBrand.Level(previous)==GroceryBrand.Level(reputation)) return null;
                     return PhoneData.Send(driver,order.Country,"Новый уровень курьера",
-                        driver.FullName+", вы достигли нового уровня в нашей сети. "+GroceryBrand.Progress(reputation),now,true,brand.Name);
+                        driver.FullName+", вы достигли нового уровня в нашей сети. "+GroceryBrand.Progress(reputation,false),now,true,brand.Name,
+                        englishSubject:"New courier rank",englishBody:$"{driver.FullName}, you have reached a new rank with our chain. "+GroceryBrand.Progress(reputation,true));
                 }
                 var rank=FoodRank.Current(reputation);
                 if(FoodRank.Current(previous)==rank) return null;
                 return PhoneData.Send(driver,order.Country,"Новая категория доставки",
-                    driver.FullName+", теперь вы можете принимать заказы из категории «"+rank.Label+"». Ваша репутация: "+reputation+".",now,true);
+                    driver.FullName+", теперь вы можете принимать заказы из категории «"+rank.Label+"». Ваша репутация: "+reputation+".",now,true,
+                    englishSubject:"New delivery category",englishBody:$"{driver.FullName}, you can now accept orders in the {InterfaceText.English(rank.Label)} category. Your reputation: {reputation}.");
             },save);
             return true;
         }

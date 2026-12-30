@@ -30,7 +30,7 @@ namespace AudioDrive {
             if(e.KeyCode==Keys.F1) {
                 e.Handled=true;
                 if(fullHelp) ShowHelp();
-                else SpeakStatus(HotkeySummary,SpeechGroup.Requested);
+                else SpeakStatus(LocalizedHotkeys,SpeechGroup.Requested);
                 return;
             }
             if(car==null || trip.MenuOpen || paused || !driving.Focused) return;

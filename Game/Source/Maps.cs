@@ -882,7 +882,7 @@ namespace AudioDrive {
             for(int pass=-1;pass<2;pass++) for(int i=0;i<files.Length;i++) {
                 if(pass==1 && i==0) nodes.Freeze(progress);
                 string file=files[i];
-                progress((pass<0 ? "Читаю границы и ориентиры: " : pass==0 ? "Читаю дороги: " : "Читаю координаты: ")+(i+1)+" из "+files.Length+". "+Path.GetFileName(file));
+                progress((pass<0 ? "Читаю границы и ориентиры: " : pass==0 ? "Читаю дороги: " : "Читаю координаты: ")+(i+1)+GameLanguage.Text(" из "," of ")+files.Length+". "+Path.GetFileName(file));
                 SelectFile(files,i,drivingSides);
                 try {
                     if(pass==0 && layers!=null) {

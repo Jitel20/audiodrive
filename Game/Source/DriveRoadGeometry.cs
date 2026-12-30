@@ -26,9 +26,9 @@ namespace AudioDrive {
             public int Side;
             public string Label {
                 get {
-                    if(!string.IsNullOrEmpty(Approach.To.ExitRef)) return "номер "+Approach.To.ExitRef;
+                    if(!string.IsNullOrEmpty(Approach.To.ExitRef)) return GameLanguage.Text("номер ","number ")+Approach.To.ExitRef;
                     if(Link.Features!=null && !string.IsNullOrEmpty(Link.Features.ExitReference))
-                        return "в сторону "+Link.Features.ExitReference.Replace(";",", ");
+                        return GameLanguage.Text("в сторону ","toward ")+Link.Features.ExitReference.Replace(";",", ");
                     if(Link.Features!=null && !string.IsNullOrEmpty(Link.Features.Sign))
                         return Link.Features.Sign.Replace(";",", ");
                     return Link.Name=="Безымянная дорога" ? "" : Link.Name;
@@ -178,18 +178,18 @@ namespace AudioDrive {
             if(passage==null) { mappedPassage=passageAnnounced=null; return; }
             if(!passage.Same(passageAnnounced)) {
                 passageAnnounced=passage;
-                NarrowingNotice="Сужение через "+Math.Round(passage.Distance)+" метров. "+
-                    (passage.SignOnly ? "" : passage.Closed ? "Проезд слишком узок для машины." :
-                        passage.Single ? "Проезд шириной в одну полосу." : "Следите за краями полосы.");
+                NarrowingNotice=GameLanguage.Text("Сужение через ","Road narrows in ")+Math.Round(passage.Distance)+GameLanguage.Text(" метров. "," metres. ")+
+                    (passage.SignOnly ? "" : passage.Closed ? GameLanguage.Text("Проезд слишком узок для машины.","The passage is too narrow for this vehicle.") :
+                        passage.Single ? GameLanguage.Text("Проезд шириной в одну полосу.","The passage is one lane wide.") : GameLanguage.Text("Следите за краями полосы.","Watch the lane edges."));
             }
             mappedPassage=passage.Geometry ? passage : null;
             if(passage.Closed && passage.Distance<gateDistance) { gateRoad=null; gateDistance=passage.Distance; }
         }
         public string RoadGeometryStatus() {
             if(upcomingPassage!=null)
-                return "Сужение через "+Math.Round(upcomingPassage.Distance)+" метров. "+
-                    (upcomingPassage.Closed ? "Проезд слишком узок для машины. " : "");
-            return lastNarrowHalf<Lane.HalfWidth-0.30 || IsNarrowWay(Lane) || activePassage==Lane ? "Узкий участок дороги. " : "";
+                return GameLanguage.Text("Сужение через ","Road narrows in ")+Math.Round(upcomingPassage.Distance)+GameLanguage.Text(" метров. "," metres. ")+
+                    (upcomingPassage.Closed ? GameLanguage.Text("Проезд слишком узок для машины. ","The passage is too narrow for this vehicle. ") : "");
+            return lastNarrowHalf<Lane.HalfWidth-0.30 || IsNarrowWay(Lane) || activePassage==Lane ? GameLanguage.Text("Узкий участок дороги. ","Narrow section of road. ") : "";
         }
         void CarryPassage(Road next) {
             if(upcomingPassage!=null && !upcomingPassage.SignOnly && upcomingPassage.Point==null &&
@@ -229,6 +229,9 @@ namespace AudioDrive {
         }
         static string ExitOrdinal(int index) { return index==0 ? "первый" : index==1 ? "второй" : "третий"; }
         static string ExitName(ExitOption option,int index) {
+            if(GameLanguage.Code==GameLanguage.English)
+                return $"exit {index+1} on the {(option.Side<0 ? "left" : "right")}"+
+                    (option.Label=="" ? "" : ", "+option.Label);
             return ExitOrdinal(index)+" съезд "+(option.Side<0 ? "налево" : "направо")+
                 (option.Label=="" ? "" : ", "+option.Label);
         }
@@ -280,7 +283,7 @@ namespace AudioDrive {
                 var option=series.Options[i];
                 if(option.Approach!=from || option.Link==to || series.Options[i+1].Approach==from) continue;
                 series.FirstPassed=true;
-                ExitNotice="Продолжайте до следующего. Нужен "+ExitName(series.Target,target)+".";
+                ExitNotice=GameLanguage.Text("Продолжайте до следующего. Нужен ","Continue to the next exit. Take ")+ExitName(series.Target,target)+".";
                 return;
             }
         }
@@ -301,22 +304,24 @@ namespace AudioDrive {
                 }
             if(routeIndex<0) return "";
             int index=Array.IndexOf(series.Options,series.Target);
+            if(GameLanguage.Code==GameLanguage.English)
+                return $"In {Math.Round(distance)} metres, take exit {index+1} on the {(series.Target.Side<0 ? "left" : "right")}.";
             return "Через "+Math.Round(distance)+" м "+ExitOrdinal(index)+
                 " съезд "+(series.Target.Side<0 ? "налево." : "направо.");
         }
         public string NearbyExitStatus() {
             if(manualExitSeries!=null && manualExitSeries.FirstPassed) {
                 int chosen=Array.IndexOf(manualExitSeries.Options,manualExitSeries.Target);
-                return "Выбран "+ExitName(manualExitSeries.Target,chosen)+", "+
-                    Math.Round(Math.Max(0,manualExitSeries.TargetStation-RoadStation))+" метров. ";
+                return GameLanguage.Text("Выбран ","Selected ")+ExitName(manualExitSeries.Target,chosen)+", "+
+                    Math.Round(Math.Max(0,manualExitSeries.TargetStation-RoadStation))+GameLanguage.Text(" метров. "," metres. ");
             }
             if(exitSeries!=null && exitSeries.FirstPassed) return PlannedCloseExit()+" ";
             foreach(int side in new[] {-1,1}) {
                 var nearby=NearbyExits(side);
                 if(nearby.Count<2 || nearby[0].Distance>155) continue;
-                string list=string.Join(". ",nearby.Select((exit,i)=>ExitName(exit,i)+", "+Math.Round(exit.Distance)+" метров"));
+                string list=string.Join(". ",nearby.Select((exit,i)=>ExitName(exit,i)+", "+Math.Round(exit.Distance)+GameLanguage.Text(" метров"," metres")));
                 var armed=nearby.FindIndex(exit=>exit.Approach==branchApproach && exit.Link==branchExit);
-                return list+". "+(armed<0 ? "" : "Выбран "+ExitName(nearby[armed],armed)+". ");
+                return list+". "+(armed<0 ? "" : GameLanguage.Text("Выбран ","Selected ")+ExitName(nearby[armed],armed)+". ");
             }
             return "";
         }
@@ -330,8 +335,9 @@ namespace AudioDrive {
             confirmedApproach=option.Approach; confirmedExit=option.Link;
             manualExitSeries=new ExitSeries {Options=nearby.ToArray(),Target=option,TargetStation=RoadStation+option.Distance};
             BranchSelected=side;
-            ExitNotice="Выбран "+ExitName(option,chosen)+"."+(chosen>0 && nearby[0].Approach!=option.Approach ?
-                " До первого съезда держитесь полосы для движения прямо." : "");
+            ExitNotice=GameLanguage.Text("Выбран ","Selected ")+ExitName(option,chosen)+"."+
+                (chosen>0 && nearby[0].Approach!=option.Approach ? GameLanguage.Text(
+                    " До первого съезда держитесь полосы для движения прямо."," Stay in a through lane until you pass the first exit.") : "");
             return true;
         }
     }

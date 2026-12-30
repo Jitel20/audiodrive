@@ -41,6 +41,7 @@ namespace AudioDrive {
             var expected=new HashSet<string>(PhoneData.Countries(root).Select(country=>country.Key),StringComparer.OrdinalIgnoreCase);
             var groups=new Dictionary<string,List<CitizenshipQuestion>>(StringComparer.OrdinalIgnoreCase);
             var ids=new Dictionary<string,CitizenshipQuestion>(StringComparer.Ordinal);
+            var translations=GameLanguage.LocalizedRows("CitizenshipQuestions.en.tsv",8,1);
             foreach(string line in MapManager.CatalogLines(root,"CitizenshipQuestions.tsv")) {
                 if(string.IsNullOrWhiteSpace(line) || line.StartsWith("#",StringComparison.Ordinal)) continue;
                 var row=line.Split('\t');
@@ -50,7 +51,10 @@ namespace AudioDrive {
                     !int.TryParse(row[7],NumberStyles.None,CultureInfo.InvariantCulture,out answer) || answer<1 || answer>4 ||
                     row.Skip(3).Take(4).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=4 || ids.ContainsKey(row[1]))
                     throw new InvalidDataException("Некорректная запись в базе экзаменов на гражданство.");
-                var question=new CitizenshipQuestion(row[1],row[2],row.Skip(3).Take(4).ToArray(),answer-1);
+                var display=translations.TryGetValue(row[1],out var translated) &&
+                    translated[0]==row[0] && translated[7]==row[7] &&
+                    translated.Skip(3).Take(4).Distinct(StringComparer.OrdinalIgnoreCase).Count()==4 ? translated : row;
+                var question=new CitizenshipQuestion(row[1],display[2],display.Skip(3).Take(4).ToArray(),answer-1);
                 List<CitizenshipQuestion> group;
                 if(!groups.TryGetValue(row[0],out group)) groups.Add(row[0],group=new List<CitizenshipQuestion>());
                 group.Add(question); ids.Add(question.Id,question);
@@ -117,6 +121,12 @@ namespace AudioDrive {
 
         internal static string Progress(DriverProfile driver,string country) {
             var record=Record(driver,country);
+            if(GameLanguage.Code==GameLanguage.English) {
+                if(record==null) return CountryAccess.Effective(driver,country).Status==CountryStatus.Citizen ? "You already hold citizenship." : "The first exam attempt is free.";
+                string previous=record.LastScore.HasValue ? $" Last result: {record.LastScore.Value} out of 10." : "";
+                string active=record.Active==null ? "" : $" Current exam: {record.Active.Answers.Length} of 10 answered.";
+                return $"Exam attempts: {record.Attempts}."+previous+active;
+            }
             if(record==null) return CountryAccess.Effective(driver,country).Status==CountryStatus.Citizen ? "Гражданство уже имеется." : "Первая попытка экзамена бесплатная.";
             string last=record.LastScore.HasValue ? " Последний результат: "+record.LastScore.Value+" из 10." : "";
             return "Попыток экзамена: "+record.Attempts+"."+last+(record.Active==null ? "" :
@@ -187,8 +197,9 @@ namespace AudioDrive {
                             throw new InvalidOperationException("Не удалось оформить гражданство.");
                         driver.Mailbox=oldMailbox==null ? new List<PhoneLetter>() : new List<PhoneLetter>(oldMailbox);
                         PhoneData.Send(driver,country,"Гражданство получено",
-                            driver.FullName+", экзамен пройден. Верных ответов: "+result+" из 10. Гражданство оформлено. "+Government.Progress(driver,country),
-                            now,sender:Government.Name(country));
+                            driver.FullName+", экзамен пройден. Верных ответов: "+result+" из 10. Гражданство оформлено. "+Government.Progress(driver,country,false),
+                            now,sender:Government.Name(country),englishSubject:"Citizenship granted",
+                            englishBody:$"{driver.FullName}, you passed the exam with {result} correct answers out of 10. Your citizenship has been granted. "+Government.Progress(driver,country,true));
                     }
                     next.Active=null;
                 }
@@ -204,7 +215,8 @@ namespace AudioDrive {
         string CitizenshipAt(DriverProfile driver,string country,string countryName) {
             string current=CountryAccess.At(world,car.X,car.Y);
             if(current!=null && !string.Equals(CountryAccess.Normalize(current),country,StringComparison.OrdinalIgnoreCase))
-                return "Для сдачи экзамена необходимо находиться на территории этой страны.";
+                return GameLanguage.Text("Для сдачи экзамена необходимо находиться на территории этой страны.",
+                    "You must be in this country to take its citizenship exam.");
             if(citizenshipBank==null) citizenshipBank=CitizenshipBank.Load(root);
             var record=CitizenshipExam.Record(driver,country);
             bool resuming=record!=null && record.Active!=null;
@@ -214,18 +226,25 @@ namespace AudioDrive {
                 (resuming ? "Вы ответили на "+record.Active.Answers.Length+" из 10 вопросов. Продолжение бесплатно." :
                     fee.IsZero ? "Первая попытка бесплатная. Последующие стоят эквивалент 400 долларов США." :
                     "Стоимость повторной попытки: "+money.DescribeAmount(money.CurrencyFor(country),fee)+".");
+            if(GameLanguage.Code==GameLanguage.English)
+                introduction="Citizenship exam. "+InterfaceText.Translate(countryName)+". Ten questions about the country, its history, geography and culture. "+
+                    "You need at least seven correct answers. Use Up and Down to select an answer and press Enter to submit it. Press Escape to pause and resume later. "+
+                    (resuming ? $"You have answered {record.Active.Answers.Length} of 10 questions. Resuming is free." :
+                        fee.IsZero ? "Your first attempt is free. Each subsequent attempt costs the equivalent of 400 US dollars." :
+                        "Retake fee: "+money.DescribeAmount(money.CurrencyFor(country),fee)+".");
             if(ChoiceScreen.Choose(ActiveScreen,introduction,resuming ? "Продолжить экзамен" : "Начать экзамен","Назад")!=0) return null;
             string error=CitizenshipExam.Start(driver,country,citizenshipBank,money,taxiRandom,SaveTripTime);
             if(error!=null) return error;
             if(fee>0) sound.Play(Cue.Cash);
             int? result=null;
-            Func<CitizenshipAttempt,string> heading=attempt=>"Вопрос "+(attempt.Answers.Length+1)+" из 10. "+
+            Func<CitizenshipAttempt,string> heading=attempt=>GameLanguage.Text(
+                $"Вопрос {attempt.Answers.Length+1} из 10. ",$"Question {attempt.Answers.Length+1} of 10. ")+
                 citizenshipBank.Question(attempt,attempt.Answers.Length).Text;
             var active=CitizenshipExam.Record(driver,country).Active;
             ChoiceScreen.Interact(ActiveScreen,heading(active),citizenshipBank.DisplayOptions(active,active.Answers.Length),(screen,selected)=>{
                 try { result=CitizenshipExam.Answer(driver,country,citizenshipBank,active.Answers.Length,selected,tripTime.Now,SaveTripTime); }
                 catch(Exception failure) {
-                    ChoiceScreen.Choose(screen,"Не удалось сохранить ответ. "+failure.Message,"Продолжить");
+                    ChoiceScreen.Choose(screen,GameLanguage.Text("Не удалось сохранить ответ. ","Could not save the answer. ")+failure.Message,"Продолжить");
                     return true;
                 }
                 if(result.HasValue) return false;
@@ -233,13 +252,17 @@ namespace AudioDrive {
                 screen.UpdateQuestion(heading(active),citizenshipBank.DisplayOptions(active,active.Answers.Length));
                 return true;
             });
-            if(!result.HasValue) return "Экзамен приостановлен. Вы можете продолжить его в государственном учреждении этой страны.";
-            string summary="Результат экзамена: "+result.Value+" верных ответов из 10. ";
+            if(!result.HasValue) return GameLanguage.Text("Экзамен приостановлен. Вы можете продолжить его в государственном учреждении этой страны.",
+                "Exam paused. You can resume at a government office in this country.");
+            string summary=GameLanguage.Text($"Результат экзамена: {result.Value} верных ответов из 10. ",
+                $"Exam result: {result.Value} correct answers out of 10. ");
             if(result.Value>=CitizenshipBank.PassMark) {
                 sound.Play(Cue.Stamp);
-                return summary+"Экзамен сдан. Гражданство получено. "+countryName+".";
+                return summary+GameLanguage.Text("Экзамен сдан. Гражданство получено. ","You passed the exam and received citizenship. ")+
+                    InterfaceText.Translate(countryName)+".";
             }
-            return summary+"Экзамен не сдан. Для получения гражданства нужна новая попытка.";
+            return summary+GameLanguage.Text("Экзамен не сдан. Для получения гражданства нужна новая попытка.",
+                "You did not pass. You can try again to obtain citizenship.");
         }
     }
 }

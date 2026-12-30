@@ -10,9 +10,16 @@ namespace AudioDrive {
         public readonly double Kph;
         public readonly SpeedSource Source;
         public SpeedRule(double kph,SpeedSource source) { Kph=kph; Source=source; }
-        public static string Number(double kph) { return kph.ToString("0.#",CultureInfo.GetCultureInfo("ru-RU")); }
-        public static string Unit(double kph) { return Number(kph)+" километров в час"; }
+        public static string Number(double kph) { return kph.ToString("0.#",GameLanguage.Culture); }
+        public static string Unit(double kph) { return Number(kph)+GameLanguage.Text(" километров в час"," kilometres per hour"); }
         public string Describe() {
+            if(GameLanguage.Code==GameLanguage.English) {
+                if(Source==SpeedSource.Unrestricted) return "No fixed speed limit.";
+                if(Source==SpeedSource.Walking) return "Walking pace. Game limit "+Unit(Kph)+".";
+                string englishLabel=Source==SpeedSource.Estimated ? "Estimated speed limit " :
+                    Source==SpeedSource.Zone ? "Mapped zone speed limit " : "Speed limit ";
+                return englishLabel+Unit(Kph)+".";
+            }
             if(Source==SpeedSource.Unrestricted) return "Фиксированного ограничения скорости нет.";
             if(Source==SpeedSource.Walking) return "Скорость шага. Игровой лимит "+Unit(Kph)+".";
             string label=Source==SpeedSource.Estimated ? "Расчётное ограничение " : Source==SpeedSource.Zone ? "Ограничение по зоне карты " : "Ограничение ";
@@ -87,11 +94,12 @@ namespace AudioDrive {
             int lane=LaneAt(lateral,halfWidth);
             if(Toward>0) {
                 if(FlowAt(lane)==LaneFlow.WithTraffic)
-                    return "Полоса "+(lane-FirstLane+1)+" из "+Toward+" по ходу движения, счёт слева.";
-                return "Попутных полос: "+Toward+".";
+                    return GameLanguage.Text($"Полоса {lane-FirstLane+1} из {Toward} по ходу движения, счёт слева.",
+                        $"Lane {lane-FirstLane+1} of {Toward} in your direction, counting from the left.");
+                return GameLanguage.Text($"Попутных полос: {Toward}.",$"Lanes in your direction: {Toward}.");
             }
-            if(Shared>0 && Toward==0) return "Общая полоса.";
-            return "Число попутных полос не указано.";
+            if(Shared>0 && Toward==0) return GameLanguage.Text("Общая полоса.","Shared lane.");
+            return GameLanguage.Text("Число попутных полос не указано.","The number of lanes in your direction is unknown.");
         }
 
     }
@@ -253,9 +261,9 @@ namespace AudioDrive {
             if(announce) { over=true; sinceWarning=0; }
             else if(kph<=limit.Kph-0.45 || changed && !above) over=false;
             Event=announce ? SpeedWarningEvent.Exceeded : changed ? SpeedWarningEvent.LimitChanged : SpeedWarningEvent.None;
-            if(announce) return "Превышение скорости. "+SpeedRule.Unit(kph)+". "+limit.Describe()+
-                (cruiseLowered ? " Круиз снижен до "+SpeedRule.Unit(limit.Kph)+"." : "");
-            if(changed) return limit.Describe()+(cruiseLowered ? " Круиз снижен до "+SpeedRule.Unit(limit.Kph)+"." : "");
+            string cruiseNotice=cruiseLowered ? GameLanguage.Text(" Круиз снижен до "," Cruise control reduced to ")+SpeedRule.Unit(limit.Kph)+"." : "";
+            if(announce) return GameLanguage.Text("Превышение скорости. ","Speed limit exceeded. ")+SpeedRule.Unit(kph)+". "+limit.Describe()+cruiseNotice;
+            if(changed) return limit.Describe()+cruiseNotice;
             return null;
         }
     }

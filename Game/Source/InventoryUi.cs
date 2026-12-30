@@ -18,7 +18,8 @@ namespace AudioDrive {
         }
         string AccessoriesStatus() {
             return car.Accessories.Count==0 ? "Аксессуары не установлены." :
-                "Установлены: "+string.Join(", ",car.Accessories.Select(InventoryRules.Name))+".";
+                GameLanguage.Text("Установлены: ","Installed: ")+
+                string.Join(", ",car.Accessories.Select(kind=>InterfaceText.Translate(InventoryRules.Name(kind))))+".";
         }
         void ShowAccessories() {
             var driver=TaxiDriver;
@@ -51,8 +52,10 @@ namespace AudioDrive {
             int capacity=storage ? storageCapacity : driver.InventoryCapacity;
             int selected=0;
             while(true) {
-                string title=(storage ? "Хранилище" : "Инвентарь")+". Занято "+items.Count+" из "+capacity+" ячеек.";
-                var rows=Enumerable.Range(0,capacity).Select(i=>"Ячейка "+(i+1)+". "+(i<items.Count ? items[i].Label : "Пусто")).Concat(new[]{"Назад"}).ToArray();
+                string title=InterfaceText.Translate(storage ? "Хранилище" : "Инвентарь")+
+                    GameLanguage.Text($". Занято {items.Count} из {capacity} ячеек.",$". {items.Count} of {capacity} slots used.");
+                var rows=Enumerable.Range(0,capacity).Select(i=>GameLanguage.Text("Ячейка ","Slot ")+(i+1)+". "+
+                    (i<items.Count ? items[i].Label : GameLanguage.Text("Пусто","Empty"))).Concat(new[]{"Назад"}).ToArray();
                 bool quick=false;
                 int quickIndex=-1;
                 ChoiceScreen screen=null;
@@ -99,7 +102,7 @@ namespace AudioDrive {
                     if(item.Kind==ItemKind.HotDog) sound.Play(Cue.ItemMove);
                     sound.Play(item.Kind==ItemKind.HotDog ? Cue.Eat : Cue.Drink,delayMs:item.Kind==ItemKind.HotDog ? 850 : 0);
                 }
-                ShowResult(eaten ? "Предмет употреблён. "+driver.CurrentNeeds.Describe() : "Потребность уже не превышает 20 процентов.");
+                ShowResult(eaten ? GameLanguage.Text("Предмет употреблён. ","Item consumed. ")+driver.CurrentNeeds.Describe() : "Потребность уже не превышает 20 процентов.");
                 return;
             }
             if(storage) { ShowResult("Сначала заберите предмет в инвентарь."); return; }
@@ -120,14 +123,15 @@ namespace AudioDrive {
             int amount=AskFuelAmount("Долить в бак",max);
             if(amount>0 && InventoryRules.Pour(driver,car,item,amount,SaveTripTime)) {
                 sound.Play(Cue.FuelFill);
-                ShowResult("Долито "+(amount/10.0).ToString("0.#")+" л. "+FuelStatus());
+                ShowResult(GameLanguage.Text("Долито ","Added ")+(amount/10.0).ToString("0.#")+GameLanguage.Text(" л. "," litres. ")+FuelStatus());
             }
         }
         int AskFuelAmount(string action,int max) {
             using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
-            using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=action+". Введите литры от 0,1 до "+(max/10.0).ToString("0.#")})
-            using(var ok=new Button {Text="Продолжить",Dock=DockStyle.Bottom,DialogResult=DialogResult.OK})
-            using(var cancel=new Button {Text="Назад",Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel}) {
+            using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=InterfaceText.Translate(action)+GameLanguage.Text(
+                $". Введите литры от 0,1 до {max/10.0:0.#}",$". Enter litres from 0.1 to {max/10.0:0.#}")})
+            using(var ok=new Button {Text=GameLanguage.Text("Продолжить","Continue"),Dock=DockStyle.Bottom,DialogResult=DialogResult.OK})
+            using(var cancel=new Button {Text=GameLanguage.Text("Назад","Back"),Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel}) {
                 dialog.Controls.Add(input); dialog.Controls.Add(ok); dialog.Controls.Add(cancel);
                 dialog.AcceptButton=ok; dialog.CancelButton=cancel;
                 dialog.ActiveControl=input; input.Text=(max/10.0).ToString("0.#"); input.SelectAll();
@@ -150,15 +154,15 @@ namespace AudioDrive {
                 if(free<=0) return "Инвентарь заполнен.";
                 var choices=catalog.Select(kind=>InventoryRules.Name(kind)+". "+money.DescribeAmount(currency,
                     Skills.Discount(InventoryRules.Price(money,country,currency,kind,1),discount))).Concat(new[]{"Назад"}).ToArray();
-                int picked=ChoiceScreen.Choose(ActiveScreen,"Покупки. Свободно "+free+" ячеек."+DiscountLabel(discount),choices);
+                int picked=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Покупки. Свободно ","Purchases. Available slots: ")+free+GameLanguage.Text(" ячеек."," slots.")+DiscountLabel(discount),choices);
                 if(picked<0 || picked>=catalog.Length) return null;
                 var item=catalog[picked];
-                int quantity=ChoiceScreen.Choose(ActiveScreen,"Количество. "+InventoryRules.Name(item),
-                    Enumerable.Range(1,free).Select(n=>n+" шт.").Concat(new[]{"Назад"}).ToArray());
+                int quantity=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Количество. ","Quantity. ")+InventoryRules.Name(item),
+                    Enumerable.Range(1,free).Select(n=>n+GameLanguage.Text(" шт."," units")).Concat(new[]{"Назад"}).ToArray());
                 if(quantity<0 || quantity>=free) continue;
                 int count=quantity+1;
                 var price=Skills.Discount(InventoryRules.Price(money,country,currency,item,count),discount);
-                if(ChoiceScreen.Choose(ActiveScreen,"Купить "+count+" шт. "+InventoryRules.Name(item)+". Стоимость "+money.DescribeAmount(currency,price)+".",
+                if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Купить ","Buy ")+count+GameLanguage.Text(" шт. "," units of ")+InventoryRules.Name(item)+GameLanguage.Text(". Стоимость ",". Cost: ")+money.DescribeAmount(currency,price)+".",
                     "Назад","Купить")!=1) continue;
                 if(!InventoryRules.Buy(driver,money,currency,item,count,SaveTripTime,country,discount)) { ShowResult("Недостаточно средств или свободных ячеек."); continue; }
                 sound.Play(Cue.Cash);
@@ -183,12 +187,12 @@ namespace AudioDrive {
             int amount=(int)Math.Round(ChooseFuelVolume((InventoryItem.CanCapacity-can.FuelTenths)/10.0,"Заполнить канистру полностью")*10);
             if(amount<=0) return null;
             var price=Skills.Discount(FuelMarket.Cost(money,country,currency,fuel.Value,amount/10.0),discount);
-            if(ChoiceScreen.Choose(ActiveScreen,"Залить "+(amount/10.0).ToString("0.#")+" л "+FuelPrices.Name(fuel.Value)+". Стоимость "+money.DescribeAmount(currency,price)+"."+DiscountLabel(discount),
+            if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Залить ","Fill with ")+(amount/10.0).ToString("0.#")+GameLanguage.Text(" л "," litres of ")+FuelPrices.Name(fuel.Value)+GameLanguage.Text(". Стоимость ",". Cost: ")+money.DescribeAmount(currency,price)+"."+DiscountLabel(discount),
                 "Назад","Оплатить")!=1) return null;
             if(!InventoryRules.Fill(driver,money,currency,can,fuel.Value,amount,price,SaveTripTime)) return "Недостаточно средств.";
             sound.Play(Cue.FuelFill);
             sound.Play(Cue.Cash,delayMs:1800);
-            return "Канистра заполнена. "+can.Label+".";
+            return GameLanguage.Text("Канистра заполнена. ","Fuel can filled. ")+can.Label+".";
         }
         string InteractAt(Spot point) {
             // A lay-by is the one point where the driver sleeps inside the car.

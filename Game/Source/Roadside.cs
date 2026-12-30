@@ -92,10 +92,16 @@ namespace AudioDrive {
             var price=plan.Price(money,FuelMarket,currency,origin.Vehicle.RequiredFuel,fuel);
             double volume=Math.Min(20,origin.Vehicle.TankLiters-origin.FuelLiters);
             int minutes=Math.Max(1,(int)Math.Ceiling(plan.Seconds/60))+10;
-            string name=plan.Station.Name=="" ? "АЗС" : plan.Station.Name;
+            string name=plan.Station.Name=="" ? GameLanguage.Text("АЗС","Fuel station") : plan.Station.Name;
             string message=name+". "+(plan.Meters/1000).ToString("0.##")+" км. Стоимость "+money.DescribeAmount(currency,price)+
                 ". Ожидаемое время "+minutes+" мин. "+(fuel ? "Доставка 20 л "+FuelPrices.Name(origin.Vehicle.RequiredFuel)+
                 ". В бак поместится "+volume.ToString("0.##")+" л." : "Автомобиль будет доставлен к заправке.");
+            if(GameLanguage.Code==GameLanguage.English) {
+                string service=fuel ?
+                    $"Delivery of 20 litres of {InterfaceText.Translate(FuelPrices.Name(origin.Vehicle.RequiredFuel))}. The tank can take {volume:0.##} litres." :
+                    "Your car will be towed to the fuel station.";
+                message=$"{name}. {plan.Meters/1000:0.##} km. Cost: {money.DescribeAmount(currency,price)}. Expected wait: {minutes} min. {service}";
+            }
             if(PhoneChoose(message,"Подтвердить вызов","Назад")!=0) return false;
             if(!money.Debit(driver,currency,price)) { ShowResult("Недостаточно средств."); return false; }
             using var parked=fuel ? null : sound.Radio.LeaveVehicle();
@@ -136,8 +142,11 @@ namespace AudioDrive {
             sound.Play(Cue.PhoneRing);
             if(fuel) sound.Play(Cue.FuelFill,delayMs:1800);
             sound.Play(Cue.Cash,delayMs:fuel ? 3600 : 1800);
-            ShowResult("Звонок службы помощи. "+(fuel ? "Помощь оказана. Долито "+volume.ToString("0.##")+" л. "+FuelStatus() :
-                "Эвакуация завершена. Автомобиль у заправки. "+name+".")+" Списано "+money.DescribeAmount(currency,price)+".");
+            string result=fuel ? GameLanguage.Text($"Звонок службы помощи. Помощь оказана. Долито {volume:0.##} л. ",
+                $"Roadside assistance complete. Added {volume:0.##} litres. ")+FuelStatus() :
+                GameLanguage.Text("Звонок службы помощи. Эвакуация завершена. Автомобиль у заправки. ",
+                    "Towing complete. Your car is at the fuel station. ")+name+".";
+            ShowResult(result+GameLanguage.Text(" Списано "," Charged ")+money.DescribeAmount(currency,price)+".");
             if(trip!=null) trip.SetMenu(false);
             return true;
         }

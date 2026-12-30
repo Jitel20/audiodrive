@@ -132,13 +132,13 @@ namespace AudioDrive {
             return held.HasValue && held.Value==SpecialRoad.ReversibleKey(road) ? LaneSignal.Closed : Raw(road);
         }
         public static string Describe(LaneSignal state,bool inside,bool whole) {
-            string label=whole ? "Реверсивный проезд" : "Реверсивная полоса";
+            string label=whole ? GameLanguage.Text("Реверсивный проезд","Reversible road") : GameLanguage.Text("Реверсивная полоса","Reversible lane");
             switch(state) {
-                case LaneSignal.Open: return label+". Открыто в вашем направлении.";
-                case LaneSignal.Leaving: return label+". Скоро закрытие. "+
-                    (inside ? whole ? "Завершите проезд." : "Выйдите в попутную полосу." : "Въезд закрыт.");
-                case LaneSignal.Opposing: return label+". Открыто только для встречного направления.";
-                default: return label+". Оба направления закрыты. "+(inside ? "Освободите участок." : "Дождитесь разрешающего сигнала.");
+                case LaneSignal.Open: return label+GameLanguage.Text(". Открыто в вашем направлении.",". Open in your direction.");
+                case LaneSignal.Leaving: return label+GameLanguage.Text(". Скоро закрытие. ",". Closing soon. ")+
+                    (inside ? whole ? GameLanguage.Text("Завершите проезд.","Continue until you clear the section.") : GameLanguage.Text("Выйдите в попутную полосу.","Move into a lane in your direction.") : GameLanguage.Text("Въезд закрыт.","Entry closed."));
+                case LaneSignal.Opposing: return label+GameLanguage.Text(". Открыто только для встречного направления.",". Open to oncoming traffic only.");
+                default: return label+GameLanguage.Text(". Оба направления закрыты. ",". Closed in both directions. ")+(inside ? GameLanguage.Text("Освободите участок.","Clear the section.") : GameLanguage.Text("Дождитесь разрешающего сигнала.","Wait for the signal to allow entry."));
             }
         }
     }

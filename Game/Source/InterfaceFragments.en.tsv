@@ -1,0 +1,353 @@
+. Основание: 	. Basis: 
+Требуется государственная репутация уровня 	Requires government reputation level 
+Требуется гостевой статус для въезда: 	Visitor status is required to enter: 
+. Карта: 	. Map: 
+. Координаты: 	. Coordinates: 
+Не удалось выполнить поиск. 	Could not complete the search. 
+Не удалось найти дорогу. 	Could not find a road. 
+ Последний результат: 	 Last result: 
+ из 10.	 out of 10.
+Попыток экзамена: 	Exam attempts: 
+ Текущий экзамен: отвечено 	 Current exam: answered 
+, экзамен пройден. Верных ответов: 	, you passed the exam. Correct answers: 
+ из 10. Гражданство оформлено. 	 out of 10. Citizenship granted. 
+Экзамен на гражданство. 	Citizenship exam. 
+. 10 вопросов о стране, истории, географии и культуре. 	. 10 questions about the country, its history, geography and culture. 
+Для получения гражданства требуется минимум 7 верных ответов. Используйте стрелки вверх и вниз и Enter. Escape позволяет прервать экзамен и продолжить позже. 	You need at least 7 correct answers to obtain citizenship. Use the up and down arrows and Enter. Escape pauses the exam so you can resume later. 
+Вы ответили на 	You have answered 
+ из 10 вопросов. Продолжение бесплатно.	 out of 10 questions. Resuming is free.
+Стоимость повторной попытки: 	Retake fee: 
+Для въезда в 	To enter 
+ требуется гостевой статус.	, you need visitor status.
+Пограничный контроль. 	Border control. 
+. Формальности займут от 	. Formalities will take from 
+ минут игрового времени.	 minutes of game time.
+Пограничный контроль завершён. Прошло 	Border control completed. 
+ минут. Можно продолжать поездку.	 minutes have passed. You can continue driving.
+Вы поспали 8 часов. 	You slept for 8 hours. 
+Гараж. 	Garage. 
+Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. 	Inspection completed. The car is in good condition. 15 minutes have passed. 
+Постоянная база. 	Permanent base. 
+Не удалось найти базу. 	Could not find the base. 
+Не удалось рассчитать поездку. 	Could not calculate the trip. 
+Недостаточно средств для оплаты проезда. 	Insufficient funds to pay the toll. 
+Плата за проезд: 	Toll: 
+Не удалось сохранить возврат на базу. 	Could not save your return to base. 
+Вы вернулись на базу. Расстояние 	You have returned to base. Distance: 
+ м. Прошло 	 m. Time elapsed: 
+Не удалось выполнить действие на базе. 	Could not complete the action at the base. 
+Не удалось завершить поездку до базы. 	Could not complete the trip to base. 
+Автопилот остановился. 	Autopilot stopped. 
+Государственное приложение страны 	Government app for 
+. Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.	. View your personal profile, government reputation and complete community service orders. Registration is free within the country.
+Пол: 	Gender: 
+Первичное гражданство: 	Primary citizenship: 
+Страна: 	Country: 
+Статус: 	Status: 
+Подходящих заказов нет. 	No suitable orders are available. 
+Государственные заказы. 	Government orders. 
+Пропущена папка-ссылка 	Skipped linked folder 
+Следующий уровень при 	Next level at 
+ репутации.	 reputation.
+, уровень 	, level 
+. Репутация: 	. Reputation: 
+Доставка продуктов из магазинов сети 	Grocery delivery from stores in the 
+, теперь вы можете доставлять заказы из магазинов нашей сети. Оплачен взнос: 	, you can now deliver orders from our stores. Registration fee paid: 
+. Высший ранг.	. Highest rank.
+. Следующий ранг: 	. Next rank: 
+ Скидка в магазинах сети: 	 Store discount: 
+, включено 	, enabled: 
+Geofabrik предоставляет эту территорию в составе карты «	Geofabrik provides this area as part of the map “
+Скачать карту 	Download the map of 
+Регион: 	Region: 
+Участок 	Area 
+Доступная карта Geofabrik: 	Available Geofabrik map: 
+Сервер карты вернул код 	The map server returned status code 
+Загружено 	Downloaded 
+ процентов.	 percent.
+Выберите топливо. Для автомобиля требуется 	Select fuel. This vehicle requires 
+Свободный объём 	Available capacity: 
+. Начислено опыта: 	. Experience earned: 
+. Репутация: плюс 	. Reputation: plus 
+Временное хранение геометрии на диске. Точек: 	Temporarily storing geometry on disk. Points: 
+Читаю границы и ориентиры: 	Reading boundaries and points of interest: 
+Читаю дороги: 	Reading roads: 
+Читаю координаты: 	Reading coordinates: 
+Некорректные координаты узла 	Invalid node coordinates 
+Уплотнено промежуточных узлов: 	Intermediate nodes compressed: 
+Здравствуйте, 	Hello, 
+! Профиль курьера активирован. Вступительный взнос: 	! Your courier profile is active. Registration fee: 
+! Ваш профиль водителя активирован. Вступительный взнос: 	! Your driver profile is active. Registration fee: 
+рядом с адресом 	near the address 
+Координаты WGS 84, широта и долгота: 	WGS 84 coordinates, latitude and longitude: 
+На пароме: 	On the ferry: 
+. До прибытия 	. Time to arrival: 
+Текущая дорога: 	Current road: 
+Уровень дороги по карте: 	Road level on the map: 
+Ближайший адрес: 	Nearest address: 
+, примерно 	, approximately 
+ ближайшего адреса: 	 from the nearest address: 
+Ближайшая отметка населённого пункта или района: 	Nearest settlement or district marker: 
+Уровень 	Level 
+. Открыты все категории.	. All categories unlocked.
+. Следующая категория: 	. Next category: 
+Забрать пассажира: 	Pick up passenger: 
+Забрать груз: 	Pick up cargo: 
+. Доставить: 	. Deliver to: 
+. До точки 	. Distance to pickup: 
+ км. Маршрут 	 km. Route distance: 
+ км. Компенсация топлива: 	 km. Fuel reimbursement: 
+. Опыт: 	. Experience: 
+. Государственная репутация: 	. Government reputation: 
+Забрать: 	Pick up: 
+. До заведения 	. Distance to the venue: 
+ км. Доставка 	 km. Delivery distance: 
+ км. Оплата 	 km. Pay: 
+, вы достигли нового уровня в нашей сети. 	, you have reached a new level with our chain. 
+, теперь вы можете принимать заказы из категории «	, you can now accept orders in the category “
+». Ваша репутация: 	”. Your reputation: 
+Использую дорожный слой: 	Using road layer: 
+Использую кеш региона: 	Using regional cache: 
+Некорректная длина звука 	Invalid sound length 
+Не удалось декодировать звуки: 	Could not decode sounds: 
+Игровая служба доставки еды и продуктов. Страна: 	In-game food and grocery delivery service. Country: 
+Следующее действие. 	Next action. 
+Сначала завершите или отмените заказ в приложении 	First complete or cancel your order in the app 
+. Откроется при 	. Unlocks at 
+Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. 	There are no orders from nearby open venues with a drivable pickup and delivery address. 
+Заказы на доставку. 	Delivery orders. 
+От места остановки до выбранной точки примерно 	The selected point is approximately 
+Объект OSM. 	OSM feature. 
+Карта. 	Map. 
+ Стартовые преимущества. 	 Starting benefits. 
+На пароме. До прибытия 	On the ferry. Time to arrival: 
+Паромная переправа. 	Ferry crossing. 
+Паром сейчас не работает. Часы работы: 	The ferry is currently out of service. Operating hours: 
+ Перед посадкой будет пограничный контроль, от 	 Before boarding, border control will take from 
+Переправа. 	Crossing. 
+. Длительность 	. Duration: 
+Не удалось начать переправу. 	Could not start the crossing. 
+. Бесплатно.	. Free of charge.
+. Стоимость 	. Cost: 
+Почта. Непрочитанных: 	Mail. Unread: 
+Будильник установлен. 	Alarm set. 
+Не удалось сохранить будильник. 	Could not save the alarm. 
+Будильник. 	Alarm. 
+Добро пожаловать в 	Welcome to 
+ Регистрация нужна, чтобы принимать заказы и получать репутацию. Она доступна в стране приложения при наличии права на работу. 	 Registration is required to accept orders and earn reputation. You can register in the app's country if you are authorized to work. 
+Разовый взнос составляет 	The one-time fee is 
+. После подтверждения взнос спишется, и вы сможете принимать заказы. Готовы начать регистрацию?	. The fee will be deducted after confirmation, and you will be able to accept orders. Ready to register?
+Регистрация. 	Registration. 
+Регистрация доступна только на территории страны приложения. 	Registration is only available in the app's country. 
+Недостаточно средств. Взнос: 	Insufficient funds. Registration fee: 
+Сначала завершите или отмените доставку в приложении 	First complete or cancel your delivery in the app 
+Эта служба принимает заказы только в своей стране. 	This service only accepts orders in its own country. 
+На включённых картах нет подходящих заказов выбранного вида. 	There are no suitable orders of the selected type on the enabled maps. 
+Заказы такси. 	Taxi orders. 
+» нужен внешний вид от 	” requires vehicle appearance of at least 
+ Регистрация нужна для получения заказов сети. Она доступна в стране приложения при наличии права на работу. Игра найдёт ближайший филиал в пределах 50 км и предложит маршрут. 	 Registration is required to receive orders from the chain. You can register in the app's country if you are authorized to work. The game will locate the nearest branch within 50 km and offer to plan a route. 
+Когда приедете в открытый магазин, нажмите F11, выберите продолжение регистрации и внесите взнос 	Once you arrive at an open store, press F11, choose to continue registration and pay the fee of 
+Магазин закрыт. Часы работы: 	The store is closed. Opening hours: 
+Не удалось завершить регистрацию. Проверьте баланс. Взнос: 	Could not complete registration. Check your balance. Registration fee: 
+Регистрация завершена. 	Registration completed. 
+. С 	. From 
+Через 	In 
+Избегать платных дорог. 	Avoid toll roads. 
+Избегать паромных переправ. 	Avoid ferries. 
+ м по прямой. 	 m in a straight line. 
+. Найдено 	. Found: 
+Расстояние по прямой: 	Straight-line distance: 
+ м.	 m.
+Отдохнуть 	Rest for 
+Прошло 	Time elapsed: 
+Вы поспали в машине 8 часов. Бодрость 100 процентов. 	You slept in the car for 8 hours. Energy: 100 percent. 
+Прошло 30 минут. Текущая бодрость: 	30 minutes have passed. Current energy: 
+Для съезда оплатите остаток 	To exit, pay the remaining balance of 
+. Недостаточно средств. F11 повторяет оплату.	. Insufficient funds. Press F11 to retry payment.
+Не удалось сохранить оплату. 	Could not save the payment. 
+ Нажмите F11.	 Press F11.
+За оставшееся расстояние списано 	Charged for the remaining distance: 
+Пункт оплаты. Тариф за первый километр 	Toll station. First kilometre rate: 
+Недостаточно средств или автомобиль уже не у пункта оплаты. Стоимость проезда 	Insufficient funds or the car is no longer at the toll station. Toll: 
+Проезд оплачен. 	Toll paid. 
+Не удалось записать данные персонажей. Код SQLite 	Could not save character data. SQLite code 
+Вы находитесь на 	You are on 
+ Движетесь 	 Heading 
+Не удалось прочитать таблицу соглашений. 	Could not read the agreements table. 
+Не удалось загрузить данные персонажей. 	Could not load character data. 
+Не удалось перенести карты в Maps. 	Could not move the maps to Maps. 
+Не удалось открыть ссылку. 	Could not open the link. 
+Не удалось открыть персонажей. 	Could not open the character list. 
+, база не выбрана	, no base selected
+, база: 	, base: 
+Удалить персонажа 	Delete character 
+? Его прогресс, имущество и заказы будут удалены.	? Their progress, possessions and orders will be deleted.
+Персонаж 	Character 
+ удалён.	 deleted.
+ Активный персонаж — 	 Active character: 
+Постоянная база: 	Permanent base: 
+Игровое время. 	Game time. 
+Опыт: 	Experience: 
+Не удалось открыть или сохранить персонажей. 	Could not open or save characters. 
+Страны и разрешения. 	Countries and permits. 
+Загрузка карт. Файлов: 	Loading maps. Files: 
+. Пробел — ход загрузки.	. Press Space for loading progress.
+Не удалось открыть загруженные карты. 	Could not open the downloaded maps. 
+Предлагаемый адрес базы: 	Suggested base address: 
+База персонажа 	Character base for 
+Источник карт. 	Map provider. 
+Настройка не сохранена. 	Setting not saved. 
+. Данные будут удалены без возможности восстановления.	. The data will be permanently deleted.
+Формат часов. 	Time format. 
+Секунды: 	Seconds: 
+Формат даты. 	Date format. 
+Возврат к обычной скорости перед остановкой и развилкой: 	Return to normal speed before stops and junctions: 
+Безымянные дороги в автоматических объявлениях: 	Unnamed roads in automatic announcements: 
+Голос SAPI: 	SAPI voice: 
+ Прошло секунд: 	 Seconds elapsed: 
+Не удалось открыть каталог карт. 	Could not open the map catalogue. 
+Нет доступа к каталогу карт. 	Cannot access the map catalogue. 
+ км. Примерно 	 km. Approximately 
+Скорость игрового времени. 	Game time speed. 
+ Средний расход за поездку: 	 Average fuel consumption for this trip: 
+ л на 100 км.	 L per 100 km.
+ Передача: 	 Gear: 
+ Пробег за поездку: 	 Trip distance: 
+Требуемое топливо: 	Required fuel: 
+. Остаток топлива: 	. Fuel remaining: 
+ л из 	 L out of 
+ л, 	 L, 
+Автомобиль: 	Car: 
+Передача: 	Gear: 
+Текущая скорость: 	Current speed: 
+Максимальная скорость автомобиля: 	Vehicle top speed: 
+Объём бака: 	Fuel tank capacity: 
+Пробег за поездку: 	Trip distance: 
+Двигатель: 	Engine: 
+Коробка автомобиля: 	Transmission: 
+Паспортный разгон от 0 до 100 км/ч: 	Manufacturer's 0–100 km/h acceleration time: 
+Паспортный расход в смешанном цикле: 	Manufacturer's combined fuel consumption: 
+Средний расход за поездку: 	Average fuel consumption this trip: 
+Больше установить нельзя. 	Cannot increase the setting further. 
+Перекрёсток через 	Junction in 
+ м. 	 m. 
+Задний ход. До начала участка 	Reversing. Distance to start of segment: 
+ метров.	 metres.
+До перекрёстка 	Distance to junction: 
+Развилка через 	Fork in 
+ метров. 	 metres. 
+Разрешённые манёвры. 	Permitted manoeuvres. 
+Выбранное направление: 	Selected direction: 
+Автоматические объявления: 	Automatic announcements: 
+Дальность автоматических объявлений: 	Automatic announcement range: 
+Называть категорию: 	Announce category: 
+Называть расстояние: 	Announce distance: 
+Называть сторону: 	Announce side: 
+Сигнал при автоматическом объявлении: 	Play a sound for automatic announcements: 
+Называть адрес ориентира: 	Announce point of interest address: 
+Не удалось открыть ориентиры. 	Could not open points of interest. 
+Текстовый фильтр. 	Text filter. 
+Расстояние. До 	Distance. Up to 
+. Страница 	. Page 
+Теги OSM. 	OSM tags. 
+Полоса 	Lane 
+Дополнительная полоса 	Additional lane 
+Круиз снижен до 	Cruise control reduced to 
+Предмет употреблён. 	Item consumed. 
+Долито 	Fuel added: 
+Покупки. Свободно 	Shopping. Free inventory space: 
+ ячеек.	 slots.
+Количество. 	Quantity. 
+Купить 	Buy 
+Залить 	Fill with 
+Канистра заполнена. 	Canister filled. 
+Камера скорости через 	Speed camera in 
+Лимит камеры: 	Camera speed limit: 
+Лимит дороги: 	Road speed limit: 
+Займите полосу 	Move into lane 
+ по ходу, счёт слева	 in your direction of travel, counting from the left
+, направление 	, direction 
+Не удалось прочитать теги дороги. 	Could not read the road tags. 
+Пункт оплаты через 	Toll station in 
+ метров. Автомобиль остановится. Для оплаты нажмите F11.	 metres. The car will stop. Press F11 to pay.
+ км. Стоимость 	 km. Cost: 
+. Ожидаемое время 	. Estimated time: 
+ мин. 	 min. 
+Доставка 20 л 	Delivery of 20 L of 
+. В бак поместится 	. Your tank can take 
+Расход топлива: минус 	Fuel consumption: minus 
+Скорость ухудшения внешнего вида: минус 	Appearance deterioration rate: minus 
+Скорость потери бодрости: минус 	Energy depletion rate: minus 
+Скорость роста голода и жажды: минус 	Hunger and thirst increase rate: minus 
+Репутация такси: плюс 	Taxi reputation: plus 
+Репутация доставки: плюс 	Delivery reputation: plus 
+Базовый опыт: плюс 	Base experience: plus 
+Вероятность скидки 10%: 	Chance of a 10% discount: 
+%. Вероятность скидки 25%: 	%. Chance of a 25% discount: 
+Дополнительные ячейки инвентаря: 	Additional inventory slots: 
+Государственные сборы: минус 	Government fees: minus 
+%. Время на границе: минус 	%. Border waiting time: minus 
+. До ранга «	. Until the rank “
+» осталось 	” you need 
+. Откроется «	. Unlocks “
+Опыт за заказ: 	Experience per order: 
+Базовый опыт: 	Base experience: 
+. Будет начислено: 	. Experience to be earned: 
+По текущему состоянию: 	With your current condition: 
+С учётом навыков и состояния: 	Including skills and condition: 
+. Подача: 	. Pickup: 
+. Назначение: 	. Destination: 
+. До пассажира при заказе 	. Distance to passenger when accepting order: 
+ км. С пассажиром 	 km. Distance with passenger: 
+В том числе доплата за подачу 	Including long pickup bonus of 
+ Репутация: 	 Reputation: 
+Новый ранг: 	New rank: 
+Поздравляем, 	Congratulations, 
+! Вы заработали 	! You have earned 
+ репутации в нашей службе. Теперь вам доступны заказы «	 reputation with our service. You can now accept “
+Скорость шага. Игровой лимит 	Walking pace. In-game speed limit: 
+Превышение скорости. 	Speeding. 
+ Круиз снижен до 	 Cruise control reduced to 
+Разворот. 	U-turn. 
+Не удалось пройти контроль. 	Could not complete the checks. 
+Проезд разрешён. Время ожидания в минутах: 	Access granted. Waiting time in minutes: 
+Не удалось оформить разрешение. 	Could not obtain the permit. 
+Не удалось оплатить проезд. 	Could not pay the toll. 
+База. 	Base. 
+Продолжить регистрацию. 	Continue registration. 
+Пассажир высажен. Получено 	Passenger dropped off. Earned 
+ Новый ранг: 	 New rank: 
+. Открылся тариф «	. Fare unlocked: “
+Пассажир в машине. Опыт за заказ: 	Passenger on board. Experience per order: 
+Не удалось выполнить действие. 	Could not complete the action. 
+Войти в 	Enter 
+. Закрыто	. Closed
+Просмотреть информацию о 	View information about 
+Точка сейчас недоступна. Часы работы: 	This location is currently unavailable. Opening hours: 
+Часы работы: 	Opening hours: 
+ Стоимость 	 Cost: 
+ Восстановление до 100 процентов займёт 	 Restoring appearance to 100 percent will take 
+Списать 	Pay 
+. Получить 	. Receive 
+Обмен выполнен. 	Exchange completed. 
+Заправить 	Refuel with 
+Недостаточно средств в валюте 	Insufficient funds in currency 
+Заправлено 	Refuelled 
+ л. Списано 	 L. Charged 
+Поесть за 	Eat for 
+Приём пищи завершён. Списано 	Meal completed. Charged 
+. Прошло 	. Time elapsed: 
+ Голод и жажда утолены. 	 Hunger and thirst satisfied. 
+Запись дорожных блоков. 	Writing road blocks. 
+Повторно использовано дорожных блоков: 	Road blocks reused: 
+Не удалось сохранить поездку. 	Could not save the trip. 
+Скачано 	Downloaded 
+ мегабайта.	 megabytes.
+ До первого съезда держитесь полосы для движения прямо.	 Stay in a through lane until the first exit.
+ Вы ещё не зарегистрированы. Регистрация начата.	 You are not registered yet. Registration has started.
+ Вы ещё не зарегистрированы.	 You are not registered yet.
+Расчётное ограничение 	Estimated speed limit: 
+Ограничение по зоне карты 	Speed limit for this map zone: 
+Ограничение 	Speed limit: 
+ на экзамен	 to the exam
+ на обследование	 for a medical examination

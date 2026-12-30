@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 namespace AudioDrive {
     static class Government {
         static readonly string[] ranks={"Незнакомец","Знакомое лицо","Надёжный человек","Доверенное лицо","Уважаемый житель","Добропорядочный гражданин","Заслуженный гражданин","Почётный гражданин","Особо уважаемый гражданин","Национальное достояние"};
+        static readonly string[] englishRanks={"Stranger","Familiar Face","Reliable Resident","Trusted Resident","Respected Resident","Model Citizen","Distinguished Citizen","Honorary Citizen","Esteemed Citizen","National Treasure"};
         static readonly int[] thresholds={0,100,300,700,1500,3000,5000,7500,10000,20000};
         internal static string Name(string country) { country=CountryAccess.Normalize(country); return "Gov."+(country=="GB" ? "uk" : country.ToLowerInvariant()); }
         internal static bool Initialize(DriverProfile driver) {
@@ -29,10 +30,17 @@ namespace AudioDrive {
             int level=Array.FindLastIndex(thresholds,value=>value<=Math.Max(0,reputation))+1;
             return CountryAccess.Effective(driver,country).Status==CountryStatus.Citizen ? level : Math.Min(6,level);
         }
-        internal static string Progress(DriverProfile driver,string country) {
+        internal static string Progress(DriverProfile driver,string country,bool? english=null) {
             int level=Level(driver,country);
             var account=Account(driver,country);
             long reputation=account==null ? 0 : account.Reputation;
+            if(english??(GameLanguage.Code==GameLanguage.English)) {
+                string requirement=level==10 ? "Highest rank." :
+                    level==6 && CountryAccess.Effective(driver,country).Status!=CountryStatus.Citizen ?
+                    "Citizenship is required for further promotion. You can still earn reputation." :
+                    $"Next level at {thresholds[level]} reputation.";
+                return $"{englishRanks[level-1]}, level {level}. Reputation: {reputation}. {requirement}";
+            }
             string next=level==10 ? "Высший ранг." : level==6 && CountryAccess.Effective(driver,country).Status!=CountryStatus.Citizen ?
                 "Для дальнейшего роста ранга необходимо гражданство. Репутация продолжает накапливаться." : "Следующий уровень при "+thresholds[level]+" репутации.";
             return ranks[level-1]+", уровень "+level+". Репутация: "+reputation+". "+next;
@@ -41,7 +49,8 @@ namespace AudioDrive {
             var account=Account(driver,country);
             if(account==null || account.Registered || !string.Equals(country,current,StringComparison.OrdinalIgnoreCase)) return false;
             account.Registered=true;
-            var letter=PhoneData.Send(driver,country,"Регистрация завершена",driver.FullName+", государственный профиль активирован. Регистрация бесплатна.",now,sender:Name(country));
+            var letter=PhoneData.Send(driver,country,"Регистрация завершена",driver.FullName+", государственный профиль активирован. Регистрация бесплатна.",now,sender:Name(country),
+                englishSubject:"Registration complete",englishBody:$"{driver.FullName}, your government profile is active. Registration is free.");
             try { save(); } catch { account.Registered=false; driver.Mailbox.Remove(letter); throw; }
             return true;
         }

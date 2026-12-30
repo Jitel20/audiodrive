@@ -423,9 +423,11 @@ namespace AudioDrive {
                     var names=choices.Where(exit=>named(exit) && (exit!=forward ||
                         !string.Equals(road.Name,exit.Name,StringComparison.OrdinalIgnoreCase)))
                         .GroupBy(exit=>BranchSide(road,exit,forward))
-                        .Select(group=>(group.Key<0?"Налево":group.Key>0?"Направо":"Прямо")+
+                        .Select(group=>(group.Key<0?GameLanguage.Text("Налево","Left"):
+                            group.Key>0?GameLanguage.Text("Направо","Right"):GameLanguage.Text("Прямо","Straight ahead"))+
                             " — "+string.Join(", ",group.Select(exit=>exit.Name).Distinct())).ToArray();
-                    if(names.Length>0) return "Перекрёсток через "+Math.Round(distance)+" м. "+string.Join(". ",names)+".";
+                    if(names.Length>0) return GameLanguage.Text($"Перекрёсток через {Math.Round(distance)} м. ",
+                        $"Intersection in {Math.Round(distance)} metres. ")+string.Join(". ",names)+".";
                 }
                 var next=choices.Count==1?choices[0]:Choose(road,choices)??Continuation(road,choices);
                 if(next==null) break;
@@ -444,11 +446,13 @@ namespace AudioDrive {
         }
         internal string Guidance(out int index,double range) {
             index=-1;
-            if(Route==null) return "Маршрут не задан. Откройте «Навигатор» в меню поездки.";
-            if(Arrived) return Route.ApproachNote=="" ? "Вы прибыли." : "Вы прибыли к месту остановки. "+Route.ApproachNote;
-            if(OffRoute) return "Вы отклонились от маршрута. F10 перестроит маршрут.";
-            if(Reverse) return "Включите переднюю передачу для движения по маршруту.";
-            if(RouteIndex<0) return "Маршрут начинается в обратном направлении. Остановитесь и развернитесь сочетанием Shift+U.";
+            if(Route==null) return GameLanguage.Text("Маршрут не задан. Откройте «Навигатор» в меню поездки.","No route set. Open Navigation from the drive menu.");
+            if(Arrived) return Route.ApproachNote=="" ? GameLanguage.Text("Вы прибыли.","You have arrived.") :
+                GameLanguage.Text("Вы прибыли к месту остановки. ","You have reached the stopping point. ")+Route.ApproachNote;
+            if(OffRoute) return GameLanguage.Text("Вы отклонились от маршрута. F10 перестроит маршрут.","You are off route. Press F10 to recalculate.");
+            if(Reverse) return GameLanguage.Text("Включите переднюю передачу для движения по маршруту.","Select forward gear to follow the route.");
+            if(RouteIndex<0) return GameLanguage.Text("Маршрут начинается в обратном направлении. Остановитесь и развернитесь сочетанием Shift+U.",
+                "The route starts in the opposite direction. Stop and press Shift+U to turn around.");
             double distance;
             int side;
             TurnState maneuverTurns;
@@ -459,26 +463,28 @@ namespace AudioDrive {
                 index=exitIndex;
                 return close;
             }
-            if(index<0) return "До цели примерно "+Math.Round(distance)+" м.";
+            if(index<0) return GameLanguage.Text($"До цели примерно {Math.Round(distance)} м.",$"About {Math.Round(distance)} metres to your destination.");
             var from=Route.Roads[index-1]; var to=Route.Roads[index];
-            string direction=side<0 ? "поверните налево" : side>0 ? "поверните направо" : "продолжайте прямо";
+            string direction=side<0 ? GameLanguage.Text("поверните налево","turn left") :
+                side>0 ? GameLanguage.Text("поверните направо","turn right") : GameLanguage.Text("продолжайте прямо","continue straight");
             var median=MedianFor(from,to);
             if(median!=null && Route.Roads.Skip(index).Take(median.Roads.Length).SequenceEqual(median.Roads))
-                direction="развернитесь";
+                direction=GameLanguage.Text("развернитесь","make a U-turn");
             else {
                 if(!IsRoundabout(from) && IsRoundabout(to)) {
                     int exit=RoundaboutExit(index,maneuverTurns.Advance(from,to)??TurnState.Empty);
-                    direction=exit>0 ? "въезжайте на круг, съезд номер "+exit : "въезжайте на круг";
-                } else if(IsRoundabout(from) && !IsRoundabout(to)) direction="съезжайте с круга";
+                    direction=exit>0 ? GameLanguage.Text("въезжайте на круг, съезд номер "+exit,$"enter the roundabout and take exit {exit}") :
+                        GameLanguage.Text("въезжайте на круг","enter the roundabout");
+                } else if(IsRoundabout(from) && !IsRoundabout(to)) direction=GameLanguage.Text("съезжайте с круга","exit the roundabout");
             }
             string lanes="";
             var connection=LaneConnections.Between(from,to);
             if(connection!=null && from.Rules.Total>0) {
                 var suitable=Enumerable.Range(from.Rules.DrivingFirstLane,Math.Max(0,from.Rules.LastLane-from.Rules.DrivingFirstLane+1))
                     .Where(lane=>connection.Carry(from,to,lane).HasValue).ToArray();
-                if(suitable.Length>0) lanes=" Подходящие полосы, счёт слева: "+string.Join(", ",suitable)+".";
+                if(suitable.Length>0) lanes=GameLanguage.Text(" Подходящие полосы, счёт слева: "," Suitable lanes, counting from the left: ")+string.Join(", ",suitable)+".";
             }
-            return "Через "+Math.Round(distance)+" м "+direction+"."+lanes;
+            return GameLanguage.Text($"Через {Math.Round(distance)} м {direction}.",$"In {Math.Round(distance)} metres, {direction}.")+lanes;
         }
 
         int RoundaboutExit(int start,TurnState turns) {
@@ -618,7 +624,8 @@ namespace AudioDrive {
             if(AutopilotActive && painted && flow!=LaneFlow.Oncoming) return;
             var use=UseAt(Lane,adjacent);
             if(use!=LaneUse.General && !(Service!=null && use==LaneUse.Bus)) {
-                SpecialMessage("Соседняя "+RoadAccess.Label(use)+". Оставайтесь в попутном ряду.");
+                SpecialMessage(GameLanguage.Text("Соседняя ","Adjacent ")+RoadAccess.Label(use)+
+                    GameLanguage.Text(". Оставайтесь в попутном ряду.",". Stay in a lane for your direction of travel."));
                 SteeringRejected=side; return;
             }
             if(!CanEnterSpecialLane(adjacent)) { SteeringRejected=side; return; }
@@ -646,7 +653,8 @@ namespace AudioDrive {
             branchExit=exits[(current+1)%exits.Length];
             confirmedApproach=junction.Item1; confirmedExit=branchExit;
             BranchSelected=side;
-            ExitNotice=side<0 ? "Выбран поворот налево." : "Выбран поворот направо.";
+            ExitNotice=side<0 ? GameLanguage.Text("Выбран поворот налево.","Left turn selected.") :
+                GameLanguage.Text("Выбран поворот направо.","Right turn selected.");
             return true;
         }
 

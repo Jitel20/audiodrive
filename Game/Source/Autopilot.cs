@@ -62,7 +62,7 @@ namespace AudioDrive {
             } else if(autopilotFault!=null && Speed<=0.08) {
                 string reason=autopilotFault;
                 StopAutopilot();
-                AutopilotNotice="Автопилот остановился. "+reason;
+                AutopilotNotice=GameLanguage.Text("Автопилот остановился. ","Autopilot stopped. ")+reason;
             }
         }
         Road AutopilotChoice(Road incoming,List<Road> legal) {

@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 namespace AudioDrive {
     sealed partial class GameWindow {
         static string FoodDescription(KeyValuePair<string,string> country) {
+            if(GameLanguage.Code==GameLanguage.English)
+                return $"Food and grocery delivery service in {InterfaceText.Translate(country.Value)}. Pick up prepared orders from businesses and deliver them to addresses. Earning reputation unlocks new delivery categories.";
             return "Игровая служба доставки еды и продуктов. Страна: "+country.Value+
                 ". Забирайте готовые заказы в заведениях и отвозите их по адресам. Репутация в этой службе открывает новые категории.";
         }
@@ -30,7 +32,7 @@ namespace AudioDrive {
                     if(action==0) {
                         if(await RouteToWorkPoint(order.Current,order.Country,name)) return true;
                     } else if(action==1) {
-                        DetailScreen.Show(ActiveScreen,"Заказ доставки",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Следующее действие. "+order.Action});
+                        DetailScreen.Show(ActiveScreen,"Заказ доставки",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance,driver),GameLanguage.Text("Следующее действие. ","Next action. ")+order.Action});
                     } else if(action==2) {
                         if(PhoneChoose("Отменить доставку? Оплата и награда за заказ начислены не будут.","Назад","Отменить")==1) {
                             driver.FoodOrder=null;
@@ -49,7 +51,7 @@ namespace AudioDrive {
                 if(car.RidingFerry!=null) { ShowResult("Поиск заказов доступен после прибытия парома.",name); continue; }
                 if(order!=null || driver.TaxiOrder!=null) {
                     string active=order==null ? PhoneData.TaxiName(driver.TaxiOrder.Country) : order.AppName;
-                    ShowResult("Сначала завершите или отмените заказ в приложении "+active+".",name);
+                    ShowResult(GameLanguage.Text("Сначала завершите или отмените заказ в приложении ","First complete or cancel your order in ")+active+".",name);
                     continue;
                 }
                 string current=CountryAccess.At(world,car.X,car.Y);
@@ -61,7 +63,8 @@ namespace AudioDrive {
                 var categories=(FoodCategory[])Enum.GetValues(typeof(FoodCategory));
                 int index=brand!=null ? 0 : PhoneChoose("Категория доставки",categories.Select(category=>{
                     var rank=FoodRank.For(category);
-                    return rank.Label+(rank.Available(account.Reputation,administratorMode) ? "" : ". Откроется при "+rank.Threshold+" репутации.");
+                    return InterfaceText.Translate(rank.Label)+(rank.Available(account.Reputation,administratorMode) ? "" :
+                        GameLanguage.Text($". Откроется при {rank.Threshold} репутации.",$". Unlocks at {rank.Threshold} reputation."));
                 }).Concat(new[]{"Назад"}).ToArray());
                 if(index<0 || index>=categories.Length) continue;
                 var kind=categories[index];
@@ -97,11 +100,11 @@ namespace AudioDrive {
                 offers=pool.Food;
                 offers=offers.Where(item=>FoodService.CanOffer(world,item,tripTime.Now)).ToArray();
                 if(offers.Length==0) {
-                    ShowResult("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. "+OrderPool.Next(tripTime.Now),name);
+                    ShowResult(GameLanguage.Text("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. ","No open nearby businesses have an accessible order and delivery address. ")+OrderPool.Next(tripTime.Now),name);
                     continue;
                 }
                 sound.Play(Cue.OrderFound);
-                int offer=PhoneChoose("Заказы на доставку. "+OrderPool.Next(tripTime.Now),offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
+                int offer=PhoneChoose(GameLanguage.Text("Заказы на доставку. ","Delivery orders. ")+OrderPool.Next(tripTime.Now),offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
                     .Concat(new[]{"Назад"}).ToArray());
                 if(offer<0 || offer>=offers.Length ||
                     PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;

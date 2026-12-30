@@ -6,6 +6,7 @@ namespace AudioDrive {
     sealed class JourneyAnnouncements {
         static readonly string[] Directions={"на север","на северо-восток","на восток","на юго-восток",
             "на юг","на юго-запад","на запад","на северо-запад"};
+        static readonly string[] EnglishDirections={"north","northeast","east","southeast","south","southwest","west","northwest"};
         readonly World world;
         readonly List<string> pending=new List<string>();
         readonly List<string> boundaries=new List<string>();
@@ -36,7 +37,12 @@ namespace AudioDrive {
             double direction=car.Lane.Angle+(car.Reverse ? Math.PI : 0);
             int bearing=((int)Math.Round(direction/(Math.PI/4))+8)%8;
             string name=car.Lane.Name;
-            string location=string.IsNullOrWhiteSpace(name) || name=="Безымянная дорога" ?
+            bool unnamed=string.IsNullOrWhiteSpace(name) || name=="Безымянная дорога";
+            if(GameLanguage.Code==GameLanguage.English) {
+                string position=unnamed ? "Unnamed road." : $"You are on {name}.";
+                return $"{position} Heading {EnglishDirections[bearing]}.";
+            }
+            string location=unnamed ?
                 "Дорога без названия." : "Вы находитесь на "+name+".";
             return location+" Движетесь "+Directions[bearing]+".";
         }
@@ -65,8 +71,8 @@ namespace AudioDrive {
             var left=current.Where(area=>!next.Any(now=>SameArea(area,now)) &&
                 !next.Any(now=>now.Level==area.Level)).Select(area=>"«"+area.Name+"»");
             string destinations=string.Join(", ",entered.Distinct()), origins=string.Join(", ",left.Distinct());
-            if(origins!="") boundaries.Add("Вы покинули территорию "+origins+".");
-            if(destinations!="") boundaries.Add("Вы пересекли границу. Текущая территория: "+destinations+".");
+            if(origins!="") boundaries.Add(GameLanguage.Text("Вы покинули территорию ","You have left ")+origins+".");
+            if(destinations!="") boundaries.Add(GameLanguage.Text("Вы пересекли границу. Текущая территория: ","Border crossed. Current area: ")+destinations+".");
             current=next; candidate=null;
             return origins!="" || destinations!="";
         }

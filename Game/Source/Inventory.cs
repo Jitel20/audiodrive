@@ -12,7 +12,11 @@ namespace AudioDrive {
         internal const int CanCapacity=200;
         internal string Label {
             get {
-                return Kind==ItemKind.FuelCan ? InventoryRules.Name(Kind)+". "+(FuelTenths/10.0).ToString("0.#")+" из "+(CanCapacity/10)+" л"+(FuelTenths>0 ? ", "+FuelPrices.Name(FuelType) : "") : InventoryRules.Name(Kind);
+                string name=InterfaceText.Translate(InventoryRules.Name(Kind));
+                if(Kind!=ItemKind.FuelCan) return name;
+                string fuel=FuelTenths>0 ? ", "+InterfaceText.Translate(FuelPrices.Name(FuelType)) : "";
+                return name+GameLanguage.Text($". {FuelTenths/10.0:0.#} из {CanCapacity/10} л",
+                    $". {FuelTenths/10.0:0.#} of {CanCapacity/10} litres")+fuel;
             }
         }
     }

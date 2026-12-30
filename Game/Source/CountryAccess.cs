@@ -63,7 +63,9 @@ namespace AudioDrive {
             return true;
         }
         internal static string Label(CountryStatus status) {
-            return new[]{"Нет","Гость","Разрешение на работу","Вид на жительство","Гражданство"}[(int)status];
+            return (GameLanguage.Code==GameLanguage.English ?
+                new[]{"None","Guest","Work permit","Residence permit","Citizenship"} :
+                new[]{"Нет","Гость","Разрешение на работу","Вид на жительство","Гражданство"})[(int)status];
         }
         static bool HasPassport(DriverProfile driver,string country) {
             CountryRecord item;
@@ -85,7 +87,8 @@ namespace AudioDrive {
                 new CountryRecord {Status=rule.Status,Basis=rule.Basis};
         }
         internal static string Describe(CountryRecord record) {
-            return Label(record.Status)+(string.IsNullOrEmpty(record.Basis) ? "" : ". Основание: "+record.Basis);
+            return Label(record.Status)+(string.IsNullOrEmpty(record.Basis) ? "" :
+                GameLanguage.Text(". Основание: ",". Basis: ")+InterfaceText.Translate(record.Basis));
         }
         internal static string Requirement(DriverProfile driver,string country,CountryStatus requested) {
             country=Normalize(country);
@@ -94,7 +97,8 @@ namespace AudioDrive {
                 return requested==CountryStatus.Citizen && current.Status<CountryStatus.Residence ? "Сначала получите вид на жительство." : "Сначала получите предыдущий статус.";
             if(requested==CountryStatus.Guest) return null;
             int level=requested==CountryStatus.Work ? 1 : requested==CountryStatus.Residence ? 4 : 6;
-            if(Government.Level(driver,country)<level) return "Требуется государственная репутация уровня "+level+".";
+            if(Government.Level(driver,country)<level) return GameLanguage.Text(
+                $"Требуется государственная репутация уровня {level}.",$"Government reputation level {level} is required.");
             return null;
         }
         internal static bool Apply(DriverProfile driver,string country,CountryStatus requested) {
@@ -151,7 +155,8 @@ namespace AudioDrive {
                 string code=MapLocation.Tag(address.Tags,"addr:country");
                 if(code.Length==2) check(code,code);
             }
-            return blocked.Count==0 ? "" : "Требуется гостевой статус для въезда: "+string.Join(", ",blocked.Values)+". ";
+            return blocked.Count==0 ? "" : GameLanguage.Text("Требуется гостевой статус для въезда: ","Guest status required to enter: ")+
+                string.Join(", ",blocked.Values.Select(InterfaceText.Translate))+". ";
         }
     }
 }

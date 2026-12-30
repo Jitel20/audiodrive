@@ -263,12 +263,13 @@ namespace AudioDrive {
         string FerrySummary(RoutePlan route) {
             var ferries=route.Roads.Where(r=>r.Ferry!=null).ToArray();
             if(ferries.Length==0) return "";
-            return " Паромных переправ: "+ferries.Length+". "+string.Join(". ",ferries.Select(r=>{
+            return GameLanguage.Text(" Паромных переправ: "," Ferry crossings: ")+ferries.Length+". "+string.Join(". ",ferries.Select(r=>{
                 string country,currency;
                 BigInteger amount;
                 string fee=TryFerryPrice(r,out country,out currency,out amount) ?
-                    amount.IsZero ? "бесплатно" : money.DescribeAmount(currency,amount) : "стоимость неизвестна";
-                return r.Name+", "+Math.Ceiling(r.Ferry.Seconds/60)+" мин., "+fee;
+                    amount.IsZero ? GameLanguage.Text("бесплатно","free") : money.DescribeAmount(currency,amount) :
+                    GameLanguage.Text("стоимость неизвестна","fare unknown");
+                return r.Name+", "+Math.Ceiling(r.Ferry.Seconds/60)+GameLanguage.Text(" мин., "," min, ")+fee;
             }))+".";
         }
         string FerryDockCountry(Spot dock) {
@@ -289,7 +290,7 @@ namespace AudioDrive {
         }
         bool FerryInteraction(bool nested=false) {
             if(car.RidingFerry!=null) {
-                SpeakStatus("На пароме. До прибытия "+Math.Ceiling(car.FerryRemaining/60)+" мин.",SpeechGroup.Requested);
+                SpeakStatus(GameLanguage.Text("На пароме. До прибытия ","On board the ferry. Time to arrival: ")+Math.Ceiling(car.FerryRemaining/60)+GameLanguage.Text(" мин."," min."),SpeechGroup.Requested);
                 return true;
             }
             if(money==null) money=GameCurrencies.Load(root);
@@ -298,11 +299,11 @@ namespace AudioDrive {
             var screen=trip;
             if(!nested) screen.SetMenu(true);
             try {
-                int choice=ChoiceScreen.Choose(ActiveScreen,"Паромные переправы",options.Select(f=>"Паромная переправа. "+f.Name+". "+(f.Ferry.Meters/1000).ToString("0.#")+" км. "+Math.Ceiling(f.Ferry.Seconds/60)+" мин.").Concat(new[]{"Назад"}).ToArray());
+                int choice=ChoiceScreen.Choose(ActiveScreen,"Паромные переправы",options.Select(f=>GameLanguage.Text("Паромная переправа. ","Ferry crossing. ")+f.Name+". "+(f.Ferry.Meters/1000).ToString("0.#")+GameLanguage.Text(" км. "," km. ")+Math.Ceiling(f.Ferry.Seconds/60)+GameLanguage.Text(" мин."," min.")).Concat(new[]{"Назад"}).ToArray());
                 if(choice<0 || choice>=options.Length) return true;
                 var ferry=options[choice]; var data=ferry.Ferry;
                 if(data.Hours!="" && OpeningHours.Evaluate(data.Hours,tripTime.Now)!=OpeningState.Open) {
-                    ShowResult("Паром сейчас не работает. Часы работы: "+data.Hours+"."); return true;
+                    ShowResult(GameLanguage.Text("Паром сейчас не работает. Часы работы: ","The ferry is currently out of service. Operating hours: ")+data.Hours+"."); return true;
                 }
                 var driver=TaxiDriver;
                 string arrival=FerryDockCountry(ferry.To);
@@ -313,8 +314,8 @@ namespace AudioDrive {
                 if(!TryFerryPrice(ferry,out country,out code,out price)) { ShowResult("Не удалось определить цену переправы."); return true; }
                 string cost=price.IsZero ? "Бесплатно" : money.DescribeAmount(code,price);
                 bool international=driver!=null && arrival!=null && country!=null && CountryAccess.Normalize(country)!=arrival;
-                string borderText=international ? " Перед посадкой будет пограничный контроль, от "+Skills.BorderMinutes(driver,30)+" до "+Skills.BorderMinutes(driver,120)+" минут игрового времени." : "";
-                if(ChoiceScreen.Choose(ActiveScreen,"Переправа. "+cost+". Длительность "+Math.Ceiling(data.Seconds/60)+" минут."+borderText,
+                string borderText=international ? GameLanguage.Text(" Перед посадкой будет пограничный контроль, от "," Border control before boarding will take ")+Skills.BorderMinutes(driver,30)+GameLanguage.Text(" до "," to ")+Skills.BorderMinutes(driver,120)+GameLanguage.Text(" минут игрового времени."," minutes of game time.") : "";
+                if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Переправа. ","Ferry crossing. ")+cost+GameLanguage.Text(". Длительность ",". Duration: ")+Math.Ceiling(data.Seconds/60)+GameLanguage.Text(" минут."," minutes.")+borderText,
                     "Начать переправу","Назад")!=0) return true;
                 var wallet=driver??(price.IsZero ? null : PointWallet(country));
                 if(!price.IsZero && !money.Debit(wallet,code,price)) { ShowResult("Недостаточно денег."); return true; }
@@ -327,9 +328,9 @@ namespace AudioDrive {
                 if(borderMinutes>0) sound.Play(Cue.Stamp);
                 if(!price.IsZero) sound.Play(Cue.Cash,delayMs:borderMinutes>0 ? 650 : 0);
                 sound.Wipers=false;
-                ShowResult((borderMinutes>0 ? "Пограничный контроль завершён. Прошло "+borderMinutes+" минут. " : "")+"Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.");
+                ShowResult((borderMinutes>0 ? GameLanguage.Text("Пограничный контроль завершён. Прошло ","Border control complete. Time elapsed: ")+borderMinutes+GameLanguage.Text(" минут. "," minutes. ") : "")+GameLanguage.Text("Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.","The crossing has started. Engine off. Press F11 for the remaining time."));
                 return true;
-            } catch(Exception error) { ShowResult("Не удалось начать переправу. "+error.Message); return true; }
+            } catch(Exception error) { ShowResult(GameLanguage.Text("Не удалось начать переправу. ","Could not start the ferry crossing. ")+error.Message); return true; }
             finally { if(!nested && trip==screen) screen.SetMenu(false); }
         }
     }

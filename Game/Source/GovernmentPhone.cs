@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 namespace AudioDrive {
     sealed partial class GameWindow {
         static string GovernmentDescription(string country) {
+            if(GameLanguage.Code==GameLanguage.English)
+                return $"Government app for {InterfaceText.Translate(country)}. View your personal profile and government reputation, and complete public service assignments. Registration is free while in the country.";
             return "Государственное приложение страны "+country+". Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.";
         }
         async Task<bool> ShowGovernmentCard(DriverProfile driver,KeyValuePair<string,string> country) {
@@ -24,8 +26,8 @@ namespace AudioDrive {
             string code=country.Key;
             var status=CountryAccess.Effective(driver,code);
             string primary=PhoneData.Countries(root).FirstOrDefault(c=>c.Key==driver.PrimaryCitizenship).Value??driver.PrimaryCitizenship;
-            DetailScreen.Show(ActiveScreen,Government.Name(code),new[]{driver.FullName,"Пол: "+driver.Gender,"Первичное гражданство: "+primary,
-                "Страна: "+country.Value,"Статус: "+CountryAccess.Describe(status),Government.Progress(driver,code),
+            DetailScreen.Show(ActiveScreen,Government.Name(code),new[]{driver.FullName,"Пол: "+InterfaceText.Translate(driver.Gender),"Первичное гражданство: "+InterfaceText.Translate(primary),
+                "Страна: "+InterfaceText.Translate(country.Value),"Статус: "+CountryAccess.Describe(status),Government.Progress(driver,code),
                 status.Status==CountryStatus.Citizen ? "Гражданство оформлено." : CitizenshipExam.Progress(driver,code)});
         }
         async Task<bool> ShowGovernment(DriverProfile driver,KeyValuePair<string,string> country) {
@@ -36,7 +38,10 @@ namespace AudioDrive {
                 if(!account.Registered) {
                     int action=ChoosePhoneMenu(ref intro,name,description,1,"Зарегистрироваться","О приложении","Назад");
                     if(action!=0) return false;
-                    if(!ConfirmRegistration(name,"Регистрация бесплатна и доступна только на территории страны. Она позволит пользоваться государственным профилем и заказами. Зарегистрироваться?","Зарегистрироваться")) continue;
+                    if(!ConfirmRegistration(name,GameLanguage.Text(
+                        "Регистрация бесплатна и доступна только на территории страны. Она позволит пользоваться государственным профилем и заказами. Зарегистрироваться?",
+                        "Registration is free and available while you are in the country. It gives you access to your government profile and assignments. Would you like to register?"),
+                        "Зарегистрироваться")) continue;
                     if(Government.Register(driver,code,CountryAccess.At(world,car.X,car.Y),tripTime.Now,SaveTripTime)) {
                         ShowResult("Регистрация завершена.",name); NotifyNewMail();
                     } else ShowResult("Регистрация доступна только на территории страны приложения.",name);
@@ -82,9 +87,9 @@ namespace AudioDrive {
                     catch(OperationCanceledException) { continue; }
                     offers=pool.Food;
                     offers=offers.Where(o=>Government.CanOffer(world,o,tripTime.Now)).ToArray();
-                    if(offers.Length==0) { ShowResult("Подходящих заказов нет. "+OrderPool.Next(tripTime.Now),name); continue; }
+                    if(offers.Length==0) { ShowResult(GameLanguage.Text("Подходящих заказов нет. ","No suitable assignments. ")+OrderPool.Next(tripTime.Now),name); continue; }
                     sound.Play(Cue.OrderFound);
-                    int choice=PhoneChoose("Государственные заказы. "+OrderPool.Next(tripTime.Now),offers.Select(o=>o.Describe(money,driver.CurrentNeeds,car.Appearance,driver)).Concat(new[]{"Назад"}).ToArray());
+                    int choice=PhoneChoose(GameLanguage.Text("Государственные заказы. ","Government assignments. ")+OrderPool.Next(tripTime.Now),offers.Select(o=>o.Describe(money,driver.CurrentNeeds,car.Appearance,driver)).Concat(new[]{"Назад"}).ToArray());
                     if(choice<0 || choice>=offers.Length || PhoneChoose(offers[choice].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
                     if(!Government.CanOffer(world,offers[choice],tripTime.Now)) { ShowResult("Заведение закрыто или закроется до прибытия.",name); continue; }
                     if(!pool.Accept(driver,account,key,offers[choice],tripTime.Now,SaveTripTime)) {

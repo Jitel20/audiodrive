@@ -47,13 +47,13 @@ namespace AudioDrive {
             if(InsideReversible)
                 return LaneSignals.Describe(RawLaneSignal(Lane),true,SpecialRoad.WholeReversible(Lane))+" ";
             if(SpecialRoad.Reversible(Lane)) return LaneSignals.Describe(RawLaneSignal(Lane),false,false)+" ";
-            if(SharedTurn) return "Общая центральная полоса только для поворота. ";
-            return SpecialRoad.TwoPlusOne(Lane) ? "Дорога два плюс один. Попутных полос "+Lane.Rules.Toward+". " : "";
+            if(SharedTurn) return GameLanguage.Text("Общая центральная полоса только для поворота. ","Shared centre lane for turns only. ");
+            return SpecialRoad.TwoPlusOne(Lane) ? GameLanguage.Text("Дорога два плюс один. Попутных полос ","Two-plus-one road. Lanes in your direction: ")+Lane.Rules.Toward+". " : "";
         }
         public string UpcomingLaneStatus() {
             if(gateRoad!=null && SpecialRoad.WholeReversible(gateRoad)) {
                 var state=RawLaneSignal(gateRoad);
-                if(state!=LaneSignal.Open) return "Через "+Math.Round(gateDistance)+" метров. "+LaneSignals.Describe(state,false,true)+" ";
+                if(state!=LaneSignal.Open) return GameLanguage.Text("Через ","In ")+Math.Round(gateDistance)+GameLanguage.Text(" метров. "," metres. ")+LaneSignals.Describe(state,false,true)+" ";
             }
             return LaneStatus();
         }
@@ -73,7 +73,7 @@ namespace AudioDrive {
             bool same=lastSignalRoad!=null && SpecialRoad.SameCorridor(lastSignalRoad,road);
             if(!same || state!=lastSignal) {
                 lastSignalRoad=road; lastSignal=state;
-                string range=distance>4 ? "Через "+Math.Round(distance)+" метров. " : "";
+                string range=distance>4 ? GameLanguage.Text("Через ","In ")+Math.Round(distance)+GameLanguage.Text(" метров. "," metres. ") : "";
                 SpecialMessage(range+LaneSignals.Describe(state,road==Lane && InsideReversible,SpecialRoad.WholeReversible(road)));
             }
         }

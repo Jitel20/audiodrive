@@ -27,7 +27,8 @@ namespace AudioDrive {
                 }
             if((category&DataCategory.Settings)!=0) {
                 ClearFiles(root,name=>Matches(name,"SpeechSettings.ini") || Matches(name,"LandmarkSettings.ini") ||
-                    name.Equals("LandmarkSettings.ini.tmp",StringComparison.OrdinalIgnoreCase),errors);
+                    name.Equals("LandmarkSettings.ini.tmp",StringComparison.OrdinalIgnoreCase) ||
+                    Matches(name,"Language.txt") || Matches(name,"Language.txt.tmp"),errors);
                 ClearFiles(Path.Combine(root,"Maps"),name=>Matches(name,"MapSource.txt"),errors);
             }
             if((category&DataCategory.Maps)!=0) {

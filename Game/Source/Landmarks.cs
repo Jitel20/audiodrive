@@ -179,7 +179,7 @@ namespace AudioDrive {
             if(addresses.Length==1) return addresses[0];
             var nearby=world.Around(point.X,point.Y,radius,false).Where(a=>a.Address!="" && Distance(a,point.X,point.Y)<=radius && a.Level==point.Level)
                 .OrderBy(a=>Distance(a,point.X,point.Y)).FirstOrDefault();
-            return nearby==null ? "" : "рядом с адресом "+nearby.Address;
+            return nearby==null ? "" : GameLanguage.Text("рядом с адресом ","near address ")+nearby.Address;
         }
         public static double Distance(Spot spot,double x,double y) {
             double dx=spot.X-x,dy=spot.Y-y;
@@ -192,33 +192,36 @@ namespace AudioDrive {
             int level=RoadLinks.Level(car.Lane);
             var rows=new List<string>();
             if(includeCoordinates) {
-                if(world.Location!=null) rows.Add("Координаты WGS 84, широта и долгота: "+world.Location.Coordinates(x,y));
+                if(world.Location!=null) rows.Add(GameLanguage.Text("Координаты WGS 84, широта и долгота: ","WGS 84 coordinates, latitude and longitude: ")+world.Location.Coordinates(x,y));
                 else rows.Add("У этой учебной карты нет географических координат.");
             }
-            rows.Add(car.RidingFerry!=null ? "На пароме: "+car.RidingFerry.Name+". До прибытия "+Math.Ceiling(car.FerryRemaining/60)+" мин." : "Текущая дорога: "+car.Lane.Name);
+            rows.Add(car.RidingFerry!=null ? GameLanguage.Text("На пароме: ","On ferry: ")+car.RidingFerry.Name+
+                GameLanguage.Text(". До прибытия ",". Time to arrival: ")+Math.Ceiling(car.FerryRemaining/60)+GameLanguage.Text(" мин."," min.") : GameLanguage.Text("Текущая дорога: ","Current road: ")+car.Lane.Name);
             if(atSea) { rows.Add("Нейтральные воды"); return rows.ToArray(); }
-            if(level!=0 && car.RidingFerry==null) rows.Add("Уровень дороги по карте: "+level);
+            if(level!=0 && car.RidingFerry==null) rows.Add(GameLanguage.Text("Уровень дороги по карте: ","Mapped road level: ")+level);
             var areas=world.AreasAt(x,y).OrderBy(a=>a.Level).ToArray();
             foreach(var area in areas.GroupBy(a=>a.Name,StringComparer.CurrentCultureIgnoreCase).Select(g=>g.First()))
-                rows.Add((area.Level==2 ? "Страна: " : "Административная территория: ")+area.Name);
+                rows.Add((area.Level==2 ? GameLanguage.Text("Страна: ","Country: ") : GameLanguage.Text("Административная территория: ","Administrative area: "))+area.Name);
             var address=world.Around(x,y,200,false).Where(s=>!string.IsNullOrEmpty(s.Address) && (!s.HasLevel || s.Level==level))
                 .Select(s=>new { Spot=s, Meters=Distance(s,x,y) }).Where(a=>a.Meters<=200)
                 .OrderBy(a=>a.Meters).FirstOrDefault();
             if(address==null) rows.Add("В пределах 200 м на загруженной карте нет номера дома.");
             else {
-                rows.Add("Ближайший адрес: "+address.Spot.Address+", примерно "+Math.Round(address.Meters)+" м");
+                rows.Add(GameLanguage.Text("Ближайший адрес: ","Nearest address: ")+address.Spot.Address+GameLanguage.Text(", примерно ",", approximately ")+Math.Round(address.Meters)+GameLanguage.Text(" м"," m"));
                 string[] keys={"addr:country","addr:state","addr:province","addr:region","addr:district","addr:county",
                     "addr:city","addr:town","addr:village","addr:suburb","addr:hamlet","addr:postcode","addr:unit"};
                 string[] labels={"Страна","Субъект","Провинция","Регион","Район","Округ","Город","Город","Село",
                     "Микрорайон","Посёлок","Почтовый индекс","Помещение"};
                 for(int i=0;i<keys.Length;i++) {
                     string value=Tag(address.Spot.Tags,keys[i]);
-                    if(value!="") rows.Add(labels[i]+" ближайшего адреса: "+value);
+                    if(value!="") rows.Add(GameLanguage.Code==GameLanguage.English ?
+                        InterfaceText.Translate(labels[i])+" of nearest address: "+InterfaceText.Translate(value) :
+                        labels[i]+" ближайшего адреса: "+value);
                 }
             }
             var locality=world.Localities.OrderBy(p=>Distance(p,x,y)).FirstOrDefault();
-            if(locality!=null && Distance(locality,x,y)<=5000) rows.Add("Ближайшая отметка населённого пункта или района: "+
-                locality.Name+", примерно "+Math.Round(Distance(locality,x,y))+" м");
+            if(locality!=null && Distance(locality,x,y)<=5000) rows.Add(GameLanguage.Text("Ближайшая отметка населённого пункта или района: ","Nearest mapped locality or district: ")+
+                locality.Name+GameLanguage.Text(", примерно ",", approximately ")+Math.Round(Distance(locality,x,y))+GameLanguage.Text(" м"," m"));
             return rows.ToArray();
         }
     }

@@ -102,7 +102,7 @@ namespace AudioDrive {
             if(PermitPlaces.DiplomaticCountry(point)!=null) types.Add("Дипломатическое учреждение");
             string rest=RoadRest.Label(point.Tags);
             if(rest!="") types.Add(rest);
-            return types.Count==0 ? "Объект" : string.Join(", ",types);
+            return types.Count==0 ? GameLanguage.Text("Объект","Location") : string.Join(", ",types.Select(InterfaceText.Translate));
         }
         internal static bool ExchangePoint(Spot point) { var amenity=MapLocation.Tag(point.Tags,"amenity"); return amenity=="bank" || amenity=="atm" || amenity=="bureau_de_change"; }
         internal static bool Shop(Spot point) {

@@ -206,7 +206,7 @@ namespace AudioDrive {
         }
         internal static string AskName(IWin32Window owner,string previous="") {
             using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=460,Height=136,StartPosition=FormStartPosition.CenterParent})
-            using(var input=new TextBox {AccessibleName="Имя персонажа",Dock=DockStyle.Top,MaxLength=80,Text=previous}) {
+            using(var input=new TextBox {AccessibleName=GameLanguage.Text("Имя персонажа","Character name"),Dock=DockStyle.Top,MaxLength=80,Text=previous}) {
                 var ok=MapManager.ButtonFor("Подтвердить");
                 var cancel=MapManager.ButtonFor("Отмена");
                 cancel.DialogResult=DialogResult.Cancel;
@@ -309,6 +309,19 @@ namespace AudioDrive {
             }
             money.GrantStartingMoney(driver,Lucky);
         }
+        internal string Display() {
+            if(GameLanguage.Code!=GameLanguage.English) return Name+". "+Description+" Стартовые преимущества. "+Benefits;
+            return Name switch {
+                "Таксист"=>"Taxi driver. You feel at home behind the wheel, used to city traffic and conversations with passengers on unexpected topics. Every ride is a little story. Starting benefits. Registered in the national Taxi app at rank three. Passenger communication, level 2.",
+                "Курьер"=>"Courier. You spend your days on the move, collecting orders, finding addresses and delivering them. You enjoy a dynamic job. Starting benefits. Registered in the national Food app at reputation level three. Courier skills, level 2.",
+                "Студент"=>"Student. Your life is full of discoveries, ambitions and plans. You are used to learning, balancing activities and handling the challenges of student life. Starting benefits. Professional development and low maintenance, level 2.",
+                "Спортсмен"=>"Athlete. Regular training, discipline and the pursuit of new achievements shape your outlook. Starting benefits. Stamina, low maintenance and carrying capacity, level 2.",
+                "Автолюбитель"=>"Car enthusiast. Cars mean more to you than transport. You enjoy driving, learning how vehicles work and talking about cars. Starting benefits. Fuel-efficient driving and car care, level 2.",
+                "Продавец"=>"Salesperson. Prices, promotions, negotiations and shopping habits are part of your daily life. Even an ordinary purchase can require a special approach. Starting benefits. Trading and economy, level 2.",
+                "Счастливчик"=>"Lucky person. Sometimes circumstances turn out surprisingly well. Perhaps you won a lottery, inherited money or were simply in the right place at the right time. Who knows what comes next? Starting benefits. 50% more starting money.",
+                _=>Name+". "+Description+" "+Benefits
+            };
+        }
         public override string ToString() { return Name; }
     }
     sealed class DriverCreationScreen : Form {
@@ -332,7 +345,7 @@ namespace AudioDrive {
             AddField(fields,"Фамилия",surname,1);
             AddField(fields,"Пол",gender,2);
             AddField(fields,"Гражданство",country,3);
-            activity.Items.AddRange(StartingActivity.All.Select(item=>item.Name+". "+item.Description+" Стартовые преимущества. "+item.Benefits).ToArray());
+            activity.Items.AddRange(StartingActivity.All.Select(item=>item.Display()).ToArray());
             AddField(fields,"Вид деятельности",activity,4);
             var create=MapManager.ButtonFor("Создать персонажа");
             var cancel=MapManager.ButtonFor("Отмена");
@@ -353,7 +366,8 @@ namespace AudioDrive {
                 else if(activity.SelectedIndex<0) missing=activity;
                 if(missing==null) DialogResult=DialogResult.OK;
                 else {
-                    MessageBox.Show(this,"Заполните поле «"+missing.AccessibleName+"».",Text);
+                    MessageBox.Show(this,GameLanguage.Text($"Заполните поле «{missing.AccessibleName}».",
+                        $"Enter a value for {missing.AccessibleName}."),Text);
                     missing.Focus();
                 }
             };
@@ -361,8 +375,8 @@ namespace AudioDrive {
         }
         static void AddField(TableLayoutPanel fields,string label,Control control,int index) {
             fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            fields.Controls.Add(new Label {Text=label,AutoSize=true,Anchor=AnchorStyles.Left,TabStop=false},0,index);
-            control.AccessibleName=label;
+            fields.Controls.Add(new Label {Text=InterfaceText.Translate(label),AutoSize=true,Anchor=AnchorStyles.Left,TabStop=false},0,index);
+            control.AccessibleName=InterfaceText.Translate(label);
             control.TabIndex=index;
             control.Dock=DockStyle.Fill;
             fields.Controls.Add(control,1,index);

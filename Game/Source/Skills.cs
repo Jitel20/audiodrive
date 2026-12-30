@@ -15,7 +15,12 @@ namespace AudioDrive {
         public SkillBook(SkillKind kind,string name,string title,string author,int year,string description) {
             Kind=kind; Name=name; Title=title; Author=author; Year=year; Description=description;
         }
-        public string[] CreateCard() { return new[]{"Название: "+Title,"Автор: "+Author,"Год издания: "+Year,"Описание: "+Description,"Открываемый навык: "+Name}; }
+        public string[] CreateCard() { return new[]{
+            GameLanguage.Text("Название: ","Title: ")+InterfaceText.Translate(Title),
+            GameLanguage.Text("Автор: ","Author: ")+InterfaceText.Translate(Author),
+            GameLanguage.Text("Год издания: ","Publication year: ")+Year,
+            GameLanguage.Text("Описание: ","Description: ")+InterfaceText.Translate(Description),
+            GameLanguage.Text("Открываемый навык: ","Unlocks skill: ")+InterfaceText.Translate(Name)}; }
     }
     sealed class LearningRecord {
         public string Skill {get;set;}
@@ -107,6 +112,21 @@ namespace AudioDrive {
             return result;
         }
         internal static string Effect(SkillKind kind,int level) {
+            if(GameLanguage.Code==GameLanguage.English) {
+                switch(kind) {
+                    case SkillKind.Fuel: return $"Fuel consumption: minus {3*level}%.";
+                    case SkillKind.CarCare: return $"Exterior condition deterioration: minus {5*level}%.";
+                    case SkillKind.Stamina: return $"Energy loss: minus {3*level}%.";
+                    case SkillKind.Modesty: return $"Hunger and thirst increase: minus {3*level}%.";
+                    case SkillKind.Passenger: return $"Taxi reputation: plus {5*level}%.";
+                    case SkillKind.Courier: return $"Delivery reputation: plus {5*level}%.";
+                    case SkillKind.Professional: return $"Base experience: plus {5*level}%.";
+                    case SkillKind.Trade: case SkillKind.Economy:
+                        return $"Chance of a 10% discount: {5*level}%. Chance of a 25% discount: {(level==5 ? 10 : level==4 ? 3 : 0)}%.";
+                    case SkillKind.Capacity: return $"Additional inventory slots: {2*level}.";
+                    default: return $"Government fees: minus {5*level}%. Border waiting time: minus {10*level}%.";
+                }
+            }
             switch(kind) {
                 case SkillKind.Fuel: return "Расход топлива: минус "+(3*level)+"%.";
                 case SkillKind.CarCare: return "Скорость ухудшения внешнего вида: минус "+(5*level)+"%.";

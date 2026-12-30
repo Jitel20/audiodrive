@@ -183,6 +183,7 @@ namespace AudioDrive {
               catch(BadImageFormatException) { missingLibrary=true; }
         }
         public bool SayNvda(string text,bool interrupt) {
+            text=InterfaceText.Translate(text);
             if(!missingLibrary) try {
                 if(nvdaController_testIfRunning()==0) {
                     if(interrupt) nvdaController_cancelSpeech();
@@ -205,19 +206,21 @@ namespace AudioDrive {
               catch(COMException) { return new VoiceInfo[0]; }
         }
         public bool SaySapi(string text,bool interrupt) {
+            text=InterfaceText.Translate(text);
             try {
                 var synth=Synthesizer();
                 if(interrupt) synth.SpeakAsyncCancelAll();
-                if(selectedVoice!=settings.VoiceName) {
+                string voicePreference=string.IsNullOrEmpty(settings.VoiceName) ? GameLanguage.Code : settings.VoiceName;
+                if(selectedVoice!=voicePreference) {
                     var voices=Voices();
                     var selected=voices.FirstOrDefault(v=>v.Name==settings.VoiceName)
-                        ?? voices.FirstOrDefault(v=>v.Culture.TwoLetterISOLanguageName=="ru");
+                        ?? voices.FirstOrDefault(v=>v.Culture.TwoLetterISOLanguageName==GameLanguage.Code);
                     if(selected==null && voices.Length==0) return false;
                     if(selected==null && selectedVoice!=null) {
                         ResetSapi();
                         synth=Synthesizer();
                     } else if(selected!=null) synth.SelectVoice(selected.Name);
-                    selectedVoice=settings.VoiceName;
+                    selectedVoice=voicePreference;
                 }
                 if(settings.ExtraRate>1.001) {
                     synth.SpeakAsyncCancelAll();

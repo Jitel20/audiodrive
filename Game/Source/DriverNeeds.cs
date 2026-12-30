@@ -25,7 +25,12 @@ namespace AudioDrive {
         }
         static double Clamp(double value) { return Math.Max(0,Math.Min(100,value)); }
         internal string Describe() {
-            return "Голод: "+Math.Round(Hunger)+"%. Жажда: "+Math.Round(Thirst)+"%. Бодрость: "+Math.Round(Alertness)+"%.";
+            if(GameLanguage.Code==GameLanguage.English)
+                return "Hunger: "+Math.Round(Hunger)+"%. Thirst: "+Math.Round(Thirst)+"%. Energy: "+Math.Round(Alertness)+"%.";
+            return string.Format(GameLanguage.Culture,GameLanguage.Text(
+                "Голод: {0}%. Жажда: {1}%. Бодрость: {2}%.",
+                "Hunger: {0}%. Thirst: {1}%. Energy: {2}%."),
+                Math.Round(Hunger),Math.Round(Thirst),Math.Round(Alertness));
         }
         static string Threshold(double before,double after,string high,string critical) {
             if(before<90 && after>=90) return critical;
@@ -33,9 +38,9 @@ namespace AudioDrive {
             return "";
         }
         internal string WarningsSince(DriverNeeds previous) {
-            return Threshold(previous.Hunger,Hunger,"Персонаж проголодался. ","Персонаж очень голоден. ")+
-                Threshold(previous.Thirst,Thirst,"Персонаж хочет пить. ","У персонажа сильная жажда. ")+
-                Threshold(100-previous.Alertness,100-Alertness,"Персонаж устал. ","Персонаж сильно устал. ");
+            return Threshold(previous.Hunger,Hunger,GameLanguage.Text("Персонаж проголодался. ","You are hungry. "),GameLanguage.Text("Персонаж очень голоден. ","You are very hungry. "))+
+                Threshold(previous.Thirst,Thirst,GameLanguage.Text("Персонаж хочет пить. ","You are thirsty. "),GameLanguage.Text("У персонажа сильная жажда. ","You are very thirsty. "))+
+                Threshold(100-previous.Alertness,100-Alertness,GameLanguage.Text("Персонаж устал. ","You are tired. "),GameLanguage.Text("Персонаж сильно устал. ","You are exhausted. "));
         }
         static int ExperiencePenalty(double strain) {
             return strain>=90 ? 30 : strain>=70 ? 15 : 0;

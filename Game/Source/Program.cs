@@ -23,12 +23,12 @@ namespace AudioDrive {
                 if(eventArgs.ExceptionObject is Exception failure) Diagnostics.Record(root,"background",failure);
             };
             using var instance=InstanceLock(root);
-            if(!TryEnter(instance)) { MessageBox.Show("Игра уже запущена или устанавливается обновление.",Program.GameName); return; }
+            if(!TryEnter(instance)) { MessageBox.Show(GameLanguage.Text("Игра уже запущена или устанавливается обновление.","The game is already running or an update is being installed."),Program.GameName); return; }
             try {
                 try { Updates.RecoverInstall(root); }
                 catch(Exception error) {
                     Diagnostics.Record(root,"update.recover",error);
-                    MessageBox.Show("Не удалось восстановить прерванное обновление. Закройте другие копии игры и повторите запуск. Сохраните папку .updates. "+error.Message,Program.GameName);
+                    MessageBox.Show(GameLanguage.Text("Не удалось восстановить прерванное обновление. Закройте другие копии игры и повторите запуск. Сохраните папку .updates. ","Could not recover the interrupted update. Close other copies of the game and try again. Keep the .updates folder. ")+error.Message,Program.GameName);
                     Environment.ExitCode=1;
                     return;
                 }
@@ -37,7 +37,7 @@ namespace AudioDrive {
             } catch(Exception error) {
                 Diagnostics.Record(root,"application",error);
                 Environment.ExitCode=1;
-                MessageBox.Show("Произошла ошибка. Игра будет закрыта. При повторном запуске доступно последнее успешное сохранение.",Program.GameName);
+                MessageBox.Show(GameLanguage.Text("Произошла ошибка. Игра будет закрыта. При повторном запуске доступно последнее успешное сохранение.","An error occurred and the game will close. Your last successful save will be available when you restart."),Program.GameName);
             } finally { instance.ReleaseMutex(); }
         }
         internal static Mutex InstanceLock(string root) {
@@ -53,6 +53,7 @@ namespace AudioDrive {
         static void RunGame() {
             Updates.CleanLegacyFiles(AppDomain.CurrentDomain.BaseDirectory);
             AudioArchive.CleanLegacy(AppDomain.CurrentDomain.BaseDirectory);
+            GameLanguage.Load(AppContext.BaseDirectory);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new GameWindow());
@@ -148,14 +149,16 @@ namespace AudioDrive {
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             Size=new Size(690,390); Font=new Font("Segoe UI",10);
             Controls.Add(home);
-            startupStatus.Items.Add("Проверка обновлений…");
+            startupStatus.Items.Add(GameLanguage.Choice==null ? LanguagePrompt : "Проверка обновлений…");
             startupStatus.SelectedIndex=0;
             Controls.Add(startupStatus);
             home.Hide();
             ActiveControl=startupStatus;
+            UpdateHomeLanguage();
             UpdateHome();
             MenuFeedback.Bind(home,this);
             Shown+=async (s,e)=>{
+                if(GameLanguage.Choice==null && !await ChooseStartupLanguage()) return;
                 await Task.Run(()=>GameData.RemoveLegacyIndexes(root));
                 await Task.Yield();
                 await CheckUpdates(false);
@@ -187,6 +190,57 @@ namespace AudioDrive {
             audioMonitor.Tick+=(s,e)=>MonitorSound(); audioMonitor.Start();
             FormClosed+=(s,e)=>{ Application.RemoveMessageFilter(this); timer.Stop(); audioMonitor.Dispose(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
             audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
+        }
+        const string LanguagePrompt="Выберите язык. Choose a language.";
+
+        async Task<bool> ChooseStartupLanguage() {
+            try {
+                var parts=new[]{Tuple.Create("Выберите язык.",GameLanguage.Russian),
+                    Tuple.Create("Choose a language.",GameLanguage.English)};
+                var samples=await Task.Run(()=>TransitInformer.Render(parts,100,75,CancellationToken.None,true));
+                if(IsDisposed || Disposing) return false;
+                if(sound.DeviceReady) {
+                    sound.PassengerAnnouncement=samples;
+                    await Task.Delay((int)(1000L*samples.Length/AudioMix.Rate));
+                    if(IsDisposed || Disposing) return false;
+                    sound.PassengerAnnouncement=null;
+                }
+            } catch(Exception error) { Diagnostics.Record(root,"language.prompt",error); }
+            if(IsDisposed || Disposing) return false;
+            if(!SelectGameLanguage(this)) { Close(); return false; }
+            UpdateHomeLanguage();
+            UpdateHome();
+            startupStatus.Replace(new object[]{"Проверка обновлений…"},0,0);
+            return true;
+        }
+
+        bool SelectGameLanguage(IWin32Window owner) {
+            int selected=ChoiceScreen.ChooseAt(owner,LanguagePrompt,GameLanguage.Code==GameLanguage.English?1:0,
+                "Русский","English");
+            if(selected<0) return false;
+            string code=selected==0?GameLanguage.Russian:GameLanguage.English;
+            if(code==GameLanguage.Choice) return false;
+            try { GameLanguage.Save(root,code); }
+            catch(IOException error) {
+                ShowResult(GameLanguage.Text("Не удалось сохранить язык игры. ","Could not save the game language. ")+error.Message);
+                return false;
+            } catch(UnauthorizedAccessException error) {
+                ShowResult(GameLanguage.Text("Не удалось сохранить язык игры. ","Could not save the game language. ")+error.Message);
+                return false;
+            }
+            speech.Quiet();
+            speech.QuietNvda();
+            installedWorld=null;
+            installedVersions=Array.Empty<string>();
+            world=null;
+            return true;
+        }
+
+        void UpdateHomeLanguage() {
+            home.AccessibleName=GameLanguage.Text("Главное меню","Main menu");
+            driving.AccessibleName=GameLanguage.Text("Поездка","Drive");
+            guides.Text=GameLanguage.Text("Автоматические подсказки","Automatic hints");
+            audio.Text=GameLanguage.Text("Звуковые эффекты","Sound effects");
         }
         public void MenuMoved() { sound.Play(Cue.MenuMove); }
         public void AnnounceValue(string text) => speech.SayNvda(text,true);
@@ -249,7 +303,7 @@ namespace AudioDrive {
         bool checkingUpdates,updateStarted;
         async Task CheckUpdates(bool manual) {
             if(checkingUpdates) {
-                if(manual) MessageBox.Show(ActiveScreen,"Проверка обновлений уже выполняется.",Program.GameName);
+                if(manual) MessageBox.Show(ActiveScreen,GameLanguage.Text("Проверка обновлений уже выполняется.","An update check is already in progress."),Program.GameName);
                 return;
             }
             checkingUpdates=true;
@@ -257,13 +311,13 @@ namespace AudioDrive {
             try {
                 string repository=Updates.Repository(root);
                 if(repository==null) {
-                    if(manual) MessageBox.Show(ActiveScreen,"Источник обновлений GitHub ещё не настроен.",Program.GameName);
+                    if(manual) MessageBox.Show(ActiveScreen,GameLanguage.Text("Источник обновлений GitHub ещё не настроен.","The GitHub update source has not been configured."),Program.GameName);
                     return;
                 }
                 var release=await Task.Run(()=>Updates.Check(repository));
                 if(IsDisposed || Disposing || busy) return;
                 if(release==null) {
-                    if(manual) MessageBox.Show(ActiveScreen,"Установлена актуальная версия.",Program.GameName);
+                    if(manual) MessageBox.Show(ActiveScreen,GameLanguage.Text("Установлена актуальная версия.","You have the latest version."),Program.GameName);
                     return;
                 }
                 sound.SuppressMenuMusic=true;
@@ -282,7 +336,7 @@ namespace AudioDrive {
                 Close();
             } catch(Exception error) {
                 Diagnostics.Record(root,accepted ? "update.download" : "update.check",error);
-                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,"Не удалось обновить игру. "+error.Message,Program.GameName);
+                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,GameLanguage.Text("Не удалось обновить игру. ","Could not update the game. ")+error.Message,Program.GameName);
             } finally {
                 sound.SuppressMenuMusic=false;
                 checkingUpdates=false;
@@ -295,7 +349,7 @@ namespace AudioDrive {
                     "Учебная карта","Изучить звуки игры","Изучить клавиши управления","Назад");
                 if(selected<0 || selected==5) return;
                 if(selected==0) ShowHelp();
-                if(selected==1) SpeakStatus(HotkeySummary,SpeechGroup.Requested);
+                if(selected==1) SpeakStatus(LocalizedHotkeys,SpeechGroup.Requested);
                 if(selected==2 && await OpenTraining() && OpenTrip(training:true)) return;
                 if(selected==3) ShowGameSounds();
                 if(selected==4) using(var lesson=new KeyboardLesson(message=>speech.Say(SpeechGroup.Requested,message,true)))
@@ -304,7 +358,7 @@ namespace AudioDrive {
         }
         void ShowGameSounds() {
             if(!WarningAudioAvailable) {
-                MessageBox.Show(this,"Включите звуковые эффекты и установите громкость выше нуля в настройках.",Program.GameName);
+                MessageBox.Show(this,GameLanguage.Text("Включите звуковые эффекты и установите громкость выше нуля в настройках.","Enable sound effects and raise their volume above zero in Settings."),Program.GameName);
                 return;
             }
             GameSoundLesson.Show(this,sound);
@@ -326,7 +380,7 @@ namespace AudioDrive {
                 var profiles=ReadDriverProfiles();
                 var driver=profiles.Active;
                 if(driver==null) { await StartInstalledTrip(); return; }
-                int choice=ChoiceScreen.Choose(this,"Начать поездку",(driver.TransitJob!=null?"Продолжить рейс за ":"Играть за ")+driver.FullName,"Свободная поездка без персонажа","Назад");
+                int choice=ChoiceScreen.Choose(this,"Начать поездку",(driver.TransitJob!=null?GameLanguage.Text("Продолжить рейс за ","Resume service as "):GameLanguage.Text("Играть за ","Play as "))+driver.FullName,"Свободная поездка без персонажа","Назад");
                 if(choice==0) await StartInstalledTrip(profiles);
                 if(choice==1) await StartInstalledTrip();
             } catch(Exception error) { SpeakStatus("Не удалось открыть персонажей. "+error.Message); }
@@ -340,7 +394,7 @@ namespace AudioDrive {
                 while(!IsDisposed) {
                     var orderedDrivers=profiles.ActiveFirst();
                     var entries=orderedDrivers.Select(p=>p.FullName+(p.Id==profiles.ActiveId ? ", активный персонаж" : "")+
-                        (p.Base==null ? ", база не выбрана" : ", база: "+p.Base.Address)).ToArray();
+                        (p.Base==null ? GameLanguage.Text(", база не выбрана",", no base selected") : GameLanguage.Text(", база: ",", base: ")+p.Base.Address)).ToArray();
                     int choice=ChoiceScreen.Choose(this,"Персонажи",entries.Concat(new[]{"Создать персонажа","Назад"}).ToArray());
                     if(choice<0 || choice>entries.Length) return;
                     if(choice==entries.Length) {
@@ -355,9 +409,9 @@ namespace AudioDrive {
                     var driver=orderedDrivers[choice];
                     int action=ChoiceScreen.Choose(this,entries[choice],"Выбрать персонажа","Карточка персонажа","Изменить имя","Настроить базу","Страны и разрешения","Навыки","Удалить персонажа","Назад");
                     if(action==6) {
-                        if(ChoiceScreen.Choose(this,"Удалить персонажа "+driver.FullName+"? Его прогресс, имущество и заказы будут удалены.","Отмена","Удалить персонажа")==1) {
+                        if(ChoiceScreen.Choose(this,GameLanguage.Text("Удалить персонажа ","Delete character ")+driver.FullName+GameLanguage.Text("? Его прогресс, имущество и заказы будут удалены.","? Their progress, possessions and orders will be deleted."),"Отмена","Удалить персонажа")==1) {
                             profiles.RemoveDriver(driver,root);
-                            ShowResult("Персонаж "+driver.FullName+" удалён."+(profiles.Active==null ? "" : " Активный персонаж — "+profiles.Active.FullName+"."));
+                            ShowResult(GameLanguage.Text("Персонаж ","Character ")+driver.FullName+GameLanguage.Text(" удалён."," deleted.")+(profiles.Active==null ? "" : GameLanguage.Text(" Активный персонаж — "," Active character — ")+profiles.Active.FullName+"."));
                         }
                         continue;
                     }
@@ -372,9 +426,9 @@ namespace AudioDrive {
                     if(action==1) {
                         string country;
                         if(!countries.TryGetValue(driver.PrimaryCitizenship??driver.Country,out country)) country=driver.PrimaryCitizenship??driver.Country;
-                        DetailScreen.Show(this,"Карточка персонажа",new[]{driver.FullName,"Пол: "+driver.Gender,"Первичное гражданство: "+country,
-                            "Постоянная база: "+(driver.Base==null ? "не выбрана" : driver.Base.Address),driver.CurrentNeeds.Describe(),
-                            "Игровое время. "+FormatTime(DriverTime(driver)),"Опыт: "+driver.Experience,"Кошелёк."}.Concat(money.DescribeWallet(driver)).Concat(new[]{"Временные базы."}).Concat(driver.Rentals.Where(r=>r.Reserved(DriverTime(driver)) || r.Storage.Count>0).Select(r=>r.Label(DriverTime(driver)))));
+                        DetailScreen.Show(this,"Карточка персонажа",new[]{driver.FullName,"Пол: "+InterfaceText.Translate(driver.Gender),"Первичное гражданство: "+InterfaceText.Translate(country),
+                            "Постоянная база: "+(driver.Base==null ? GameLanguage.Text("не выбрана","not selected") : driver.Base.Address),driver.CurrentNeeds.Describe(),
+                            GameLanguage.Text("Игровое время. ","Game time. ")+FormatTime(DriverTime(driver)),GameLanguage.Text("Опыт: ","XP: ")+driver.Experience,"Кошелёк."}.Concat(money.DescribeWallet(driver)).Concat(new[]{"Временные базы."}).Concat(driver.Rentals.Where(r=>r.Reserved(DriverTime(driver)) || r.Storage.Count>0).Select(r=>r.Label(DriverTime(driver)))));
                     }
                     if(action==2) {
                         string name=DriverProfiles.AskName(this,driver.Name);
@@ -388,7 +442,7 @@ namespace AudioDrive {
             while(true) {
                 var rows=countries.Select(country=>country.Value+". "+CountryAccess.Describe(CountryAccess.Effective(driver,country.Key)))
                     .Concat(new[]{"Назад"}).ToArray();
-                selected=ChoiceScreen.ChooseAt(this,"Страны и разрешения. "+driver.FullName,selected,rows);
+                selected=ChoiceScreen.ChooseAt(this,GameLanguage.Text("Страны и разрешения. ","Countries and permits. ")+driver.FullName,selected,rows);
                 if(selected<0 || selected==countries.Length) return;
                 string code=countries[selected].Key;
                 var current=CountryAccess.Effective(driver,code);
@@ -466,14 +520,14 @@ namespace AudioDrive {
                         }));
                         if(IsDisposed) return;
                         if(loaded==null) {
-                            MessageBox.Show(this,"Не удалось прочитать карты: "+string.Join(", ",skipped),Program.GameName);
+                            MessageBox.Show(this,GameLanguage.Text("Не удалось прочитать карты: ","Could not read these maps: ")+string.Join(", ",skipped),Program.GameName);
                             return;
                         }
                         installedWorld=loaded;
                         // A temporarily unreadable region must be retried on the next launch.
                         installedVersions=skipped.Count==0 ? versions : new string[0];
                     }
-                    if(skipped.Count>0) MessageBox.Show(this,"Эти файлы не удалось прочитать: "+string.Join(", ",skipped),Program.GameName);
+                    if(skipped.Count>0) MessageBox.Show(this,GameLanguage.Text("Эти файлы не удалось прочитать: ","Could not read these files: ")+string.Join(", ",skipped),Program.GameName);
                 } finally { if(!IsDisposed) SetBusy(false); }
                 world=installedWorld;
                 if(profiles==null) OpenTrip(true);
@@ -483,7 +537,8 @@ namespace AudioDrive {
         async Task<Spot> RandomBaseAddress(DriverProfile driver) {
             string locality;
             using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,StartPosition=FormStartPosition.CenterParent,Width=500,Height=140})
-            using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName="Населённый пункт. Оставьте пустым для выбора по всей стране."}) {
+            using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=GameLanguage.Text(
+                "Населённый пункт. Оставьте пустым для выбора по всей стране.","Locality. Leave blank to search the entire country.")}) {
                 var ok=MapManager.ButtonFor("Предложить адрес");
                 var cancel=MapManager.ButtonFor("Назад");
                 ok.DialogResult=DialogResult.OK; cancel.DialogResult=DialogResult.Cancel;
@@ -519,7 +574,7 @@ namespace AudioDrive {
                 finally { if(!IsDisposed) SetBusy(false); }
                 if(IsDisposed) return null;
                 if(point==null) break;
-                int choice=ChoiceScreen.Choose(this,"Предлагаемый адрес базы: "+MapLocation.DisplayAddress(map,point)+".",
+                int choice=ChoiceScreen.Choose(this,GameLanguage.Text("Предлагаемый адрес базы: ","Suggested base address: ")+MapLocation.DisplayAddress(map,point)+".",
                     "Выбрать этот адрес","Предложить другой адрес","Назад");
                 if(choice==0) return point;
                 if(choice!=1) return null;
@@ -531,7 +586,7 @@ namespace AudioDrive {
             var driver=profiles.Active;
             Realism.Clock=new GameClock(DriverTime(driver));
             if(driver.Base==null || setupOnly) {
-                int action=ChoiceScreen.Choose(this,"База персонажа "+driver.FullName,"Найти адрес базы","Предложить случайный адрес","Управление картами","Назад");
+                int action=ChoiceScreen.Choose(this,GameLanguage.Text("База персонажа ","Character base: ")+driver.FullName,"Найти адрес базы","Предложить случайный адрес","Управление картами","Назад");
                 if(action==2) { ManageMaps(); await StartInstalledTrip(profiles,setupOnly); return; }
                 if(action<0 || action>1) return;
                 var currentWorld=world;
@@ -722,19 +777,30 @@ namespace AudioDrive {
             else if(paused) Resume();
             Say("Автопилот включён. Для ручного управления нажмите клавишу вождения или P.",true,SpeechGroup.Vehicle);
         }
-        string Toggle(bool value) { return value ? "включено" : "выключено"; }
+        string Toggle(bool value) { return value ? GameLanguage.Text("включено","on") : GameLanguage.Text("выключено","off"); }
         void ShowSettings() {
             Pause();
-            const string hints="Автоматические подсказки: ";
+            string hints=GameLanguage.Text("Автоматические подсказки: ","Automatic hints: ");
             bool checkUpdates=false;
+            bool changedLanguage=false;
             var mapManager=new MapManager(root);
 
             ChoiceScreen.Interact(ActiveScreen,"Настройки",new object[]{
+                GameLanguage.Text("Язык игры. Русский","Game language. English"),
                 hints+Toggle(guides.Checked),"Настройки громкости","Озвучивание","Ориентиры",
                 "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Источник карт. "+mapManager.SourceLabel,"Общественный транспорт","Настройки реализма","Назад"
             },(screen,selected)=>{
+                if(selected==0) {
+                    if(trip!=null) {
+                        ShowResult(GameLanguage.Text("Завершите поездку, чтобы изменить язык игры.","End your drive before changing the game language."));
+                        return true;
+                    }
+                    changedLanguage=SelectGameLanguage(screen);
+                    return !changedLanguage;
+                }
+                selected--;
                 switch(selected) {
-                    case 0: guides.Checked=!guides.Checked; screen.UpdateItem(0,hints+Toggle(guides.Checked)); break;
+                    case 0: guides.Checked=!guides.Checked; screen.UpdateItem(1,hints+Toggle(guides.Checked)); break;
                     case 1: ShowVolumeSettings(screen); break;
                     case 2: ShowSpeechSettings(screen); break;
                     case 3: ShowLandmarkSettings(screen); break;
@@ -745,15 +811,19 @@ namespace AudioDrive {
                     case 8: ShowMapNameSettings(screen); break;
                     case 10: TransitSettings(screen); break;
                     case 11: ShowRealismSettings(screen); break;
-                    case 9: mapManager.SelectSource(screen); screen.UpdateItem(9,"Источник карт. "+mapManager.SourceLabel); break;
+                    case 9: mapManager.SelectSource(screen); screen.UpdateItem(10,"Источник карт. "+mapManager.SourceLabel); break;
                     default: return false;
                 }
                 return true;
             });
+            if(changedLanguage) {
+                UpdateHomeLanguage();
+                UpdateHome();
+            }
             if(checkUpdates) CheckUpdatesFromSettings();
         }
         void ShowRealismSettings(IWin32Window owner) {
-            const string label="Игнорировать закрытие дорог. ";
+            string label=GameLanguage.Text("Игнорировать закрытие дорог. ","Ignore road closures. ");
             ChoiceScreen.Interact(owner,"Настройки реализма",new object[]{label+Toggle(Realism.IgnoreClosures),"Назад"},(screen,index)=>{
                 if(index!=0) return false;
                 bool enable=!Realism.IgnoreClosures;
@@ -772,8 +842,10 @@ namespace AudioDrive {
         }
         void ShowMapNameSettings(IWin32Window owner) {
             if(trip!=null) { ShowResult("Завершите поездку, чтобы изменить язык названий."); return; }
-            int choice=ChoiceScreen.ChooseAt(owner,"Язык названий на карте. Сейчас: "+(MapNames.LocalNames ? "местные названия." : "русский, английский, местный."),
-                MapNames.LocalNames ? 1 : 0,"Язык игры (русский), английский, местный","Местные названия","Назад");
+            string preference=GameLanguage.Text("Язык игры, английский, местный","English, then local names");
+            int choice=ChoiceScreen.ChooseAt(owner,GameLanguage.Text("Язык названий на карте. Сейчас: ","Map names. Current preference: ")+
+                (MapNames.LocalNames ? GameLanguage.Text("местные названия.","local names.") : preference+"."),
+                MapNames.LocalNames ? 1 : 0,preference,"Местные названия","Назад");
             if(choice<0 || choice>1) return;
             speechSettings.LocalMapNames=MapNames.LocalNames=choice==1;
             speechSettings.Save(speechSettingsPath);
@@ -782,7 +854,7 @@ namespace AudioDrive {
         bool ShowDataCleanup(IWin32Window owner) {
             const string title="Очистить данные игры";
             if(trip!=null) {
-                MessageBox.Show(ActiveScreen,"Завершите поездку, чтобы очистить данные игры.",Program.GameName);
+                MessageBox.Show(ActiveScreen,GameLanguage.Text("Завершите поездку, чтобы очистить данные игры.","End the drive before clearing game data."),Program.GameName);
                 return false;
             }
             var categories=new[]{DataCategory.Profiles,DataCategory.Settings,DataCategory.Maps,DataCategory.MapCache};
@@ -802,18 +874,18 @@ namespace AudioDrive {
                 }
                 var scope=selected==0 ? DataCategory.All : marked;
                 if(scope==0) {
-                    MessageBox.Show(screen.Window,"Выберите хотя бы одну категорию.",Program.GameName);
+                    MessageBox.Show(screen.Window,GameLanguage.Text("Выберите хотя бы одну категорию.","Select at least one category."),Program.GameName);
                     return true;
                 }
                 string summary=scope==DataCategory.All ? "Все данные игры" :
                     string.Join(", ",labels.Where((label,i)=>(scope&categories[i])!=0));
                 string explanation=(scope&DataCategory.Maps)!=0 ?
-                    " Подключённые файлы за пределами папок игры останутся на диске." : "";
+                    GameLanguage.Text(" Подключённые файлы за пределами папок игры останутся на диске."," Linked files outside the game folders will stay on disk.") : "";
                 if(ChoiceScreen.Choose(screen,summary+". Данные будут удалены без возможности восстановления."+
                     explanation,"Отмена","Удалить данные")!=1) return true;
                 var errors=GameData.Clear(root,scope);
-                MessageBox.Show(screen.Window,errors.Length==0 ? "Выбранные данные удалены. Игра будет перезапущена." :
-                    "Очистка завершилась с ошибками. Игра будет перезапущена.\r\n"+string.Join("\r\n",errors),Program.GameName);
+                MessageBox.Show(screen.Window,errors.Length==0 ? GameLanguage.Text("Выбранные данные удалены. Игра будет перезапущена.","The selected data was deleted. The game will restart.") :
+                    GameLanguage.Text("Очистка завершилась с ошибками. Игра будет перезапущена.\r\n","Some data could not be cleared. The game will restart.\r\n")+string.Join("\r\n",errors),Program.GameName);
                 restarting=true;
                 return false;
             });
@@ -822,9 +894,9 @@ namespace AudioDrive {
         }
         void ShowTimeSettings(IWin32Window owner) {
             Func<string[]> items=()=>new[]{
-                "Формат часов. "+(speechSettings.TwelveHourClock ? "12-часовой" : "24-часовой"),
+                GameLanguage.Text("Формат часов. ","Clock format. ")+(speechSettings.TwelveHourClock ? GameLanguage.Text("12-часовой","12-hour") : GameLanguage.Text("24-часовой","24-hour")),
                 "Секунды: "+Toggle(speechSettings.ClockSeconds),
-                "Формат даты. "+(speechSettings.NumericDate ? "числами" : "словами"),
+                GameLanguage.Text("Формат даты. ","Date format. ")+(speechSettings.NumericDate ? GameLanguage.Text("числами","numeric") : GameLanguage.Text("словами","written")),
                 "Возврат к обычной скорости перед остановкой и развилкой: "+Toggle(speechSettings.SlowTimeForControls),"Назад"};
             ChoiceScreen.Interact(owner,"Игровое время",items(),(screen,selected)=>{
                 switch(selected) {
@@ -841,7 +913,7 @@ namespace AudioDrive {
         }
         void ShowVolumeSettings(IWin32Window owner) {
             using(var screen=new VolumeScreen(owner as IMenuSound,value=>speech.SayNvda(value,true))) {
-                screen.AccessibleName="Настройки громкости";
+                screen.AccessibleName=GameLanguage.Text("Настройки громкости","Volume settings");
                 screen.AddVolume("Громкость эффектов",speechSettings.EffectsVolume,5,value=>{
                     speechSettings.EffectsVolume=value; sound.Volume=value/100f;
                 });
@@ -900,7 +972,7 @@ namespace AudioDrive {
             "Перестроения и выбор съезда","Границы административных территорий"
         };
         static readonly string[] speechChannelLabels={"Системный SAPI","NVDA","Без озвучивания"};
-        const string AutomaticVoice="Автоматически, русский при наличии";
+        static string AutomaticVoice=>GameLanguage.Text("Автоматически, русский при наличии","Automatic, prefer an English voice");
         void ShowSpeechSettings(IWin32Window owner) {
             var voices=speech.Voices();
             Func<string> voiceLabel=()=>{
@@ -908,12 +980,13 @@ namespace AudioDrive {
                 return "Голос SAPI: "+(current>0 ? voices[current-1].Name : AutomaticVoice);
             };
             using(var screen=new VolumeScreen(owner as IMenuSound,value=>speech.SayNvda(value,true))) {
-                screen.AccessibleName="Озвучивание";
+                screen.AccessibleName=GameLanguage.Text("Озвучивание","Speech settings");
                 screen.AddAction("Каналы вывода по типам сообщений",()=>ShowSpeechChannels(screen));
                 int voice=-1;
                 voice=screen.AddAction(voiceLabel(),()=>{
                     if(voices.Length==0) { ReportNoSapi(); return; }
-                    var labels=new[] {AutomaticVoice}.Concat(voices.Select(v=>v.Name+" — "+v.Culture.DisplayName)).ToArray();
+                    var labels=new[] {AutomaticVoice}.Concat(voices.Select(v=>v.Name+" — "+
+                        (GameLanguage.Code==GameLanguage.English ? v.Culture.EnglishName : v.Culture.DisplayName))).ToArray();
                     int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
                     int choice=ChoiceScreen.ChooseAt(screen,"Голос SAPI",current,labels);
                     if(choice>=0) {
@@ -948,7 +1021,7 @@ namespace AudioDrive {
             });
         }
         void ReportNoSapi() {
-            MessageBox.Show(ActiveScreen,"SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.",Program.GameName);
+            MessageBox.Show(ActiveScreen,GameLanguage.Text("SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.","SAPI could not speak. Check that a SAPI voice is installed in Windows."),Program.GameName);
         }
         void SaveSpeechSettings() {
             try { speechSettings.Save(speechSettingsPath); }
@@ -956,11 +1029,31 @@ namespace AudioDrive {
             catch(UnauthorizedAccessException) { ReportSpeechSaveError(); }
         }
         void ReportSpeechSaveError() {
-            MessageBox.Show(ActiveScreen,"Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.",Program.GameName);
+            MessageBox.Show(ActiveScreen,GameLanguage.Text("Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.","Your settings will apply until the game closes. Write access to the game folder is required to save them."),Program.GameName);
         }
         const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, J — стеклоочистители, W — газ, S — тормоз, A и D — перестроение и съезд на обочину, стрелки влево и вправо — выбор поворота, пробел — ручной тормоз, R — передача, Shift плюс U — разворот, B — ремень безопасности, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, Shift+F3 — перекрёсток с именованной дорогой, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, Q — голод, жажда и бодрость, C — денежные средства, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон. Control плюс R — радио, Control плюс Page Up и Page Down — станции, Control плюс H — включить или выключить радио. Control плюс Shift плюс T — теги дороги. I — инвентарь, U — статус аксессуаров, Control плюс U — аксессуары.";
         void ShowHelp() {
             Pause();
+            if(GameLanguage.Code==GameLanguage.English) {
+                DetailScreen.Show(ActiveScreen,"Help",new[]{
+                    "Getting started",
+                    "Download a region in Manage maps. Under Characters, create a driver and choose a permanent home base in their country of primary citizenship. A new character starts inside their home base. In Free drive, choose any available address or place. The training map is under Help and training.",
+                    "", "Driving and keyboard shortcuts", EnglishHotkeys,
+                    "Press A or D once to change lanes. A sound confirms the manoeuvre and the game announces your new lane, counted from the left. Use the Left and Right arrow keys to choose an exit from a suitable lane. From the outer lane, press A or D to pull onto an available shoulder at up to 20 km/h. A short sound on the attempted side warns of the road edge or oncoming traffic. Lane changes stay within your direction of travel. In reverse you can move to an available lane in your direction if the map has one. A falling tone on the side of a bend warns that you are approaching it too fast.",
+                    "Brake to cancel cruise control. Press a driving key to take over from autopilot. The drive menu and other windows pause your drive.",
+                    "", "Navigation and nearby places",
+                    "Open Navigation to select an address or a place. Use Points of interest to search the map, inspect tags or plan a route. To interact with a place, stop within 50 metres, unbuckle with B and press F11.",
+                    "", "Public transport",
+                    "At a permanent or rented home base, open Special assignments, then Public transport. One end of the route must be within 50 km. You need work permission in the country of departure. In Settings, you can show completed services again.",
+                    EnglishTransitHelp,
+                    "Open the doors at the first stop. Brake until the platform sound is directly beside you. The sound changes if you pass the stop. After boarding, announce departure and close the doors. To qualify for payment, serve both termini and at least 80 percent of required stops.",
+                    "", "Character and phone",
+                    "Use phone apps to take jobs and earn money, experience and reputation. Hunger, thirst and energy change with game time. At your home base you can sleep, manage storage and service the car. You can plan a route home and drive there yourself. Returning home from the drive menu uses time and fuel, and charges any applicable tolls. Open Settings to configure speech, sound and alerts.",
+                    "", "Radio",
+                    "Ctrl+R opens the receiver. Ctrl+Page Up and Ctrl+Page Down tune to the next and previous frequencies. Ctrl+Shift+R turns the radio on or off. Ctrl+H checks for roads and tracks above and below. Streaming requires an internet connection."
+                });
+                return;
+            }
             DetailScreen.Show(ActiveScreen,"Справка",new[]{
                 "Начало поездки",
                 "Скачайте нужный регион в разделе «Управление картами». В разделе «Персонажи» можно создать водителя и выбрать адрес постоянной базы в стране первичного гражданства. Игра за нового персонажа начинается на базе. В свободной поездке выберите любой доступный адрес или место. Учебная карта доступна в разделе «Справка и обучение».",
@@ -982,7 +1075,8 @@ namespace AudioDrive {
             try {
                 var entries=ReadChangeLog();
                 var labels=entries.Select(entry=>entry[0].TrimEnd()).ToArray();
-                var items=labels.Select(label=>label=="Версия "+Updates.VersionText ? label+" — текущая" : label)
+                var items=labels.Select(label=>label==GameLanguage.Text("Версия ","Version ")+Updates.VersionText ?
+                    label+GameLanguage.Text(" — текущая"," — current") : label)
                     .Concat(new[]{"Назад"}).ToArray();
                 int selected=0;
                 while(true) {
@@ -990,16 +1084,25 @@ namespace AudioDrive {
                     if(selected<0 || selected>=entries.Length) return;
                     DetailScreen.Show(this,labels[selected],new[]{entries[selected][1].Trim()});
                 }
-            } catch(IOException error) { MessageBox.Show(this,"Не удалось открыть журнал изменений. "+error.Message,Program.GameName); }
+            } catch(IOException error) { MessageBox.Show(this,GameLanguage.Text("Не удалось открыть журнал изменений. ","Could not open the changelog. ")+error.Message,Program.GameName); }
         }
         internal static string[][] ReadChangeLog() {
-            using(var stream=typeof(GameWindow).Assembly.GetManifestResourceStream("ChangeLog.txt")) {
-                if(stream==null) throw new InvalidDataException("В сборке отсутствует история версий.");
-                using(var reader=new StreamReader(stream))
-                    return System.Text.RegularExpressions.Regex.Split(reader.ReadToEnd(),@"(?m)(?=^Версия [0-9])")
-                        .Select(entry=>entry.Trim()).Where(entry=>entry!="")
-                        .Select(entry=>entry.Split(new[]{'\n'},2)).Where(entry=>entry.Length==2).ToArray();
+            var assembly=typeof(GameWindow).Assembly;
+            string[][] Read(string resource) {
+                using var stream=assembly.GetManifestResourceStream(resource);
+                if(stream==null) return Array.Empty<string[]>();
+                using var reader=new StreamReader(stream);
+                return System.Text.RegularExpressions.Regex.Split(reader.ReadToEnd(),@"(?m)(?=^(?:Версия|Version) [0-9])")
+                    .Select(entry=>entry.Trim()).Where(entry=>entry!="")
+                    .Select(entry=>entry.Split(new[]{'\n'},2)).Where(entry=>entry.Length==2).ToArray();
             }
+            var russian=Read("ChangeLog.txt");
+            if(russian.Length==0) throw new InvalidDataException("В сборке отсутствует история версий.");
+            if(GameLanguage.Code!=GameLanguage.English) return russian;
+            static string VersionOf(string[] entry) => entry[0][7..].Trim();
+            var english=Read("ChangeLog.en.txt").ToDictionary(VersionOf,StringComparer.Ordinal);
+            return russian.Select(entry=>english.TryGetValue(VersionOf(entry),out var localized) ? localized :
+                new[]{"Version "+VersionOf(entry),entry[1]}).ToArray();
         }
 
 
@@ -1033,7 +1136,7 @@ namespace AudioDrive {
             var elapsed=Stopwatch.StartNew();
             void ReportProgress() {
                 string state=cancellation?.IsCancellationRequested==true ? "Останавливаю поиск." : detail;
-                SpeakStatus(state+" Прошло секунд: "+(long)elapsed.Elapsed.TotalSeconds+".",SpeechGroup.Requested);
+                SpeakStatus(state+GameLanguage.Text(" Прошло секунд: "," Seconds elapsed: ")+(long)elapsed.Elapsed.TotalSeconds+".",SpeechGroup.Requested);
             }
             var owner=(Form)ActiveScreen;
             using var status=new ProgressMenu(this,message,cancellation==null ? null : cancellation.Cancel,ReportProgress);
@@ -1121,6 +1224,11 @@ namespace AudioDrive {
             await BuildRoute(car.Route.Address);
         }
         string RouteSummary(RoutePlan route) {
+            if(GameLanguage.Code==GameLanguage.English) {
+                string label=route.Mode==RouteMode.Fastest ? "Fastest route" : "Shortest route";
+                return $"{label}. {(route.Meters/1000).ToString("0.##",GameLanguage.Culture)} km. "+
+                    $"About {Math.Max(1,Math.Round(route.EstimatedSeconds/60))} minutes."+RouteFees(route)+FerrySummary(route);
+            }
             string name=route.Mode==RouteMode.Fastest ? "Быстрый маршрут" : "Короткий маршрут";
             return name+". "+(route.Meters/1000).ToString("0.##")+" км. Примерно "+
                 Math.Max(1,Math.Round(route.EstimatedSeconds/60))+" мин."+RouteFees(route)+FerrySummary(route);
@@ -1138,12 +1246,13 @@ namespace AudioDrive {
                 double maxSpeed=car.Vehicle.MaxSpeedKph;
                 bool avoid=speechSettings.AvoidTolls,avoidFerries=speechSettings.AvoidFerries;
                 using(var cancel=new CancellationTokenSource()) {
-                    var result=await LoadWithStatus("Строю маршрут. Пробел — ход расчёта. Escape — отмена. "+(address.Address=="" ? address.Name : address.Address)+".",
+                    var result=await LoadWithStatus(GameLanguage.Text("Строю маршрут. Пробел — ход расчёта. Escape — отмена. ",
+                        "Calculating route. Press Space for progress or Escape to cancel. ")+(address.Address=="" ? address.Name : address.Address)+".",
                         progress=>Task.Run(()=>{
                             var alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,avoid,avoidFerries,cancel.Token,routeCountry,progress);
                             bool fallback=(avoid || avoidFerries) && alternatives.Length==0;
                             if(fallback) alternatives=RoutePlan.Alternatives(map,road,offset,address,turns,lane,maxSpeed,false,false,cancel.Token,routeCountry,
-                                step=>progress("Ищу без исключений. "+step));
+                                step=>progress(GameLanguage.Text("Ищу без исключений. ","Searching without route exclusions. ")+step));
                             return Tuple.Create(alternatives,fallback);
                         }),"Навигатор",cancel);
                     if(IsDisposed) return;
@@ -1160,10 +1269,13 @@ namespace AudioDrive {
                         car.SetRoute(planned); routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
                         built=true;
                         string summary=RouteSummary(planned)+" ";
-                        message=(wasAuto ? "Автопилот выключен. " : "")+"Маршрут построен. "+summary+warning+(planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+" Закройте меню клавишей Tab, чтобы продолжить поездку.";
+                        message=(wasAuto ? GameLanguage.Text("Автопилот выключен. ","Autopilot off. ") : "")+
+                            GameLanguage.Text("Маршрут построен. ","Route calculated. ")+summary+warning+
+                            (planned.ApproachNote=="" ? "" : planned.ApproachNote+" ")+car.Guidance()+
+                            GameLanguage.Text(" Закройте меню клавишей Tab, чтобы продолжить поездку."," Press Tab to close the menu and resume driving.");
                     }
             }
-            } catch(OperationCanceledException) { return; } catch(Exception ex) { message="Не удалось построить маршрут. "+ex.Message; }
+            } catch(OperationCanceledException) { return; } catch(Exception ex) { message=GameLanguage.Text("Не удалось построить маршрут. ","Could not calculate the route. ")+ex.Message; }
             finally { if(!IsDisposed) SetBusy(false); }
             if(built) Say(message,true,SpeechGroup.Requested);
             else ShowResult(message,"Навигатор");
@@ -1184,6 +1296,12 @@ namespace AudioDrive {
             return time;
         }
         string FormatTime(DateTimeOffset time) {
+            if(GameLanguage.Code==GameLanguage.English) {
+                string format=(speechSettings.TwelveHourClock?"h:mm":"HH:mm")+
+                    (speechSettings.ClockSeconds?":ss":"")+(speechSettings.TwelveHourClock?" tt":"");
+                return time.ToString(format,GameLanguage.Culture)+". "+
+                    time.ToString(speechSettings.NumericDate?"dd.MM.yyyy":"d MMMM yyyy",GameLanguage.Culture)+".";
+            }
             return new GameClock(time).Describe(speechSettings.TwelveHourClock,speechSettings.ClockSeconds,speechSettings.NumericDate);
         }
         string NeedsStatus() {
@@ -1192,7 +1310,7 @@ namespace AudioDrive {
         }
         void SetTimeRate(int index) {
             tripTime.SetRate(index);
-            Say("Скорость игрового времени. "+tripTime.Rate+" раз.",true,SpeechGroup.Requested);
+            Say(GameLanguage.Text("Скорость игрового времени. ","Game speed: ")+tripTime.Rate+GameLanguage.Text(" раз."," times normal."),true,SpeechGroup.Requested);
         }
         void SlowTimeIfNeeded(bool lookAhead) {
             if(tripTime.Rate<=1 || car.RidingFerry!=null) return;
@@ -1200,38 +1318,52 @@ namespace AudioDrive {
             tripTime.SetRate(0);
             Say("Обычная скорость игрового времени.",false,SpeechGroup.Warning);
         }
-        string SpeedStatus() { return "Скорость: "+SpeedRule.Unit(car.Speed*3.6)+". "+car.SpeedLimit.Describe()+
-            (Drive.AdvisoryKph(car.Lane)>0 ? " Рекомендованная скорость: "+SpeedRule.Unit(Drive.AdvisoryKph(car.Lane))+"." : ""); }
+        string SpeedStatus() { return GameLanguage.Text("Скорость: ","Speed: ")+SpeedRule.Unit(car.Speed*3.6)+". "+car.SpeedLimit.Describe()+
+            (Drive.AdvisoryKph(car.Lane)>0 ? GameLanguage.Text(" Рекомендованная скорость: "," Advisory speed: ")+SpeedRule.Unit(Drive.AdvisoryKph(car.Lane))+"." : ""); }
 
         string RoadStatus() {
             int bearing=(int)Math.Round((car.Heading*180/Math.PI+360)%360/45)%8;
-            string course=new[] {"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}[bearing];
+            string course=GameLanguage.Code==GameLanguage.English ?
+                new[]{"north","northeast","east","southeast","south","southwest","west","northwest"}[bearing] :
+                new[]{"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}[bearing];
             var scene=sound.Environment;
             string surrounding=scene==null ? "" : EnvironmentTags.Label(scene.Background)+". ";
-            string grade=Math.Abs(car.Grade)<0.012 ? "" : (car.Grade>0 ? "Подъём " : "Спуск ")+Math.Round(Math.Abs(car.Grade)*100)+" процентов. ";
-            string rough=car.Roughness>=0.45 ? "Неровная дорога. " : "";
+            string grade=Math.Abs(car.Grade)<0.012 ? "" : (car.Grade>0 ? GameLanguage.Text("Подъём ","Uphill grade: ") : GameLanguage.Text("Спуск ","Downhill grade: "))+Math.Round(Math.Abs(car.Grade)*100)+GameLanguage.Text(" процентов. "," percent. ");
+            string rough=car.Roughness>=0.45 ? GameLanguage.Text("Неровная дорога. ","Rough road. ") : "";
             int lane=car.PhysicalLane;
             double relative=car.Lateral-car.Lane.Rules.Center(lane,car.Lane.HalfWidth);
-            string alignment=Math.Abs(relative)<0.32 ? (lane>0 ? "По центру полосы. " : "По центру дороги. ") :
-                Math.Round(Math.Abs(relative),1)+" метра "+(relative<0 ? "левее" : "правее")+(lane>0 ? " центра полосы. " : " центра дороги. ");
+            string alignment=Math.Abs(relative)<0.32 ? (lane>0 ? GameLanguage.Text("По центру полосы. ","Centred in the lane. ") : GameLanguage.Text("По центру дороги. ","Centred on the road. ")) :
+                Math.Round(Math.Abs(relative),1)+GameLanguage.Text(" метра "," metres ")+(relative<0 ? GameLanguage.Text("левее","left of") : GameLanguage.Text("правее","right of"))+(lane>0 ? GameLanguage.Text(" центра полосы. "," the lane centre. ") : GameLanguage.Text(" центра дороги. "," the road centre. "));
             string flow=car.CurrentFlow==LaneFlow.Shared && !car.SharedTurn && !SpecialRoad.WholeReversible(car.Lane) ?
-                "Общая полоса. " : "";
-            return car.Lane.Name+". "+flow+car.LaneStatus()+car.Lane.Rules.Describe(car.Lateral,car.Lane.HalfWidth)+" "+
-                alignment+(car.ChangingLane ? "Перестраиваемся. " : "")+car.AccessStatus()+car.RoadGeometryStatus()+
-                RoadDescription(car.Lane.Context)+grade+rough+surrounding+"Курс "+course+".";
+                GameLanguage.Text("Общая полоса. ","Shared lane. ") : "";
+            return InterfaceText.Translate(car.Lane.Name)+". "+flow+car.LaneStatus()+car.Lane.Rules.Describe(car.Lateral,car.Lane.HalfWidth)+" "+
+                alignment+(car.ChangingLane ? GameLanguage.Text("Перестраиваемся. ","Changing lanes. ") : "")+car.AccessStatus()+car.RoadGeometryStatus()+
+                RoadDescription(car.Lane.Context)+grade+rough+surrounding+GameLanguage.Text("Курс ","Heading ")+course+".";
         }
         string VehicleSummary() {
+            if(GameLanguage.Code==GameLanguage.English) {
+                string gear=car.Reverse ? "reverse" : "forward";
+                string autopilot=car.AutopilotActive ? "on" : "off";
+                string average=car.Travel>=1000 ? $" Average consumption: {car.FuelUsed*100000/car.Travel:0.0} litres per 100 km." : "";
+                return $"{car.Vehicle.Name}. {EngineStatus()} {SeatBeltStatus()} Gear: {gear}. {FuelStatus()} "+
+                    $"{car.AppearanceStatus} {CruiseStatus()} Autopilot: {autopilot}. Trip distance: {car.Travel/1000:0.00} km.{average}";
+            }
             string consumption=car.Travel>=1000 ?
                 " Средний расход за поездку: "+(car.FuelUsed*100000/car.Travel).ToString("0.0")+" л на 100 км." : "";
             return car.Vehicle.Name+". "+EngineStatus()+" "+SeatBeltStatus()+" Передача: "+(car.Reverse ? "задний ход." : "передний ход.")+
                 " "+FuelStatus()+" "+car.AppearanceStatus+" "+CruiseStatus()+" "+(car.AutopilotActive ? "Автопилот включён." : "Автопилот выключен.")+
                 " Пробег за поездку: "+(car.Travel/1000).ToString("0.00")+" км."+consumption;
         }
-        string SeatBeltStatus() { return car.SeatBeltFastened ? "Ремень пристёгнут." : "Ремень отстёгнут."; }
+        string SeatBeltStatus() { return car.SeatBeltFastened ? GameLanguage.Text("Ремень пристёгнут.","Seat belt fastened.") :
+            GameLanguage.Text("Ремень отстёгнут.","Seat belt unfastened."); }
         string FuelStatus() {
-            if(car.OutOfFuel) return "Бак пуст.";
+            if(car.OutOfFuel) return GameLanguage.Text("Бак пуст.","Fuel tank empty.");
             string liters=car.FuelLiters<0.1 ? "меньше 0,1" : car.FuelLiters.ToString("0.#");
             int percent=Math.Max(1,(int)Math.Round(car.FuelLiters/car.Vehicle.TankLiters*100));
+            if(GameLanguage.Code==GameLanguage.English)
+                return "Required fuel: "+InterfaceText.Translate(FuelPrices.Name(car.Vehicle.RequiredFuel))+". Fuel remaining: "+
+                    (car.FuelLiters<0.1 ? "less than 0.1" : car.FuelLiters.ToString("0.#",GameLanguage.Culture))+
+                    " litres out of "+car.Vehicle.TankLiters+", "+percent+" percent.";
             return "Требуемое топливо: "+FuelPrices.Name(car.Vehicle.RequiredFuel)+". Остаток топлива: "+liters+" л из "+car.Vehicle.TankLiters+" л, "+percent+" процентов.";
         }
 
@@ -1239,30 +1371,34 @@ namespace AudioDrive {
             if(car==null) return;
             var vehicle=car.Vehicle;
             var rows=new List<string> {
-                "Автомобиль: "+vehicle.Name+".",
+                GameLanguage.Text("Автомобиль: ","Vehicle: ")+InterfaceText.Translate(vehicle.Name)+".",
                 EngineStatus(),
                 SeatBeltStatus(),
-                "Передача: "+(car.Reverse ? "задний ход." : "передний ход."),
-                "Текущая скорость: "+SpeedRule.Unit(car.Speed*3.6)+".",
-                "Максимальная скорость автомобиля: "+SpeedRule.Unit(vehicle.MaxSpeedKph)+".",
+                GameLanguage.Text("Передача: ","Gear: ")+(car.Reverse ? GameLanguage.Text("задний ход.","reverse.") : GameLanguage.Text("передний ход.","forward.")),
+                GameLanguage.Text("Текущая скорость: ","Current speed: ")+SpeedRule.Unit(car.Speed*3.6)+".",
+                GameLanguage.Text("Максимальная скорость автомобиля: ","Top speed: ")+SpeedRule.Unit(vehicle.MaxSpeedKph)+".",
                 car.SpeedLimit.Describe(),
                 FuelStatus(),
                 car.AppearanceStatus,
-                "Объём бака: "+vehicle.TankLiters+" л.",
-                "Пробег за поездку: "+(car.Travel/1000).ToString("0.00")+" км.",
+                GameLanguage.Text($"Объём бака: {vehicle.TankLiters} л.",$"Tank capacity: {vehicle.TankLiters} litres."),
+                GameLanguage.Text($"Пробег за поездку: {car.Travel/1000:0.00} км.",$"Trip distance: {car.Travel/1000:0.00} km."),
                 CruiseStatus(),
                 car.AutopilotActive ? "Автопилот включён." : "Автопилот выключен.",
-                "Двигатель: "+vehicle.Engine+".",
-                "Коробка автомобиля: "+vehicle.Transmission+".",
-                "Паспортный разгон от 0 до 100 км/ч: "+vehicle.ZeroToHundred+" с.",
-                "Паспортный расход в смешанном цикле: "+vehicle.CombinedConsumption+" л на 100 км."
+                GameLanguage.Text("Двигатель: ","Engine: ")+InterfaceText.Translate(vehicle.Engine)+".",
+                GameLanguage.Text("Коробка автомобиля: ","Transmission: ")+InterfaceText.Translate(vehicle.Transmission)+".",
+                GameLanguage.Text($"Паспортный разгон от 0 до 100 км/ч: {vehicle.ZeroToHundred} с.",$"Rated acceleration from 0 to 100 km/h: {vehicle.ZeroToHundred} seconds."),
+                GameLanguage.Text($"Паспортный расход в смешанном цикле: {vehicle.CombinedConsumption} л на 100 км.",
+                    $"Rated combined fuel consumption: {vehicle.CombinedConsumption} litres per 100 km.")
             };
             if(car.Travel>=1000)
-                rows.Insert(9,"Средний расход за поездку: "+(car.FuelUsed*100000/car.Travel).ToString("0.0")+" л на 100 км.");
+                rows.Insert(9,GameLanguage.Text($"Средний расход за поездку: {car.FuelUsed*100000/car.Travel:0.0} л на 100 км.",
+                    $"Average trip consumption: {car.FuelUsed*100000/car.Travel:0.0} litres per 100 km."));
             DetailScreen.Show(ActiveScreen,"Статус автомобиля",rows);
         }
         string EngineStatus() {
-            return car.EngineRunning ? "Двигатель работает." : car.EngineStarting ? "Двигатель запускается." : "Двигатель выключен.";
+            return car.EngineRunning ? GameLanguage.Text("Двигатель работает.","Engine running.") :
+                car.EngineStarting ? GameLanguage.Text("Двигатель запускается.","Engine starting.") :
+                GameLanguage.Text("Двигатель выключен.","Engine off.");
         }
         void ToggleIgnition() {
             switch(car.ToggleIgnition()) {
@@ -1279,7 +1415,8 @@ namespace AudioDrive {
             }
         }
         string CruiseStatus() {
-            return car.CruiseActive ? "Круиз: "+SpeedRule.Unit(car.CruiseTarget)+"." : "Круиз выключен.";
+            return car.CruiseActive ? GameLanguage.Text("Круиз: ","Cruise control: ")+SpeedRule.Unit(car.CruiseTarget)+"." :
+                GameLanguage.Text("Круиз выключен.","Cruise control off.");
         }
         void ToggleCruise() {
             if(!car.EngineRunning) { sound.Play(Cue.SteeringRejected); return; }
@@ -1298,12 +1435,12 @@ namespace AudioDrive {
             else Say(CruiseStatus(),true);
         }
         static string RoadDescription(RoadContext context) {
-            if((context&RoadContext.Tunnel)!=0) return "В тоннеле. ";
-            if((context&RoadContext.Covered)!=0) return "На крытом участке. ";
-            if((context&RoadContext.Viaduct)!=0) return "На путепроводе. ";
-            if((context&RoadContext.Bridge)!=0) return "На мосту. ";
-            if((context&RoadContext.Ford)!=0) return "На броде. ";
-            if((context&RoadContext.EmbeddedRails)!=0) return "Рельсы в покрытии. ";
+            if((context&RoadContext.Tunnel)!=0) return GameLanguage.Text("В тоннеле. ","In a tunnel. ");
+            if((context&RoadContext.Covered)!=0) return GameLanguage.Text("На крытом участке. ","On a covered section. ");
+            if((context&RoadContext.Viaduct)!=0) return GameLanguage.Text("На путепроводе. ","On an overpass. ");
+            if((context&RoadContext.Bridge)!=0) return GameLanguage.Text("На мосту. ","On a bridge. ");
+            if((context&RoadContext.Ford)!=0) return GameLanguage.Text("На броде. ","At a ford. ");
+            if((context&RoadContext.EmbeddedRails)!=0) return GameLanguage.Text("Рельсы в покрытии. ","Tracks embedded in the road. ");
             return "";
         }
         readonly TripSpeech sapiHints=new(),nvdaHints=new();
@@ -1375,7 +1512,7 @@ namespace AudioDrive {
                 var descriptions=new[] { JunctionSideDescription(left,"Налево"), JunctionSideDescription(right,"Направо") }
                     .Where(description=>description!="").ToArray();
                 if(descriptions.Length>0) {
-                    Say("Перекрёсток через "+Math.Round(next.Item2)+" м. "+string.Join(". ",descriptions)+".",false,SpeechGroup.Road);
+                    Say(GameLanguage.Text("Перекрёсток через ","Intersection in ")+Math.Round(next.Item2)+GameLanguage.Text(" м. "," metres. ")+string.Join(". ",descriptions)+".",false,SpeechGroup.Road);
                     voiced=true;
                 }
             }
@@ -1383,29 +1520,29 @@ namespace AudioDrive {
         }
         string JunctionSideDescription(IEnumerable<Road> exits,string direction) {
             var names=exits.Where(road=>speechSettings.SpeakUnnamedJunctionRoads || NamedRoad(road))
-                .Select(road=>NamedRoad(road) || road.NameIsReference ? road.Name : "безымянная дорога").Distinct().ToArray();
-            return names.Length==0 ? "" : direction+" — "+string.Join(", ",names);
+                .Select(road=>NamedRoad(road) || road.NameIsReference ? road.Name : GameLanguage.Text("безымянная дорога","unnamed road")).Distinct().ToArray();
+            return names.Length==0 ? "" : InterfaceText.Translate(direction)+" — "+string.Join(", ",names);
         }
         string Junction(Tuple<Road,double> next) {
-            if (MapVehicle.Reverse) return "Задний ход. До начала участка " + Math.Round(next.Item2) + " метров.";
+            if (MapVehicle.Reverse) return GameLanguage.Text("Задний ход. До начала участка ","Reversing. Distance to the start of this section: ") + Math.Round(next.Item2) + GameLanguage.Text(" метров."," metres.");
             var choices = MapVehicle.Choices(next.Item1);
             string special=MapVehicle.UpcomingLaneStatus()+MapVehicle.AccessStatus()+MapVehicle.RoadGeometryStatus()+MapVehicle.NearbyExitStatus();
             bool restricted=Drive.HasRestrictedTurn(next.Item1,choices.Count);
-            if (choices.Count == 0) return special+(restricted ? "Дальнейшие манёвры с этого подхода запрещены. " : "Конец доступной дороги. ") +
-                "До перекрёстка "+Math.Round(next.Item2)+" метров.";
+            if (choices.Count == 0) return special+(restricted ? GameLanguage.Text("Дальнейшие манёвры с этого подхода запрещены. ","No further manoeuvres are permitted from this approach. ") : GameLanguage.Text("Конец доступной дороги. ","End of the accessible road. ")) +
+                GameLanguage.Text("До перекрёстка ","Distance to the intersection: ")+Math.Round(next.Item2)+GameLanguage.Text(" метров."," metres.");
             if (choices.Count == 1 && !restricted && MapVehicle.MedianFor(next.Item1,choices[0])==null)
                 return special=="" ? "В пределах поиска развилка не найдена." : special;
             var options=choices.GroupBy(r=>Drive.BranchSide(next.Item1,r)).Select(group=>
-                (group.Key<0 ? "Налево" : group.Key>0 ? "Направо" : "Прямо")+" — "+string.Join(", ",group.Select(r=>
-                    MapVehicle.MedianFor(next.Item1,r)!=null ? "разворот через разделительный проезд" : r.Name).Distinct()));
+                InterfaceText.Translate(group.Key<0 ? "Налево" : group.Key>0 ? "Направо" : "Прямо")+" — "+string.Join(", ",group.Select(r=>
+                    MapVehicle.MedianFor(next.Item1,r)!=null ? GameLanguage.Text("разворот через разделительный проезд","U-turn through the median opening") : r.Name).Distinct()));
             var intended=MapVehicle.IntendedBranch(next.Item1);
-            return special+"Развилка через "+Math.Round(next.Item2)+" метров. "+(restricted ? "Разрешённые манёвры. " : "")+string.Join(". ",options)+". "+
-                (intended==null ? "Выберите нужный поворот из крайней полосы стрелкой влево или вправо." : "Выбранное направление: "+intended.Name+".");
+            return special+GameLanguage.Text("Развилка через ","Junction in ")+Math.Round(next.Item2)+GameLanguage.Text(" метров. "," metres. ")+(restricted ? GameLanguage.Text("Разрешённые манёвры. ","Permitted manoeuvres. ") : "")+string.Join(". ",options)+". "+
+                (intended==null ? GameLanguage.Text("Выберите нужный поворот из крайней полосы стрелкой влево или вправо.","Use the left or right arrow from the appropriate outer lane to select a turn.") : GameLanguage.Text("Выбранное направление: ","Selected direction: ")+intended.Name+".");
         }
         void ShowLandmarkSettings(IWin32Window owner) {
             Func<string[]> items=()=>new[]{
                     "Категории для озвучивания","Автоматические объявления: "+Toggle(landmarkSettings.Automatic),
-                    "Дальность автоматических объявлений: "+landmarkSettings.Range+" м",
+                    "Дальность автоматических объявлений: "+landmarkSettings.Range+GameLanguage.Text(" м"," m"),
                     "Называть категорию: "+Toggle(landmarkSettings.Category),
                     "Называть расстояние: "+Toggle(landmarkSettings.Distance),
                     "Называть сторону: "+Toggle(landmarkSettings.Direction),
@@ -1419,7 +1556,7 @@ namespace AudioDrive {
                     case 2:
                         var ranges=LandmarkSettings.AvailableRanges;
                         int choice=ChoiceScreen.ChooseAt(screen,"Дальность автоматических объявлений",
-                            Array.IndexOf(ranges,landmarkSettings.Range),ranges.Select(m=>(object)(m+" м")).ToArray());
+                            Array.IndexOf(ranges,landmarkSettings.Range),ranges.Select(m=>(object)(m+GameLanguage.Text(" м"," m"))).ToArray());
                         if(choice<0) return true;
                         landmarkSettings.Range=ranges[choice]; break;
                     case 3: landmarkSettings.Category=!landmarkSettings.Category; break;
@@ -1515,8 +1652,8 @@ namespace AudioDrive {
                 }
                 var points=results.Skip(page*pageSize).Take(pageSize).ToArray();
                 var rows=new List<string> {
-                    query=="" ? "Поиск или фильтр по тексту" : "Текстовый фильтр. "+query,
-                    range==0 ? "Расстояние. Без ограничения" : "Расстояние. До "+range+" м"
+                    query=="" ? "Поиск или фильтр по тексту" : GameLanguage.Text("Текстовый фильтр. ","Text filter. ")+query,
+                    range==0 ? "Расстояние. Без ограничения" : "Расстояние. До "+range+GameLanguage.Text(" м"," m")
                 };
                 rows.AddRange(points.Select(point=>{
                     double distance=MapLocation.Distance(point,x,y);
@@ -1527,8 +1664,8 @@ namespace AudioDrive {
                 if(page>0) { previous=rows.Count; rows.Add("Предыдущая страница"); }
                 if((page+1)*pageSize<results.Length) { next=rows.Count; rows.Add("Следующая страница"); }
                 rows.Add("Назад");
-                selected=ChoiceScreen.ChooseAt(ActiveScreen,title+". Найдено "+results.Length+
-                    (results.Length==0 ? "." : ". Страница "+(page+1)+" из "+((results.Length+pageSize-1)/pageSize)),selected,rows.ToArray());
+                selected=ChoiceScreen.ChooseAt(ActiveScreen,title+GameLanguage.Text(". Найдено ",". Found ")+results.Length+
+                    (results.Length==0 ? "." : GameLanguage.Text(". Страница ",". Page ")+(page+1)+GameLanguage.Text(" из "," of ")+((results.Length+pageSize-1)/pageSize)),selected,rows.ToArray());
                 if(selected<0 || selected==rows.Count-1) return false;
                 if(selected==previous) { page--; selected=2; continue; }
                 if(selected==next) { page++; selected=2; continue; }
@@ -1547,12 +1684,12 @@ namespace AudioDrive {
                 var target=points[selected-2];
                 if(transitObserver!=null) {
                     if(ChoiceScreen.Choose(ActiveScreen,target.Name,"Теги OSM","Назад")==0)
-                        DetailScreen.Show(ActiveScreen,"Теги OSM. "+target.Name,LandmarkCatalog.Tags(target));
+                        DetailScreen.Show(ActiveScreen,GameLanguage.Text("Теги OSM. ","OSM tags. ")+target.Name,LandmarkCatalog.Tags(target));
                     continue;
                 }
                 int action=ChoiceScreen.Choose(ActiveScreen,target.Name,"Построить маршрут","Теги OSM","Назад");
                 if(action==0) { await BuildRoute(target); return true; }
-                if(action==1) DetailScreen.Show(ActiveScreen,"Теги OSM. "+target.Name,LandmarkCatalog.Tags(target));
+                if(action==1) DetailScreen.Show(ActiveScreen,GameLanguage.Text("Теги OSM. ","OSM tags. ")+target.Name,LandmarkCatalog.Tags(target));
             }
             return false;
         }
@@ -1579,13 +1716,13 @@ namespace AudioDrive {
                 if(address!="" && !string.Equals(address,fields[0],StringComparison.CurrentCultureIgnoreCase)) fields.Add(address);
             }
             string category=LandmarkSettings.Label(LandmarkSettings.CategoryFor(place.Item1));
-            if((full || landmarkSettings.Category) && category!=place.Item1.Name) fields.Add(category);
-            if(full || landmarkSettings.Distance) fields.Add(Math.Round(place.Item2)+" м");
+            if((full || landmarkSettings.Category) && category!=place.Item1.Name) fields.Add(InterfaceText.Translate(category));
+            if(full || landmarkSettings.Distance) fields.Add(Math.Round(place.Item2)+GameLanguage.Text(" м"," m"));
             if(full || landmarkSettings.Direction) {
                 double angle=place.Item3;
-                fields.Add(Math.Abs(angle)>2.4 ? "позади" : angle< -0.55 ? "слева" : angle>0.55 ? "справа" : "впереди");
+                fields.Add(InterfaceText.Translate(Math.Abs(angle)>2.4 ? "позади" : angle< -0.55 ? GameLanguage.Text("слева","on the left") : angle>0.55 ? GameLanguage.Text("справа","on the right") : "впереди"));
                 int level=RoadLinks.Level(MapVehicle.Lane);
-                if(place.Item1.Level!=level) fields.Add(place.Item1.Level>level ? "выше" : "ниже");
+                if(place.Item1.Level!=level) fields.Add(InterfaceText.Translate(place.Item1.Level>level ? "выше" : "ниже"));
             }
             return string.Join(", ",fields);
         }
@@ -1682,14 +1819,14 @@ namespace AudioDrive {
             if(car.ExitNotice!=null) pendingExitNotice=car.ExitNotice;
             if(car.LaneCrossed!=0) {
                 sound.Play(Cue.LaneChange,car.LaneCrossed*0.72f);
-                if(car.DirectionLaneNumber>0) Say("Полоса "+car.DirectionLaneNumber+".",false,SpeechGroup.Maneuvers);
+                if(car.DirectionLaneNumber>0) Say(GameLanguage.Text("Полоса ","Lane ")+car.DirectionLaneNumber+".",false,SpeechGroup.Maneuvers);
             }
             if(car.LaneAdded!=0) {
                 if(AlertWithSignal(WarningKind.Expansion)) {
                     if(car.LaneAdded==2) sound.Play(Cue.LaneAddedBoth);
                     else sound.Play(Cue.LaneAdded,car.LaneAdded);
                 }
-                if(AlertWithVoice(WarningKind.Expansion)) Say("Дополнительная полоса "+(car.LaneAdded==2 ? "с обеих сторон" : car.LaneAdded<0 ? "слева" : "справа")+".",false,SpeechGroup.Warning);
+                if(AlertWithVoice(WarningKind.Expansion)) Say(GameLanguage.Text("Дополнительная полоса ","Additional lane ")+(car.LaneAdded==2 ? GameLanguage.Text("с обеих сторон","on both sides") : car.LaneAdded<0 ? GameLanguage.Text("слева","on the left") : GameLanguage.Text("справа","on the right"))+".",false,SpeechGroup.Warning);
             }
             if(car.AdvisorySignal) sound.Play(Cue.Curve);
             if(car.SteeringRejected!=0) sound.Play(Cue.SteeringRejected,car.SteeringRejected*0.84f);
@@ -1852,19 +1989,22 @@ namespace AudioDrive {
         public static bool Ask(IWin32Window parent, ref double lat, ref double lon,bool tile=false) {
             using (var window = new Form { Text=Program.GameName,AccessibleRole=AccessibleRole.Window, Width=515, Height=205, MinimizeBox=false,
                 MaximizeBox=false, StartPosition=FormStartPosition.CenterParent }) {
-                var field = new TextBox { AccessibleName="Широта и долгота", Width=400 };
-                var ok = new Button { Text=tile ? "Скачать участок" : "Открыть карту" };
-                var cancel = new Button { Text="Отмена", DialogResult=DialogResult.Cancel };
+                var field = new TextBox { AccessibleName=GameLanguage.Text("Широта и долгота","Latitude and longitude"), Width=400 };
+                var ok = new Button { Text=tile ? GameLanguage.Text("Скачать участок","Download area") : GameLanguage.Text("Открыть карту","Open map") };
+                var cancel = new Button { Text=GameLanguage.Text("Отмена","Cancel"), DialogResult=DialogResult.Cancel };
                 var flow = new FlowLayoutPanel { Dock=DockStyle.Fill, FlowDirection=FlowDirection.TopDown, Padding=new Padding(10) };
                 window.Controls.Add(flow);
-                flow.Controls.Add(new Label { Text=tile ? "Широта и долгота через пробел, например 55,75 37,60." : "Широта и долгота через пробел. Пусто — старт в центре карты.", AutoSize=true });
+                flow.Controls.Add(new Label {Text=tile ? GameLanguage.Text(
+                    "Широта и долгота через пробел, например 55,75 37,60.","Separate latitude and longitude with a space, for example 55.75 37.60.") :
+                    GameLanguage.Text("Широта и долгота через пробел. Пусто — старт в центре карты.",
+                        "Separate latitude and longitude with a space. Leave blank to start in the centre of the map."),AutoSize=true});
                 flow.Controls.Add(field); flow.Controls.Add(ok); flow.Controls.Add(cancel);
                 window.AcceptButton=ok; window.CancelButton=cancel;
                 double a=0,b=0;
                 ok.Click += (s,e) => {
                     var parts = field.Text.Split((char[])null,StringSplitOptions.RemoveEmptyEntries);
                     if ((tile || parts.Length != 0) && (parts.Length != 2 || !Parse(parts[0],90,out a) || !Parse(parts[1],180,out b))) {
-                        MessageBox.Show(window,"Введите, например, 55,75 37,60.",Program.GameName);
+                        MessageBox.Show(window,GameLanguage.Text("Введите, например, 55,75 37,60.","Enter coordinates such as 55.75 37.60."),Program.GameName);
                         field.Focus(); return;
                     }
                     window.DialogResult=DialogResult.OK;

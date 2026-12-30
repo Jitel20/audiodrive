@@ -93,7 +93,8 @@ namespace AudioDrive {
                     if(camera.Offset<offset || ahead>1000 || radarNotified.TryGetValue(camera.Id,out previous) && Travel-previous<2000) continue;
                     radarNotified[camera.Id]=Travel;
                     var limit=camera.Limit??road.Rules.Standard;
-                    return "Камера скорости через "+Math.Round(ahead)+" метров. "+(camera.Limit.HasValue ? "Лимит камеры: " : "Лимит дороги: ")+limit.Describe();
+                    return GameLanguage.Text($"Камера скорости через {Math.Round(ahead)} метров. ",$"Speed camera in {Math.Round(ahead)} metres. ")+
+                        (camera.Limit.HasValue ? GameLanguage.Text("Лимит камеры: ","Camera limit: ") : GameLanguage.Text("Лимит дороги: ","Road limit: "))+limit.Describe();
                 }
                 distance+=road.Length-offset;
                 offset=0;

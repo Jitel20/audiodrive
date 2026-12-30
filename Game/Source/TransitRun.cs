@@ -4,7 +4,10 @@ using System.Collections.Generic;
 
 namespace AudioDrive {
     sealed class TransitSpec {
-        internal readonly string Mode,Title,Unit;
+        internal readonly string Mode;
+        readonly Func<string> title,unit;
+        internal string Title => title();
+        internal string Unit => unit();
         internal readonly int Capacity,Limit,Zone,Warning,Dwell,Factor;
         internal readonly double Accel,Brake;
         internal Cue HornSound {
@@ -37,18 +40,18 @@ namespace AudioDrive {
             }
         }
         internal bool Rail {get{return Mode!="bus"&&Mode!="share_taxi"&&Mode!="trolleybus";}}
-        TransitSpec(string mode,string title,string unit,int capacity,int limit,int zone,int warning,int dwell,int factor,double accel,double brake) {
-            Mode=mode; Title=title; Unit=unit; Capacity=capacity; Limit=limit; Zone=zone; Warning=warning;
+        TransitSpec(string mode,Func<string> title,Func<string> unit,int capacity,int limit,int zone,int warning,int dwell,int factor,double accel,double brake) {
+            Mode=mode; this.title=title; this.unit=unit; Capacity=capacity; Limit=limit; Zone=zone; Warning=warning;
             Dwell=dwell; Factor=factor; Accel=accel; Brake=brake;
         }
         internal static readonly TransitSpec[] All={
-            new TransitSpec("bus","Автобусы","Автобус",90,80,8,250,7,115,1.5,2.4),
-            new TransitSpec("share_taxi","Маршрутные такси","Маршрутное такси",20,90,5,150,4,100,2,3),
-            new TransitSpec("trolleybus","Троллейбусы","Троллейбус",100,60,8,250,7,125,1.3,2.3),
-            new TransitSpec("tram","Трамваи","Трамвай",150,60,10,350,10,135,1.1,1.7),
-            new TransitSpec("subway","Метро","Поезд метро",1200,80,15,700,15,150,1.2,1.5),
-            new TransitSpec("light_rail","Лёгкий рельсовый транспорт","Скоростной трамвай",250,90,12,500,12,140,1.2,1.6),
-            new TransitSpec("monorail","Монорельсы","Монорельс",300,70,12,500,12,145,1,1.4)
+            new TransitSpec("bus",()=>GameLanguage.Text("Автобусы","Buses"),()=>GameLanguage.Text("Автобус","Bus"),90,80,8,250,7,115,1.5,2.4),
+            new TransitSpec("share_taxi",()=>GameLanguage.Text("Маршрутные такси","Minibuses"),()=>GameLanguage.Text("Маршрутное такси","Minibus"),20,90,5,150,4,100,2,3),
+            new TransitSpec("trolleybus",()=>GameLanguage.Text("Троллейбусы","Trolleybuses"),()=>GameLanguage.Text("Троллейбус","Trolleybus"),100,60,8,250,7,125,1.3,2.3),
+            new TransitSpec("tram",()=>GameLanguage.Text("Трамваи","Trams"),()=>GameLanguage.Text("Трамвай","Tram"),150,60,10,350,10,135,1.1,1.7),
+            new TransitSpec("subway",()=>GameLanguage.Text("Метро","Metro"),()=>GameLanguage.Text("Поезд метро","Metro train"),1200,80,15,700,15,150,1.2,1.5),
+            new TransitSpec("light_rail",()=>GameLanguage.Text("Лёгкий рельсовый транспорт","Light rail"),()=>GameLanguage.Text("Скоростной трамвай","Light rail vehicle"),250,90,12,500,12,140,1.2,1.6),
+            new TransitSpec("monorail",()=>GameLanguage.Text("Монорельсы","Monorail services"),()=>GameLanguage.Text("Монорельс","Monorail"),300,70,12,500,12,145,1,1.4)
         };
     }
     sealed partial class Drive {
@@ -129,7 +132,7 @@ namespace AudioDrive {
             return street;
         }
         internal string Describe() {
-            return street==null?"Рельсовый путь. Улица не определена.":"Рельсовый путь. Улица — "+street+".";
+            return street==null?GameLanguage.Text("Рельсовый путь. Улица не определена.","Rail track. Street unknown."):GameLanguage.Text("Рельсовый путь. Улица — ","Rail track. Street: ")+street+".";
         }
         static double Cross(double ax,double ay,double bx,double by) { return ax*by-ay*bx; }
         internal string Junction(double meters) {
@@ -158,8 +161,8 @@ namespace AudioDrive {
                 if(name!=null) break;
                 start=stop;
             }
-            return name==null?"В ближайшем километре пересечение с именованной улицей не найдено.":
-                "Через "+Math.Round(nearest)+" м пересечение. Улица — "+name+".";
+            return name==null?GameLanguage.Text("В ближайшем километре пересечение с именованной улицей не найдено.","No junction with a named street found within the next kilometre."):
+                GameLanguage.Text("Через ","In ")+Math.Round(nearest)+GameLanguage.Text(" м пересечение. Улица — "," metres, junction with ")+name+".";
         }
     }
     sealed class TransitPath {

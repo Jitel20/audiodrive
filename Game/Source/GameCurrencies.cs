@@ -113,8 +113,8 @@ namespace AudioDrive {
             var currency=currencies[code];
             BigInteger remainder;
             var whole=BigInteger.DivRem(amount,currency.MinorScale,out remainder);
-            string formatted=whole.ToString("N0",CultureInfo.CurrentCulture);
-            if(!remainder.IsZero) formatted+=CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator+
+            string formatted=whole.ToString("N0",GameLanguage.Culture);
+            if(!remainder.IsZero) formatted+=GameLanguage.Culture.NumberFormat.NumberDecimalSeparator+
                 remainder.ToString("D"+currency.Digits,Invariant);
             return formatted+" "+currency.Code;
         }
@@ -145,7 +145,11 @@ namespace AudioDrive {
                 (source.MinorScale*source.Rate*target.RateScale);
         }
         internal string[] Codes { get { return currencies.Keys.OrderBy(code=>code).ToArray(); } }
-        internal string CurrencyLabel(string code) { return code+" — "+currencies[code].Name; }
+        static readonly Lazy<Dictionary<string,string[]>> currencyNames=new(()=>
+            GameLanguage.LocalizedRows("Currencies.en.tsv",2,0,loadRegardlessOfLanguage:true));
+        static string DisplayName(Currency currency) => GameLanguage.Code==GameLanguage.English &&
+            currencyNames.Value.TryGetValue(currency.Code,out var row) ? row[1] : currency.Name;
+        internal string CurrencyLabel(string code) { return code+" — "+DisplayName(currencies[code]); }
         internal BigInteger ConvertFuelMinor(int mills,long microliters,string code) {
             var target=currencies[code];
             BigInteger numerator=(BigInteger)mills*microliters*target.Rate*target.MinorScale;
@@ -214,7 +218,7 @@ namespace AudioDrive {
             if(driver.Wallet==null || driver.Wallet.Count==0) return new[]{"Кошелёк пуст."};
             return driver.Wallet.Keys.OrderBy(code=>code,StringComparer.Ordinal).Select(code=>{
                 var currency=currencies[code];
-                return DescribeAmount(code,Balance(driver,code))+" ("+currency.Name+").";
+                return DescribeAmount(code,Balance(driver,code))+" ("+DisplayName(currency)+").";
             }).ToArray();
         }
     }

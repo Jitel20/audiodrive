@@ -54,7 +54,9 @@ namespace AudioDrive {
         };
 
         readonly DrivingSound sound;
-        readonly ListBox list=new MenuListBox {Dock=DockStyle.Fill,AccessibleName="Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список"};
+        readonly ListBox list=new MenuListBox {Dock=DockStyle.Fill,AccessibleName=GameLanguage.Text(
+            "Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список",
+            "Driver sound cues. Press Enter to play a sound and Escape to close the list.")};
         GameSoundLesson(DrivingSound sound,IMenuSound menuSound) {
             this.sound=sound;
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window; Size=new Size(690,440); StartPosition=FormStartPosition.CenterParent;

@@ -28,7 +28,7 @@ namespace AudioDrive {
             if(!LocalNames) {
                 string translated=GameLanguage.MapTranslation(tags,key);
                 if(!string.IsNullOrWhiteSpace(translated)) return translated;
-                if(!string.IsNullOrWhiteSpace(local) && (string.Equals(MapLocation.Tag(tags,"addr:country"),GameLanguage.Region,StringComparison.OrdinalIgnoreCase) ||
+                if(!string.IsNullOrWhiteSpace(local) && ((GameLanguage.Code==GameLanguage.Russian && string.Equals(MapLocation.Tag(tags,"addr:country"),GameLanguage.Region,StringComparison.OrdinalIgnoreCase)) ||
                     GameLanguage.Matches(MapLocation.Tag(tags,"name:language")))) return local;
                 translated=MapLocation.Tag(tags,key+":en");
                 if(!string.IsNullOrWhiteSpace(translated)) return translated;
@@ -89,8 +89,8 @@ namespace AudioDrive {
             ArrivalTurns=arrivalTurns;
         }
         public string ApproachNote {
-            get { return DestinationDistance>=1 ? "От места остановки до выбранной точки примерно "+
-                Math.Round(DestinationDistance)+" м по прямой." : ""; }
+            get { return DestinationDistance>=1 ? GameLanguage.Text("От места остановки до выбранной точки примерно ","Straight-line distance from the stopping point to the destination: ")+
+                Math.Round(DestinationDistance)+GameLanguage.Text(" м по прямой."," metres in a straight line.") : ""; }
         }
 
         public static IEnumerable<Spot> Search(World world,string query,double x,double y) {

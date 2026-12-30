@@ -113,6 +113,10 @@ namespace AudioDrive {
             return ChoosePhoneIntro(title,prompt,null,-1,new object[]{"Назад",action})==1;
         }
         static string AppWelcome(string name,TaxiAccount account=null) {
+            if(GameLanguage.Code==GameLanguage.English)
+                return "Welcome to "+InterfaceText.Translate(name)+"."+
+                    (account==null || account.Registered ? "" : account.RegistrationPoint!=null ?
+                        " You have not registered yet. Registration has started." : " You have not registered yet.");
             return "Добро пожаловать в "+name+"."+(account==null || account.Registered ? "" :
                 account.RegistrationPoint!=null ? " Вы ещё не зарегистрированы. Регистрация начата." : " Вы ещё не зарегистрированы.");
         }
@@ -138,13 +142,14 @@ namespace AudioDrive {
             while(true) {
                 var letters=driver.Mailbox.AsEnumerable().Reverse().Where(message=>message.Deleted==trash &&
                     (!unreadOnly || !message.Read)).ToArray();
-                var items=letters.Select(message=>(message.Read ? "" : "Новое. ")+message.Sender+". "+message.Subject)
+                var items=letters.Select(message=>(message.Read ? "" : GameLanguage.Text("Новое. ","New. "))+
+                    InterfaceText.Translate(message.Sender)+". "+message.DisplaySubject)
                     .Concat(new[]{"Назад"}).ToArray();
                 selected=PhoneChooseAt(folder+(letters.Length==0 ? ". Папка пуста." : ""),selected,items);
                 if(selected<0 || selected==letters.Length) return;
                 var letter=letters[selected];
                 int action;
-                while((action=PhoneChoose(letter.Subject,trash ?
+                while((action=PhoneChoose(letter.DisplaySubject,trash ?
                     new[]{"Прочитать","Восстановить","Удалить навсегда","Назад"} :
                     new[]{"Прочитать","Удалить","Назад"}))>=0) {
                     if(action==0) {
@@ -154,7 +159,8 @@ namespace AudioDrive {
                         }
                         DateTimeOffset date;
                         string timestamp=GameClock.TryRead(letter.Date,out date) ? FormatTime(date) : "";
-                        DetailScreen.Show(ActiveScreen,letter.Subject,new[]{"Отправитель: "+letter.Sender,timestamp,"",letter.Body});
+                        DetailScreen.Show(ActiveScreen,letter.DisplaySubject,new[]{
+                            GameLanguage.Text("Отправитель: ","From: ")+InterfaceText.Translate(letter.Sender),timestamp,"",letter.DisplayBody});
                         continue;
                     }
                     if(action==1) PhoneData.ChangeLetter(driver,letter,!trash,false,SaveTripTime);
@@ -239,6 +245,8 @@ namespace AudioDrive {
             string price=money.DescribeAmount(currency,money.AdministrationFee(code,food ? 35 : 50));
             string prompt=Identity(driver)+" Регистрация нужна, чтобы принимать заказы и получать репутацию. Она доступна в стране приложения при наличии права на работу. "+
                 "Разовый взнос составляет "+price+". После подтверждения взнос спишется, и вы сможете принимать заказы. Готовы начать регистрацию?";
+            if(GameLanguage.Code==GameLanguage.English)
+                prompt=Identity(driver)+$" Register to accept orders and earn reputation. You must be in the app's country and have permission to work there. The one-time fee is {price}. The fee will be charged when you confirm. Would you like to register?";
             if(!ConfirmRegistration("Регистрация. "+name,prompt,"Зарегистрироваться")) return;
             string current=CountryAccess.At(world,car.X,car.Y);
             if(!string.Equals(code,current,StringComparison.OrdinalIgnoreCase)) {
@@ -385,7 +393,8 @@ namespace AudioDrive {
             if(promotion) sound.Play(Cue.RankUp,delayMs:delay+2000);
         }
         string TaxiCategoryLabel(TaxiAccount account,TaxiRank rank) {
-            return rank.Label+(rank.Available(account.Reputation,administratorMode) ? "" : ". Откроется при "+rank.Threshold+" репутации.");
+            return InterfaceText.Translate(rank.Label)+(rank.Available(account.Reputation,administratorMode) ? "" :
+                GameLanguage.Text($". Откроется при {rank.Threshold} репутации.",$". Unlocks at {rank.Threshold} reputation."));
         }
         void ShowTaxiRank(string name,TaxiAccount account) {
             DetailScreen.Show(ActiveScreen,"Ранг и репутация",new[]{Identity(TaxiDriver),TaxiRank.Progress(account.Reputation)});

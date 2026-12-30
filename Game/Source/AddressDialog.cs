@@ -20,8 +20,10 @@ namespace AudioDrive {
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             StartPosition=FormStartPosition.CenterParent;
             MinimumSize=new Size(590,330); Size=new Size(680,370);
-            var query=new TextBox { AccessibleName=filter!=null ? "Адрес базы" : start ? "Адрес, название места или координаты" : "Адрес или название места",Dock=DockStyle.Fill };
-            var results=new MenuListBox { AccessibleName=start ? "Найденные стартовые точки" : "Найденные места и адреса",Height=135,Dock=DockStyle.Fill };
+            var query=new TextBox { AccessibleName=InterfaceText.Translate(filter!=null ? "Адрес базы" :
+                start ? "Адрес, название места или координаты" : "Адрес или название места"),Dock=DockStyle.Fill };
+            var results=new MenuListBox { AccessibleName=InterfaceText.Translate(start ? "Найденные стартовые точки" :
+                "Найденные места и адреса"),Height=135,Dock=DockStyle.Fill };
             MenuFeedback.Bind(results,sound);
             Controls.Add(results);
             Controls.Add(query);
@@ -49,9 +51,9 @@ namespace AudioDrive {
                             string name=MapNames.First(p.Tags);
                             string address=MapLocation.DisplayAddress(world,p);
                             string label=address=="" ? p.Name : name=="" ? address : name+". "+address;
-                            if(allMaps && !string.IsNullOrEmpty(p.MapSource)) label+=". Карта: "+p.MapSource;
-                            if(start && world.Location!=null) label+=". Координаты: "+world.Location.Coordinates(p.X,p.Y);
-                            if(!start) label+=". "+Math.Round(MapLocation.Distance(p,x,y))+" метров по прямой";
+                            if(allMaps && !string.IsNullOrEmpty(p.MapSource)) label+=GameLanguage.Text(". Карта: ",". Map: ")+p.MapSource;
+                            if(start && world.Location!=null) label+=GameLanguage.Text(". Координаты: ",". Coordinates: ")+world.Location.Coordinates(p.X,p.Y);
+                            if(!start) label+=". "+Math.Round(MapLocation.Distance(p,x,y))+GameLanguage.Text(" метров по прямой"," metres in a straight line");
                             return new Match { Point=p,Label=label };
                         }).ToArray();
                     });

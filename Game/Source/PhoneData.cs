@@ -93,13 +93,17 @@ namespace AudioDrive {
         }
         internal static string Next(DateTimeOffset now) {
             var next=now.AddTicks(TimeSpan.FromMinutes(5).Ticks-now.Ticks%TimeSpan.FromMinutes(5).Ticks);
-            return "Следующие новые заказы в "+next.ToString("HH:mm")+".";
+            return GameLanguage.Text("Следующие новые заказы в ","New offers at ")+next.ToString("HH:mm")+".";
         }
     }
     sealed class PhoneLetter {
         public string Sender {get;set;}
         public string Subject {get;set;}
         public string Body {get;set;}
+        public string EnglishSubject {get;set;}
+        public string EnglishBody {get;set;}
+        internal string DisplaySubject => GameLanguage.Text(Subject,EnglishSubject??InterfaceText.Translate(Subject));
+        internal string DisplayBody => GameLanguage.Text(Body,EnglishBody??InterfaceText.Translate(Body));
         public string Date {get;set;}
         public bool Read {get;set;}
         public bool Deleted {get;set;}
@@ -116,8 +120,12 @@ namespace AudioDrive {
             }
             return descriptions;
         });
+        static readonly Lazy<Dictionary<string,string[]>> englishTaxiDescriptions=new(()=>
+            GameLanguage.LocalizedRows("TaxiDescriptions.en.tsv",2,0,loadRegardlessOfLanguage:true));
+
         internal static string TaxiDescription(string country) {
-            return taxiDescriptions.Value[country];
+            return GameLanguage.Code==GameLanguage.English && englishTaxiDescriptions.Value.TryGetValue(country,out var english)
+                ? english[1] : taxiDescriptions.Value[country];
         }
         internal static void ChangeLetter(DriverProfile driver,PhoneLetter letter,bool deleted,bool permanent,Action save) {
             bool previous=letter.Deleted;
@@ -197,7 +205,10 @@ namespace AudioDrive {
                 money.DescribeAmount(currency,price)+". Начните с продуктовых магазинов. За доставки вы получите репутацию и доступ к новым заказам." :
                 "Здравствуйте, "+driver.FullName+"! Ваш профиль водителя активирован. Вступительный взнос: "+
                 money.DescribeAmount(currency,price)+
-                ". Вам доступен тариф «Эконом». За выполненные заказы начисляется репутация. До встречи на дороге!\r\nДиспетчерская служба",now,food);
+                ". Вам доступен тариф «Эконом». За выполненные заказы начисляется репутация. До встречи на дороге!\r\nДиспетчерская служба",now,food,
+                englishSubject:"You're registered",englishBody:food ?
+                    $"Hello, {driver.FullName}! Your courier profile is active. Registration fee: {money.DescribeAmount(currency,price)}. Start with grocery orders. Complete deliveries to earn reputation and unlock new orders." :
+                    $"Hello, {driver.FullName}! Your driver profile is active. Registration fee: {money.DescribeAmount(currency,price)}. You can now accept Economy rides. Complete rides to earn reputation. See you on the road!\r\nDispatch");
             try { save(); }
             catch {
                 account.Registered=false;
@@ -207,8 +218,10 @@ namespace AudioDrive {
             }
             return true;
         }
-        internal static PhoneLetter Send(DriverProfile driver,string country,string subject,string body,DateTimeOffset now,bool food=false,string sender=null) {
-            var letter=new PhoneLetter {Sender=sender??AppName(country,food),Subject=subject,Body=body,Date=GameClock.Stamp(now)};
+        internal static PhoneLetter Send(DriverProfile driver,string country,string subject,string body,DateTimeOffset now,
+            bool food=false,string sender=null,string englishSubject=null,string englishBody=null) {
+            var letter=new PhoneLetter {Sender=sender??AppName(country,food),Subject=subject,Body=body,
+                EnglishSubject=englishSubject,EnglishBody=englishBody,Date=GameClock.Stamp(now)};
             driver.Mailbox.Add(letter);
             return letter;
         }

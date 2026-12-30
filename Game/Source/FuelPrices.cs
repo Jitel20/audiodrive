@@ -27,6 +27,8 @@ namespace AudioDrive {
                 throw new InvalidDataException("Таблица цен топлива не соответствует списку стран.");
         }
         internal static string Name(FuelKind kind) {
+            if(GameLanguage.Code==GameLanguage.English)
+                return new[]{"92 RON petrol","95 RON petrol","98 RON petrol","Diesel"}[(int)kind];
             return new[]{"АИ-92","АИ-95","АИ-98","ДТ"}[(int)kind];
         }
         internal static bool Compatible(FuelKind required,FuelKind supplied) {
@@ -72,12 +74,12 @@ namespace AudioDrive {
         FuelKind? ChooseFuel(Spot station,string country,string currency,int discount=0) {
             var available=FuelPrices.Available(station,country);
             if(available.Length==0) { ShowResult("На этой АЗС нет доступных в игре видов топлива."); return null; }
-            var options=available.Select(kind=>FuelPrices.Name(kind)+". "+money.DescribeAmount(currency,Skills.Discount(FuelMarket.Cost(money,country,currency,kind,1),discount))+" за литр").Concat(new[]{"Назад"}).ToArray();
-            int choice=ChoiceScreen.Choose(ActiveScreen,"Выберите топливо. Для автомобиля требуется "+FuelPrices.Name(car.Vehicle.RequiredFuel)+"."+DiscountLabel(discount),options);
+            var options=available.Select(kind=>FuelPrices.Name(kind)+". "+money.DescribeAmount(currency,Skills.Discount(FuelMarket.Cost(money,country,currency,kind,1),discount))+GameLanguage.Text(" за литр"," per litre")).Concat(new[]{"Назад"}).ToArray();
+            int choice=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Выберите топливо. Для автомобиля требуется ","Select fuel. Your vehicle requires ")+FuelPrices.Name(car.Vehicle.RequiredFuel)+"."+DiscountLabel(discount),options);
             return choice>=0 && choice<available.Length ? (FuelKind?)available[choice] : null;
         }
         double ChooseFuelVolume(double room,string fullLabel) {
-            int choice=ChoiceScreen.Choose(ActiveScreen,"Свободный объём "+room.ToString("0.##")+" л.",fullLabel,"Указать количество","Назад");
+            int choice=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Свободный объём ","Available capacity: ")+room.ToString("0.##")+GameLanguage.Text(" л."," litres."),fullLabel,"Указать количество","Назад");
             if(choice==0) return room;
             if(choice!=1) return 0;
             int max=(int)Math.Floor(room*10+1e-8);

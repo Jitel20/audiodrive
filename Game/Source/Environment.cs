@@ -53,14 +53,14 @@ namespace AudioDrive {
         }
         public static string Label(Surrounding zone) {
             switch(zone) {
-                case Surrounding.Village: return "Посёлок";
-                case Surrounding.Residential: return "Жилой квартал";
-                case Surrounding.Urban: return "Городская улица";
-                case Surrounding.Motorway: return "Автомагистраль";
-                case Surrounding.Woodland: return "Лес или парк";
-                case Surrounding.Industrial: return "Промышленная зона";
-                case Surrounding.Waterfront: return "У воды";
-                default: return "Загородная местность";
+                case Surrounding.Village: return GameLanguage.Text("Посёлок","Village");
+                case Surrounding.Residential: return GameLanguage.Text("Жилой квартал","Residential area");
+                case Surrounding.Urban: return GameLanguage.Text("Городская улица","City street");
+                case Surrounding.Motorway: return GameLanguage.Text("Автомагистраль","Motorway");
+                case Surrounding.Woodland: return GameLanguage.Text("Лес или парк","Woodland or park");
+                case Surrounding.Industrial: return GameLanguage.Text("Промышленная зона","Industrial area");
+                case Surrounding.Waterfront: return GameLanguage.Text("У воды","Waterfront");
+                default: return GameLanguage.Text("Загородная местность","Countryside");
             }
         }
         public static string Label(PlaceVoice voice) {

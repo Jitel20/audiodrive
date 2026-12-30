@@ -32,7 +32,9 @@ namespace AudioDrive {
                 string prompt=Identity(driver)+" Регистрация нужна для получения заказов сети. Она доступна в стране приложения при наличии права на работу. Игра найдёт ближайший филиал в пределах 50 км и предложит маршрут. "+
                     "Когда приедете в открытый магазин, нажмите F11, выберите продолжение регистрации и внесите взнос "+
                     BrandRegistrationPrice(brand)+". Готовы начать регистрацию?";
-                if(!ConfirmRegistration("Регистрация. "+brand.Name,prompt,"Начать регистрацию")) return false;
+                if(GameLanguage.Code==GameLanguage.English)
+                    prompt=Identity(driver)+$" Register to accept orders from this chain. You must be in the app's country and have permission to work there. The game will find the nearest branch within 50 km and offer a route. When you reach the store during its opening hours, press F11, choose to continue registration, and pay the {BrandRegistrationPrice(brand)} fee. Would you like to start?";
+                if(!ConfirmRegistration(GameLanguage.Text("Регистрация. ","Registration. ")+brand.Name,prompt,"Начать регистрацию")) return false;
                 if(!brand.CanWork(driver,CountryAccess.At(world,car.X,car.Y))) {
                     ShowResult("Начать регистрацию можно в стране приложения при наличии разрешения на работу.",brand.Name);
                     return false;
@@ -51,8 +53,8 @@ namespace AudioDrive {
                 account.RegistrationPoint=target;
                 try { SaveTripTime(); } catch { account.RegistrationPoint=null; throw; }
             }
-            intro=(intro==null ? "" : intro+" ")+"Регистрация. "+target.Label;
-            int next=ChoosePhoneMenu(ref intro,"Регистрация. "+target.Label,brand.Description,2,
+            intro=(intro==null ? "" : intro+" ")+GameLanguage.Text("Регистрация. ","Registration. ")+target.Label;
+            int next=ChoosePhoneMenu(ref intro,GameLanguage.Text("Регистрация. ","Registration. ")+target.Label,brand.Description,2,
                 "Построить маршрут к магазину","Отменить регистрацию","О приложении","Назад");
             if(next==0) {
                 var point=target.Resolve(world);
@@ -64,7 +66,7 @@ namespace AudioDrive {
                 await BuildRoute(point,brand.Country);
                 return trip!=null && car.Route!=null && car.Route!=previous;
             }
-            if(next==1 && ConfirmRegistration("Регистрация. "+brand.Name,"Отменить начатую регистрацию?","Отменить")) {
+            if(next==1 && ConfirmRegistration(GameLanguage.Text("Регистрация. ","Registration. ")+brand.Name,"Отменить начатую регистрацию?","Отменить")) {
                 account.RegistrationPoint=null;
                 try { SaveTripTime(); } catch { account.RegistrationPoint=target; throw; }
             }
@@ -85,19 +87,20 @@ namespace AudioDrive {
             if(account.Registered || point==null || !brand.CanWork(driver,CountryAccess.At(world,car.X,car.Y)))
                 return "Регистрация в этом месте недоступна.";
             if(!FoodService.IsOpen(point,tripTime.Now))
-                return "Магазин закрыт. Часы работы: "+OpeningHours.Schedule(point)+".";
+                return GameLanguage.Text("Магазин закрыт. Часы работы: ","Store closed. Opening hours: ")+OpeningHours.Schedule(point)+".";
             using var parked=sound.Radio.LeaveVehicle();
             string currency=money.CurrencyFor(brand.Country);
             var fee=money.AdministrationFee(brand.Country,20);
             string price=money.DescribeAmount(currency,fee);
-            if(!ConfirmRegistration("Регистрация. "+brand.Name,"Завершить регистрацию? Взнос: "+price+".","Оплатить"))
+            if(!ConfirmRegistration(GameLanguage.Text("Регистрация. ","Registration. ")+brand.Name,
+                GameLanguage.Text("Завершить регистрацию? Взнос: ","Complete registration? Fee: ")+price+".","Оплатить"))
                 return null;
             if(!brand.Register(world,car,driver,money,tripTime.Now,SaveTripTime))
-                return "Не удалось завершить регистрацию. Проверьте баланс. Взнос: "+price+".";
+                return GameLanguage.Text("Не удалось завершить регистрацию. Проверьте баланс. Взнос: ","Could not complete registration. Check your balance. Fee: ")+price+".";
             newMail=true;
             sound.Play(Cue.OrderAccept);
             sound.Play(Cue.Cash,delayMs:600);
-            return "Регистрация завершена. "+brand.Name+".";
+            return GameLanguage.Text("Регистрация завершена. ","Registration complete. ")+brand.Name+".";
         }
     }
 }

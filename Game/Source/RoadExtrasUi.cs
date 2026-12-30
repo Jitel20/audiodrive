@@ -30,7 +30,7 @@ namespace AudioDrive {
                 const int size=50;
                 while(true) {
                     var visible=points.Skip(page*size).Take(size).ToArray();
-                    var items=visible.Select(place=>place.Name+". "+Math.Round(MapLocation.Distance(place,car.X,car.Y))+" м по прямой. "+
+                    var items=visible.Select(place=>place.Name+". "+Math.Round(MapLocation.Distance(place,car.X,car.Y))+GameLanguage.Text(" м по прямой. "," metres in a straight line. ")+
                         (PointInteraction.IsOpen(place,tripTime.Now) ? "Открыто." : "Сейчас недоступно.")).ToList();
                     int prev=-1,next=-1;
                     if(page>0) { prev=items.Count; items.Add("Предыдущая страница"); }
@@ -49,16 +49,16 @@ namespace AudioDrive {
                     int action=ChoiceScreen.Choose(ActiveScreen,summary,"Построить маршрут","Подробнее","Назад");
                     if(action==0) { var old=car.Route; await BuildRoute(point); if(car.Route!=null && car.Route!=old) return; }
                     if(action==1) DetailScreen.Show(ActiveScreen,"Информация о месте",new[]{summary,
-                        "Расстояние по прямой: "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+" м."}.Concat(LandmarkCatalog.Tags(point)));
+                        "Расстояние по прямой: "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+GameLanguage.Text(" м."," m.")}.Concat(LandmarkCatalog.Tags(point)));
                 }
             }
         }
         string RestOnShoulder() {
             int[] minutes={15,30,60,120};
-            int selected=ChoiceScreen.Choose(ActiveScreen,"Обочина дороги",minutes.Select(m=>"Отдохнуть "+m+" минут").Concat(new[]{"Назад"}).ToArray());
+            int selected=ChoiceScreen.Choose(ActiveScreen,"Обочина дороги",minutes.Select(m=>GameLanguage.Text("Отдохнуть ","Rest for ")+m+GameLanguage.Text(" минут"," minutes")).Concat(new[]{"Назад"}).ToArray());
             if(selected<0 || selected>=minutes.Length) return null;
             string warning=AdvanceAtBase(TimeSpan.FromMinutes(minutes[selected]),NeedsActivity.Resting);
-            return ("Прошло "+minutes[selected]+" минут. "+FormatTime(tripTime.Now)+" "+warning).TrimEnd();
+            return (GameLanguage.Text("Прошло ","Time elapsed: ")+minutes[selected]+GameLanguage.Text(" минут. "," minutes. ")+FormatTime(tripTime.Now)+" "+warning).TrimEnd();
         }
         string RestAt(Spot point) {
             if(tripProfiles==null) return "Место остановки доступно. Отдых с восстановлением бодрости доступен в поездке за персонажа.";
@@ -118,8 +118,8 @@ namespace AudioDrive {
             if(journey!=null) add(journey.Currency,journey.Balance);
             if(amounts.Count==0 && !unknown) return "";
             var parts=amounts.Select(item=>money.DescribeAmount(item.Key,item.Value)).ToList();
-            if(unknown) parts.Add("часть стоимости неизвестна");
-            return " Плата за проезд: "+string.Join(", ",parts)+".";
+            if(unknown) parts.Add(GameLanguage.Text("часть стоимости неизвестна","part of the cost is unknown"));
+            return GameLanguage.Text(" Плата за проезд: "," Tolls: ")+string.Join(", ",parts)+".";
         }
         bool SettleRoadToll(TollJourney journey) {
             if(money==null) money=GameCurrencies.Load(root);

@@ -25,19 +25,20 @@ namespace AudioDrive {
                     if(other==level || road.Ferry!=null || road.To==null ||
                         (current.WayId!=0 && road.WayId==current.WayId)) continue;
                     if(Passes(x,y,point.X,point.Y,road.To.X,road.To.Y,radius))
-                        found.Add((other,string.IsNullOrWhiteSpace(road.Name) ? "дорога без названия" : road.Name));
+                        found.Add((other,string.IsNullOrWhiteSpace(road.Name) ? GameLanguage.Text("дорога без названия","unnamed road") : road.Name));
                 }
             foreach(var track in world.Tracks.LevelsNear(x,y,radius))
                 if(track.Level!=level)
-                    found.Add((track.Level,track.Kind==TrackKind.Tram ? "трамвайные пути" : "железнодорожные пути"));
+                    found.Add((track.Level,track.Kind==TrackKind.Tram ?
+                        GameLanguage.Text("трамвайные пути","tram tracks") : GameLanguage.Text("железнодорожные пути","railway tracks")));
             if(found.Count==0) return "Рядом нет размеченных дорог или рельсовых путей на других уровнях.";
             string Side(bool above) => string.Join(", ",found
                 .Where(item=>(item.Level>level)==above)
                 .OrderBy(item=>Math.Abs(item.Level-level)).ThenBy(item=>item.Label)
                 .Select(item=>item.Label).Distinct());
             string upper=Side(true),lower=Side(false);
-            return (upper.Length>0 ? "Выше: "+upper+"." : "")+
-                (lower.Length>0 ? (upper.Length>0 ? " " : "")+"Ниже: "+lower+"." : "");
+            return (upper.Length>0 ? GameLanguage.Text("Выше: ","Above: ")+upper+"." : "")+
+                (lower.Length>0 ? (upper.Length>0 ? " " : "")+GameLanguage.Text("Ниже: ","Below: ")+lower+"." : "");
         }
     }
 }

@@ -13,11 +13,12 @@ namespace AudioDrive {
         public string Label {
             get {
                 switch(Kind) {
-                    case ControlKind.Signal: return "Светофор";
-                    case ControlKind.Stop: return "Знак СТОП";
-                    case ControlKind.Yield: return "Уступите дорогу";
-                    case ControlKind.Pedestrian: return "Пешеходный переход";
-                    default: return Barrier ? "Железнодорожный переезд со шлагбаумом" : "Железнодорожный переезд";
+                    case ControlKind.Signal: return GameLanguage.Text("Светофор","Traffic light");
+                    case ControlKind.Stop: return GameLanguage.Text("Знак СТОП","Stop sign");
+                    case ControlKind.Yield: return GameLanguage.Text("Уступите дорогу","Give way");
+                    case ControlKind.Pedestrian: return GameLanguage.Text("Пешеходный переход","Pedestrian crossing");
+                    default: return Barrier ? GameLanguage.Text("Железнодорожный переезд со шлагбаумом","Gated railway crossing") :
+                        GameLanguage.Text("Железнодорожный переезд","Railway crossing");
                 }
             }
         }
@@ -216,10 +217,10 @@ namespace AudioDrive {
             if(lanes.Length==0) return "";
             int nearest=firstLane>0 ? lanes.OrderBy(i=>Math.Abs(i+firstLane-physicalLane)).First() : lanes[0];
             string destination=Destination!=null && nearest<Destination.Length ? Destination[nearest] : "";
-            string position=firstLane>0 ? (nearest+firstLane==physicalLane ? "Оставайтесь в полосе " : "Займите полосу ")+(nearest+firstLane)
-                : "Займите полосу "+(nearest+1)+" по ходу, счёт слева";
+            string position=firstLane>0 ? (nearest+firstLane==physicalLane ? GameLanguage.Text("Оставайтесь в полосе ","Stay in lane ") : GameLanguage.Text("Займите полосу ","Move into lane "))+(nearest+firstLane)
+                : GameLanguage.Text("Займите полосу ","Move into lane ")+(nearest+1)+GameLanguage.Text(" по ходу, счёт слева"," in your direction, counting from the left");
             return position
-                +(destination=="" ? ". " : ", направление "+destination.Replace("; ",", ").Replace(";",", ")+". ");
+                +(destination=="" ? ". " : GameLanguage.Text(", направление ",", toward ")+destination.Replace("; ",", ").Replace(";",", ")+". ");
         }
         public bool CanChange(int from,int to,int firstLane,int count) {
             int i=from-firstLane;
@@ -359,26 +360,26 @@ namespace AudioDrive {
             return null;
         }
         public string Describe() {
-            if(approach==null || passed) return "Впереди нет отмеченного перекрёстка или переезда.";
-            return approach.Control.Label+" через "+Math.Round(Math.Max(0,distance))+" метров. "+State(previousYellow);
+            if(approach==null || passed) return GameLanguage.Text("Впереди нет отмеченного перекрёстка или переезда.","No marked intersection or crossing ahead.");
+            return approach.Control.Label+GameLanguage.Text(" через "," in ")+Math.Round(Math.Max(0,distance))+GameLanguage.Text(" метров. "," metres. ")+State(previousYellow);
         }
         string State(bool yellow) {
             switch(approach.Control.Kind) {
-                case ControlKind.Signal: return yellow ? "Жёлтый." : Blocking ? "Красный." : "Зелёный.";
-                case ControlKind.Stop: return Blocking ? "Полностью остановитесь перед стоп-линией." : "Остановка засчитана. Можно продолжить.";
-                case ControlKind.Yield: return "Снизьте скорость перед перекрёстком.";
-                case ControlKind.Pedestrian: return Blocking ? "Пропустите пешеходов." : "Переход свободен.";
+                case ControlKind.Signal: return yellow ? GameLanguage.Text("Жёлтый.","Amber.") : Blocking ? GameLanguage.Text("Красный.","Red.") : GameLanguage.Text("Зелёный.","Green.");
+                case ControlKind.Stop: return Blocking ? GameLanguage.Text("Полностью остановитесь перед стоп-линией.","Come to a complete stop before the stop line.") : GameLanguage.Text("Остановка засчитана. Можно продолжить.","You have stopped. You may proceed.");
+                case ControlKind.Yield: return GameLanguage.Text("Снизьте скорость перед перекрёстком.","Slow down before the intersection.");
+                case ControlKind.Pedestrian: return Blocking ? GameLanguage.Text("Пропустите пешеходов.","Give way to pedestrians.") : GameLanguage.Text("Переход свободен.","The crossing is clear.");
                 default:
-                    return Blocking ? (approach.Control.Barrier ? "Шлагбаум закрыт. " : "")+
-                        (approach.Control.Lights ? "Сигнал переезда включён. " : "")+"Ждите открытия переезда."
-                        : approach.Control.Barrier ? "Шлагбаум открыт." : "Переезд свободен.";
+                    return Blocking ? (approach.Control.Barrier ? GameLanguage.Text("Шлагбаум закрыт. ","The barrier is down. ") : "")+
+                        (approach.Control.Lights ? GameLanguage.Text("Сигнал переезда включён. ","The crossing signal is active. ") : "")+GameLanguage.Text("Ждите открытия переезда.","Wait for the crossing to open.")
+                        : approach.Control.Barrier ? GameLanguage.Text("Шлагбаум открыт.","The barrier is open.") : GameLanguage.Text("Переезд свободен.","The railway crossing is clear.");
             }
         }
         public bool Blocks(Road road) { return approach==road && Blocking && !passed; }
         public void ReachedLine(Road road) {
             if(!Blocks(road) || Notice!=null || lineReported) return;
             lineReported=true;
-            Notice=road.Control.Kind==ControlKind.Stop ? "Стоп-линия. Отпустите газ или нажмите тормоз для полной остановки." : State(previousYellow);
+            Notice=road.Control.Kind==ControlKind.Stop ? GameLanguage.Text("Стоп-линия. Отпустите газ или нажмите тормоз для полной остановки.","Stop line. Release the accelerator or apply the brake to come to a complete stop.") : State(previousYellow);
             Signal=road.Control.Kind==ControlKind.Signal ? (Cue?)null : DedicatedSignal(road.Control.Kind,false) ?? Cue.ControlWait;
         }
         public void Passed(Road road) { if(road==approach) { passed=true; Train=0; } }

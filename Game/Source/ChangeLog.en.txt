@@ -1,0 +1,227 @@
+Version 0.7
+- Added English localization. Choose your language on first launch or change it in Settings.
+
+Version 0.6.7
+- Added radio in Poland. FM, DAB+, longwave and medium wave available.
+- Radio added in Turkmenistan. FM and DAB+ available.
+- Added radio in Tajikistan. FM and medium waves available.
+
+Version 0.6.6
+- Support for FM radio in Uzbekistan has been added.
+
+Version 0.6.5
+- Eliminated unnecessary announcement "Dialogue" in the base menus and the public transport service picker.
+- Added FM in Kyrgyzstan, Singapore, Liechtenstein, Brunei and Luxembourg, medium wave in Kyrgyzstan, and DAB+ in Luxembourg.
+
+Version 0.6.4
+- Added radio support in Kazakhstan. FM, VHF and one frequency on medium waves are available in the receiver.
+- Ctrl+H reports roads and tracks above and below you. Ctrl+Shift+R now toggles the radio.
+
+Version 0.6.3
+- When you get out of the car, the radio stops, and when you get back into your car, the receiver adjusts to its previous station based on the current location and time.
+- In taxis and on each public transport flight, the receiver is switched on separately. After disembarking, the radio stops and does not interfere with reading the report.
+- In the headers of windows, messages and documentation now use a single name AudioDrive.
+
+Version 0.6.2
+- In the main menu there is a section "Contacts and groups", where you can contact the developer and open the Russian-language group of the game on Telegram.
+- Removed extra NVDA announcements when moving between menus and loading maps. Changing a setting announces its new value. Returning from a submenu restores the selected item.
+- For international ferry crossings, the game can retrieve missing route segments from OpenStreetMap and cache them. Checking your location aboard a ferry outside any country reports "Neutral waters".
+
+Version 0.6.1
+- Simplified sounding of game windows in NVDA.
+- Settings are represented by regular lists. Volume and speech speed are regulated with left and right arrows directly on the menu. When you change SAPI speed, your actual percentage is reported.
+- Search for addresses and landmarks is divided into sequential input and results screens. Enter launches a search or selects the result, Escape returns to the query.
+
+Version 0.6
+- The game now runs on .NET 11 and includes the runtime.
+- Character saves are transferred to SQLite.The game stores the history of changes and backup.
+- Optimized the construction of routes, reading cache cards and downloading sounds.
+- Accelerated search for orders and random address of the base, the game more accurately finds settlements with similar names, a long search can be canceled by Escape.
+- When you first open the map, the game will update the road cache and search indexes for addresses and point categories.
+- The selection of state orders on one-way roads has been corrected.
+- When SAPI stops speaking with the Ctrl keys, the muffling of sounds associated with this speech is removed.
+- The radio reconnects to the stream if data transmission is interrupted. Repaired playback of delayed sounds after leaving the trip.
+- Shift+F3 is back in the car. Adjustment and turn selection commands are executed in order of keystrokes.
+- Fixed the loss of focus when re-entering a trip: Tab or Escape retention no longer switches menus repeatedly.
+- When you open a map, the game checks road blocks as you use them. Correct indexes are saved when you restore damaged data.
+- During the trip, the navigator gets priority over background prompts. Outdated clues are skipped.
+- Improved recovery after interrupted update installation.
+
+Version 0.5.1
+- Fixed character recovery from backup, and if you don't save when you leave your trip, you can try again or stay in the game.
+- Fixed checks for replaced and corrupted cards, shortened cache file names, re-created caches once updated, no need to download the cards again.
+- Waiting for permission is now factored into route time and does not increase the distance to order.Autopilot waits until border control passes.
+- Fuel delivery can be called on the toll road. The fare debt persists.
+- If during the movement on order or flight, ignoring road closures was included, the fine is retained until work is completed.
+- Fixed some errors of speech output and digital radio.
+
+Version 0.5
+- The game reuses the data of already processed regions and reduces memory consumption when creating a cache, after updating the cache will be created again.
+- In the game's settings, there is a "Realism Settings" section. The default "Ignore Road Closure" option is turned off. While it's on, the penalty to money, experience and reputation for bookings and flights is 50 percent. It adds up with other penalties.
+- Before entering private property, stop and press F11 to request access for free. The wait takes 1 to 5 in-game minutes.
+
+Version 0.4.7
+- Radio support in Lithuania has been added.
+
+Version 0.4.6
+- The navigator takes into account the roads that cross the border, and when looking for a quick route, it prefers marked checkpoints if the detour is small.
+
+Version 0.4.5
+- Support for radio in Finland has been added.
+
+Version 0.4.4
+- Fixed the error of loading large maps.
+
+Version 0.4.3
+- In trams, F4 and L announce the street when it can be identified.
+- Shift+F3 reports the nearest intersection with a named street in the tram and the closest junction with a named road in the car.
+
+Version 0.4.2
+- The search for fast and short routes over long distances has been accelerated; the navigator earlier takes into account cornering restrictions, toll roads and ferries.
+- During calculation, press Space to hear the search stage and elapsed time. Escape cancels the calculation.
+- When you first open the maps, the game will update the road index once. You don't need to download them again.
+
+Version 0.4.1
+- Long-distance routes are built faster, and the navigator detects more quickly when there is no access to a target on the maps included.
+- After the update, the game will once rebuild the road index. You do not need to download maps again.
+
+Version 0.4
+- The radio supports three modes: press 1 for FM, 2 for medium wave and longwave AM, 3 for digital radio. Tab switches two panels.
+- Medium wave reception range varies with game time. The digital receiver tunes to a multiplex from a specific transmitter.
+- FM and DAB+ databases for Estonia and medium wave transmitters in Russia and Estonia have been added.
+
+Version 0.3.9.1
+- Shared minibuses now travel on roads with traffic lights, crosswalks, crossings and barriers. Autopilot takes these constraints into account.
+- In the minibus, change the lane with keys A and D, use Left and Right to choose a turn. To stop, use the outermost available lane on the stop side.
+- F3 reports a fork, F7 says a stop, F8 says a manoeuvre. If you've deviated from the route, Ctrl+N will pave the way to the next stop.
+- Updated tram sounds. Now you can hear equipment working, acceleration, braking, rail joints and grinding at corners, the doors have separate opening and closing sounds, and on H there is a tram bell ringing.
+
+Version 0.3.9
+- Buses and trolleybuses received new sounds of start, movement and braking.
+- Buses and trolleybuses operate navigator tips, traffic lights, crosswalks, crossings and barriers. Autopilot takes into account road restrictions.
+- Select the lane with keys A and D, use Left and Right to choose a turn. At stops, use the outermost available lane on the boarding side.
+- F3 reports a fork, F7 says a stop, F8 says a manoeuvre. If you've strayed from the route, press Ctrl+N to calculate your path to the next stop.
+- Alt+F4 saves the service and returns you to the main menu, which also works when taking a taxi to or from the route.
+
+Version 0.3.8.2
+- The radio coverage of the entire territory of Russia has been completed in AudioDrive, and transmitters from all regions are presented in the catalog.
+
+Version 0.3.8.1
+- Radio stations of the Stavropol, Altai and Primorsky Krai, the Republic of Altay and Kabardino-Balkaria were added.
+
+Version 0.3.8
+- Work has been carried out on the sound design of the subway.
+
+Version 0.3.7.1
+- Interchanges explicitly tagged in OpenStreetMap appear in the metro stop list and in announcements.
+
+Version 0.3.7
+- Instant transfers for public transport services now estimate travel time directly from distance.
+- You can return to the main menu during a service or taxi ride and resume from where you stopped.
+- In the tunnels, muffling is replaced by turning off sounds from the surface. The stop signal starts on its side and reaches the extreme position on the side.
+- The service report is read with the arrows up and down, and at the bottom there's a "Close Report" button.
+
+Version 0.3.6
+- Radio transmitters of Adygea, Krasnodar Territory, Astrakhan, Rostov, Kurgan, Kemerovo and Tomsk regions, Crimea and Sevastopol have been added.
+- Added 1263 records of frequencies, including 1152 with stream links.
+
+Version 0.3.5
+- Radio transmitters of the Belgorod, Voronezh, Kaluga, Lipetsk, Tambov, Kaliningrad, Murmansk, Kirov, Orenburg, Saratov and Volgograd regions, Karelia, Komi, Kalmykia and Nenets Autonomous Okrug were added.
+- Added 1226 records of frequencies, including 1094 with stream links.
+
+Version 0.3.4
+- Announcements to passengers on public transport are now voiced by the built-in eSpeak NG. In the informant settings, you can choose the language of pronunciation of names, automatic language determination, speed and volume. The rest of the speech output uses the previous settings.
+
+Version 0.3.3
+- Shift+W opens and closes windows in cars and ground vehicles, closed windows mute the street environment.
+- In the lists of public transport directions and variants of one route are collected together, if they can be linked according to the map data.
+
+Version 0.3.2
+- Added 353 records of frequencies and transmitters in the Vologda, Yaroslavl, Arkhangelsk, Kostroma and Ivanovo regions. 333 entries include a stream link.
+
+Version 0.3.1
+- Each mode of public transport has its own sound to start or turn on the power. Updated metro running, braking, door-opening and power-off sounds.
+- Border, road and landmark announcements are available during services and taxi rides. F5 reports near-by landmarks, Ctrl+M opens search and categories, L tells location, Shift+L reveals details, Ctrl+Shift+T shows site tags.
+- In the menu of each mode of transport, networks and operators are now presented separately. Directions without network and operator are in the section "Other routes".
+- When you first open the map after updating, the game will prepare an index of path tags.
+
+Version 0.3
+- Permanent and temporary bases have a "Special assignments" section for bus, minibus, trolleybus, tram, metro, light rail and monorail services.
+- There are directions on the list with a beginning or an end within 50 km of the base, depending on OpenStreetMap data. The cache will be updated when the map is first launched.
+- Service controls. E for power, W and S for acceleration and braking, X for doors, V for passenger announcements, P for autopilot. F7 for the next stop, F10 for passengers. The game sets the direction of travel on the tracks.
+- In public transport settings, you can select the participation of autopilot, turn on the display of passed directions and adjust the signals and voice of the informant.
+- Taxi rides to and from the route, radio, time acceleration and saving your service progress are available. Completing a service earns money, experience and government reputation.
+
+Version 0.2.6
+- The roads are loaded from the disk in sections as you travel and calculate your route. When you first open after updating, the game will re-prepare the road cache. For large maps, this can take a few minutes.
+- The active character is now number one on the list, and there's a confirmation deletion available in his menu and other characters.
+- In the navigator, there's an item called "Plan a route home" If you have multiple bases, you can choose a permanent or rented base. Instant return is still available on your trip menu.
+
+Version 0.2.5
+- Added three backups to save and recover if a file is corrupted, the game warns you to restart from the same folder.
+- The navigator compares entrances within 50 meters and looks for paths within the country of order. Escape cancels route calculation and search for road assistance.
+- The tow truck takes into account the opening hours of the gas station at the time of arrival and the type of fuel, the ferry is available in the general list on F11.
+- For schedules with holiday exceptions, a regular game week without holidays is used.
+- When the audio device fails, the game tries to return sound and switches important signals to speech, updated the sound of passing cars and accelerated the search for radio stations.
+- Auto-save and map caching have been optimized, the road network will be rebuilt when it is first opened, outdated indices of unused map sets are removed after 30 days.
+
+Version 0.2.4
+- Passing cars and trucks can be heard on the trip, the frequency of travel depends on the road and surroundings, the side of sound depends on the lane and direction of traffic, you can turn them off along with the sounds of the environment.
+
+Version 0.2.3
+- Added links to Internet broadcasting for 47 frequencies, and the servers responded with audio or HLS.
+- The links of the First National Channel of Belarusian Radio and the Culture channel have been replaced.
+
+Version 0.2.2
+- Radio availability has been increased, and the reception area covers areas from Brest to Novosibirsk and from St. Petersburg to Samara, depending on the distance to the nearest transmitter, so there may be gaps in some areas.
+
+Version 0.2.1
+- Reworked search for orders in taxis, food delivery, retail chains and government applications.
+- When moving the car and changing the enabled maps, distances, time, payment and availability of saved offers are recalculated.
+- The search takes into account the toll road and ferries avoidance settings, vehicle characteristics and fare restrictions.
+- The variety of orders has been improved and repetitive supply and delivery points have been eliminated.
+- Directions of state orders and the application of fines to public reputation have been corrected.
+- In all services, after accepting the order, it is proposed to build a route to the first point.
+
+Version 0.2
+- The system of obtaining citizenship in public institutions has been added: Residence permit, sixth level of state reputation and successful passing of the exam are required to obtain citizenship.
+- The exams for 196 countries, including the general examination of Italy and Vatican City, have 10 four-choice questions in each test, and 7 correct answers are required to pass successfully.
+- The first attempt is free, followed by the equivalent of $400 in local currency.The progress of the current exam and number of attempts are saved.
+- After obtaining citizenship, restrictions on the growth of state reputation are removed.
+- The game's archive has been given a permanent name. A direct link to the latest version and auto-update are available.
+
+Version 0.1.3.4
+- Restored the previous map source by default.
+- Geofabrik is available as an alternative source in settings. For regions of Russia, Geofabrik offers maps of federal districts.
+
+Version 0.1.3.3
+- All new map downloads have been translated to Geofabrik. For regions without a separate file, a map of the larger territory is offered.
+- According to the coordinates, a suitable map from the Geofabrik catalog is offered.
+
+Version 0.1.3.2
+- The map source selector is now in the game settings.
+
+Version 0.1.3.1
+- The map source setting is saved and applied to all downloads. Alternative maps are available from OSMLab and Geofabrik directories.
+- The map of the whole country is now at the top of the list of regions.
+
+Version 0.1.3
+- Added manual selection of the source maps of Russian regions, including an alternative source OSMLab.
+- On ferries, time acceleration, radio and compatible functions are available.
+- A and D change lanes and let you pull onto the shoulder. The arrows left and right choose to turn from the appropriate lane.
+- In the absence of lane data, one lane is used in each permitted direction.
+- Deleted phone profile item.
+- Government orders take into account the opening hours of establishments and offer to build a route after acceptance.
+
+Version 0.1.2
+- Delivery orders check the opening hours, taking into account arrival time and a 15-minute buffer, accepted order can be picked up after closing the establishment.
+- In the radio, a filter of stations with a weak signal is added.
+- In the menu of the trip appeared sections "Character" and "Car".
+
+Version 0.1.1
+- Taxi fares and order types now unlock in this order: after Comfort come Transfer, Intercity, Child Seat, Comfort Plus and Business.
+- The speed of SAPI is regulated by a slider right in the voice menu.
+- In hotels and other rental places, you can sleep 8 hours for a third of the daily cost.
+
+Version 0.1
+The first public version of the game.

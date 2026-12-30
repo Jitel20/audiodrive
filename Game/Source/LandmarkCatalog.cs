@@ -25,10 +25,10 @@ namespace AudioDrive {
             {"station","Станции"},{"museum","Музеи"},{"hotel","Гостиницы"},{"viewpoint","Смотровые площадки"}
         };
 
-        internal static string GroupLabel(string key) { return key=="" ? "Другие ориентиры" : Groups[key]+" ("+key+")"; }
+        internal static string GroupLabel(string key) { return key=="" ? InterfaceText.Translate("Другие ориентиры") : InterfaceText.Translate(Groups[key])+" ("+key+")"; }
         internal static string TypeLabel(string value) {
             string label;
-            return Types.TryGetValue(value,out label) ? label+" ("+value+")" : value;
+            return Types.TryGetValue(value,out label) ? InterfaceText.Translate(label)+" ("+value+")" : value;
         }
         internal static string Unnamed(Dictionary<string,string> tags) {
             foreach(var key in Groups.Keys) {
@@ -41,7 +41,7 @@ namespace AudioDrive {
                     key=="railway" && value!="station" && value!="halt" && value!="tram_stop" ||
                     key=="highway" && value!="bus_stop" && value!="services" && value!="rest_area" ||
                     key=="aeroway" && value!="aerodrome" && value!="terminal") continue;
-                return TypeLabel(value);
+                return Types.TryGetValue(value,out var originalLabel) ? originalLabel+" ("+value+")" : value;
             }
             return "";
         }
@@ -98,8 +98,8 @@ namespace AudioDrive {
         }
         internal static string[] Tags(Spot point) {
             var rows=new List<string>();
-            if(point.OsmId!=0) rows.Add("Объект OSM. "+point.OsmType+" "+point.OsmId);
-            if(!string.IsNullOrEmpty(point.MapSource)) rows.Add("Карта. "+point.MapSource);
+            if(point.OsmId!=0) rows.Add(GameLanguage.Text("Объект OSM. ","OSM object. ")+point.OsmType+" "+point.OsmId);
+            if(!string.IsNullOrEmpty(point.MapSource)) rows.Add(GameLanguage.Text("Карта. ","Map. ")+point.MapSource);
             if(point.Tags==null || point.Tags.Count==0) rows.Add("У ориентира нет тегов OSM.");
             else rows.AddRange(point.Tags.OrderBy(item=>item.Key,StringComparer.Ordinal).Select(item=>item.Key+" = "+item.Value));
             return rows.ToArray();

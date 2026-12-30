@@ -36,9 +36,15 @@ namespace AudioDrive {
             double x=Math.Sin((b-a)/2),y=Math.Sin((longitude-Longitude)*Math.PI/360);
             return 12742*Math.Asin(Math.Sqrt(Math.Min(1,x*x+Math.Cos(a)*Math.Cos(b)*y*y)));
         }
-        internal string BandName { get { return Band==RadioBand.Oirt || Band==RadioBand.Vhf ? "УКВ" : Band==RadioBand.Japan ? "FM Япония" : "FM"; } }
-        internal string Description { get { return Mode==RadioMode.Digital ? Name+", "+Band+" — "+MultiplexLabel : Mode==RadioMode.Am ? Frequency.ToString("0.###",CultureInfo.GetCultureInfo("ru-RU"))+" кГц — "+Name+", "+City : Frequency.ToString(Band==RadioBand.Oirt ? "0.00#" : "0.0##",CultureInfo.GetCultureInfo("ru-RU"))+" "+BandName+" — "+Name+", "+City; } }
-        public override string ToString() { return Description+(Url=="" ? ". Поток недоступен" : ""); }
+        internal string BandName { get { return Band==RadioBand.Oirt || Band==RadioBand.Vhf ? GameLanguage.Text("УКВ","VHF") :
+            Band==RadioBand.Japan ? GameLanguage.Text("FM Япония","Japan FM") : "FM"; } }
+        internal string Description { get {
+            if(Mode==RadioMode.Digital) return Name+", "+Band+" — "+MultiplexLabel;
+            string format=Mode==RadioMode.Am ? "0.###" : Band==RadioBand.Oirt ? "0.00#" : "0.0##";
+            string unit=Mode==RadioMode.Am ? GameLanguage.Text("кГц","kHz") : BandName;
+            return Frequency.ToString(format,GameLanguage.Culture)+" "+unit+" — "+Name+", "+City;
+        } }
+        public override string ToString() { return Description+(Url=="" ? GameLanguage.Text(". Поток недоступен",". Stream unavailable") : ""); }
     }
     sealed class RadioReceiver : IDisposable {
         const double ClearRange=50, ScanRange=75, ReceptionRange=100;
@@ -145,9 +151,10 @@ namespace AudioDrive {
         internal string ListLabel(RadioStation station) {
             lock(sync) {
                 double range=station.Distance(lat,lon);
-                return station.ToString()+(positioned && station.Mode!=RadioMode.Am && range>ClearRange && range<=ScanRange ? ". Слабый сигнал" : "");
+                return station.ToString()+(positioned && station.Mode!=RadioMode.Am && range>ClearRange && range<=ScanRange ? WeakSignalSuffix : "");
             }
         }
+        internal static string WeakSignalSuffix=>GameLanguage.Text(". Слабый сигнал",". Weak signal");
         internal void Position(double latitude,double longitude,int gameHour=12) {
             lock(sync) {
                 if(double.IsNaN(latitude) || double.IsNaN(longitude) || Math.Abs(latitude)>90 || Math.Abs(longitude)>180) { ResetPosition(); return; }
@@ -216,9 +223,13 @@ namespace AudioDrive {
         internal string Status {
             get {
                 lock(sync) {
-                    if(!enabled || selected==null) return "Радио выключено";
+                    if(!enabled || selected==null) return GameLanguage.Text("Радио выключено","Radio off");
                     if(selected.Url=="") return selected.ToString();
-                    return selected.Description+"; "+(receptionLost || OutOfRange(selected,distance) ? "сигнал потерян" : connecting ? "подключение" : connectionFailed ? "Не удалось подключиться к потоку" : selected.Mode==RadioMode.Am || distance<=ClearRange ? "уверенный сигнал" : distance<=ScanRange ? "слабый сигнал" : "неустойчивый сигнал");
+                    return selected.Description+"; "+(receptionLost || OutOfRange(selected,distance) ? GameLanguage.Text("сигнал потерян","signal lost") :
+                        connecting ? GameLanguage.Text("подключение","connecting") :
+                        connectionFailed ? GameLanguage.Text("Не удалось подключиться к потоку","Could not connect to the stream") :
+                        selected.Mode==RadioMode.Am || distance<=ClearRange ? GameLanguage.Text("уверенный сигнал","strong signal") :
+                        distance<=ScanRange ? GameLanguage.Text("слабый сигнал","weak signal") : GameLanguage.Text("неустойчивый сигнал","unstable signal"));
                 }
             }
         }
@@ -376,15 +387,15 @@ namespace AudioDrive {
         public void Dispose() { lock(sync) { disposed=true; Stop(); } }
     }
     sealed class RadioScreen : Form {
-        internal readonly ListBox Frequencies=new MenuListBox { Dock=DockStyle.Fill,AccessibleName="Частоты и мультиплексы",TabIndex=0 };
-        readonly ListBox modes=new MenuListBox { Dock=DockStyle.Left,Width=170,AccessibleName="Режим радиоприёмника",TabIndex=1 };
+        internal readonly ListBox Frequencies=new MenuListBox { Dock=DockStyle.Fill,AccessibleName=GameLanguage.Text("Частоты и мультиплексы","Frequencies and multiplexes"),TabIndex=0 };
+        readonly ListBox modes=new MenuListBox { Dock=DockStyle.Left,Width=170,AccessibleName=GameLanguage.Text("Режим радиоприёмника","Radio mode"),TabIndex=1 };
         internal static readonly string[] Names={"FM радио","AM радио","Цифровое радио"};
         internal Action<int> ActivateRow;
         internal Action<int> CopyStream;
         internal Action<RadioMode> ActivateMode;
         internal RadioScreen(RadioMode mode,IMenuSound feedback) {
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
-            AccessibleName="Радиоприёмник";
+            AccessibleName=InterfaceText.Translate("Радиоприёмник");
             StartPosition=FormStartPosition.CenterParent;
             Width=730;
             Height=430;
@@ -441,7 +452,7 @@ namespace AudioDrive {
                     if(radio.Mode==RadioMode.Digital) {
                         foreach(var group in stations.GroupBy(s=>s.MultiplexKey)) {
                             var first=group.First();
-                            string weak=radio.ListLabel(first).EndsWith(". Слабый сигнал")?". Слабый сигнал":"";
+                            string weak=radio.ListLabel(first).EndsWith(RadioReceiver.WeakSignalSuffix,StringComparison.Ordinal)?RadioReceiver.WeakSignalSuffix:"";
                             add(first.MultiplexLabel+weak,group.ToArray());
                         }
                     } else if(radio.Mode==RadioMode.Am) {

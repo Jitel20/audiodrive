@@ -83,7 +83,7 @@ namespace AudioDrive {
                             output.Write(buffer,0,(int)count);
                             done+=count;
                             if(clock.ElapsedMilliseconds<1000) continue;
-                            progress.Report(total>0 ? "Загружено "+(done*100/total)+" процентов." : "Загружено "+(done/1048576)+" МБ.");
+                            progress.Report(total>0 ? GameLanguage.Text("Загружено ","Downloaded ")+(done*100/total)+GameLanguage.Text(" процентов."," percent.") : GameLanguage.Text("Загружено ","Downloaded ")+(done/1048576)+GameLanguage.Text(" МБ."," MB."));
                             clock.Restart();
                         }
                         if(total>0 && total!=done) throw new IOException("Файл скачался не полностью.");

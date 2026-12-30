@@ -3652,6 +3652,81 @@ static class AutopilotLaneSmoke {
         MapNames.LocalNames=true;
         try { Check(MapNames.First(names)=="Мінск","local map language preference remains available"); }
         finally { MapNames.LocalNames=false; }
+        var languageRoot=Path.Combine(game,"language-settings-test");
+        Directory.CreateDirectory(languageRoot);
+        try {
+            GameLanguage.Load(languageRoot);
+            Check(GameLanguage.Choice==null && GameLanguage.Code=="ru","first launch keeps Russian as the default");
+            var russianBank=CitizenshipBank.Load(game);
+            var russianChangeLog=GameWindow.ReadChangeLog();
+            var bilingualLetter=new PhoneLetter {Subject="Регистрация завершена",Body="Ваш профиль активирован.",
+                EnglishSubject="Registration complete",EnglishBody="Your profile is active."};
+            var restoredLetter=System.Text.Json.JsonSerializer.Deserialize<PhoneLetter>(
+                System.Text.Json.JsonSerializer.Serialize(bilingualLetter));
+            Check(restoredLetter.DisplayBody==bilingualLetter.Body,"saved mail displays its Russian version");
+            GameLanguage.Save(languageRoot,GameLanguage.English);
+            GameLanguage.Load(languageRoot);
+            Check(restoredLetter.DisplaySubject=="Registration complete" && restoredLetter.DisplayBody=="Your profile is active.",
+                "saved bilingual mail switches to English without changing the saved message");
+            Check(LaneSignals.Describe(LaneSignal.Open,false,false)=="Reversible lane. Open in your direction." &&
+                new RoadControl {Kind=ControlKind.Railway,Barrier=true}.Label=="Gated railway crossing" &&
+                EnvironmentTags.Label(Surrounding.Motorway)=="Motorway",
+                "English road reports use translated lane, crossing and surroundings labels");
+            names["name:ru"]="Минск";
+            var englishBank=CitizenshipBank.Load(game);
+            var international=PhoneData.Countries(game);
+            bool ContainsRussianText(string value) => System.Text.RegularExpressions.Regex.IsMatch(value,@"[А-Яа-яЁё]");
+            var englishMoney=GameCurrencies.Load(game);
+            foreach(var region in MapManager.CatalogLines(game,"Regions.tsv").Select(line=>line.Split('\t')))
+                Check(!ContainsRussianText(MapManager.RegionName(region[1],region[2])),"English map name for "+region[1]);
+            foreach(var region in MapManager.CatalogLines(game,"GeofabrikMaps.tsv").Select(line=>line.Split('\t')))
+                Check(!ContainsRussianText(MapManager.RegionName(region[3],region[4])),"English download name for "+region[3]);
+            foreach(long reputation in new long[]{0,25,40,70,100,140,180,240,280,400,550,750,1500}) {
+                Check(!ContainsRussianText(TaxiRank.Progress(reputation)) && !ContainsRussianText(FoodRank.Progress(reputation)) &&
+                    !ContainsRussianText(GroceryBrand.Progress(reputation)),"English reputation report at "+reputation);
+            }
+            foreach(string code in englishMoney.Codes)
+                Check(!ContainsRussianText(englishMoney.CurrencyLabel(code)),"English currency label for "+code);
+            foreach(var book in Skills.Books) {
+                Check(!book.CreateCard().Any(ContainsRussianText),"English book card for "+book.Kind);
+                for(int skillLevel=0;skillLevel<=5;skillLevel++)
+                    Check(!ContainsRussianText(Skills.Effect(book.Kind,skillLevel)),"English skill effect for "+book.Kind);
+            }
+            foreach(string originalMessage in new[]{"Загрузка карт. Файлов: 3. Пробел — ход загрузки.",
+                "10 USD. Начислено опыта: 4. Репутация: плюс 2.","Почта. Непрочитанных: 7", "Apps: Такси.ru, Еда.by!", "Первичное гражданство, оформлено по заявлению", "London: Назад. Настройки"}) {
+                string translatedSample=InterfaceText.Translate(originalMessage);
+                Check(!ContainsRussianText(translatedSample) && originalMessage.Where(char.IsDigit).SequenceEqual(translatedSample.Where(char.IsDigit)),
+                    "English compound message preserves values: "+translatedSample);
+            }
+            foreach(var country in international) {
+                var original=russianBank.Questions(country.Key);
+                var translated=englishBank.Questions(country.Key);
+                Check(original.Length==CitizenshipBank.QuestionCount && translated.Length==original.Length &&
+                    original.Zip(translated).All(pair=>pair.First.Id==pair.Second.Id &&
+                        pair.First.Correct==pair.Second.Correct && pair.Second.Options.Length==4 &&
+                        !ContainsRussianText(pair.Second.Text) && !pair.Second.Options.Any(ContainsRussianText)),
+                    "English citizenship questions preserve the answer key for "+country.Key);
+            }
+            Check(GameLanguage.LocalizedRows("TaxiDescriptions.en.tsv",2,0).Keys.ToHashSet()
+                .SetEquals(international.Select(country=>country.Key)),"English taxi descriptions cover the country catalogue");
+            var englishChangeLog=GameWindow.ReadChangeLog();
+            Check(englishChangeLog.Length==russianChangeLog.Length &&
+                englishChangeLog.Zip(russianChangeLog).All(pair=>pair.First[0].StartsWith("Version ",StringComparison.Ordinal) &&
+                    pair.First[0][7..].Trim()==pair.Second[0][7..].Trim() && pair.First[1]!=pair.Second[1]),
+                "the English changelog has the same releases with translated notes");
+            using(var menu=new MenuListBox()) {
+                menu.Items.Add("Настройки");
+                Check(GameLanguage.Code=="en" && MapNames.First(names)=="Minsk" && MapNames.Preferred(names,"addr:street")=="Soviet Street" &&
+                    menu.GetItemText(menu.Items[0])=="Settings" && Equals(menu.Items[0],"Настройки"),
+                    "English language persists, translates menu captions and prefers English map names");
+            }
+            GameLanguage.Save(languageRoot,GameLanguage.Russian);
+            GameLanguage.Load(languageRoot);
+            Check(GameLanguage.Code=="ru" && MapNames.First(names)=="Минск","switching back to Russian restores map name preferences");
+        } finally {
+            File.Delete(Path.Combine(languageRoot,"Language.txt"));
+            GameLanguage.Load(languageRoot);
+        }
         Console.WriteLine("PASS random base indexes, source road tags, opposing lane rejection, fuel compatibility, roadside quotes and SAPI speed");
     }
     static void CheckTrolleyAudio(string game) {

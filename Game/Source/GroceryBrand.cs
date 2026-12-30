@@ -14,8 +14,10 @@ namespace AudioDrive {
         readonly HashSet<string> ids=new HashSet<string>(StringComparer.Ordinal);
         readonly HashSet<string> keys=new HashSet<string>(StringComparer.Ordinal);
         bool multinational;
-        internal string Name { get { return multinational ? Brand+" ("+CountryName+")" : Brand; } }
-        internal string Description { get { return "Доставка продуктов из магазинов сети "+Brand+
+        internal string Name { get { return multinational ? Brand+" ("+InterfaceText.Translate(CountryName)+")" : Brand; } }
+        internal string Description { get { if(GameLanguage.Code==GameLanguage.English)
+            return $"Deliver groceries from {Brand} stores. To register, visit the nearest branch. Deliveries earn reputation with this chain.";
+            return "Доставка продуктов из магазинов сети "+Brand+
             ". Для регистрации посетите ближайший филиал. За доставки начисляется репутация этой сети."; } }
 
         GroceryBrand(string[] fields) {
@@ -111,7 +113,8 @@ namespace AudioDrive {
             account.RegistrationPoint=null;
             var letter=PhoneData.Send(driver,Country,"Регистрация завершена",
                 driver.FullName+", теперь вы можете доставлять заказы из магазинов нашей сети. Оплачен взнос: "+
-                money.DescribeAmount(currency,fee)+".",now,true,Name);
+                money.DescribeAmount(currency,fee)+".",now,true,Name,englishSubject:"Registration complete",
+                englishBody:$"{driver.FullName}, you can now deliver orders from our stores. Registration fee paid: {money.DescribeAmount(currency,fee)}.");
             try { save(); }
             catch {
                 account.Registered=false;
@@ -126,8 +129,13 @@ namespace AudioDrive {
         static readonly int[] thresholds={0,100,250,500,900,1500};
         internal static int Level(long reputation) { return Array.FindLastIndex(thresholds,value=>value<=Math.Max(0,reputation)); }
         internal static int Discount(long reputation) { return Level(reputation)*5; }
-        internal static string Progress(long reputation) {
+        internal static string Progress(long reputation,bool? english=null) {
             int level=Level(reputation);
+            if(english??(GameLanguage.Code==GameLanguage.English)) {
+                string next=level==ranks.Length-1 ? "Highest rank." :
+                    $"Next rank: {InterfaceText.English(ranks[level+1])} at {thresholds[level+1]} reputation.";
+                return $"{InterfaceText.English(ranks[level])}. Reputation: {reputation}. {next} Store discount: {Discount(reputation)}%.";
+            }
             return ranks[level]+". Репутация: "+reputation+(level==ranks.Length-1 ? ". Высший ранг." : " из "+thresholds[level+1]+". Следующий ранг: "+ranks[level+1]+".")+
                 " Скидка в магазинах сети: "+Discount(reputation)+"%.";
         }

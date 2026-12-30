@@ -103,8 +103,8 @@ namespace AudioDrive {
         public string AccessStatus() {
             if(Math.Abs(ShoulderMix)>0.42) return RoadShoulder(Math.Sign(Lateral)).Label+". ";
             int level=RoadLinks.Level(Lane);
-            string height=level==0 ? "" : level>0 ? "Над уровнем улицы. " : "Ниже уровня улицы. ";
-            string result=gateApproach==null ? "" : "Ограждение через "+Math.Round(gateGap)+" метров. "+
+            string height=level==0 ? "" : level>0 ? GameLanguage.Text("Над уровнем улицы. ","Above street level. ") : GameLanguage.Text("Ниже уровня улицы. ","Below street level. ");
+            string result=gateApproach==null ? "" : GameLanguage.Text("Ограждение через ","Barrier in ")+Math.Round(gateGap)+GameLanguage.Text(" метров. "," metres. ")+
                 GateDescription(gateApproach,gateWasClosed)+" ";
             if(Lane.Access==null || PhysicalLane<=0) return height+result;
             var current=UseAt(Lane,PhysicalLane);
@@ -112,7 +112,7 @@ namespace AudioDrive {
             foreach(int side in new[] {-1,1}) {
                 int adjacent=PhysicalLane+side;
                 LaneUse use=adjacent<1 || adjacent>Lane.Rules.Total ? Lane.Access.Edge(side) : UseAt(Lane,adjacent);
-                if(use!=LaneUse.General) result+=(side<0 ? "Слева " : "Справа ")+RoadAccess.Label(use)+". ";
+                if(use!=LaneUse.General) result+=(side<0 ? GameLanguage.Text("Слева ","On the left: ") : GameLanguage.Text("Справа ","On the right: "))+RoadAccess.Label(use)+". ";
             }
             return height+result;
         }
@@ -126,7 +126,8 @@ namespace AudioDrive {
         }
         public static string TurnAccessAdvice(Road from,int lane,int side) {
             var use=CrossedUse(from,lane,side);
-            return use==LaneUse.General ? "" : "При повороте пересекается "+RoadAccess.Label(use)+". Уступите, если там есть транспорт. ";
+            return use==LaneUse.General ? "" : GameLanguage.Text("При повороте пересекается ","Turning crosses a ")+
+                RoadAccess.Label(use)+GameLanguage.Text(". Уступите, если там есть транспорт. ",". Give way to traffic in that lane. ");
         }
         double GateWait { get { return Math.Max(0,GatePhaseSeconds-gateClock%(2*GatePhaseSeconds)); } }
         Road requestedFrom,requestedTo,approvedFrom,approvedTo;
@@ -165,10 +166,10 @@ namespace AudioDrive {
                 from.To.Gate==EntranceGate.Timed && RoadLinks.GateAffects(from,next) && GateWait>0;
         }
         string GateDescription(Road road,bool closed) {
-            if(road==requestedFrom) return "Требуется разрешение на проезд. Остановитесь и нажмите F11.";
-            if(road.To.Gate==EntranceGate.Closure || road.To.Gate==EntranceGate.Closed) return "Проезд закрыт для автомобиля.";
-            return closed ? "Ворота закрыты. Открытие примерно через "+Math.Ceiling(GateWait)+" секунд." :
-                "Ворота открыты. Проезд разрешён.";
+            if(road==requestedFrom) return GameLanguage.Text("Требуется разрешение на проезд. Остановитесь и нажмите F11.","Access permission required. Stop and press F11.");
+            if(road.To.Gate==EntranceGate.Closure || road.To.Gate==EntranceGate.Closed) return GameLanguage.Text("Проезд закрыт для автомобиля.","Closed to motor vehicles.");
+            return closed ? GameLanguage.Text("Ворота закрыты. Открытие примерно через ","Gate closed. It opens in about ")+Math.Ceiling(GateWait)+GameLanguage.Text(" секунд."," seconds.") :
+                GameLanguage.Text("Ворота открыты. Проезд разрешён.","Gate open. You may proceed.");
         }
         void ObserveAccess(double dt) {
             streetTime+=dt; gateClock+=dt; GateOpeningSound=false; GateClosingSound=false;
@@ -197,7 +198,7 @@ namespace AudioDrive {
                 distance+=next.Length; road=next;
             }
             if(gate!=null && (gate!=gateApproach || closed!=gateWasClosed || requestedFrom!=previousRequest)) {
-                string range=gate!=gateApproach && gap>4 ? "Через "+Math.Round(gap)+" метров. " : "";
+                string range=gate!=gateApproach && gap>4 ? GameLanguage.Text($"Через {Math.Round(gap)} метров. ",$"In {Math.Round(gap)} metres. ") : "";
                 SpecialMessage(range+GateDescription(gate,closed));
             }
             GateClosingSound=gate!=null && gate==gateApproach && closed && !gateWasClosed && gap<=12;

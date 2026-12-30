@@ -12,6 +12,11 @@ namespace AudioDrive {
         internal MenuPage Page;
         internal bool Replacing;
 
+        internal MenuListBox() {
+            FormattingEnabled=true;
+            Format+=(sender,args)=>args.Value=InterfaceText.Translate(Convert.ToString(args.ListItem));
+        }
+
         protected override bool ProcessCmdKey(ref Message message,Keys key) {
             if(Page==null) return base.ProcessCmdKey(ref message,key);
             if(Page.DialogResult!=DialogResult.None) return true;
@@ -66,7 +71,7 @@ namespace AudioDrive {
             AccessibleRole=AccessibleRole.Window;
             Size=new Size(530,155);
             StartPosition=FormStartPosition.CenterParent;
-            input=new TextBox {Dock=DockStyle.Fill,AccessibleName=label,Text=previous};
+            input=new TextBox {Dock=DockStyle.Fill,AccessibleName=InterfaceText.Translate(label),Text=previous};
             Controls.Add(input);
             ActiveControl=input;
             Shown+=(s,e)=>{input.Focus();input.SelectAll();};
@@ -226,7 +231,7 @@ namespace AudioDrive {
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             firstOption=showHeading && !string.IsNullOrWhiteSpace(title) && (items.Length==1 || title.Length>45 || title.EndsWith("?") || title.Contains(". ") || title.Contains(":") || title.EndsWith("!")) ? 1 : 0;
-            if(firstOption==0 && showHeading) AccessibleName=title;
+            if(firstOption==0 && showHeading) AccessibleName=InterfaceText.Translate(title);
             initialOption=firstOption+Math.Max(0,Math.Min(items.Length-1,selected));
             if(firstOption!=0) options.Items.Add(title);
             options.Items.AddRange(items);
@@ -366,7 +371,7 @@ namespace AudioDrive {
         DetailScreen(string title,string content,Action onOpened) {
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window; Size=new Size(680,420); StartPosition=FormStartPosition.CenterParent;
             details=new TextBox { Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
-                Dock=DockStyle.Fill,Text=title+Environment.NewLine+content };
+                Dock=DockStyle.Fill,Text=InterfaceText.Translate(title)+Environment.NewLine+InterfaceText.Translate(content) };
             Controls.Add(details);
             Shown+=(s,e)=>{
                 details.Focus(); details.Select(0,0);
@@ -385,7 +390,7 @@ namespace AudioDrive {
     sealed class DriveField : Control {
         public DriveField() {
             SetStyle(ControlStyles.Selectable,true);
-            TabStop=true; AccessibleRole=AccessibleRole.Pane; AccessibleName="Управление автомобилем";
+            TabStop=true; AccessibleRole=AccessibleRole.Pane; AccessibleName=GameLanguage.Text("Управление автомобилем","Driving controls");
             Dock=DockStyle.Fill;
         }
         protected override bool IsInputKey(Keys keyData) {
@@ -427,7 +432,7 @@ namespace AudioDrive {
 
         readonly DriveField driving;
         readonly IMenuSound menuSound;
-        readonly ListBox menu=new MenuListBox { Dock=DockStyle.Fill,Visible=false,AccessibleName="Меню поездки" };
+        readonly ListBox menu=new MenuListBox { Dock=DockStyle.Fill,Visible=false,AccessibleName=GameLanguage.Text("Меню поездки","Drive menu") };
         bool raw,capsHeld,insertHeld;
         public event Action<int> MenuChoice;
         public event Action<bool> MenuChange;

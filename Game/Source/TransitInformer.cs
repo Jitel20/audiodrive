@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 namespace AudioDrive {
     sealed class TransitInformer : IDisposable {
         internal static readonly string[] Languages={"ru","en","be","uk","pl","de","fr","es","it","pt","tr","zh","ja","ko","ar","hi","fi","lv","lt","et"};
-        internal static readonly string[] Labels={"Русский","Английский","Белорусский","Украинский","Польский","Немецкий","Французский","Испанский","Итальянский","Португальский","Турецкий","Китайский","Японский","Корейский","Арабский","Хинди","Финский","Латышский","Литовский","Эстонский"};
+        internal static string[] LanguageLabels() => new[]{GameLanguage.Text("Русский","Russian"),GameLanguage.Text("Английский","English"),GameLanguage.Text("Белорусский","Belarusian"),GameLanguage.Text("Украинский","Ukrainian"),GameLanguage.Text("Польский","Polish"),GameLanguage.Text("Немецкий","German"),GameLanguage.Text("Французский","French"),GameLanguage.Text("Испанский","Spanish"),GameLanguage.Text("Итальянский","Italian"),GameLanguage.Text("Португальский","Portuguese"),GameLanguage.Text("Турецкий","Turkish"),GameLanguage.Text("Китайский","Chinese"),GameLanguage.Text("Японский","Japanese"),GameLanguage.Text("Корейский","Korean"),GameLanguage.Text("Арабский","Arabic"),GameLanguage.Text("Хинди","Hindi"),GameLanguage.Text("Финский","Finnish"),GameLanguage.Text("Латышский","Latvian"),GameLanguage.Text("Литовский","Lithuanian"),GameLanguage.Text("Эстонский","Estonian")};
         static readonly Lazy<string> runtime=new Lazy<string>(Extract);
         readonly DrivingSound sound;
         CancellationTokenSource active;
