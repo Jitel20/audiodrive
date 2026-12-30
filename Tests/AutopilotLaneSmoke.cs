@@ -1324,7 +1324,7 @@ static class AutopilotLaneSmoke {
                 estonianDab.GroupBy(s=>s.MultiplexKey).All(g=>g.Select(s=>s.Name).Distinct().Count()==(g.First().Multiplex=="2002"?1:12)) &&
                 estonianDab.Where(s=>s.Url!="").Select(s=>s.Name).Distinct().Count()==23,"Estonian DAB+ catalogue");
             var amRows=entries.Where(row=>row[6]=="Mw" || row[6]=="Lw").ToArray();
-            Check(amRows.Length==22 && amRows.Count(row=>row[6]=="Lw")==1 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
+            Check(amRows.Length==30 && amRows.Count(row=>row[6]=="Lw")==2 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
                 amRows.Count(row=>row[1]=="765" && row[5]!="")==8 &&
                 amRows.Count(row=>row[7]=="RU" && (row[1]=="1485" || row[1]=="1584"))==2,"FMscan AM catalogue");
             var finnish=entries.Where(row=>row.Length==8 && row[7]=="FI").Select(row=>new RadioStation(row)).ToArray();
@@ -1356,14 +1356,27 @@ static class AutopilotLaneSmoke {
                 russian.Count(s=>s.Band==RadioBand.Oirt)==89 && russian.Count(s=>s.Band==RadioBand.Vhf)==59 && russian.Count(s=>s.Band==RadioBand.Fm)==9107 &&
                 russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524,
                 "all 89 Russian regions are present without duplicated stations");
-            var addedFm=new Dictionary<string,int>{{"KG",199},{"SG",18},{"LI",1},{"BN",17},{"LU",43},{"UZ",150}};
+            var addedFm=new Dictionary<string,int>{{"KG",199},{"SG",18},{"LI",1},{"BN",17},{"LU",43},{"UZ",150},
+                {"PL",1171},{"TM",269},{"TJ",85}};
             Check(addedFm.All(country=>entries.Count(row=>row.Length==8 && row[7]==country.Key && row[6]=="FM")==country.Value),
-                "five new FM catalogues");
+                "FM catalogue row counts by country");
             var luxDigital=entries.Where(row=>row.Length==11 && row[10]=="LU").Select(row=>new RadioStation(row)).ToArray();
             Check(luxDigital.Length==108 && luxDigital.GroupBy(s=>s.MultiplexKey).Count()==9 &&
                 luxDigital.All(s=>s.Block=="7D") && amRows.Count(row=>row[7]=="KG")==3,
                 "Luxembourg digital multiplex sites and Kyrgyzstan MW");
-            Check(entries.Length==13031 && entries.All(row=>row.Length>=7),
+            var polishDigital=entries.Where(row=>row.Length==11 && row[10]=="PL").Select(row=>new RadioStation(row)).ToArray();
+            var turkmenDigital=entries.Where(row=>row.Length==11 && row[10]=="TM").Select(row=>new RadioStation(row)).ToArray();
+            Check(polishDigital.Length==1092 && polishDigital.GroupBy(s=>s.MultiplexKey).Count()==97 &&
+                polishDigital.All(s=>s.Band==RadioBand.DabPlus && s.Url!="") &&
+                turkmenDigital.Length==8 && turkmenDigital.Select(s=>s.Block).Distinct().OrderBy(s=>s).SequenceEqual(new[]{"13B","7B"}) &&
+                turkmenDigital.GroupBy(s=>s.MultiplexKey).All(group=>group.Count()==4),
+                "Polish and Turkmen digital multiplexes");
+            Check(amRows.Where(row=>row[7]=="PL").Select(row=>new RadioStation(row)).Select(s=>s.Frequency)
+                .OrderBy(f=>f).SequenceEqual(new[]{225.0,963.0,1602.0}) &&
+                amRows.Where(row=>row[7]=="TJ").Select(row=>new RadioStation(row)).Select(s=>s.Frequency)
+                .OrderBy(f=>f).SequenceEqual(new[]{972.0,1143.0,1251.0,1296.0,1323.0}),
+                "Polish and Tajik AM frequencies");
+            Check(entries.Length==15664 && entries.All(row=>row.Length>=7),
                 $"world radio catalogue row count and format. Actual rows: {entries.Length}");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
