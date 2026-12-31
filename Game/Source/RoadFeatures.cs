@@ -361,7 +361,7 @@ namespace AudioDrive {
         }
         public string Describe() {
             if(approach==null || passed) return GameLanguage.Text("Впереди нет отмеченного перекрёстка или переезда.","No marked intersection or crossing ahead.");
-            return approach.Control.Label+GameLanguage.Text(" через "," in ")+Math.Round(Math.Max(0,distance))+GameLanguage.Text(" метров. "," meters. ")+State(previousYellow);
+            return approach.Control.Label+GameLanguage.Text(" через "," in ")+GameLanguage.Meters(Math.Max(0,distance))+". "+State(previousYellow);
         }
         string State(bool yellow) {
             switch(approach.Control.Kind) {

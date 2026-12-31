@@ -30,7 +30,7 @@ namespace AudioDrive {
                 const int size=50;
                 while(true) {
                     var visible=points.Skip(page*size).Take(size).ToArray();
-                    var items=visible.Select(place=>place.DisplayName+". "+Math.Round(MapLocation.Distance(place,car.X,car.Y))+GameLanguage.Text(" м по прямой. "," meters in a straight line. ")+
+                    var items=visible.Select(place=>place.DisplayName+". "+GameLanguage.Meters(MapLocation.Distance(place,car.X,car.Y),shortRussian:true)+GameLanguage.Text(" по прямой. "," in a straight line. ")+
                         (PointInteraction.IsOpen(place,tripTime.Now) ? "Открыто." : "Сейчас недоступно.")).ToList();
                     int prev=-1,next=-1;
                     if(page>0) { prev=items.Count; items.Add("Предыдущая страница"); }

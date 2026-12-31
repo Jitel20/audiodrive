@@ -53,7 +53,7 @@ namespace AudioDrive {
                             string label=address=="" ? p.DisplayName : name=="" ? address : name+". "+address;
                             if(allMaps && !string.IsNullOrEmpty(p.MapSource)) label+=GameLanguage.Text(". Карта: ",". Map: ")+p.MapSource;
                             if(start && world.Location!=null) label+=GameLanguage.Text(". Координаты: ",". Coordinates: ")+world.Location.Coordinates(p.X,p.Y);
-                            if(!start) label+=". "+Math.Round(MapLocation.Distance(p,x,y))+GameLanguage.Text(" метров по прямой"," meters in a straight line");
+                            if(!start) label+=". "+GameLanguage.Meters(MapLocation.Distance(p,x,y))+GameLanguage.Text(" по прямой"," in a straight line");
                             return new Match { Point=p,Label=label };
                         }).ToArray();
                     });

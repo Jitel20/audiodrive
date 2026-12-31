@@ -1,3 +1,7 @@
+Wersja 0.7.3
+- Dodano radio na Słowacji (FM i DAB+) i na Węgrzech (FM i fale średnie).
+- W wersji angielskiej poprawiono łączone ostrzeżenia drogowe i podawanie odległości.
+
 Wersja 0.7.2
 - Szkolenie czeka z pierwszą wskazówką, aż okno jazdy stanie się aktywne. Każda nowa trasa zaczyna się od wskazówek. F8 powtarza je, a F10 ponownie wyznacza trasę szkoleniową.
 - Spacja podczas wczytywania map podaje, jaka część pliku jest już odczytana albo ile obiektów mapy przetworzono przy łączeniu dróg i adresów.

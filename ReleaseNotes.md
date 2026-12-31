@@ -1,9 +1,7 @@
 ## ru
-- В обучении первая инструкция звучит после перехода в окно поездки. Каждое новое задание сопровождается указанием навигатора. F8 повторяет подсказку, F10 восстанавливает учебный маршрут.
-- По пробелу при загрузке карт можно узнать, какая часть файла прочитана. При соединении дорог и адресов сообщается количество обработанных объектов.
-- Исправлены перевод сообщений о загрузке и сортировка списков по алфавиту выбранного языка. Уточнены английские тексты игры.
+- Добавлена поддержка радио в Словакии (FM и DAB+) и Венгрии (FM и средние волны).
+- В английской версии исправлены совмещённые дорожные предупреждения и озвучивание расстояний.
 
 ## en
-- Training now waits for the driving window to gain focus before giving the first instruction. Each new route starts with directions. Press F8 to hear them again or F10 to recalculate the training route.
-- Press Space while loading maps to hear how much of the current file has been read or how many map features have been processed while linking roads and addresses.
-- Fixed untranslated loading messages and alphabetical sorting in English. Revised the English wording throughout the game.
+- Added radio coverage in Slovakia (FM and DAB+) and Hungary (FM and medium wave).
+- Fixed mixed-language driving alerts and the wording of distance announcements in English.

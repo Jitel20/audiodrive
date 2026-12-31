@@ -1,3 +1,7 @@
+Version 0.7.3
+- Added radio coverage in Slovakia (FM and DAB+) and Hungary (FM and medium wave).
+- Fixed mixed-language driving alerts and the wording of distance announcements in English.
+
 Version 0.7.2
 - Training now waits for the driving window to gain focus before giving the first instruction. Each new route starts with directions. Press F8 to hear them again or F10 to recalculate the training route.
 - Press Space while loading maps to hear how much of the current file has been read or how many map features have been processed while linking roads and addresses.

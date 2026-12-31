@@ -88,6 +88,9 @@ static class PolishSmoke {
             foreach(CountryStatus status in Enum.GetValues<CountryStatus>()) NoCyrillic(CountryAccess.Label(status));
             Same("Obecna droga: Droga bez nazwy",InterfaceText.Translate("Текущая дорога: Безымянная дорога"));
             foreach(string report in new[]{"Соединяю дорожную сеть и адреса…","Уплотнено промежуточных узлов: 72."}) NoCyrillic(GameWindow.ProgressReport(report,396));
+            foreach(var (meters,decimals,text) in new[]{(1.4,0,"1 metr"),(2,0,"2 metry"),(5,0,"5 metrów"),(12,0,"12 metrów"),(21,0,"21 metrów"),(24,0,"24 metry"),(112,0,"112 metrów"),(0,0,"0 metrów"),(1.4,1,"1,4 metra")})
+                Same(text,GameLanguage.Meters(meters,decimals));
+            NoCyrillic(GameWindow.DrivingNotice(null,null,"Съезд перекрыт ограждением.",true,true,"Tempomat zmniejszony do 30 km/h."));
             Same(" MB.",GameLanguage.Text(" МБ."," MB."));
             Same("nieznany klucz",GameLanguage.Text("нет такого ключа","nieznany klucz"));
         } finally {

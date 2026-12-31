@@ -101,6 +101,20 @@ namespace AudioDrive {
             return rows;
         }
 
+        internal static string Meters(double distance, int decimals=0, bool shortRussian=false) {
+            double value=Math.Round(distance,decimals);
+            double n=Math.Abs(value);
+            string unit;
+            if(Code==English) unit=n==1 ? "meter" : "meters";
+            else if(Code==Polish) unit=n==1 ? "metr" : n!=Math.Truncate(n) ? "metra" :
+                n%10 is >=2 and <=4 && n%100 is not (>=12 and <=14) ? "metry" : "metrów";
+            else if(shortRussian) unit="м";
+            else if(n!=Math.Truncate(n)) unit="метра";
+            else if(n%100 is >=11 and <=14) unit="метров";
+            else unit=(n%10) switch { 1=>"метр", >=2 and <=4=>"метра", _=>"метров" };
+            return value.ToString(Culture)+" "+unit;
+        }
+
         internal static bool Matches(string language) =>
             string.Equals(language,Code,StringComparison.OrdinalIgnoreCase) ||
             string.Equals(language,Culture.Name,StringComparison.OrdinalIgnoreCase);

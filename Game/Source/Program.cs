@@ -1362,7 +1362,7 @@ namespace AudioDrive {
             int lane=car.PhysicalLane;
             double relative=car.Lateral-car.Lane.Rules.Center(lane,car.Lane.HalfWidth);
             string alignment=Math.Abs(relative)<0.32 ? (lane>0 ? GameLanguage.Text("По центру полосы. ","Centred in the lane. ") : GameLanguage.Text("По центру дороги. ","Centred on the road. ")) :
-                Math.Round(Math.Abs(relative),1)+GameLanguage.Text(" метра "," meters ")+(relative<0 ? GameLanguage.Text("левее","left of") : GameLanguage.Text("правее","right of"))+(lane>0 ? GameLanguage.Text(" центра полосы. "," the lane centre. ") : GameLanguage.Text(" центра дороги. "," the road centre. "));
+                GameLanguage.Meters(Math.Abs(relative),1)+" "+(relative<0 ? GameLanguage.Text("левее","left of") : GameLanguage.Text("правее","right of"))+(lane>0 ? GameLanguage.Text(" центра полосы. "," the lane centre. ") : GameLanguage.Text(" центра дороги. "," the road centre. "));
             string flow=car.CurrentFlow==LaneFlow.Shared && !car.SharedTurn && !SpecialRoad.WholeReversible(car.Lane) ?
                 GameLanguage.Text("Общая полоса. ","Shared lane. ") : "";
             return InterfaceText.Translate(car.Lane.Name)+". "+flow+car.LaneStatus()+car.Lane.Rules.Describe(car.Lateral,car.Lane.HalfWidth)+" "+
@@ -1550,7 +1550,7 @@ namespace AudioDrive {
                 var descriptions=new[] { JunctionSideDescription(left,"Налево"), JunctionSideDescription(right,"Направо") }
                     .Where(description=>description!="").ToArray();
                 if(descriptions.Length>0) {
-                    Say(GameLanguage.Text("Перекрёсток через ","Intersection in ")+Math.Round(next.Item2)+GameLanguage.Text(" м. "," meters. ")+string.Join(". ",descriptions)+".",false,SpeechGroup.Road);
+                    Say(GameLanguage.Text("Перекрёсток через ","Intersection in ")+GameLanguage.Meters(next.Item2,shortRussian:true)+". "+string.Join(". ",descriptions)+".",false,SpeechGroup.Road);
                     voiced=true;
                 }
             }
@@ -1562,19 +1562,19 @@ namespace AudioDrive {
             return names.Length==0 ? "" : InterfaceText.Translate(direction)+" — "+string.Join(", ",names);
         }
         string Junction(Tuple<Road,double> next) {
-            if (MapVehicle.Reverse) return GameLanguage.Text("Задний ход. До начала участка ","Reversing. Distance to the start of this section: ") + Math.Round(next.Item2) + GameLanguage.Text(" метров."," meters.");
+            if (MapVehicle.Reverse) return GameLanguage.Text("Задний ход. До начала участка ","Reversing. Distance to the start of this section: ") + GameLanguage.Meters(next.Item2)+".";
             var choices = MapVehicle.Choices(next.Item1);
             string special=MapVehicle.UpcomingLaneStatus()+MapVehicle.AccessStatus()+MapVehicle.RoadGeometryStatus()+MapVehicle.NearbyExitStatus();
             bool restricted=Drive.HasRestrictedTurn(next.Item1,choices.Count);
             if (choices.Count == 0) return special+(restricted ? GameLanguage.Text("Дальнейшие манёвры с этого подхода запрещены. ","No turns or through movements are permitted from this approach. ") : GameLanguage.Text("Конец доступной дороги. ","End of the drivable road. ")) +
-                GameLanguage.Text("До перекрёстка ","Distance to the intersection: ")+Math.Round(next.Item2)+GameLanguage.Text(" метров."," meters.");
+                GameLanguage.Text("До перекрёстка ","Distance to the intersection: ")+GameLanguage.Meters(next.Item2)+".";
             if (choices.Count == 1 && !restricted && MapVehicle.MedianFor(next.Item1,choices[0])==null)
                 return special=="" ? "В пределах поиска развилка не найдена." : special;
             var options=choices.GroupBy(r=>Drive.BranchSide(next.Item1,r)).Select(group=>
                 InterfaceText.Translate(group.Key<0 ? "Налево" : group.Key>0 ? "Направо" : "Прямо")+" — "+string.Join(", ",group.Select(r=>
                     MapVehicle.MedianFor(next.Item1,r)!=null ? GameLanguage.Text("разворот через разделительный проезд","U-turn through the median opening") : InterfaceText.Translate(r.Name)).Distinct()));
             var intended=MapVehicle.IntendedBranch(next.Item1);
-            return special+GameLanguage.Text("Развилка через ","Junction in ")+Math.Round(next.Item2)+GameLanguage.Text(" метров. "," meters. ")+(restricted ? GameLanguage.Text("Разрешённые манёвры. ","Permitted maneuvers. ") : "")+string.Join(". ",options)+". "+
+            return special+GameLanguage.Text("Развилка через ","Junction in ")+GameLanguage.Meters(next.Item2)+". "+(restricted ? GameLanguage.Text("Разрешённые манёвры. ","Permitted maneuvers. ") : "")+string.Join(". ",options)+". "+
                 (intended==null ? GameLanguage.Text("Выберите нужный поворот из крайней полосы стрелкой влево или вправо.","Move to the appropriate outer lane, then press Left or Right to select a turn.") : GameLanguage.Text("Выбранное направление: ","Selected direction: ")+InterfaceText.Translate(intended.Name)+".");
         }
         void ShowLandmarkSettings(IWin32Window owner) {
@@ -1816,6 +1816,13 @@ namespace AudioDrive {
             if((before.Hunger<70 && after.Hunger>=70) || (before.Hunger<90 && after.Hunger>=90)) sound.Play(Cue.Hunger);
             if((before.Alertness>30 && after.Alertness<=30) || (before.Alertness>10 && after.Alertness<=10)) sound.Play(Cue.Yawn);
         }
+        // Translate each warning while it still matches its complete catalogue entry.
+        internal static string DrivingNotice(string control,string narrowing,string lane,bool barrier,bool crossing,string speed) =>
+            DrivingWarnings.Combine(InterfaceText.Translate(control),InterfaceText.Translate(narrowing),InterfaceText.Translate(lane),
+                barrier ? InterfaceText.Translate("Физический разделитель. Перестроение закрыто.") : null,
+                crossing ? InterfaceText.Translate("Пересечение сплошной разметки.") : null,
+                InterfaceText.Translate(speed));
+
         void Step(double dt) {
             var input=controls.Next();
             bool wasCruising=car.CruiseActive;
@@ -1960,14 +1967,11 @@ namespace AudioDrive {
                 pendingSpeedCue=null;
             }
             if(speedNotice==null && car.CruiseLowered)
-                speedNotice="Круиз снижен до "+SpeedRule.Unit(car.CruiseTarget)+".";
+                speedNotice=GameLanguage.Text("Круиз снижен до ","Cruise control reduced to ")+SpeedRule.Unit(car.CruiseTarget)+".";
             if(car.NarrowingNotice!=null && AlertWithSignal(WarningKind.Narrowing)) sound.Play(Cue.Narrowing);
-            var notices=DrivingWarnings.Combine(controlNotice,
+            var notices=DrivingNotice(controlNotice,
                 car.NarrowingNotice!=null && AlertWithVoice(WarningKind.Narrowing) ? car.NarrowingNotice : null,
-                car.LaneSituation,
-                newBarrier ? "Физический разделитель. Перестроение закрыто." : null,
-                car.MarkedCrossing ? "Пересечение сплошной разметки." : null,
-                speedNotice);
+                car.LaneSituation,newBarrier,car.MarkedCrossing,speedNotice);
             if(notices!=null) {
                 Say(notices,true,SpeechGroup.Warning);
                 return;
