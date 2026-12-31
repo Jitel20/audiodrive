@@ -63,7 +63,9 @@ namespace AudioDrive {
             return true;
         }
         internal static string Label(CountryStatus status) {
-            return (GameLanguage.Code==GameLanguage.English ?
+            return (GameLanguage.Code==GameLanguage.Polish ?
+                new[]{"Brak","Gość","Pozwolenie na pracę","Zezwolenie na pobyt","Obywatelstwo"} :
+                GameLanguage.Code==GameLanguage.English ?
                 new[]{"None","Guest","Work permit","Residence permit","Citizenship"} :
                 new[]{"Нет","Гость","Разрешение на работу","Вид на жительство","Гражданство"})[(int)status];
         }
@@ -98,7 +100,7 @@ namespace AudioDrive {
             if(requested==CountryStatus.Guest) return null;
             int level=requested==CountryStatus.Work ? 1 : requested==CountryStatus.Residence ? 4 : 6;
             if(Government.Level(driver,country)<level) return GameLanguage.Text(
-                $"Требуется государственная репутация уровня {level}.",$"Government reputation level {level} is required.");
+                $"Требуется государственная репутация уровня {level}.",$"Government reputation level {level} is required.",$"Wymagany poziom reputacji państwowej: {level}.");
             return null;
         }
         internal static bool Apply(DriverProfile driver,string country,CountryStatus requested) {

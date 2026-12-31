@@ -24,7 +24,7 @@ namespace AudioDrive {
             "Ctrl+R opens the radio, Ctrl+Shift+R toggles it and Ctrl+H checks roads and tracks above and below. "+
             "Ctrl+T opens the phone, T reads the time and Plus and Minus adjust game speed. Shift+W toggles windows on surface vehicles. Tab opens the menu.";
 
-        static string LocalizedHotkeys=>GameLanguage.Text(HotkeySummary,EnglishHotkeys);
-        static string LocalizedTransitHelp=>GameLanguage.Text(TransitHelp,EnglishTransitHelp);
+        static string LocalizedHotkeys=>GameLanguage.Text(HotkeySummary,EnglishHotkeys,PolishHotkeys);
+        static string LocalizedTransitHelp=>GameLanguage.Text(TransitHelp,EnglishTransitHelp,PolishTransitHelp);
     }
 }

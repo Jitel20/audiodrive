@@ -45,6 +45,11 @@ namespace AudioDrive {
         internal static string Progress(long reputation) {
             var current=Current(reputation);
             var next=Progression.FirstOrDefault(rank=>rank.Threshold>reputation);
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                string status=$"{InterfaceText.Polish(current.Name)}. Reputacja: {reputation}";
+                return next==null ? status+". Najwyższa ranga." :
+                    status+$" z {next.Threshold}. Do rangi „{InterfaceText.Polish(next.Name)}” brakuje {next.Threshold-reputation}. Odblokuje taryfę „{InterfaceText.Polish(next.Label)}”.";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 string progress=$"{InterfaceText.English(current.Name)}. Reputation: {reputation}";
                 if(next==null) return progress+". Highest rank.";
@@ -121,7 +126,7 @@ namespace AudioDrive {
         public TaxiTariff Tariff {get;set;}
         internal TaxiRank Terms { get { return TaxiRank.For(Tariff); } }
         internal override TaxiPoint Current { get { return OnBoard ? Dropoff : Pickup; } }
-        internal string Action { get { return GameLanguage.Text(OnBoard ? "Высадить пассажира" : "Забрать пассажира",OnBoard ? "Drop off passenger" : "Pick up passenger"); } }
+        internal string Action { get { return GameLanguage.Text(OnBoard ? "Высадить пассажира" : "Забрать пассажира",OnBoard ? "Drop off passenger" : "Pick up passenger",OnBoard ? "Wysadź pasażera" : "Odbierz pasażera"); } }
         internal decimal BaseExperience { get { return QuotedExperience??TaxiService.StandardExperience(TripMeters); } }
         internal int ExperienceReward { get { return (int)Math.Round(BaseExperience,MidpointRounding.AwayFromZero); } }
         internal override (int Points,int Remainder) ReputationQuote(DriverProfile driver,double appearance,TaxiAccount account) =>
@@ -144,6 +149,16 @@ namespace AudioDrive {
         }
         internal string Describe(GameCurrencies money,DriverNeeds needs=null,double appearance=100,DriverProfile driver=null) {
             int quote=OnBoard || needs==null ? ExperienceReward : Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty);
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                string gain=OnBoard && PickupExperience.HasValue ? $"Podstawowe doświadczenie: {ExperienceReward}. Do przyznania: {AwardedExperience}." :
+                    quote!=ExperienceReward ? $"Podstawowe doświadczenie: {ExperienceReward}. Przewidywane: {quote}." : $"Doświadczenie: {ExperienceReward}.";
+                string extra=string.IsNullOrEmpty(PickupBonusMinor) ? "" : " W tym dodatek za dojazd: "+
+                    money.DescribeAmount(Currency,Realism.Payment(BigInteger.Parse(PickupBonusMinor,CultureInfo.InvariantCulture),UsedRelaxedDriving))+".";
+                int points=ReputationQuote(driver,appearance,driver==null ? null : PhoneData.Account(driver,Country)).Points;
+                return $"{InterfaceText.Translate(Terms.Label)}. Odbiór: {Pickup.Label}. Cel: {Dropoff.Label}. "+
+                    $"Do pasażera: {PickupMeters/1000.0:0.0} km. Z pasażerem: {TripMeters/1000.0:0.0} km. "+
+                    $"Zapłata: {money.DescribeAmount(Currency,Payment)}.{extra} {gain} Reputacja: {points}.";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 string xp=OnBoard && PickupExperience.HasValue ? $"Base XP: {ExperienceReward}. XP to be awarded: {AwardedExperience}." :
                     quote!=ExperienceReward ? $"Base XP: {ExperienceReward}. Estimated XP: {quote}." : $"XP: {ExperienceReward}.";
@@ -588,7 +603,9 @@ namespace AudioDrive {
                         " репутации в нашей службе. Теперь вам доступны заказы «"+after.Label+
                         "». Ваша диспетчерская желает вам удачных поездок.",time??DateTimeOffset.Now,
                         englishSubject:"New rank: "+InterfaceText.English(after.Name),
-                        englishBody:$"Congratulations, {driver.FullName}! Your reputation is now {reputation}. You can now accept {InterfaceText.English(after.Label)} rides. Drive safely!\r\nDispatch");
+                        englishBody:$"Congratulations, {driver.FullName}! Your reputation is now {reputation}. You can now accept {InterfaceText.English(after.Label)} rides. Drive safely!\r\nDispatch",
+                        polishSubject:"Nowa ranga: "+InterfaceText.Polish(after.Name),
+                        polishBody:$"Gratulacje, {driver.FullName}! Twoja reputacja w naszej firmie wynosi {reputation}. Możesz teraz przyjmować przejazdy w taryfie „{InterfaceText.Polish(after.Label)}”. Szerokiej drogi!\r\nDyspozytornia");
                 },save);
             }
             return true;

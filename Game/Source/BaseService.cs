@@ -334,7 +334,7 @@ namespace AudioDrive {
         internal double Appearance { get { return appearance; } }
         internal string AppearanceStatus => GameLanguage.Text(
             $"Внешний вид: {Math.Floor(Appearance+1e-8)} процентов.",
-            $"Exterior condition: {Math.Floor(Appearance+1e-8)} percent.");
+            $"Exterior condition: {Math.Floor(Appearance+1e-8)} percent.",$"Wygląd samochodu: {Math.Floor(Appearance+1e-8)} procent.");
         internal void RestoreAppearance(double value) {
             appearance=double.IsNaN(value) ? 100 : Math.Max(0,Math.Min(100,value));
         }

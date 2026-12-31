@@ -885,7 +885,7 @@ namespace AudioDrive {
                 string file=files[i];
                 string stage=ReadStage(pass,i+1,files.Length,Path.GetFileName(file));
                 progress(stage);
-                void Percent(int percent) => progress(stage+GameLanguage.Text($" Прочитано {percent}% файла.",$" {percent}% of the file read."));
+                void Percent(int percent) => progress(stage+GameLanguage.Text($" Прочитано {percent}% файла.",$" {percent}% of the file read.",$" Przeczytano {percent}% pliku."));
                 SelectFile(files,i,drivingSides);
                 try {
                     if(pass==0 && layers!=null) {
@@ -916,7 +916,7 @@ namespace AudioDrive {
         internal static string ReadStage(int pass,int number,int total,string file) {
             string action=pass<0 ? GameLanguage.Text("Читаю границы и ориентиры.","Reading boundaries and points of interest.") :
                 pass==0 ? GameLanguage.Text("Читаю дороги.","Reading roads.") : GameLanguage.Text("Читаю координаты.","Reading coordinates.");
-            return action+GameLanguage.Text($" Файл {number} из {total}. ",$" File {number} of {total}. ")+file+".";
+            return action+GameLanguage.Text($" Файл {number} из {total}. ",$" File {number} of {total}. ",$" Plik {number} z {total}. ")+file+".";
         }
         void ReadPbfFile(string file,int pass,bool clipped,Dictionary<long,int> index,Action<int> percent) {
             if(pass<0) Pbf.Read(file,null,null,(id,members,tags)=>
@@ -1305,7 +1305,7 @@ namespace AudioDrive {
             foreach(var way in ReadWays(true)) {
                 if(++processed%10000==0) progress(GameLanguage.Text(
                     $"Соединяю дорожную сеть и адреса. Обработано объектов: {processed}.",
-                    $"Linking roads and addresses. {processed} map features processed."));
+                    $"Linking roads and addresses. {processed} map features processed.",$"Łączę drogi i adresy. Przetworzone obiekty: {processed}."));
                 if(way.Zone.HasValue && !areas.Contains(way.Id)) {
                     var polygon=way.Nodes.Select(n=>nodes[n]).ToArray();
                     if(polygon.All(p=>p!=null && p!=RoadPending) && areas.Add(way.Id))

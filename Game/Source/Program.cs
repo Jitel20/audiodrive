@@ -192,7 +192,7 @@ namespace AudioDrive {
             FormClosed+=(s,e)=>{ Application.RemoveMessageFilter(this); timer.Stop(); audioMonitor.Dispose(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
             audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
         }
-        const string LanguagePrompt="Выберите язык. Choose a language.";
+        const string LanguagePrompt="Выберите язык. Choose a language. Wybierz język.";
 
         async Task<bool> ChooseStartupLanguage() {
             try {
@@ -214,10 +214,10 @@ namespace AudioDrive {
         }
 
         bool SelectGameLanguage(IWin32Window owner) {
-            int selected=ChoiceScreen.ChooseAt(owner,LanguagePrompt,GameLanguage.Code==GameLanguage.English?1:0,
-                "Русский","English");
+            int selected=ChoiceScreen.ChooseAt(owner,LanguagePrompt,GameLanguage.Code==GameLanguage.Polish?2:GameLanguage.Code==GameLanguage.English?1:0,
+                "Русский","English","Polski");
             if(selected<0) return false;
-            string code=selected==0?GameLanguage.Russian:GameLanguage.English;
+            string code=selected==0?GameLanguage.Russian:selected==1?GameLanguage.English:GameLanguage.Polish;
             if(code==GameLanguage.Choice) return false;
             try { GameLanguage.Save(root,code); }
             catch(IOException error) {
@@ -1038,6 +1038,7 @@ namespace AudioDrive {
         const string HotkeySummary="В меню: стрелки вверх и вниз, Enter и Escape. В поездке F1 — сводка горячих клавиш, Control плюс F1 — полная справка. Tab — меню, E — двигатель, J — стеклоочистители, W — газ, S — тормоз, A и D — перестроение и съезд на обочину, стрелки влево и вправо — выбор поворота, пробел — ручной тормоз, R — передача, Shift плюс U — разворот, B — ремень безопасности, H — клаксон. K — круиз, Page Up и Page Down — его скорость, P — автопилот. F2 — скорость и лимит, F3 — развилка, Shift+F3 — перекрёсток с именованной дорогой, F4 — дорога и полосы, F5 — ориентиры, F6 — автомобиль, F7 — повтор, F8 — подсказка маршрута, F9 — дорожные предупреждения, F10 — перестроить маршрут, F11 — взаимодействовать с точкой. F — топливо, Q — голод, жажда и бодрость, C — денежные средства, L — местоположение, Shift плюс L — подробное местоположение. T — время и дата, равно и минус — ускорение времени, 0 — обычная скорость времени. Control плюс M — ориентиры, Control плюс N — навигатор, Control плюс T — телефон. Control плюс R — радио, Control плюс Page Up и Page Down — станции, Control плюс H — включить или выключить радио. Control плюс Shift плюс T — теги дороги. I — инвентарь, U — статус аксессуаров, Control плюс U — аксессуары.";
         void ShowHelp() {
             Pause();
+            if(GameLanguage.Code==GameLanguage.Polish) { DetailScreen.Show(ActiveScreen,"Pomoc",PolishHelp); return; }
             if(GameLanguage.Code==GameLanguage.English) {
                 DetailScreen.Show(ActiveScreen,"Help",new[]{
                     "Getting started",
@@ -1096,15 +1097,20 @@ namespace AudioDrive {
                 using var stream=assembly.GetManifestResourceStream(resource);
                 if(stream==null) return Array.Empty<string[]>();
                 using var reader=new StreamReader(stream);
-                return System.Text.RegularExpressions.Regex.Split(reader.ReadToEnd(),@"(?m)(?=^(?:Версия|Version) [0-9])")
+                return System.Text.RegularExpressions.Regex.Split(reader.ReadToEnd(),@"(?m)(?=^(?:Версия|Version|Wersja) [0-9])")
                     .Select(entry=>entry.Trim()).Where(entry=>entry!="")
                     .Select(entry=>entry.Split(new[]{'\n'},2)).Where(entry=>entry.Length==2).ToArray();
             }
             var russian=Read("ChangeLog.txt");
             if(russian.Length==0) throw new InvalidDataException("В сборке отсутствует история версий.");
-            if(GameLanguage.Code!=GameLanguage.English) return russian;
+            if(GameLanguage.Code==GameLanguage.Russian) return russian;
             static string VersionOf(string[] entry) => entry[0][7..].Trim();
             var english=Read("ChangeLog.en.txt").ToDictionary(VersionOf,StringComparer.Ordinal);
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                var polish=Read("ChangeLog.pl.txt").ToDictionary(VersionOf,StringComparer.Ordinal);
+                return russian.Select(entry=>new[]{"Wersja "+VersionOf(entry),
+                    polish.TryGetValue(VersionOf(entry),out var text) || english.TryGetValue(VersionOf(entry),out text) ? text[1] : entry[1]}).ToArray();
+            }
             return russian.Select(entry=>english.TryGetValue(VersionOf(entry),out var localized) ? localized :
                 new[]{"Version "+VersionOf(entry),entry[1]}).ToArray();
         }
@@ -1134,7 +1140,7 @@ namespace AudioDrive {
             if(!value && trip==null) home.Focus();
         }
         internal static string ProgressReport(string detail,long seconds) =>
-            InterfaceText.Translate(detail)+GameLanguage.Text($" Прошло секунд: {seconds}.",$" Seconds elapsed: {seconds}.");
+            InterfaceText.Translate(detail)+GameLanguage.Text($" Прошло секунд: {seconds}.",$" Seconds elapsed: {seconds}.",$" Sekundy: {seconds}.");
         async Task<T> LoadWithStatus<T>(string message,Func<Action<string>,Task<T>> load,string title="",
             CancellationTokenSource cancellation=null) {
             speech.QuietNvda();
@@ -1182,7 +1188,7 @@ namespace AudioDrive {
                 lastGuidedTurn=-1;
                 driving.TabStop=true;
                 success=true;
-            } catch(Exception ex) { message=GameLanguage.Text($"Не удалось открыть карту «{name}». ",$"Could not open the map “{InterfaceText.Translate(name)}”. ")+InterfaceText.Translate(ex.Message); }
+            } catch(Exception ex) { message=GameLanguage.Text($"Не удалось открыть карту «{name}». ",$"Could not open the map “{InterfaceText.Translate(name)}”. ",$"Nie udało się otworzyć mapy „{InterfaceText.Translate(name)}”. ")+InterfaceText.Translate(ex.Message); }
             SetBusy(false);
             if(!success) ShowResult(message);
             return success;
@@ -1239,6 +1245,11 @@ namespace AudioDrive {
             await BuildRoute(car.Route.Address);
         }
         string RouteSummary(RoutePlan route) {
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                return (route.Mode==RouteMode.Fastest ? "Najszybsza trasa. " : "Najkrótsza trasa. ")+
+                    (route.Meters/1000).ToString("0.##",GameLanguage.Culture)+" km. Około "+
+                    Math.Max(1,Math.Round(route.EstimatedSeconds/60))+" min."+RouteFees(route)+FerrySummary(route);
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 string label=route.Mode==RouteMode.Fastest ? "Fastest route" : "Shortest route";
                 return $"{label}. {(route.Meters/1000).ToString("0.##",GameLanguage.Culture)} km. "+
@@ -1314,7 +1325,7 @@ namespace AudioDrive {
             return time;
         }
         string FormatTime(DateTimeOffset time) {
-            if(GameLanguage.Code==GameLanguage.English) {
+            if(GameLanguage.Code!=GameLanguage.Russian) {
                 string format=(speechSettings.TwelveHourClock?"h:mm":"HH:mm")+
                     (speechSettings.ClockSeconds?":ss":"")+(speechSettings.TwelveHourClock?" tt":"");
                 return time.ToString(format,GameLanguage.Culture)+". "+
@@ -1341,7 +1352,7 @@ namespace AudioDrive {
 
         string RoadStatus() {
             int bearing=(int)Math.Round((car.Heading*180/Math.PI+360)%360/45)%8;
-            string course=GameLanguage.Code==GameLanguage.English ?
+            string course=GameLanguage.Code==GameLanguage.Polish ? JourneyAnnouncements.PolishDirections[bearing] : GameLanguage.Code==GameLanguage.English ?
                 new[]{"north","northeast","east","southeast","south","southwest","west","northwest"}[bearing] :
                 new[]{"север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"}[bearing];
             var scene=sound.Environment;
@@ -1359,6 +1370,11 @@ namespace AudioDrive {
                 RoadDescription(car.Lane.Context)+grade+rough+surrounding+GameLanguage.Text("Курс ","Heading ")+course+".";
         }
         string VehicleSummary() {
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                string usage=car.Travel>=1000 ? $" Średnie zużycie: {car.FuelUsed*100000/car.Travel:0.0} l na 100 km." : "";
+                return $"{InterfaceText.Translate(car.Vehicle.Name)}. {EngineStatus()} {SeatBeltStatus()} Bieg: {(car.Reverse ? "wsteczny" : "do przodu")}. {FuelStatus()} "+
+                    $"{InterfaceText.Translate(car.AppearanceStatus)} {CruiseStatus()} Autopilot: {(car.AutopilotActive ? "włączony" : "wyłączony")}. Przejechany dystans: {car.Travel/1000:0.00} km.{usage}";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 string gear=car.Reverse ? "reverse" : "forward";
                 string autopilot=car.AutopilotActive ? "on" : "off";
@@ -1378,6 +1394,10 @@ namespace AudioDrive {
             if(car.OutOfFuel) return GameLanguage.Text("Бак пуст.","Fuel tank empty.");
             string liters=car.FuelLiters<0.1 ? "меньше 0,1" : car.FuelLiters.ToString("0.#");
             int percent=Math.Max(1,(int)Math.Round(car.FuelLiters/car.Vehicle.TankLiters*100));
+            if(GameLanguage.Code==GameLanguage.Polish)
+                return "Wymagane paliwo: "+FuelPrices.Name(car.Vehicle.RequiredFuel)+". Pozostało "+
+                    (car.FuelLiters<0.1 ? "mniej niż 0,1" : car.FuelLiters.ToString("0.#",GameLanguage.Culture))+
+                    " l z "+car.Vehicle.TankLiters+", "+percent+" procent.";
             if(GameLanguage.Code==GameLanguage.English)
                 return "Required fuel: "+InterfaceText.Translate(FuelPrices.Name(car.Vehicle.RequiredFuel))+". Fuel remaining: "+
                     (car.FuelLiters<0.1 ? "less than 0.1" : car.FuelLiters.ToString("0.#",GameLanguage.Culture))+
@@ -1398,19 +1418,19 @@ namespace AudioDrive {
                 car.SpeedLimit.Describe(),
                 FuelStatus(),
                 car.AppearanceStatus,
-                GameLanguage.Text($"Объём бака: {vehicle.TankLiters} л.",$"Tank capacity: {vehicle.TankLiters} liters."),
-                GameLanguage.Text($"Пробег за поездку: {car.Travel/1000:0.00} км.",$"Trip distance: {car.Travel/1000:0.00} km."),
+                GameLanguage.Text($"Объём бака: {vehicle.TankLiters} л.",$"Tank capacity: {vehicle.TankLiters} liters.",$"Pojemność baku: {vehicle.TankLiters} l."),
+                GameLanguage.Text($"Пробег за поездку: {car.Travel/1000:0.00} км.",$"Trip distance: {car.Travel/1000:0.00} km.",$"Przejechany dystans: {car.Travel/1000:0.00} km."),
                 CruiseStatus(),
                 car.AutopilotActive ? "Автопилот включён." : "Автопилот выключен.",
                 GameLanguage.Text("Двигатель: ","Engine: ")+InterfaceText.Translate(vehicle.Engine)+".",
                 GameLanguage.Text("Коробка автомобиля: ","Transmission: ")+InterfaceText.Translate(vehicle.Transmission)+".",
-                GameLanguage.Text($"Паспортный разгон от 0 до 100 км/ч: {vehicle.ZeroToHundred} с.",$"0 to 100 km/h: {vehicle.ZeroToHundred} seconds."),
+                GameLanguage.Text($"Паспортный разгон от 0 до 100 км/ч: {vehicle.ZeroToHundred} с.",$"0 to 100 km/h: {vehicle.ZeroToHundred} seconds.",$"Przyspieszenie od 0 do 100 km/h: {vehicle.ZeroToHundred} s."),
                 GameLanguage.Text($"Паспортный расход в смешанном цикле: {vehicle.CombinedConsumption} л на 100 км.",
-                    $"Combined fuel consumption: {vehicle.CombinedConsumption} liters per 100 km.")
+                    $"Combined fuel consumption: {vehicle.CombinedConsumption} liters per 100 km.",$"Średnie zużycie według producenta: {vehicle.CombinedConsumption} l na 100 km.")
             };
             if(car.Travel>=1000)
                 rows.Insert(9,GameLanguage.Text($"Средний расход за поездку: {car.FuelUsed*100000/car.Travel:0.0} л на 100 км.",
-                    $"Average trip consumption: {car.FuelUsed*100000/car.Travel:0.0} liters per 100 km."));
+                    $"Average trip consumption: {car.FuelUsed*100000/car.Travel:0.0} liters per 100 km.",$"Średnie zużycie w tej jeździe: {car.FuelUsed*100000/car.Travel:0.0} l na 100 km."));
             DetailScreen.Show(ActiveScreen,"Статус автомобиля",rows);
         }
         string EngineStatus() {
@@ -2152,7 +2172,7 @@ namespace AudioDrive {
             MarkCourse(world,"Звуковая экскурсия",tour.Item1,tour.Item2);
 
             world.Start=city.Item1;
-            if(GameLanguage.Code==GameLanguage.English) LocalizeCourse(world);
+            if(GameLanguage.Code!=GameLanguage.Russian) LocalizeCourse(world);
             world.Index();
             return world;
         }
@@ -2162,19 +2182,19 @@ namespace AudioDrive {
         internal static string CourseId(Spot point) => MapLocation.Tag(point.Tags,"name:ru");
         static void LocalizeCourse(World world) {
             foreach(var point in world.Junctions.Concat(world.AllLandmarks).Concat(world.AllAddresses).Distinct()) {
-                point.Name=InterfaceText.English(point.Name);
+                point.Name=InterfaceText.Translate(point.Name);
                 if(MapLocation.Tag(point.Tags,"training")!="") point.Tags["name"]=point.Name;
-                point.Street=InterfaceText.English(point.Street);
-                point.Address=InterfaceText.English(point.Address);
-                if(point.ExitSign!=null) point.ExitSign=InterfaceText.English(point.ExitSign);
+                point.Street=InterfaceText.Translate(point.Street);
+                point.Address=InterfaceText.Translate(point.Address);
+                if(point.ExitSign!=null) point.ExitSign=InterfaceText.Translate(point.ExitSign);
                 foreach(var road in point.Roads) {
-                    road.Name=InterfaceText.English(road.Name);
+                    road.Name=InterfaceText.Translate(road.Name);
                     var features=road.Features;
                     if(features==null) continue;
-                    features.Sign=InterfaceText.English(features.Sign);
+                    features.Sign=InterfaceText.Translate(features.Sign);
                     if(features.Destination!=null)
                         for(int i=0;i<features.Destination.Length;i++)
-                            features.Destination[i]=InterfaceText.English(features.Destination[i]);
+                            features.Destination[i]=InterfaceText.Translate(features.Destination[i]);
                 }
             }
         }

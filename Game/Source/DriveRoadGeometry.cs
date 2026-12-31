@@ -228,7 +228,11 @@ namespace AudioDrive {
             return result;
         }
         static string ExitOrdinal(int index) { return index==0 ? "первый" : index==1 ? "второй" : "третий"; }
+        static string PolishExit(int index,bool left) =>
+            (index==0 ? "pierwszy" : index==1 ? "drugi" : "trzeci")+" zjazd "+(left ? "w lewo" : "w prawo");
         static string ExitName(ExitOption option,int index) {
+            if(GameLanguage.Code==GameLanguage.Polish)
+                return PolishExit(index,option.Side<0)+(option.Label=="" ? "" : ", "+option.Label);
             if(GameLanguage.Code==GameLanguage.English)
                 return $"exit {index+1} on the {(option.Side<0 ? "left" : "right")}"+
                     (option.Label=="" ? "" : ", "+option.Label);
@@ -304,6 +308,8 @@ namespace AudioDrive {
                 }
             if(routeIndex<0) return "";
             int index=Array.IndexOf(series.Options,series.Target);
+            if(GameLanguage.Code==GameLanguage.Polish)
+                return $"Za {Math.Round(distance)} metrów {PolishExit(index,series.Target.Side<0)}.";
             if(GameLanguage.Code==GameLanguage.English)
                 return $"In {Math.Round(distance)} meters, take exit {index+1} on the {(series.Target.Side<0 ? "left" : "right")}.";
             return "Через "+Math.Round(distance)+" м "+ExitOrdinal(index)+

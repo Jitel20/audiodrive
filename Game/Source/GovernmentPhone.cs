@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 namespace AudioDrive {
     sealed partial class GameWindow {
         static string GovernmentDescription(string country) {
+            if(GameLanguage.Code==GameLanguage.Polish)
+                return $"Aplikacja państwowa. Kraj: {InterfaceText.Translate(country)}. Pozwala przejrzeć profil osobisty i reputację państwową oraz wykonywać zlecenia pożyteczne społecznie. Rejestracja jest bezpłatna na terenie kraju.";
             if(GameLanguage.Code==GameLanguage.English)
                 return $"Government app for {InterfaceText.Translate(country)}. View your profile, check your reputation with the government, and find public service jobs. You can register for free while you are in the country.";
             return "Государственное приложение страны "+country+". Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.";

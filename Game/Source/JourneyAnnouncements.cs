@@ -6,6 +6,7 @@ namespace AudioDrive {
     sealed class JourneyAnnouncements {
         static readonly string[] Directions={"на север","на северо-восток","на восток","на юго-восток",
             "на юг","на юго-запад","на запад","на северо-запад"};
+        internal static readonly string[] PolishDirections={"północ","północny wschód","wschód","południowy wschód","południe","południowy zachód","zachód","północny zachód"};
         static readonly string[] EnglishDirections={"north","northeast","east","southeast","south","southwest","west","northwest"};
         readonly World world;
         readonly List<string> pending=new List<string>();
@@ -38,6 +39,10 @@ namespace AudioDrive {
             int bearing=((int)Math.Round(direction/(Math.PI/4))+8)%8;
             string name=car.Lane.Name;
             bool unnamed=string.IsNullOrWhiteSpace(name) || name=="Безымянная дорога";
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                string road=unnamed ? "Droga bez nazwy." : $"Jesteś na drodze: {name}.";
+                return $"{road} Kierunek jazdy: {PolishDirections[bearing]}.";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 string position=unnamed ? "Unnamed road." : $"You are on {name}.";
                 return $"{position} Heading {EnglishDirections[bearing]}.";

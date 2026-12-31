@@ -32,6 +32,8 @@ namespace AudioDrive {
                 string prompt=Identity(driver)+" Регистрация нужна для получения заказов сети. Она доступна в стране приложения при наличии права на работу. Игра найдёт ближайший филиал в пределах 50 км и предложит маршрут. "+
                     "Когда приедете в открытый магазин, нажмите F11, выберите продолжение регистрации и внесите взнос "+
                     BrandRegistrationPrice(brand)+". Готовы начать регистрацию?";
+                if(GameLanguage.Code==GameLanguage.Polish)
+                    prompt=Identity(driver)+$" Aby przyjmować zamówienia tej sieci, trzeba się zarejestrować. Można to zrobić w kraju aplikacji, mając prawo do pracy. Gra znajdzie najbliższy sklep w promieniu 50 km i zaproponuje trasę. W otwartym sklepie naciśnij F11, wybierz dokończenie rejestracji i zapłać {BrandRegistrationPrice(brand)}. Czy rozpocząć rejestrację?";
                 if(GameLanguage.Code==GameLanguage.English)
                     prompt=Identity(driver)+$" Register to accept orders from this chain. You must be in the app's country and have permission to work there. The game will find the nearest branch within 50 km and offer a route. When you reach the store during its opening hours, press F11, choose to continue registration, and pay the {BrandRegistrationPrice(brand)} fee. Would you like to start?";
                 if(!ConfirmRegistration(GameLanguage.Text("Регистрация. ","Registration. ")+brand.Name,prompt,"Начать регистрацию")) return false;

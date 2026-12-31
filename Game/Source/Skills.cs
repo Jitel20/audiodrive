@@ -112,6 +112,21 @@ namespace AudioDrive {
             return result;
         }
         internal static string Effect(SkillKind kind,int level) {
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                switch(kind) {
+                    case SkillKind.Fuel: return $"Zużycie paliwa: minus {3*level}%.";
+                    case SkillKind.CarCare: return $"Pogarszanie się wyglądu samochodu: minus {5*level}%.";
+                    case SkillKind.Stamina: return $"Utrata energii: minus {3*level}%.";
+                    case SkillKind.Modesty: return $"Wzrost głodu i pragnienia: minus {3*level}%.";
+                    case SkillKind.Passenger: return $"Reputacja w taksówkach: plus {5*level}%.";
+                    case SkillKind.Courier: return $"Reputacja w dostawach: plus {5*level}%.";
+                    case SkillKind.Professional: return $"Podstawowe doświadczenie: plus {5*level}%.";
+                    case SkillKind.Trade: case SkillKind.Economy:
+                        return $"Szansa na zniżkę 10%: {5*level}%. Szansa na zniżkę 25%: {(level==5 ? 10 : level==4 ? 3 : 0)}%.";
+                    case SkillKind.Capacity: return $"Dodatkowe miejsca w ekwipunku: {2*level}.";
+                    default: return $"Opłaty państwowe: minus {5*level}%. Czas na granicy: minus {10*level}%.";
+                }
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 switch(kind) {
                     case SkillKind.Fuel: return $"Fuel consumption: minus {3*level}%.";

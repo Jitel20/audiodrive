@@ -5,9 +5,9 @@ using System.IO;
 
 namespace AudioDrive {
     internal static class GameLanguage {
-        internal const string Russian="ru", English="en";
+        internal const string Russian="ru", English="en", Polish="pl";
         internal static string Choice { get; private set; }
-        internal static CultureInfo Culture => CultureInfo.GetCultureInfo(Code==English ? "en-US" : "ru-RU");
+        internal static CultureInfo Culture => CultureInfo.GetCultureInfo(Code==Polish ? "pl-PL" : Code==English ? "en-US" : "ru-RU");
         internal static StringComparer Alphabetical => StringComparer.Create(Culture,true);
         internal static string Code => Choice??Russian;
         internal static string Region => new RegionInfo(Culture.Name).TwoLetterISORegionName;
@@ -28,11 +28,11 @@ namespace AudioDrive {
             if(File.Exists(settings))
                 foreach(string line in File.ReadLines(settings))
                     if(line.StartsWith(Key,StringComparison.Ordinal)) value=line.Substring(Key.Length).Trim();
-            Choice=value is Russian or English ? value : null;
+            Choice=value is Russian or English or Polish ? value : null;
             if(!File.Exists(legacy)) return;
             if(Choice==null) {
                 value=File.ReadAllText(legacy).Trim();
-                if(value is Russian or English) {
+                if(value is Russian or English or Polish) {
                     if(migrate) Save(root,value);
                     else Choice=value;
                 }
@@ -41,7 +41,7 @@ namespace AudioDrive {
         }
 
         internal static void Save(string root,string code) {
-            if(code is not (Russian or English)) throw new ArgumentOutOfRangeException(nameof(code));
+            if(code is not (Russian or English or Polish)) throw new ArgumentOutOfRangeException(nameof(code));
             string path=Path.Combine(root,SettingsFile);
             string[] lines=File.Exists(path) ? File.ReadAllLines(path) : Array.Empty<string>();
             var updated=new List<string>();
@@ -55,7 +55,36 @@ namespace AudioDrive {
                 Choice=code;
             } finally { File.Delete(pending); }
         }
-        internal static string Text(string russian,string english) => Code==English?english:russian;
+        internal static string Text(string russian,string english) => Code==English?english:
+            Code==Polish ? (polishTexts.Value.TryGetValue(russian??"",out var polish) ? polish : english) : russian;
+        // Interpolated strings have no fixed key, so their Polish text is given in place.
+        internal static string Text(string russian,string english,string polish) =>
+            Code==Polish?polish:Code==English?english:russian;
+
+        // Texts.pl.tsv maps the Russian text of Text(russian,english) to Polish.
+        static readonly Lazy<Dictionary<string,string>> polishTexts=new(()=> {
+            var texts=new Dictionary<string,string>(StringComparer.Ordinal);
+            foreach(var row in LocalizedRows("Texts.pl.tsv",2,0,loadRegardlessOfLanguage:true).Values)
+                texts[Unescape(row[0])]=Unescape(row[1]);
+            return texts;
+        });
+        static string Unescape(string text) => !text.Contains('\\') ? text :
+            System.Text.RegularExpressions.Regex.Replace(text,@"\\(.)",match=>match.Groups[1].Value switch {
+                "n"=>"\n", "r"=>"\r", "t"=>"\t", var other=>other
+            });
+
+        // Rows for the current language. Polish falls back to English row by row.
+        internal sealed class Table {
+            readonly Lazy<Dictionary<string,string[]>> english,polish;
+            internal Table(string name,int columns,int keyColumn) {
+                english=new(()=>LocalizedRows(name+".en.tsv",columns,keyColumn,loadRegardlessOfLanguage:true));
+                polish=new(()=>LocalizedRows(name+".pl.tsv",columns,keyColumn,loadRegardlessOfLanguage:true));
+            }
+            internal bool TryGetValue(string key,out string[] row) {
+                row=null;
+                return Code!=Russian && (Code==Polish && polish.Value.TryGetValue(key,out row) || english.Value.TryGetValue(key,out row));
+            }
+        }
 
         internal static Dictionary<string,string[]> LocalizedRows(string name,int columns,int keyColumn,bool loadRegardlessOfLanguage=false) {
             var rows=new Dictionary<string,string[]>(StringComparer.Ordinal);

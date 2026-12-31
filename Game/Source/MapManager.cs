@@ -14,10 +14,9 @@ using System.Windows.Forms;
 namespace AudioDrive {
     sealed class MapManager {
         const string MapsDirectory="Maps";
-        static readonly Lazy<Dictionary<string,string[]>> englishRegions=new(()=>
-            GameLanguage.LocalizedRows("Regions.en.tsv",2,0,loadRegardlessOfLanguage:true));
+        static readonly GameLanguage.Table regions=new("Regions",2,0);
         internal static string RegionName(string id,string localName) =>
-            GameLanguage.Code==GameLanguage.English && englishRegions.Value.TryGetValue(id,out var row) ? row[1] : localName;
+            regions.TryGetValue(id,out var row) ? row[1] : localName;
         const string ExternalRegistry="ExternalMaps.txt";
         const string DisabledRegistry="DisabledMaps.txt";
         const string LegacyRegistry="Внешние карты.txt";
@@ -297,7 +296,7 @@ namespace AudioDrive {
                     int count=Register(file.FileNames);
                     if(count>0) MessageBox.Show(owner,GameLanguage.Text(
                         $"Добавлено карт: {count}. Они доступны в меню «Начать поездку».",
-                        $"Added {count} maps. They are available from Start driving."),Program.GameName);
+                        $"Added {count} maps. They are available from Start driving.",$"Dodane mapy: {count}. Są dostępne w menu „Rozpocznij jazdę”."),Program.GameName);
                 } catch(IOException ex) { MessageBox.Show(owner,InterfaceText.Translate(ex.Message),Program.GameName); }
                   catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,InterfaceText.Translate(ex.Message),Program.GameName); }
             }

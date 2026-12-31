@@ -216,7 +216,9 @@ namespace AudioDrive {
                     "Микрорайон","Посёлок","Почтовый индекс","Помещение"};
                 for(int i=0;i<keys.Length;i++) {
                     string value=Tag(address.Spot.Tags,keys[i]);
-                    if(value!="") rows.Add(GameLanguage.Code==GameLanguage.English ?
+                    if(value!="") rows.Add(GameLanguage.Code==GameLanguage.Polish ?
+                        InterfaceText.Translate(labels[i])+" najbliższego adresu: "+InterfaceText.Translate(value) :
+                        GameLanguage.Code==GameLanguage.English ?
                         InterfaceText.Translate(labels[i])+" of nearest address: "+InterfaceText.Translate(value) :
                         labels[i]+" ближайшего адреса: "+value);
                 }

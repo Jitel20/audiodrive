@@ -198,7 +198,7 @@ namespace AudioDrive {
                 distance+=next.Length; road=next;
             }
             if(gate!=null && (gate!=gateApproach || closed!=gateWasClosed || requestedFrom!=previousRequest)) {
-                string range=gate!=gateApproach && gap>4 ? GameLanguage.Text($"Через {Math.Round(gap)} метров. ",$"In {Math.Round(gap)} meters. ") : "";
+                string range=gate!=gateApproach && gap>4 ? GameLanguage.Text($"Через {Math.Round(gap)} метров. ",$"In {Math.Round(gap)} meters. ",$"Za {Math.Round(gap)} metrów. ") : "";
                 SpecialMessage(range+GateDescription(gate,closed));
             }
             GateClosingSound=gate!=null && gate==gateApproach && closed && !gateWasClosed && gap<=12;

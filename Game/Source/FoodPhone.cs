@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 namespace AudioDrive {
     sealed partial class GameWindow {
         static string FoodDescription(KeyValuePair<string,string> country) {
+            if(GameLanguage.Code==GameLanguage.Polish)
+                return $"Dostawa jedzenia i zakupów. Kraj: {InterfaceText.Translate(country.Value)}. Odbieraj gotowe zamówienia w lokalach i dowoź je pod adresy. Reputacja odblokowuje nowe rodzaje dostaw.";
             if(GameLanguage.Code==GameLanguage.English)
                 return $"Food and grocery delivery service in {InterfaceText.Translate(country.Value)}. Pick up orders from local businesses and deliver them to customers. Build your reputation to unlock more types of deliveries.";
             return "Игровая служба доставки еды и продуктов. Страна: "+country.Value+
@@ -64,7 +66,7 @@ namespace AudioDrive {
                 int index=brand!=null ? 0 : PhoneChoose("Категория доставки",categories.Select(category=>{
                     var rank=FoodRank.For(category);
                     return InterfaceText.Translate(rank.Label)+(rank.Available(account.Reputation,administratorMode) ? "" :
-                        GameLanguage.Text($". Откроется при {rank.Threshold} репутации.",$". Unlocks at {rank.Threshold} reputation."));
+                        GameLanguage.Text($". Откроется при {rank.Threshold} репутации.",$". Unlocks at {rank.Threshold} reputation.",$". Dostępne od {rank.Threshold} punktów reputacji."));
                 }).Concat(new[]{"Назад"}).ToArray());
                 if(index<0 || index>=categories.Length) continue;
                 var kind=categories[index];
