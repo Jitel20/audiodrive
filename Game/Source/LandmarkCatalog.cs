@@ -30,6 +30,18 @@ namespace AudioDrive {
             string label;
             return Types.TryGetValue(value,out label) ? InterfaceText.Translate(label)+" ("+value+")" : value;
         }
+        // Cached maps and saved jobs keep their original identifiers. Translate
+        // generated fallback names only when presenting them to the player.
+        internal static string DisplayName(string name) {
+            if(GameLanguage.Code!=GameLanguage.English || string.IsNullOrEmpty(name)) return name;
+            int split=name.LastIndexOf(" (",StringComparison.Ordinal);
+            if(split>0 && name.EndsWith(')')) {
+                string type=name[(split+2)..^1];
+                if(Types.TryGetValue(type,out var label) && name[..split]==label) return TypeLabel(type);
+            }
+            return InterfaceText.Translate(name);
+        }
+
         internal static string Unnamed(Dictionary<string,string> tags) {
             foreach(var key in Groups.Keys) {
                 string value=MapLocation.Tag(tags,key);

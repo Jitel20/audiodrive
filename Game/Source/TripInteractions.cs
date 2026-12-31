@@ -63,7 +63,7 @@ namespace AudioDrive {
                 var options=new List<(string Label,InteractionKind Kind,int Index)>();
                 for(int i=0;i<points.Length;i++) {
                     var point=points[i];
-                    options.Add((PointInteraction.TypeLabel(point)+". "+point.Name+", "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+GameLanguage.Text(" м"," m")+
+                    options.Add((PointInteraction.TypeLabel(point)+". "+point.DisplayName+", "+Math.Round(MapLocation.Distance(point,car.X,car.Y))+GameLanguage.Text(" м"," m")+
                         (string.IsNullOrEmpty(point.Address) ? "" : ", "+point.Address),InteractionKind.Point,i));
                 }
                 if(passenger!=null) options.Add((order.Action+". "+order.Current.Label,InteractionKind.Passenger,0));
@@ -115,7 +115,8 @@ namespace AudioDrive {
                             feedback=GameLanguage.Text("Пассажир высажен. Получено ","Passenger dropped off. Received ")+receipt.Describe(money,order.Currency);
                             if(receipt.NewMail) {
                                 var rank=TaxiRank.Current(PhoneData.Account(driver,order.Country).Reputation);
-                                feedback+=GameLanguage.Text(" Новый ранг: "," New rank: ")+rank.Name+GameLanguage.Text(". Открылся тариф «",". Unlocked fare “")+rank.Label+GameLanguage.Text("».","”.");
+                                feedback+=GameLanguage.Text($" Новый ранг: {rank.Name}. Открылся тариф «{rank.Label}».",
+                                    $" New rank: {InterfaceText.Translate(rank.Name)}. You’ve unlocked {InterfaceText.Translate(rank.Label)} rides.");
                                 newMail=true;
                             }
                             PlayWorkReward(newMail,2600);
@@ -139,21 +140,21 @@ namespace AudioDrive {
             while(true) {
                 string openHours;
                 bool available=PointInteraction.Availability(point,tripTime.Now,out openHours)==OpeningState.Open;
-                int action=ChoiceScreen.Choose(ActiveScreen,point.Name,GameLanguage.Text("Войти в ","Enter ")+point.Name+(available ? "" : GameLanguage.Text(". Закрыто",". Closed")),GameLanguage.Text("Просмотреть информацию о ","About ")+point.Name,"Назад");
+                int action=ChoiceScreen.Choose(ActiveScreen,point.DisplayName,GameLanguage.Text("Войти в ","Enter ")+point.DisplayName+(available ? "" : GameLanguage.Text(". Закрыто",". Closed")),GameLanguage.Text("Просмотреть информацию о ","About ")+point.DisplayName,"Назад");
                 if(action==0) {
                     if(available) return InteractAt(point);
-                    ShowResult(GameLanguage.Text("Точка сейчас недоступна. Часы работы: ","This location is closed. Hours: ")+openHours+".",point.Name);
+                    ShowResult(GameLanguage.Text("Точка сейчас недоступна. Часы работы: ","This location is closed. Hours: ")+openHours+".",point.DisplayName);
                 } else if(action==1) {
                     var description=MapLocation.Tag(point.Tags,"description:ru");
                     if(string.IsNullOrWhiteSpace(description)) description=MapLocation.Tag(point.Tags,"description");
-                    DetailScreen.Show(ActiveScreen,point.Name,new[]{PointInteraction.TypeLabel(point),point.Address,GameLanguage.Text("Часы работы: ","Opening hours: ")+openHours,
+                    DetailScreen.Show(ActiveScreen,point.DisplayName,new[]{PointInteraction.TypeLabel(point),point.Address,GameLanguage.Text("Часы работы: ","Opening hours: ")+openHours,
                         string.IsNullOrWhiteSpace(description) ? "Описание в OpenStreetMap отсутствует." : description});
                 } else return null;
             }
         }
         string ServiceAppearancePoint(Spot point) {
             if(PointInteraction.FuelStation(point)) {
-                int action=ChoiceScreen.Choose(ActiveScreen,point.Name,"Заправиться","Привести автомобиль в порядок","Назад");
+                int action=ChoiceScreen.Choose(ActiveScreen,point.DisplayName,"Заправиться","Привести автомобиль в порядок","Назад");
                 if(action==0) return RefuelAt(point);
                 if(action!=1) return null;
             }
@@ -176,7 +177,7 @@ namespace AudioDrive {
                 (int)elapsed.TotalMinutes+GameLanguage.Text(" мин. "," min. ")+elapsed.Seconds+GameLanguage.Text(" сек."," sec.")+priceText;
             if(ChoiceScreen.Choose(ActiveScreen,prompt,"Назад","Восстановить внешний вид")==1) {
                 var wallet=point==null ? null : PointWallet(country);
-                if(wallet!=null && !money.Debit(wallet,currency,price)) return "Недостаточно средств."+priceText;
+                if(wallet!=null && !money.Debit(wallet,currency,price)) return GameLanguage.Text("Недостаточно средств.","Insufficient funds.")+priceText;
                 car.RestoreAppearance(100);
                 try { AdvanceAtBase(elapsed); }
                 catch {
@@ -186,7 +187,7 @@ namespace AudioDrive {
                 }
                 sound.Play(point==null ? Cue.Wipe : Cue.Wash);
                 if(point!=null) sound.Play(Cue.Cash,delayMs:800);
-                return "Внешний вид восстановлен до 100 процентов."+priceText;
+                return GameLanguage.Text("Внешний вид восстановлен до 100 процентов.","Your car’s exterior condition is back to 100%.")+priceText;
             }
             return null;
         }
@@ -253,7 +254,7 @@ namespace AudioDrive {
             int discount=VisitDiscount(venue,SkillKind.Economy);
             var price=Skills.Discount(money.Price(country,code,EconomyCategory.Restaurant,PointInteraction.MealPriceCents(venue.Tags)),discount);
             string amount=money.DescribeAmount(code,price);
-            if(ChoiceScreen.Choose(ActiveScreen,venue.Name,GameLanguage.Text("Поесть за ","Eat for ")+amount+". "+
+            if(ChoiceScreen.Choose(ActiveScreen,venue.DisplayName,GameLanguage.Text("Поесть за ","Eat for ")+amount+". "+
                 PointInteraction.MealMinutes+GameLanguage.Text(" минут игрового времени."," minutes of game time.")+DiscountLabel(discount),"Назад")!=0)
                 return null;
             var driver=PointWallet(country);

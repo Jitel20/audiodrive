@@ -77,7 +77,7 @@ namespace AudioDrive {
             }
             countries=Read(root,"Countries.tsv",2).Where(t=>t[0]!="" && t[1]!="")
                 .GroupBy(t=>t[0],StringComparer.OrdinalIgnoreCase).Select(g=>new Country { Code=g.Key,Name=InterfaceText.Translate(g.First()[1]) })
-                .OrderBy(c=>c.Name).ToArray();
+                .OrderBy(c=>c.Name,GameLanguage.Alphabetical).ToArray();
             var catalog=new List<Entry>();
             var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var row in Read(root,"Regions.tsv",4)) {
@@ -174,7 +174,7 @@ namespace AudioDrive {
         internal string[] OrderedRegionIds(string country) {
             return OrderedRegions(country).Select(entry=>entry.Id).ToArray();
         }
-        Entry[] OrderedRegions(string country) { return SelectedCatalog.Where(e=>e.Country==country).OrderBy(e=>e.Id==country ? 0 : 1).ThenBy(e=>e.Name).ToArray(); }
+        Entry[] OrderedRegions(string country) { return SelectedCatalog.Where(e=>e.Country==country).OrderBy(e=>e.Id==country ? 0 : 1).ThenBy(e=>e.Name,GameLanguage.Alphabetical).ToArray(); }
         internal Uri DownloadSource(string country,string region) {
             var entry=SelectedCatalog.FirstOrDefault(e=>e.Country==country && e.Id==region);
             return entry==null ? null : entry.Source;
@@ -186,7 +186,7 @@ namespace AudioDrive {
         void DownloadSelected(IWin32Window owner,Entry entry,Action<string> announce) {
             if(File.Exists(Path.Combine(folder,entry.Id+".pbf"))) { Install(owner,entry.Id,entry.Name,entry.Source,announce); return; }
             if(entry.Id!=entry.DownloadId && ChoiceScreen.Choose(owner,
-                GameLanguage.Text("Geofabrik предоставляет эту территорию в составе карты «","Geofabrik includes this area in the map “")+entry.DownloadName+"».",
+                GameLanguage.Text("Geofabrik предоставляет эту территорию в составе карты «","Geofabrik includes this area in the map “")+entry.DownloadName+GameLanguage.Text("».","”."),
                 GameLanguage.Text("Скачать карту ","Download map ")+entry.DownloadName,"Назад")!=0) return;
             Install(owner,entry.DownloadId,entry.DownloadName,entry.Source,announce);
         }
@@ -237,7 +237,7 @@ namespace AudioDrive {
         void ManageInstalled(IWin32Window owner) {
             int selected=0;
             while(local.Count>0) {
-                var maps=local.OrderBy(Label).ThenBy(path=>path,StringComparer.OrdinalIgnoreCase).ToArray();
+                var maps=local.OrderBy(Label,GameLanguage.Alphabetical).ThenBy(path=>path,StringComparer.OrdinalIgnoreCase).ToArray();
                 var duplicateLabels=new HashSet<string>(maps.GroupBy(Label,StringComparer.OrdinalIgnoreCase)
                     .Where(group=>group.Count()>1).Select(group=>group.Key),StringComparer.OrdinalIgnoreCase);
                 var options=maps.Select(path=>Label(path)+(duplicateLabels.Contains(Label(path)) ? " ("+path+")" : "")+
@@ -247,7 +247,7 @@ namespace AudioDrive {
                 if(selected<0 || selected==maps.Length) return;
                 string file=maps[selected];
                 bool managed=IsManaged(file),enabled=IsEnabled(file);
-                string removal=managed ? "Удалить файл карты" : "Убрать внешнюю карту из игры";
+                string removal=InterfaceText.Translate(managed ? "Удалить файл карты" : "Убрать внешнюю карту из игры");
                 int action=ChoiceScreen.Choose(owner,Label(file),enabled ? "Отключить карту" : "Включить карту",removal,"Назад");
                 try {
                     if(action==0) SetEnabled(file,!enabled);
@@ -256,8 +256,8 @@ namespace AudioDrive {
                         if(ChoiceScreen.Choose(owner,removal+". "+effect,"Отмена",removal+" "+Path.GetFileName(file))==1)
                             Remove(file);
                     }
-                } catch(IOException ex) { MessageBox.Show(owner,GameLanguage.Text("Не удалось изменить карту. ","Could not change the map. ")+ex.Message,Program.GameName); }
-                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,GameLanguage.Text("Нет доступа к файлу карты. ","Could not access the map file. ")+ex.Message,Program.GameName); }
+                } catch(IOException ex) { MessageBox.Show(owner,GameLanguage.Text("Не удалось изменить карту. ","Could not change the map. ")+InterfaceText.Translate(ex.Message),Program.GameName); }
+                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,GameLanguage.Text("Нет доступа к файлу карты. ","Could not access the map file. ")+InterfaceText.Translate(ex.Message),Program.GameName); }
             }
             MessageBox.Show(owner,GameLanguage.Text("Установленных карт нет.","No maps are installed."),Program.GameName);
         }
@@ -298,8 +298,8 @@ namespace AudioDrive {
                     if(count>0) MessageBox.Show(owner,GameLanguage.Text(
                         $"Добавлено карт: {count}. Они доступны в меню «Начать поездку».",
                         $"Added {count} maps. They are available from Start driving."),Program.GameName);
-                } catch(IOException ex) { MessageBox.Show(owner,ex.Message,Program.GameName); }
-                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,ex.Message,Program.GameName); }
+                } catch(IOException ex) { MessageBox.Show(owner,InterfaceText.Translate(ex.Message),Program.GameName); }
+                  catch(UnauthorizedAccessException ex) { MessageBox.Show(owner,InterfaceText.Translate(ex.Message),Program.GameName); }
             }
         }
         internal int Register(IEnumerable<string> files) {
@@ -407,7 +407,7 @@ namespace AudioDrive {
                     } catch(OperationCanceledException) {
                         running=false; dialog.DialogResult=DialogResult.Cancel;
                     } catch(Exception ex) {
-                        running=false; MessageBox.Show(dialog,GameLanguage.Text("Не удалось загрузить карту. ","Could not download the map. ")+ex.Message,Program.GameName);
+                        running=false; MessageBox.Show(dialog,GameLanguage.Text("Не удалось загрузить карту. ","Could not download the map. ")+InterfaceText.Translate(ex.Message),Program.GameName);
                         dialog.DialogResult=DialogResult.Cancel;
                     }
                 };

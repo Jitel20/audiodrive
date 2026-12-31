@@ -36,8 +36,10 @@ namespace AudioDrive {
             if(MapLocation.Tag(tags,"building")!="") return "Building";
             return "None";
         }
-        public static readonly string[] Categories=Enum.GetNames(typeof(PlaceVoice)).Where(v=>v!="None")
-            .Concat(Additional.Keys).OrderBy(v=>v=="None" ? 1 : 0).ThenBy(Label,StringComparer.CurrentCulture).ToArray();
+        static readonly string[] categoryKeys=Enum.GetNames(typeof(PlaceVoice)).Where(v=>v!="None")
+            .Concat(Additional.Keys).ToArray();
+        public static string[] Categories => categoryKeys.OrderBy(v=>v=="None" ? 1 : 0)
+            .ThenBy(v=>InterfaceText.Translate(Label(v)),GameLanguage.Alphabetical).ToArray();
         public static int[] AvailableRanges { get { return Ranges; } }
         public static LandmarkSettings Load(string path) {
             var settings=new LandmarkSettings();
@@ -49,7 +51,7 @@ namespace AudioDrive {
                     int range;
                     if(pair[0]=="Range" && int.TryParse(pair[1],out range) && Ranges.Contains(range)) settings.Range=range;
                     if(pair[0]=="Hidden") {
-                        foreach(string token in pair[1].Split(',')) if(Categories.Contains(token)) settings.hidden.Add(token);
+                        foreach(string token in pair[1].Split(',')) if(categoryKeys.Contains(token)) settings.hidden.Add(token);
                     }
                     if(!bool.TryParse(pair[1],out on)) continue;
                     switch(pair[0]) {
@@ -196,7 +198,7 @@ namespace AudioDrive {
                 else rows.Add("У этой учебной карты нет географических координат.");
             }
             rows.Add(car.RidingFerry!=null ? GameLanguage.Text("На пароме: ","On ferry: ")+car.RidingFerry.Name+
-                GameLanguage.Text(". До прибытия ",". Time to arrival: ")+Math.Ceiling(car.FerryRemaining/60)+GameLanguage.Text(" мин."," min.") : GameLanguage.Text("Текущая дорога: ","Current road: ")+car.Lane.Name);
+                GameLanguage.Text(". До прибытия ",". Time to arrival: ")+Math.Ceiling(car.FerryRemaining/60)+GameLanguage.Text(" мин."," min.") : GameLanguage.Text("Текущая дорога: ","Current road: ")+InterfaceText.Translate(car.Lane.Name));
             if(atSea) { rows.Add("Нейтральные воды"); return rows.ToArray(); }
             if(level!=0 && car.RidingFerry==null) rows.Add(GameLanguage.Text("Уровень дороги по карте: ","Mapped road level: ")+level);
             var areas=world.AreasAt(x,y).OrderBy(a=>a.Level).ToArray();

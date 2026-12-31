@@ -154,9 +154,12 @@ namespace AudioDrive {
                         e.Handled=true; return;
                     }
                     if (held.Add(e.KeyCode)) {
+                        bool follow=trainingJourney?.IsAssignment(car.Route)==true && car.RouteIndex<0;
                         bool turned = car.TurnAround();
                         if (turned) { atEnd=false; lastNotice=null; }
-                        Say(turned ? "Разворот. " + RoadStatus() : "Для разворота нужна остановка на двусторонней дороге.",true);
+                        if(turned && follow)
+                            Say(GameLanguage.Text("Разворот выполнен. ","U-turn complete. ")+car.Guidance(),true,SpeechGroup.Requested);
+                        else Say(turned ? "Разворот. " + RoadStatus() : "Для разворота нужна остановка на двусторонней дороге.",true);
                     }
                     break;
                 case Keys.H: if (held.Add(e.KeyCode)) sound.Play(Cue.Horn); break;

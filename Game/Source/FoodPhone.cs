@@ -27,7 +27,7 @@ namespace AudioDrive {
                 }
                 var order=driver.FoodOrder;
                 if(order!=null && !order.IsGovernment && order.BrandAppKey==(brand==null ? null : brand.Key) && string.Equals(order.Country,code,StringComparison.OrdinalIgnoreCase)) {
-                    int action=ChoosePhoneMenu(ref intro,name+(order.Collected ? ". Заказ в машине" : ". Заказ ожидает получения"),description,4,
+                    int action=ChoosePhoneMenu(ref intro,name+(order.Collected ? GameLanguage.Text(". Заказ в машине",". Order on board") : GameLanguage.Text(". Заказ ожидает получения",". Awaiting pickup")),description,4,
                         "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Уровень и репутация","О приложении","Назад");
                     if(action==0) {
                         if(await RouteToWorkPoint(order.Current,order.Country,name)) return true;

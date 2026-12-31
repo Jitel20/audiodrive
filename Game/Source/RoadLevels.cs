@@ -25,7 +25,7 @@ namespace AudioDrive {
                     if(other==level || road.Ferry!=null || road.To==null ||
                         (current.WayId!=0 && road.WayId==current.WayId)) continue;
                     if(Passes(x,y,point.X,point.Y,road.To.X,road.To.Y,radius))
-                        found.Add((other,string.IsNullOrWhiteSpace(road.Name) ? GameLanguage.Text("дорога без названия","unnamed road") : road.Name));
+                        found.Add((other,string.IsNullOrWhiteSpace(road.Name) ? GameLanguage.Text("дорога без названия","unnamed road") : InterfaceText.Translate(road.Name)));
                 }
             foreach(var track in world.Tracks.LevelsNear(x,y,radius))
                 if(track.Level!=level)

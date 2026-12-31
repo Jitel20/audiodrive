@@ -146,7 +146,7 @@ namespace AudioDrive {
             {Keys.PageDown,"Пейдж даун. Уменьшает заданную скорость круиза на пять километров в час."}
         };
         readonly Action<string> announce;
-        readonly DriveField listening=new DriveField { AccessibleName=Instructions };
+        readonly DriveField listening=new DriveField { AccessibleName=InterfaceText.Translate(Instructions) };
         readonly Label description=new Label { Dock=DockStyle.Top,AutoSize=true };
 
 
@@ -154,16 +154,18 @@ namespace AudioDrive {
             this.announce=announce;
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window; Size=new Size(680,290); StartPosition=FormStartPosition.CenterParent;
             KeyPreview=true;
-            description.Text=Instructions;
+            description.Text=listening.AccessibleName;
             listening.Controls.Add(description);
             Controls.Add(listening);
             Shown+=(s,e)=>listening.Focus();
 
         }
+        internal static string Describe(Keys key) => commands.TryGetValue(key,out string command)
+            ? InterfaceText.Translate(command)
+            : key+GameLanguage.Text(". Для этой клавиши нет отдельной команды игры.",". No action is assigned to this key.");
         void DescribeKey(Keys key,Message input) {
             if((input.LParam.ToInt64() & (1L<<30))!=0) return;
-            string message;
-            if(!commands.TryGetValue(key,out message)) message=key+". Для этой клавиши нет отдельной команды игры.";
+            string message=Describe(key);
             description.Text=message;
             announce(message);
         }

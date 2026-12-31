@@ -30,7 +30,7 @@ namespace AudioDrive {
                 const int size=50;
                 while(true) {
                     var visible=points.Skip(page*size).Take(size).ToArray();
-                    var items=visible.Select(place=>place.Name+". "+Math.Round(MapLocation.Distance(place,car.X,car.Y))+GameLanguage.Text(" м по прямой. "," meters in a straight line. ")+
+                    var items=visible.Select(place=>place.DisplayName+". "+Math.Round(MapLocation.Distance(place,car.X,car.Y))+GameLanguage.Text(" м по прямой. "," meters in a straight line. ")+
                         (PointInteraction.IsOpen(place,tripTime.Now) ? "Открыто." : "Сейчас недоступно.")).ToList();
                     int prev=-1,next=-1;
                     if(page>0) { prev=items.Count; items.Add("Предыдущая страница"); }
@@ -44,8 +44,8 @@ namespace AudioDrive {
                     string hours;
                     var state=PointInteraction.Availability(point,tripTime.Now,out hours);
                     string address=MapLocation.PlaceAddress(world,point);
-                    string summary=point.Name+(address=="" ? "" : ", "+address)+". "+
-                        (state==OpeningState.Open ? "Открыто." : state==OpeningState.Closed ? "Закрыто." : "Часы работы не определены.")+" "+hours+".";
+                    string summary=point.DisplayName+(address=="" ? "" : ", "+address)+". "+
+                        InterfaceText.Translate(state==OpeningState.Open ? "Открыто." : state==OpeningState.Closed ? "Закрыто." : "Часы работы не определены.")+" "+InterfaceText.Translate(hours)+".";
                     int action=ChoiceScreen.Choose(ActiveScreen,summary,"Построить маршрут","Подробнее","Назад");
                     if(action==0) { var old=car.Route; await BuildRoute(point); if(car.Route!=null && car.Route!=old) return; }
                     if(action==1) DetailScreen.Show(ActiveScreen,"Информация о месте",new[]{summary,
@@ -63,12 +63,12 @@ namespace AudioDrive {
         string RestAt(Spot point) {
             if(tripProfiles==null) return "Место остановки доступно. Отдых с восстановлением бодрости доступен в поездке за персонажа.";
             if(RoadRest.Bay(point)) {
-                if(ChoiceScreen.Choose(ActiveScreen,point.Name,"Поспать в машине. 8 часов","Назад")!=0) return null;
+                if(ChoiceScreen.Choose(ActiveScreen,point.DisplayName,"Поспать в машине. 8 часов","Назад")!=0) return null;
                 string sleepWarning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
                 sound.Play(Cue.Yawn);
                 return ("Вы поспали в машине 8 часов. Бодрость 100 процентов. "+FormatTime(tripTime.Now)+" "+sleepWarning).TrimEnd();
             }
-            if(ChoiceScreen.Choose(ActiveScreen,point.Name,"Отдохнуть 30 минут","Назад")!=0) return null;
+            if(ChoiceScreen.Choose(ActiveScreen,point.DisplayName,"Отдохнуть 30 минут","Назад")!=0) return null;
             string warning=AdvanceAtBase(TimeSpan.FromMinutes(30),NeedsActivity.Resting);
             return ("Прошло 30 минут. Текущая бодрость: "+Math.Round(tripProfiles.Active.CurrentNeeds.Alertness)+"%. "+warning).TrimEnd();
         }

@@ -22,13 +22,14 @@ namespace AudioDrive {
             AppDomain.CurrentDomain.UnhandledException+=(sender,eventArgs)=>{
                 if(eventArgs.ExceptionObject is Exception failure) Diagnostics.Record(root,"background",failure);
             };
+            GameLanguage.ReadPreference(root);
             using var instance=InstanceLock(root);
             if(!TryEnter(instance)) { MessageBox.Show(GameLanguage.Text("Игра уже запущена или устанавливается обновление.","The game is already running or an update is being installed."),Program.GameName); return; }
             try {
                 try { Updates.RecoverInstall(root); }
                 catch(Exception error) {
                     Diagnostics.Record(root,"update.recover",error);
-                    MessageBox.Show(GameLanguage.Text("Не удалось восстановить прерванное обновление. Закройте другие копии игры и повторите запуск. Сохраните папку .updates. ","Could not recover the interrupted update. Close other copies of the game and try again. Keep the .updates folder. ")+error.Message,Program.GameName);
+                    MessageBox.Show(GameLanguage.Text("Не удалось восстановить прерванное обновление. Закройте другие копии игры и повторите запуск. Сохраните папку .updates. ","Could not recover the interrupted update. Close other copies of the game and try again. Keep the .updates folder. ")+InterfaceText.Translate(error.Message),Program.GameName);
                     Environment.ExitCode=1;
                     return;
                 }
@@ -335,7 +336,7 @@ namespace AudioDrive {
                 Close();
             } catch(Exception error) {
                 Diagnostics.Record(root,accepted ? "update.download" : "update.check",error);
-                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,GameLanguage.Text("Не удалось обновить игру. ","Could not update the game. ")+error.Message,Program.GameName);
+                if((manual || accepted) && !IsDisposed) MessageBox.Show(ActiveScreen,GameLanguage.Text("Не удалось обновить игру. ","Could not update the game. ")+InterfaceText.Translate(error.Message),Program.GameName);
             } finally {
                 sound.SuppressMenuMusic=false;
                 checkingUpdates=false;
@@ -387,12 +388,11 @@ namespace AudioDrive {
         async Task ShowDrivers() {
             try {
                 var profiles=ReadDriverProfiles();
-                var countries=MapManager.CatalogLines(root,"Countries.tsv").Select(line=>line.Split('\t'))
-                    .Where(row=>row.Length>=2).ToDictionary(row=>row[0],row=>row[1],StringComparer.OrdinalIgnoreCase);
-                var ordered=countries.OrderBy(country=>country.Value).ToArray();
+                var ordered=PhoneData.Countries(root);
+                var countries=ordered.ToDictionary(row=>row.Key,row=>row.Value,StringComparer.OrdinalIgnoreCase);
                 while(!IsDisposed) {
                     var orderedDrivers=profiles.ActiveFirst();
-                    var entries=orderedDrivers.Select(p=>p.FullName+(p.Id==profiles.ActiveId ? ", активный персонаж" : "")+
+                    var entries=orderedDrivers.Select(p=>p.FullName+(p.Id==profiles.ActiveId ? GameLanguage.Text(", активный персонаж",", active character") : "")+
                         (p.Base==null ? GameLanguage.Text(", база не выбрана",", no base selected") : GameLanguage.Text(", база: ",", base: ")+p.Base.Address)).ToArray();
                     int choice=ChoiceScreen.Choose(this,"Персонажи",entries.Concat(new[]{"Создать персонажа","Назад"}).ToArray());
                     if(choice<0 || choice>entries.Length) return;
@@ -450,7 +450,7 @@ namespace AudioDrive {
                     continue;
                 }
 
-                ShowResult(CountryAccess.Describe(current)+". Разрешения оформляются в учреждениях во время поездки.");
+                ShowResult(CountryAccess.Describe(current)+GameLanguage.Text(". Разрешения оформляются в учреждениях во время поездки.",". Visit a government office during a drive to apply for a permit."));
             }
         }
         async Task StartInstalledTrip(DriverProfiles profiles=null,bool setupOnly=false) {
@@ -634,7 +634,7 @@ namespace AudioDrive {
             Realism.Clock=new GameClock(profiles==null ? DateTimeOffset.Now : DriverTime(profiles.Active));
             var next=resumed??new Drive(world,engineRunning:false);
             if(training) {
-                var initial=Training.CoursePoints(world,true).Single(p=>p.Name=="Учебный район, старт");
+                var initial=Training.CoursePoints(world,true).Single(p=>Training.CourseId(p)=="Учебный район, старт");
                 var start=RoutePlan.StartAt(world,initial);
                 if(start==null) return false;
                 next.SetStart(start.Item1,start.Item2);
@@ -754,7 +754,11 @@ namespace AudioDrive {
                 case 6: NavigatorSettings(); break;
                 case 7:
                     if(!trainingTrip) break;
-                    if(trainingJourney!=null) { trainingJourney.RestoreRoute(car); routeNotice=false; lastGuidedTurn=-1; Say(trainingJourney.Instruction,true,SpeechGroup.Requested); }
+                    if(trainingJourney!=null) {
+                        trainingJourney.RestoreRoute(car);
+                        trainingJourney.RequestPrompt();
+                        if(trip.MenuOpen) trip.SetMenu(false);
+                    }
                     break;
             }
         }
@@ -861,7 +865,8 @@ namespace AudioDrive {
                 "Установленные карты и список подключённых карт","Кеш карт"};
             DataCategory marked=0;
             bool restarting=false;
-            Func<int,string> labelAt=i=>labels[i]+((marked&categories[i])!=0 ? ". Выбрано" : ". Не выбрано");
+            Func<int,string> labelAt=i=>InterfaceText.Translate(labels[i])+((marked&categories[i])!=0 ?
+                GameLanguage.Text(". Выбрано",". Selected") : GameLanguage.Text(". Не выбрано",". Not selected"));
             var items=new[]{"Очистить все данные"}.Concat(Enumerable.Range(0,labels.Length).Select(labelAt))
                 .Concat(new[]{"Удалить выбранное","Назад"}).ToArray();
             ChoiceScreen.Interact(owner,title,items,(screen,selected)=>{
@@ -877,14 +882,14 @@ namespace AudioDrive {
                     return true;
                 }
                 string summary=scope==DataCategory.All ? "Все данные игры" :
-                    string.Join(", ",labels.Where((label,i)=>(scope&categories[i])!=0));
+                    string.Join(", ",labels.Where((label,i)=>(scope&categories[i])!=0).Select(InterfaceText.Translate));
                 string explanation=(scope&DataCategory.Maps)!=0 ?
                     GameLanguage.Text(" Подключённые файлы за пределами папок игры останутся на диске."," Linked files outside the game folders will stay on disk.") : "";
-                if(ChoiceScreen.Choose(screen,summary+". Данные будут удалены без возможности восстановления."+
+                if(ChoiceScreen.Choose(screen,InterfaceText.Translate(summary)+GameLanguage.Text(". Данные будут удалены без возможности восстановления.",". This permanently deletes the selected data.")+
                     explanation,"Отмена","Удалить данные")!=1) return true;
                 var errors=GameData.Clear(root,scope);
                 MessageBox.Show(screen.Window,errors.Length==0 ? GameLanguage.Text("Выбранные данные удалены. Игра будет перезапущена.","The selected data was deleted. The game will restart.") :
-                    GameLanguage.Text("Очистка завершилась с ошибками. Игра будет перезапущена.\r\n","Some data could not be cleared. The game will restart.\r\n")+string.Join("\r\n",errors),Program.GameName);
+                    GameLanguage.Text("Очистка завершилась с ошибками. Игра будет перезапущена.\r\n","Some data could not be cleared. The game will restart.\r\n")+string.Join("\r\n",errors.Select(InterfaceText.Translate)),Program.GameName);
                 restarting=true;
                 return false;
             });
@@ -1083,7 +1088,7 @@ namespace AudioDrive {
                     if(selected<0 || selected>=entries.Length) return;
                     DetailScreen.Show(this,labels[selected],new[]{entries[selected][1].Trim()});
                 }
-            } catch(IOException error) { MessageBox.Show(this,GameLanguage.Text("Не удалось открыть журнал изменений. ","Could not open the changelog. ")+error.Message,Program.GameName); }
+            } catch(IOException error) { MessageBox.Show(this,GameLanguage.Text("Не удалось открыть журнал изменений. ","Could not open the changelog. ")+InterfaceText.Translate(error.Message),Program.GameName); }
         }
         internal static string[][] ReadChangeLog() {
             var assembly=typeof(GameWindow).Assembly;
@@ -1108,7 +1113,7 @@ namespace AudioDrive {
         void SpeakStatus(string message,SpeechGroup group=SpeechGroup.Status) {
             if(IsDisposed || Disposing) return;
             if(trip!=null) Say(message,true,group);
-            else if(speech.Say(group,message,true)==SpeechResult.Unavailable) MessageBox.Show(this,message,Program.GameName);
+            else if(speech.Say(group,message,true)==SpeechResult.Unavailable) MessageBox.Show(this,InterfaceText.Translate(message),Program.GameName);
         }
         void AnnounceStatus(string message) { speech.Say(SpeechGroup.Status,message,false); }
         void ShowResult(string message,string title=Program.GameName) {
@@ -1128,6 +1133,8 @@ namespace AudioDrive {
             home.Enabled=!value;
             if(!value && trip==null) home.Focus();
         }
+        internal static string ProgressReport(string detail,long seconds) =>
+            InterfaceText.Translate(detail)+GameLanguage.Text($" Прошло секунд: {seconds}.",$" Seconds elapsed: {seconds}.");
         async Task<T> LoadWithStatus<T>(string message,Func<Action<string>,Task<T>> load,string title="",
             CancellationTokenSource cancellation=null) {
             speech.QuietNvda();
@@ -1135,7 +1142,7 @@ namespace AudioDrive {
             var elapsed=Stopwatch.StartNew();
             void ReportProgress() {
                 string state=cancellation?.IsCancellationRequested==true ? "Останавливаю поиск." : detail;
-                SpeakStatus(state+GameLanguage.Text(" Прошло секунд: "," Seconds elapsed: ")+(long)elapsed.Elapsed.TotalSeconds+".",SpeechGroup.Requested);
+                SpeakStatus(ProgressReport(state,(long)elapsed.Elapsed.TotalSeconds),SpeechGroup.Requested);
             }
             var owner=(Form)ActiveScreen;
             using var status=new ProgressMenu(this,message,cancellation==null ? null : cancellation.Cancel,ReportProgress);
@@ -1175,7 +1182,7 @@ namespace AudioDrive {
                 lastGuidedTurn=-1;
                 driving.TabStop=true;
                 success=true;
-            } catch(Exception ex) { message="Не удалось открыть карту «"+name+"». "+ex.Message; }
+            } catch(Exception ex) { message=GameLanguage.Text($"Не удалось открыть карту «{name}». ",$"Could not open the map “{InterfaceText.Translate(name)}”. ")+InterfaceText.Translate(ex.Message); }
             SetBusy(false);
             if(!success) ShowResult(message);
             return success;
@@ -1193,9 +1200,12 @@ namespace AudioDrive {
         }
         void AdvanceTraining() {
             string instruction=trainingJourney.Advance(car);
-            if(instruction==null) return;
+            if(instruction==null && !trainingJourney.TakePrompt(driving.Focused && tripActive,Environment.TickCount64)) return;
+            trainingJourney.CancelPrompt();
             routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
-            Say(instruction,true,SpeechGroup.Requested);
+            ClearHints();
+            StopSapi();
+            Say(trainingJourney.Prompt(car),true,SpeechGroup.Requested);
         }
         async Task ChooseAddress() {
             if(busy) return;
@@ -1210,6 +1220,12 @@ namespace AudioDrive {
         }
         async Task RebuildRoute() {
             if(busy) return;
+            if(car!=null && trainingJourney?.HasDestination==true && (car.Route==null || trainingJourney.IsAssignment(car.Route))) {
+                trainingJourney.RestoreRoute(car);
+                trainingJourney.RequestPrompt();
+                if(trip.MenuOpen) trip.SetMenu(false);
+                return;
+            }
             if(car==null || car.Route==null) { ReportRoute(); return; }
             if(car.Route==workNavigation && TaxiDriver!=null && TaxiDriver.TaxiOrder!=null) {
                 await RouteToTaxiPoint(TaxiDriver.TaxiOrder);
@@ -1281,7 +1297,10 @@ namespace AudioDrive {
         }
         void ReportRoute() {
             if(car==null) { SpeakStatus("Сначала откройте карты или учебный район.",SpeechGroup.Requested); return; }
-            Say(car.Guidance(),true,SpeechGroup.Requested);
+            if(trainingJourney!=null && car.Route==null) {
+                trainingJourney.CancelPrompt();
+                Say(trainingJourney.Prompt(car),true,SpeechGroup.Requested);
+            } else Say(car.Guidance(),true,SpeechGroup.Requested);
         }
         void ClearRoute() {
             if(busy || car==null) return;
@@ -1344,7 +1363,7 @@ namespace AudioDrive {
                 string gear=car.Reverse ? "reverse" : "forward";
                 string autopilot=car.AutopilotActive ? "on" : "off";
                 string average=car.Travel>=1000 ? $" Average consumption: {car.FuelUsed*100000/car.Travel:0.0} liters per 100 km." : "";
-                return $"{car.Vehicle.Name}. {EngineStatus()} {SeatBeltStatus()} Gear: {gear}. {FuelStatus()} "+
+                return $"{InterfaceText.Translate(car.Vehicle.Name)}. {EngineStatus()} {SeatBeltStatus()} Gear: {gear}. {FuelStatus()} "+
                     $"{car.AppearanceStatus} {CruiseStatus()} Autopilot: {autopilot}. Trip distance: {car.Travel/1000:0.00} km.{average}";
             }
             string consumption=car.Travel>=1000 ?
@@ -1533,10 +1552,10 @@ namespace AudioDrive {
                 return special=="" ? "В пределах поиска развилка не найдена." : special;
             var options=choices.GroupBy(r=>Drive.BranchSide(next.Item1,r)).Select(group=>
                 InterfaceText.Translate(group.Key<0 ? "Налево" : group.Key>0 ? "Направо" : "Прямо")+" — "+string.Join(", ",group.Select(r=>
-                    MapVehicle.MedianFor(next.Item1,r)!=null ? GameLanguage.Text("разворот через разделительный проезд","U-turn through the median opening") : r.Name).Distinct()));
+                    MapVehicle.MedianFor(next.Item1,r)!=null ? GameLanguage.Text("разворот через разделительный проезд","U-turn through the median opening") : InterfaceText.Translate(r.Name)).Distinct()));
             var intended=MapVehicle.IntendedBranch(next.Item1);
             return special+GameLanguage.Text("Развилка через ","Junction in ")+Math.Round(next.Item2)+GameLanguage.Text(" метров. "," meters. ")+(restricted ? GameLanguage.Text("Разрешённые манёвры. ","Permitted maneuvers. ") : "")+string.Join(". ",options)+". "+
-                (intended==null ? GameLanguage.Text("Выберите нужный поворот из крайней полосы стрелкой влево или вправо.","Move to the appropriate outer lane, then press Left or Right to select a turn.") : GameLanguage.Text("Выбранное направление: ","Selected direction: ")+intended.Name+".");
+                (intended==null ? GameLanguage.Text("Выберите нужный поворот из крайней полосы стрелкой влево или вправо.","Move to the appropriate outer lane, then press Left or Right to select a turn.") : GameLanguage.Text("Выбранное направление: ","Selected direction: ")+InterfaceText.Translate(intended.Name)+".");
         }
         void ShowLandmarkSettings(IWin32Window owner) {
             Func<string[]> items=()=>new[]{
@@ -1571,7 +1590,7 @@ namespace AudioDrive {
         }
         void SelectLandmarkCategories(IWin32Window owner) {
             var categories=LandmarkSettings.Categories;
-            Func<string,string> label=category=>LandmarkSettings.Label(category)+": "+Toggle(landmarkSettings.Includes(category));
+            Func<string,string> label=category=>InterfaceText.Translate(LandmarkSettings.Label(category))+": "+Toggle(landmarkSettings.Includes(category));
             ChoiceScreen.Interact(owner,"Категории ориентиров",categories.Select(label).Concat(new[]{"Назад"}).ToArray(),(screen,selected)=>{
                 if(selected==categories.Length) return false;
                 var category=categories[selected];
@@ -1615,7 +1634,7 @@ namespace AudioDrive {
             try {
                 types=await Task.Run(()=>LandmarkCatalog.TypesIn(world).ToArray());
             } finally { if(!IsDisposed) SetBusy(false); }
-            var groups=types.Select(type=>type.Key).Distinct().OrderBy(LandmarkCatalog.GroupLabel).ToArray();
+            var groups=types.Select(type=>type.Key).Distinct().OrderBy(LandmarkCatalog.GroupLabel,GameLanguage.Alphabetical).ToArray();
             var labels=groups.Select(LandmarkCatalog.GroupLabel).Concat(new[]{"Назад"}).ToArray();
             int selected=0;
             while((selected=ChoiceScreen.ChooseAt(ActiveScreen,"Категории OSM",selected,labels))>=0 && selected<groups.Length) {
@@ -1626,7 +1645,7 @@ namespace AudioDrive {
                     continue;
                 }
                 var subtypes=types.Where(pair=>pair.Key==group).Select(pair=>pair.Value)
-                    .OrderBy(LandmarkCatalog.TypeLabel).ToArray();
+                    .OrderBy(LandmarkCatalog.TypeLabel,GameLanguage.Alphabetical).ToArray();
                 var options=new[]{"Все точки категории"}.Concat(subtypes.Select(LandmarkCatalog.TypeLabel)).Concat(new[]{"Назад"}).ToArray();
                 int subtype=0;
                 while((subtype=ChoiceScreen.ChooseAt(ActiveScreen,title,subtype,options))>=0 && subtype<=subtypes.Length) {
@@ -1709,7 +1728,7 @@ namespace AudioDrive {
         }
         string DescribeLandmark(Tuple<Spot,double,double> place,bool full) {
             var point=place.Item1;
-            var fields=new List<string> {point.Name=="" ? point.Address : point.Name};
+            var fields=new List<string> {point.Name=="" ? point.Address : point.DisplayName};
             if(full || landmarkSettings.Address) {
                 string address=MapLocation.PlaceAddress(world,point);
                 if(address!="" && !string.Equals(address,fields[0],StringComparison.CurrentCultureIgnoreCase)) fields.Add(address);
@@ -1767,8 +1786,8 @@ namespace AudioDrive {
                 PlayNeedsChange(previous,driver.Needs);
                 if(warning!="") Say(warning.TrimEnd(),false,SpeechGroup.Warning);
             }
-            DrainHints();
             if(trainingJourney!=null) AdvanceTraining();
+            DrainHints();
             RadioPosition();
             CheckAlarm();
             if(tripProfiles!=null && simulation.CheckpointDue) AutoCheckpoint();
@@ -1840,7 +1859,10 @@ namespace AudioDrive {
             if(!routeNotice && (car.Arrived || car.OffRoute)) {
                 routeNotice=true;
                 if(car.Arrived) sound.Play(Cue.Landmark);
-                Say(car.Arrived && car.AutopilotNotice!=null ? car.AutopilotNotice+" "+car.Guidance() : car.Guidance(),true,SpeechGroup.Navigation);
+                if(car.Arrived && trainingJourney?.IsAssignment(car.Route)==true) {
+                    if(input.Gas) controls.BlockGasUntilRelease();
+                } else
+                    Say(car.Arrived && car.AutopilotNotice!=null ? car.AutopilotNotice+" "+car.Guidance() : car.Guidance(),true,SpeechGroup.Navigation);
             }
             sound.Speed=(float)car.Speed;
             sound.Surface=AudioMix.Classify(car.Lane.Surface);
@@ -2029,7 +2051,7 @@ namespace AudioDrive {
         readonly World world;
         readonly Spot[] destinations;
         readonly string[] guidance={
-            "Начнём движение по городу. F2 сообщает скорость и ограничение, F3 — ближайшую развилку. Следуйте подсказкам навигатора. Для поворота из крайней полосы нажмите стрелку влево или вправо в сторону нужного съезда.",
+            "Начнём поездку по городу. F3 описывает развилку, F8 повторяет указание навигатора. Для поворота займите крайнюю полосу и нажмите стрелку влево или вправо. Если собьётесь с пути, нажмите F10.",
             "Теперь направляйтесь к учебному проспекту. F4 сообщает число попутных полос и положение машины. Следите за лимитом скорости.",
             "Попробуйте перестроиться клавишами A и D. При смене полосы звучит сигнал. У края дороги и перед запрещённым перестроением раздаётся предупреждение. Сохраняйте безопасную скорость.",
             "Следующий этап — перекрёстки. F9 сообщает состояние дорожных объектов. На красный сигнал, при занятом переходе и закрытом переезде остановитесь и дождитесь разрешения.",
@@ -2043,10 +2065,24 @@ namespace AudioDrive {
         };
         int stage;
         bool moving;
-        RoutePlan activeRoute;
+        // Wait for the driving control to retain focus through the window announcement.
+        // Only the current session ticks this object. No delayed callback can outlive it.
+        bool promptPending;
+        long? focusedSince;
+        internal void RequestPrompt() { promptPending=true; focusedSince=null; }
+        internal void CancelPrompt() { promptPending=false; focusedSince=null; }
+        internal void ResetFocus() => focusedSince=null;
+        internal bool TakePrompt(bool focused,long now) {
+            if(!promptPending) return false;
+            if(!focused) { ResetFocus(); return false; }
+            focusedSince??=now;
+            if(now-focusedSince.Value<550) return false;
+            CancelPrompt();
+            return true;
+        }
         internal TrainingJourney(World world) {
             this.world=world;
-            var points=Training.CoursePoints(world,false).ToDictionary(p=>p.Name);
+            var points=Training.CoursePoints(world,false).ToDictionary(Training.CourseId);
             destinations=new[]{
                 points["Учебный район, финиш"],points["Встречные полосы, старт"],points["Встречные полосы, финиш"],
                 points["Живые перекрёстки, старт"],points["Живые перекрёстки, финиш"],points["Дорога с препятствиями, старт"],
@@ -2056,17 +2092,29 @@ namespace AudioDrive {
         }
         internal string Instruction {
             get {
-                if(stage==0) return "Добро пожаловать на учебную карту. Пристегните ремень клавишей B и запустите двигатель клавишей E. F1 напоминает клавиши управления.";
+                if(stage==0) return "Добро пожаловать на учебную карту. Пристегните ремень клавишей B и запустите двигатель клавишей E. Чтобы повторить задание, нажмите Ctrl+N и выберите «Повторить текущее учебное задание».";
                 if(stage==1) return "Удерживайте W, чтобы разогнаться примерно до 20 километров в час. Затем нажмите S и полностью остановитесь. Пробел — ручной тормоз.";
                 if(stage>=destinations.Length+2) return "Обучение завершено. Можно продолжить свободную поездку по учебной карте или выйти через меню поездки.";
                 return guidance[stage-2];
             }
         }
+        internal bool HasDestination => stage>=2 && stage<destinations.Length+2;
+        internal bool IsAssignment(RoutePlan route) {
+            if(!HasDestination || route==null) return false;
+            var target=destinations[stage-2];
+            return route.Address==target || (route.Address.Name==target.Name && MapLocation.Distance(route.Address,target.X,target.Y)<=1);
+        }
+        internal string Prompt(Drive car) {
+            string task=InterfaceText.Translate(Instruction);
+            if(!HasDestination) return task;
+            if(!IsAssignment(car.Route)) return task+GameLanguage.Text(
+                " Не удалось построить учебный маршрут. Нажмите Ctrl+N и выберите «Повторить текущее учебное задание».",
+                " Couldn't find a route. Press Ctrl+N and choose Repeat the current training assignment to try again.");
+            return task+" "+InterfaceText.Translate(car.Guidance());
+        }
         internal void RestoreRoute(Drive car) {
             if(stage<2) return;
-            if(stage>=destinations.Length+2) { car.SetRoute(null); activeRoute=null; return; }
-            activeRoute=RoutePlan.Build(world,car.Lane,car.Offset,destinations[stage-2],car.Turns,car.PhysicalLane);
-            if(activeRoute!=null) car.SetRoute(activeRoute);
+            car.SetRoute(HasDestination ? RoutePlan.Build(world,car.Lane,car.Offset,destinations[stage-2],car.Turns,car.PhysicalLane) : null);
         }
         internal string Advance(Drive car) {
             if(stage==0 && car.EngineRunning && car.SeatBeltFastened) { stage++; return Instruction; }
@@ -2075,9 +2123,7 @@ namespace AudioDrive {
                 if(!moving || car.Speed>0.15) return null;
                 stage++; RestoreRoute(car); return Instruction;
             }
-            if(stage>=destinations.Length+2 || car.Route==null || !car.Arrived || car.Speed>0.15) return null;
-            var target=destinations[stage-2];
-            if(car.Route.Address!=target && (car.Route.Address.Name!=target.Name || MapLocation.Distance(car.Route.Address,target.X,target.Y)>1)) return null;
+            if(!car.Arrived || car.Speed>0.15 || !IsAssignment(car.Route)) return null;
             stage++;
             RestoreRoute(car);
             return Instruction;
@@ -2106,8 +2152,31 @@ namespace AudioDrive {
             MarkCourse(world,"Звуковая экскурсия",tour.Item1,tour.Item2);
 
             world.Start=city.Item1;
+            if(GameLanguage.Code==GameLanguage.English) LocalizeCourse(world);
             world.Index();
             return world;
+        }
+
+        // Course IDs stay stable across languages. Translate only the built-in map,
+        // before indexing, so search, directions, signs and announcements agree.
+        internal static string CourseId(Spot point) => MapLocation.Tag(point.Tags,"name:ru");
+        static void LocalizeCourse(World world) {
+            foreach(var point in world.Junctions.Concat(world.AllLandmarks).Concat(world.AllAddresses).Distinct()) {
+                point.Name=InterfaceText.English(point.Name);
+                if(MapLocation.Tag(point.Tags,"training")!="") point.Tags["name"]=point.Name;
+                point.Street=InterfaceText.English(point.Street);
+                point.Address=InterfaceText.English(point.Address);
+                if(point.ExitSign!=null) point.ExitSign=InterfaceText.English(point.ExitSign);
+                foreach(var road in point.Roads) {
+                    road.Name=InterfaceText.English(road.Name);
+                    var features=road.Features;
+                    if(features==null) continue;
+                    features.Sign=InterfaceText.English(features.Sign);
+                    if(features.Destination!=null)
+                        for(int i=0;i<features.Destination.Length;i++)
+                            features.Destination[i]=InterfaceText.English(features.Destination[i]);
+                }
+            }
         }
 
         static void ConnectDistricts(World world,Spot[] south,Spot[] north) {
@@ -2153,7 +2222,7 @@ namespace AudioDrive {
             double dx=inside.X-anchor.X,dy=inside.Y-anchor.Y;
             double fraction=Math.Min(0.25,12/Math.Sqrt(dx*dx+dy*dy));
             var marker=new Spot {X=anchor.X+dx*fraction,Y=anchor.Y+dy*fraction,Name=name,
-                Tags=new Dictionary<string,string> {{"name",name},{"training",start ? "start" : "finish"}}};
+                Tags=new Dictionary<string,string> {{"name",name},{"name:ru",name},{"training",start ? "start" : "finish"}}};
             world.Places.Add(marker);
             world.NamedPlaces.Add(marker);
         }

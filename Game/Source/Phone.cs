@@ -90,7 +90,7 @@ namespace AudioDrive {
                 if(index!=about) return false;
                 speech.SayNvda(description,true);
                 return true;
-            },showHeading:about<0 && (title.Length>45 || title.EndsWith("?") || title.Contains(". ")) || title.Contains(". Заказ") || title.Contains(". Пассажир") || title.Contains(". Подача")))
+            },showHeading:title.Contains(". ") || about<0 && (title.Length>45 || title.EndsWith("?"))))
                 return screen.ShowDialog(ActiveScreen)==System.Windows.Forms.DialogResult.OK ? screen.Choice : -1;
         }
         int ChoosePhoneMenu(ref string intro,string title,string description,int about,params object[] items) {
@@ -145,7 +145,7 @@ namespace AudioDrive {
                 var items=letters.Select(message=>(message.Read ? "" : GameLanguage.Text("Новое. ","New. "))+
                     InterfaceText.Translate(message.Sender)+". "+message.DisplaySubject)
                     .Concat(new[]{"Назад"}).ToArray();
-                selected=PhoneChooseAt(folder+(letters.Length==0 ? ". Папка пуста." : ""),selected,items);
+                selected=PhoneChooseAt(InterfaceText.Translate(folder)+(letters.Length==0 ? GameLanguage.Text(". Папка пуста.",". This folder is empty.") : ""),selected,items);
                 if(selected<0 || selected==letters.Length) return;
                 var letter=letters[selected];
                 int action;
@@ -354,8 +354,9 @@ namespace AudioDrive {
                         continue;
                     }
                     if(car.Appearance<proposal.Terms.MinimumAppearance) {
-                        ShowResult("Для тарифа «"+proposal.Terms.Label+"» нужен внешний вид от "+
-                            proposal.Terms.MinimumAppearance+" процентов.",name);
+                        ShowResult(GameLanguage.Text(
+                            $"Для тарифа «{proposal.Terms.Label}» нужен внешний вид от {proposal.Terms.MinimumAppearance} процентов.",
+                            $"Your car’s exterior condition must be at least {proposal.Terms.MinimumAppearance}% for {InterfaceText.Translate(proposal.Terms.Label)} rides."),name);
                         continue;
                     }
                     if(proposal.Tariff==TaxiTariff.Child && !InventoryRules.HasChildSeat(driver,car)) {
@@ -370,10 +371,10 @@ namespace AudioDrive {
                     if(await RouteToTaxiPoint(proposal)) return true;
                     continue;
                 }
-                int action=ChoosePhoneMenu(ref intro,name+(order.OnBoard ? ". Пассажир в машине" : ". Подача автомобиля"),TaxiDescription(country),4,
+                int action=ChoosePhoneMenu(ref intro,name+(order.OnBoard ? GameLanguage.Text(". Пассажир в машине",". Passenger on board") : GameLanguage.Text(". Подача автомобиля",". On the way to pick up the passenger")),TaxiDescription(country),4,
                     "Построить маршрут к текущей точке","Сведения о заказе","Отменить заказ","Ранг и репутация","О приложении","Назад");
                 if(action==0) { if(await RouteToTaxiPoint(order)) return true; continue; }
-                if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Следующее действие. "+order.Action});
+                if(action==1) DetailScreen.Show(ActiveScreen,"Заказ такси",new[]{order.Describe(money,driver.CurrentNeeds,car.Appearance,driver),GameLanguage.Text("Следующее действие. ","Next action. ")+order.Action});
                 else if(action==2) {
                     if(PhoneChoose("Отменить заказ такси?","Назад","Отменить заказ")==1) {
                         driver.TaxiOrder=null;

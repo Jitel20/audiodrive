@@ -52,7 +52,7 @@ namespace AudioDrive {
         }
         internal static GroceryBrand Find(string key) { return catalog.Value.FirstOrDefault(entry=>key!=null && entry.keys.Contains(key)); }
         internal static GroceryBrand[] For(string country) {
-            return catalog.Value.Where(entry=>entry.Country==country).OrderBy(entry=>entry.Brand).ToArray();
+            return catalog.Value.Where(entry=>entry.Country==country).OrderBy(entry=>entry.Name,GameLanguage.Alphabetical).ToArray();
         }
         internal TaxiAccount Account(DriverProfile driver) {
             TaxiAccount account;

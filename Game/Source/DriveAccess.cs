@@ -92,7 +92,7 @@ namespace AudioDrive {
             bool occupied=Math.Abs(ShoulderMix)>0.47;
             if(occupied && !shoulderWasOccupied) {
                 var info=RoadShoulder(Math.Sign(Lateral));
-                if(info!=null) SpecialMessage(info.Label+". Вы можете остановиться и отдохнуть.");
+                if(info!=null) SpecialMessage(info.Label+GameLanguage.Text(". Вы можете остановиться и отдохнуть.",". You can stop here to rest."));
             } else if(!occupied && shoulderWasOccupied && streetTime>shoulderCueAt) {
                 SpecialMessage("Вы вернулись на дорожное полотно.");
                 shoulderCueAt=streetTime+1.7;

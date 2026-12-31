@@ -58,11 +58,11 @@ namespace AudioDrive {
             if(autopilotStall>120 && autopilotFault==null) autopilotFault="Проезд остаётся заблокированным.";
             if(Arrived) {
                 StopAutopilot();
-                AutopilotNotice="Автопилот завершил поездку.";
+                AutopilotNotice=GameLanguage.Text("Автопилот завершил поездку.","Autopilot has finished the trip.");
             } else if(autopilotFault!=null && Speed<=0.08) {
                 string reason=autopilotFault;
                 StopAutopilot();
-                AutopilotNotice=GameLanguage.Text("Автопилот остановился. ","Autopilot stopped. ")+reason;
+                AutopilotNotice=GameLanguage.Text("Автопилот остановился. ","Autopilot stopped. ")+InterfaceText.Translate(reason);
             }
         }
         Road AutopilotChoice(Road incoming,List<Road> legal) {

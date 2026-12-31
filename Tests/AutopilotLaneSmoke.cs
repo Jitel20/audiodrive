@@ -3668,6 +3668,9 @@ static class AutopilotLaneSmoke {
             string languageSettings=Path.Combine(languageRoot,"SpeechSettings.ini");
             File.WriteAllText(Path.Combine(languageRoot,"Language.txt"),"en");
             File.WriteAllText(languageSettings,"Volume=42");
+            GameLanguage.ReadPreference(languageRoot);
+            Check(GameLanguage.Code=="en" && File.Exists(Path.Combine(languageRoot,"Language.txt")) &&
+                File.ReadAllText(languageSettings)=="Volume=42","startup and updater read the language without modifying preferences");
             GameLanguage.Load(languageRoot);
             Check(GameLanguage.Choice=="en" && !File.Exists(Path.Combine(languageRoot,"Language.txt")) &&
                 SpeechSettings.Load(languageSettings).Volume==42,"legacy language migrates without losing settings");
@@ -3689,6 +3692,7 @@ static class AutopilotLaneSmoke {
             var englishBank=CitizenshipBank.Load(game);
             var international=PhoneData.Countries(game);
             bool ContainsRussianText(string value) => System.Text.RegularExpressions.Regex.IsMatch(value,@"[А-Яа-яЁё]");
+            LocalizationSmoke.Run(game);
             var englishMoney=GameCurrencies.Load(game);
             foreach(var region in MapManager.CatalogLines(game,"Regions.tsv").Select(line=>line.Split('\t')))
                 Check(!ContainsRussianText(MapManager.RegionName(region[1],region[2])),"English map name for "+region[1]);

@@ -8,12 +8,20 @@ namespace AudioDrive {
         internal const string Russian="ru", English="en";
         internal static string Choice { get; private set; }
         internal static CultureInfo Culture => CultureInfo.GetCultureInfo(Code==English ? "en-US" : "ru-RU");
+        internal static StringComparer Alphabetical => StringComparer.Create(Culture,true);
         internal static string Code => Choice??Russian;
         internal static string Region => new RegionInfo(Culture.Name).TwoLetterISORegionName;
 
         const string SettingsFile="SpeechSettings.ini";
         const string Key="GameLanguage=";
-        internal static void Load(string root) {
+        // Startup errors and the separate updater can precede the instance lock.
+        // Read the preference without migrating files in either case.
+        internal static void ReadPreference(string root) {
+            try { Load(root,migrate:false); }
+            catch(IOException) { Choice=null; }
+            catch(UnauthorizedAccessException) { Choice=null; }
+        }
+        internal static void Load(string root,bool migrate=true) {
             string settings=Path.Combine(root,SettingsFile);
             string legacy=Path.Combine(root,"Language.txt");
             string value=null;
@@ -24,9 +32,12 @@ namespace AudioDrive {
             if(!File.Exists(legacy)) return;
             if(Choice==null) {
                 value=File.ReadAllText(legacy).Trim();
-                if(value is Russian or English) Save(root,value);
+                if(value is Russian or English) {
+                    if(migrate) Save(root,value);
+                    else Choice=value;
+                }
             }
-            if(Choice!=null) File.Delete(legacy);
+            if(migrate && Choice!=null) File.Delete(legacy);
         }
 
         internal static void Save(string root,string code) {

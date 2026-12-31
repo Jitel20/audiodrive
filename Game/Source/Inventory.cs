@@ -23,7 +23,8 @@ namespace AudioDrive {
     static class InventoryRules {
         internal static readonly ItemKind[] ShopItems={ItemKind.ChildSeat,ItemKind.BeltPlug,ItemKind.FuelCan,ItemKind.RadarDetector};
         internal static readonly ItemKind[] FuelItems={ItemKind.HotDog,ItemKind.Coffee};
-        internal static string Name(ItemKind kind) {
+        internal static string Name(ItemKind kind) => InterfaceText.Translate(ItemName(kind));
+        static string ItemName(ItemKind kind) {
             switch(kind) {
                 case ItemKind.HotDog: return "Хот-дог";
                 case ItemKind.Coffee: return "Кофе";
@@ -34,7 +35,8 @@ namespace AudioDrive {
                 default: return "Неизвестный предмет";
             }
         }
-        internal static string Description(ItemKind kind) {
+        internal static string Description(ItemKind kind) => InterfaceText.Translate(ItemDescription(kind));
+        static string ItemDescription(ItemKind kind) {
             switch(kind) {
                 case ItemKind.HotDog: return "Снижает голод на 15 процентных пунктов, до минимальных 20 процентов.";
                 case ItemKind.Coffee: return "Снижает жажду на 15 процентных пунктов, до минимальных 20 процентов.";

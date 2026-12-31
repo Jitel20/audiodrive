@@ -148,8 +148,8 @@ namespace AudioDrive {
         internal static Dictionary<string,TaxiAccount> Apps(DriverProfile driver,bool food) { return food ? driver.FoodApps : driver.TaxiApps; }
         internal static KeyValuePair<string,string>[] Countries(string root) {
             return MapManager.CatalogLines(root,"Countries.tsv").Select(line=>line.Split('\t'))
-                .Where(row=>row.Length>=2).Select(row=>new KeyValuePair<string,string>(row[0],row[1]))
-                .OrderBy(country=>country.Value).ToArray();
+                .Where(row=>row.Length>=2).Select(row=>new KeyValuePair<string,string>(row[0],InterfaceText.Translate(row[1])))
+                .OrderBy(country=>country.Value,GameLanguage.Alphabetical).ThenBy(country=>country.Key,StringComparer.Ordinal).ToArray();
         }
         internal static TaxiAccount Account(DriverProfile driver,string country,bool food=false) {
             TaxiAccount account;

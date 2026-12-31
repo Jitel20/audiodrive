@@ -17,7 +17,7 @@ namespace AudioDrive {
         void ShowSkills(DriverProfile driver,IWin32Window owner) {
             if(driver==null) return;
             while(true) {
-                int choice=ChoiceScreen.Choose(owner,GameLanguage.Text("Навыки. Опыт: ","Skills. Experience: ")+driver.Experience+".",Skills.Books.Select(book=>InterfaceText.Translate(book.Name)+GameLanguage.Text(". Уровень "," . Level ")+Skills.Level(driver,book.Kind)+GameLanguage.Text(" из 5"," of 5")).Concat(new[]{"Назад"}).ToArray());
+                int choice=ChoiceScreen.Choose(owner,GameLanguage.Text("Навыки. Опыт: ","Skills. Experience: ")+driver.Experience+".",Skills.Books.Select(book=>InterfaceText.Translate(book.Name)+GameLanguage.Text(". Уровень ",". Level ")+Skills.Level(driver,book.Kind)+GameLanguage.Text(" из 5"," of 5")).Concat(new[]{"Назад"}).ToArray());
                 if(choice<0 || choice>=Skills.Books.Length) return;
                 var item=Skills.Books[choice]; int level=Skills.Level(driver,item.Kind);
                 var rows=new List<string>{InterfaceText.Translate(item.Name),GameLanguage.Text("Уровень ","Level ")+level+GameLanguage.Text(" из 5."," of 5."),Skills.Effect(item.Kind,level)};
@@ -72,7 +72,7 @@ namespace AudioDrive {
                 var available=Skills.Books.Where(b=>Skills.Level(driver,b.Kind)<5 && Skills.Required(Skills.Level(driver,b.Kind)+1)==place).ToArray();
                 if(available.Length==0) { ShowResult("Сейчас нет доступных курсов. Сначала получите предыдущий уровень навыка в соответствующем заведении."); return; }
                 int choice=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Учебные курсы. Опыт: ","Courses. Experience: ")+driver.Experience+".",available.Select(b=>{
-                    int level=Skills.Level(driver,b.Kind)+1; return InterfaceText.Translate(b.Name)+GameLanguage.Text(". Уровень "," . Level ")+level+". "+Skills.Cost(level)+GameLanguage.Text(" опыта. "," XP. ")+Skills.Hours(level)+GameLanguage.Text(" ч."," hours.");
+                    int level=Skills.Level(driver,b.Kind)+1; return InterfaceText.Translate(b.Name)+GameLanguage.Text(". Уровень ",". Level ")+level+". "+Skills.Cost(level)+GameLanguage.Text(" опыта. "," XP. ")+Skills.Hours(level)+GameLanguage.Text(" ч."," hours.");
                 }).Concat(new[]{"Назад"}).ToArray());
                 if(choice<0 || choice>=available.Length) return;
                 var book=available[choice]; int next=Skills.Level(driver,book.Kind)+1;

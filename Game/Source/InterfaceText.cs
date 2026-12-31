@@ -296,6 +296,10 @@ namespace AudioDrive {
             if(TryCaption(text,out var translation)) return translation;
             if(countries.Value.TryGetValue(text,out translation)) return translation;
             if(!text.Any(c=>c is >= '\u0400' and <= '\u04ff')) return text;
+            // Look up complete rows before applying any fragment replacements.
+            // A fragment inside a book title or a sentence can destroy its key.
+            if(text.Contains('\n'))
+                return string.Join(Environment.NewLine,text.Split('\n').Select(line=>English(line.TrimEnd('\r'))));
             const string granted=", оформлено по заявлению";
             if(text.EndsWith(granted,StringComparison.Ordinal) && TryCaption(granted,out var suffix))
                 return English(text[..^granted.Length])+suffix;
@@ -305,7 +309,9 @@ namespace AudioDrive {
             return TranslateParts(text,0);
         }
 
-        static readonly string[] separators={"\n",". ","; ",", "," — ",": "};
+        // A settings label can contain commas or a dash. Keep the entire
+        // label together until it has been looked up separately from its value.
+        static readonly string[] separators={". ","; ",": "," — ",", "};
         // Bound recursion by the number of separator types even for very long reports.
         static string TranslateParts(string text,int start) {
             if(TryCaption(text,out var value) || countries.Value.TryGetValue(text,out value)) return value;
@@ -314,13 +320,15 @@ namespace AudioDrive {
                 if(!text.Contains(separator,StringComparison.Ordinal)) continue;
                 var parts=text.Split(separator,StringSplitOptions.None);
                 for(int k=0;k<parts.Length;k++) {
-                    string part=i==0 ? parts[k].TrimEnd('\r') : parts[k];
-                    string translated=TranslateParts(part,i+1);
-                    if(separator==". " && k<parts.Length-1 && translated!=part)
-                        translated=translated.TrimEnd('.');
+                    string part=parts[k];
+                    bool sentence=separator==". " && k<parts.Length-1;
+                    // Splitting sentences removes the period from the lookup key.
+                    string translated=sentence && TryCaption(part+".",out string full) ?
+                        full : TranslateParts(part,i+1);
+                    if(sentence && translated!=part) translated=translated.TrimEnd('.');
                     parts[k]=translated;
                 }
-                return string.Join(i==0 ? Environment.NewLine : separator,parts);
+                return string.Join(separator,parts);
             }
             return text;
         }

@@ -81,7 +81,7 @@ namespace AudioDrive {
             return lines.SelectMany(l=>((kind==0?l.Network:l.Operator)??"").Split(';')
                 .Select(s=>s.Trim()).Where(s=>s.Length!=0).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(name=>new {name,line=l}))
-                .GroupBy(x=>x.name,x=>x.line,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Key);
+                .GroupBy(x=>x.name,x=>x.line,StringComparer.OrdinalIgnoreCase).OrderBy(g=>g.Key,GameLanguage.Alphabetical);
         }
         static string Network(TransitLine l) {
             return string.IsNullOrWhiteSpace(l.Network)?string.IsNullOrWhiteSpace(l.Operator)?GameLanguage.Text("Прочие маршруты","Other routes"):l.Operator:
@@ -110,7 +110,7 @@ namespace AudioDrive {
                     while(true) {
                         int group=kind==2?0:ChoiceScreen.Choose(ActiveScreen,spec.Title,groups.Select(g=>g.Key+". "+g.Count()).Concat(new[]{GameLanguage.Text("Назад","Back")}).ToArray());
                         if(group<0||group>=groups.Length)break;
-                        var choices=groups[group].OrderBy(l=>(l.Number??"").PadLeft(8,'0')).ThenBy(LineName).ToArray();
+                        var choices=groups[group].OrderBy(l=>(l.Number??"").PadLeft(8,'0')).ThenBy(LineName,GameLanguage.Alphabetical).ToArray();
                         var routes=choices.GroupBy(RouteGroupKey,StringComparer.OrdinalIgnoreCase).Select(g=>g.ToArray()).ToArray();
                         Func<TransitLine,string> variant=l=>LineName(l)+GameLanguage.Text(". Остановок ",". Stops: ")+l.Calls.Length+
                             (done.Contains(l.Id)?GameLanguage.Text(". Пройдено",". Completed"):"");
@@ -696,7 +696,7 @@ namespace AudioDrive {
                             if(taxi)return;
                             switch(e.KeyCode) {
                                 case Keys.F2:say(Math.Round(j.Speed*3.6)+GameLanguage.Text(" км/ч. Ограничение "," km/h. Speed limit: ")+limit());break;
-                                case Keys.F4:if(tramStreets!=null){say(tramStreets.Describe());break;}if(onRoad){say(observer.Lane.Name+GameLanguage.Text(". Полоса ",". Lane ")+j.Lane+GameLanguage.Text(" из "," of ")+service.Lanes+". "+observer.RoadControls.Describe());break;}say(path.Roads[segment()]+(spec.Rail?GameLanguage.Text(" Рельсовый путь."," Rail track."):GameLanguage.Text(" Полоса "," Lane ")+j.Lane+GameLanguage.Text(" из "," of ")+path.Lanes[segment()]));break;
+                                case Keys.F4:if(tramStreets!=null){say(tramStreets.Describe());break;}if(onRoad){say(InterfaceText.Translate(observer.Lane.Name)+GameLanguage.Text(". Полоса ",". Lane ")+j.Lane+GameLanguage.Text(" из "," of ")+service.Lanes+". "+observer.RoadControls.Describe());break;}say(InterfaceText.Translate(path.Roads[segment()])+(spec.Rail?GameLanguage.Text(" Рельсовый путь."," Rail track."):GameLanguage.Text(" Полоса "," Lane ")+j.Lane+GameLanguage.Text(" из "," of ")+path.Lanes[segment()]));break;
                                 case Keys.A:case Keys.D:
                                     if(onRoad) {
                                         if(!j.Power||j.Doors||j.Index==0||j.Auto&&observer.AutopilotActive)sound.Play(Cue.SteeringRejected);

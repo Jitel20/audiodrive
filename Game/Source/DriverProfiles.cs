@@ -309,19 +309,9 @@ namespace AudioDrive {
             }
             money.GrantStartingMoney(driver,Lucky);
         }
-        internal string Display() {
-            if(GameLanguage.Code!=GameLanguage.English) return Name+". "+Description+" Стартовые преимущества. "+Benefits;
-            return Name switch {
-                "Таксист"=>"Taxi driver. You feel at home behind the wheel, used to city traffic and conversations with passengers on unexpected topics. Every ride is a little story. Starting benefits. Registered in the national Taxi app at rank three. Passenger communication, level 2.",
-                "Курьер"=>"Courier. You spend your days on the move, collecting orders, finding addresses and delivering them. You enjoy a dynamic job. Starting benefits. Registered in the national Food app at reputation level three. Courier skills, level 2.",
-                "Студент"=>"Student. Your life is full of discoveries, ambitions and plans. You are used to learning, balancing activities and handling the challenges of student life. Starting benefits. Professional development and low maintenance, level 2.",
-                "Спортсмен"=>"Athlete. Regular training, discipline and the pursuit of new achievements shape your outlook. Starting benefits. Stamina, low maintenance and carrying capacity, level 2.",
-                "Автолюбитель"=>"Car enthusiast. Cars mean more to you than transport. You enjoy driving, learning how vehicles work and talking about cars. Starting benefits. Fuel-efficient driving and car care, level 2.",
-                "Продавец"=>"Salesperson. Prices, promotions, negotiations and shopping habits are part of your daily life. Even an ordinary purchase can require a special approach. Starting benefits. Trading and economy, level 2.",
-                "Счастливчик"=>"Lucky person. Sometimes circumstances turn out surprisingly well. Perhaps you won a lottery, inherited money or were simply in the right place at the right time. Who knows what comes next? Starting benefits. 50% more starting money.",
-                _=>Name+". "+Description+" "+Benefits
-            };
-        }
+        internal string Display() =>
+            InterfaceText.Translate(Name)+". "+InterfaceText.Translate(Description)+
+            GameLanguage.Text(" Стартовые преимущества. "," Starting benefits. ")+InterfaceText.Translate(Benefits);
         public override string ToString() { return Name; }
     }
     sealed class DriverCreationScreen : Form {

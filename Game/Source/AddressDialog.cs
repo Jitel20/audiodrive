@@ -50,7 +50,7 @@ namespace AudioDrive {
                         return points.Select(p=>{
                             string name=MapNames.First(p.Tags);
                             string address=MapLocation.DisplayAddress(world,p);
-                            string label=address=="" ? p.Name : name=="" ? address : name+". "+address;
+                            string label=address=="" ? p.DisplayName : name=="" ? address : name+". "+address;
                             if(allMaps && !string.IsNullOrEmpty(p.MapSource)) label+=GameLanguage.Text(". Карта: ",". Map: ")+p.MapSource;
                             if(start && world.Location!=null) label+=GameLanguage.Text(". Координаты: ",". Coordinates: ")+world.Location.Coordinates(p.X,p.Y);
                             if(!start) label+=". "+Math.Round(MapLocation.Distance(p,x,y))+GameLanguage.Text(" метров по прямой"," meters in a straight line");

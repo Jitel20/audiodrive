@@ -100,11 +100,12 @@ namespace AudioDrive {
             if(environmentEnabled) sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,0,false,car.PhysicalLane,car.ShoulderMix);
             sound.Running = true;
             if(firstStart) {
-                if(trainingJourney!=null) Say(trainingJourney.Instruction,true,SpeechGroup.Requested);
+                if(trainingJourney!=null) trainingJourney.RequestPrompt();
                 else Say(car.RidingFerry!=null ? "Вы на пароме. F11 сообщает время до прибытия." : JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);
             }
         }
         void Pause(bool checkpoint=true) {
+            trainingJourney?.ResetFocus();
             held.Clear(); controls.Clear(); sound.Throttle = false;
             if(session==null || !session.Pause()) return;
             ClearHints();

@@ -223,7 +223,7 @@ namespace AudioDrive {
             var learning=Skills.Classify(point);
             if(learning!=LearningPlace.None) add(learning==LearningPlace.Library ? "Посетить библиотеку" : "Посетить учебное заведение",()=>LearningAt(point,learning),IndoorSound.Home);
             if(actions.Count==0) return MapLocation.Tag(point.Tags,"amenity")=="ferry_terminal" ? "Подъедьте к месту посадки парома по автомобильной дороге и нажмите F11." : null;
-            int choice=actions.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,point.Name,labels.Concat(new[]{"Назад"}).ToArray());
+            int choice=actions.Count==1 ? 0 : ChoiceScreen.Choose(ActiveScreen,point.DisplayName,labels.Concat(new[]{"Назад"}).ToArray());
             if(choice<0 || choice>=actions.Count) return null;
             using var service=inCar && choice!=0 ? sound.Radio.LeaveVehicle() : null;
             sound.Indoor=scenes[choice];

@@ -71,7 +71,8 @@ namespace AudioDrive {
         public string EntranceType {get;set;}
         public int? RoadAccessLevel {get;set;}
         public string Label { get { string label=string.IsNullOrEmpty(Name) ? Address :
-            string.IsNullOrEmpty(Address) || string.Equals(Name,Address,StringComparison.CurrentCultureIgnoreCase) ? Name : Name+", "+Address;
+            string.IsNullOrEmpty(Address) || string.Equals(Name,Address,StringComparison.CurrentCultureIgnoreCase) ?
+                LandmarkCatalog.DisplayName(Name) : LandmarkCatalog.DisplayName(Name)+", "+Address;
             return string.IsNullOrEmpty(Settlement) || (label??"").IndexOf(Settlement,StringComparison.OrdinalIgnoreCase)>=0 ? label : label+", "+Settlement; } }
 
         internal static TaxiPoint From(World world,Spot point,Spot entrance=null,bool roadAccess=false) {

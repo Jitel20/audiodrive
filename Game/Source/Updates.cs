@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static partial class Updates {
-        public const string VersionText="0.7.1.1";
+        public const string VersionText="0.7.2";
         internal const string ArchiveName="AudioDrive-Windows-x64.zip";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
@@ -254,6 +254,7 @@ namespace AudioDrive {
             using var process=Process.Start(info)??throw new IOException("Не удалось запустить установщик.");
         }
         public static void Worker(int parentId,string install) {
+            GameLanguage.ReadPreference(install);
             try {
                 try {
                     using(var parent=Process.GetProcessById(parentId))
@@ -268,7 +269,7 @@ namespace AudioDrive {
                 } finally { instance.ReleaseMutex(); }
             } catch(Exception error) {
                 Diagnostics.Record(install,"update.install",error);
-                MessageBox.Show(GameLanguage.Text("Не удалось установить обновление. ","Could not install the update. ")+error.Message,Program.GameName);
+                MessageBox.Show(GameLanguage.Text("Не удалось установить обновление. ","Could not install the update. ")+InterfaceText.Translate(error.Message),Program.GameName);
                 return;
             }
             try {

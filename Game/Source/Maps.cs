@@ -22,6 +22,7 @@ namespace AudioDrive {
         PlaceData place;
         PlaceData Details { get { return place??(place=new PlaceData()); } }
         public string Name { get { return place==null ? "" : place.Name??""; } set { if(!string.IsNullOrEmpty(value)) Details.Name=value; else if(place!=null) place.Name=value; } }
+        public string DisplayName => LandmarkCatalog.DisplayName(Name);
         public string Address { get { return place==null ? "" : place.Address??""; } set { if(!string.IsNullOrEmpty(value)) Details.Address=value; else if(place!=null) place.Address=value; } }
         public string Street { get { return place==null ? "" : place.Street??""; } set { if(!string.IsNullOrEmpty(value)) Details.Street=value; else if(place!=null) place.Street=value; } }
         public string MapSource { get { return place==null ? null : place.MapSource; } set { if(value!=null) Details.MapSource=value; else if(place!=null) place.MapSource=null; } }
@@ -882,13 +883,15 @@ namespace AudioDrive {
             for(int pass=-1;pass<2;pass++) for(int i=0;i<files.Length;i++) {
                 if(pass==1 && i==0) nodes.Freeze(progress);
                 string file=files[i];
-                progress((pass<0 ? "Читаю границы и ориентиры: " : pass==0 ? "Читаю дороги: " : "Читаю координаты: ")+(i+1)+GameLanguage.Text(" из "," of ")+files.Length+". "+Path.GetFileName(file));
+                string stage=ReadStage(pass,i+1,files.Length,Path.GetFileName(file));
+                progress(stage);
+                void Percent(int percent) => progress(stage+GameLanguage.Text($" Прочитано {percent}% файла.",$" {percent}% of the file read."));
                 SelectFile(files,i,drivingSides);
                 try {
                     if(pass==0 && layers!=null) {
                         int region=i;
                         ImportLayer(file,region,clipped[i],()=>ImportRegion(file,0,clipped[region],()=>{
-                            if(indexes[region]!=null) ReadPbfFile(file,region,0,clipped[region],indexes[region]);
+                            if(indexes[region]!=null) ReadPbfFile(file,0,clipped[region],indexes[region],Percent);
                             else Xml(file,0);
                         },progress),progress);
                         continue;
@@ -898,7 +901,7 @@ namespace AudioDrive {
                             clipped[i]=Pbf.IsClipped(file);
                             indexes[i]=new Dictionary<long,int>();
                         }
-                        ImportRegion(file,pass,clipped[i],()=>ReadPbfFile(file,i,pass,clipped[i],indexes[i]),progress);
+                        ImportRegion(file,pass,clipped[i],()=>ReadPbfFile(file,pass,clipped[i],indexes[i],Percent),progress);
                     } else ImportRegion(file,pass,false,()=>Xml(file,pass),progress);
                 } catch(IOException ex) { throw new MapFileException(file,ex); }
                   catch(InvalidDataException ex) { throw new MapFileException(file,ex); }
@@ -910,11 +913,16 @@ namespace AudioDrive {
                   catch(UnauthorizedAccessException ex) { throw new MapFileException(file,ex); }
             }
         }
-        void ReadPbfFile(string file,int i,int pass,bool clipped,Dictionary<long,int> index) {
+        internal static string ReadStage(int pass,int number,int total,string file) {
+            string action=pass<0 ? GameLanguage.Text("Читаю границы и ориентиры.","Reading boundaries and points of interest.") :
+                pass==0 ? GameLanguage.Text("Читаю дороги.","Reading roads.") : GameLanguage.Text("Читаю координаты.","Reading coordinates.");
+            return action+GameLanguage.Text($" Файл {number} из {total}. ",$" File {number} of {total}. ")+file+".";
+        }
+        void ReadPbfFile(string file,int pass,bool clipped,Dictionary<long,int> index,Action<int> percent) {
             if(pass<0) Pbf.Read(file,null,null,(id,members,tags)=>
-                RegionRelation(id,members,tags,clipped,Get(tags,"type")=="restriction"),index);
-            else if(pass==0) Pbf.Read(file,null,(id,refs,tags)=>RegionWay(id,refs,tags,clipped),index:index);
-            else Pbf.Read(file,(id,a,b,tags)=>RegionNode(id,a,b,tags,clipped),null,index:index,reuseNodeTags:true);
+                RegionRelation(id,members,tags,clipped,Get(tags,"type")=="restriction"),index,percent:percent);
+            else if(pass==0) Pbf.Read(file,null,(id,refs,tags)=>RegionWay(id,refs,tags,clipped),index:index,percent:percent);
+            else Pbf.Read(file,(id,a,b,tags)=>RegionNode(id,a,b,tags,clipped),null,index:index,reuseNodeTags:true,percent:percent);
         }
 
         // osm-cutter reserves separate numeric ranges for locally generated boundary IDs.
@@ -1293,7 +1301,11 @@ namespace AudioDrive {
             JoinClippedEnds();
             var namedWays=new HashSet<long>();
             var areas=new HashSet<long>();
+            long processed=0;
             foreach(var way in ReadWays(true)) {
+                if(++processed%10000==0) progress(GameLanguage.Text(
+                    $"Соединяю дорожную сеть и адреса. Обработано объектов: {processed}.",
+                    $"Linking roads and addresses. {processed} map features processed."));
                 if(way.Zone.HasValue && !areas.Contains(way.Id)) {
                     var polygon=way.Nodes.Select(n=>nodes[n]).ToArray();
                     if(polygon.All(p=>p!=null && p!=RoadPending) && areas.Add(way.Id))
@@ -1369,12 +1381,14 @@ namespace AudioDrive {
             }
             pending.Clear();
             if(compacted>0) progress("Уплотнено промежуточных узлов: "+compacted+".");
+            progress(GameLanguage.Text("Обрабатываю паромные переправы и границы.","Processing ferry crossings and boundaries."));
             BuildFerries();
             ways.Clear();
             BuildGeography();
             geometry.Clear(); geography.Clear(); extraNodes.Clear();
             trackNodes.Clear(); tramSegments.Clear(); privateAccessNodes.Clear(); laneRules.Clear();
             var retained=RelationNodes();
+            progress(GameLanguage.Text("Проверяю перекрёстки и ограничения поворотов.","Checking junctions and turn restrictions."));
             // A clipped junction can have several ids. Ordinal is unused before paging.
             // Mark it in place instead of allocating a HashSet for every junction.
             foreach(var value in nodes.Drain()) {
@@ -1674,11 +1688,15 @@ namespace AudioDrive {
         }
         public static void Read(string file, Action<long,double,double,Dictionary<string,string>> node,
             Action<long,long[],Dictionary<string,string>> way,Action<long,OsmMember[],Dictionary<string,string>> relation=null,
-            Dictionary<long,int> index=null,bool reuseNodeTags=false) {
+            Dictionary<long,int> index=null,bool reuseNodeTags=false,Action<int> percent=null) {
             int wanted=(node!=null ? 1 : 0)|(way!=null ? 2 : 0)|(relation!=null ? 4 : 0);
             bool header = false;
             using (var input = new BinaryReader(File.OpenRead(file))) {
+                int reported=-1;
+                long total=input.BaseStream.Length;
                 while (input.BaseStream.Position < input.BaseStream.Length) {
+                    int current=(int)(input.BaseStream.Position*100L/total);
+                    if(current!=reported) { reported=current; percent?.Invoke(current); }
                     int size = System.Net.IPAddress.NetworkToHostOrder(input.ReadInt32());
                     var info = new Wire(Exact(input, size, 65536));
                     string kind = "";
@@ -1707,6 +1725,7 @@ namespace AudioDrive {
                 }
             }
             if (!header) throw new InvalidDataException("Пустой файл PBF.");
+            percent?.Invoke(100);
         }
         static byte[] Exact(BinaryReader input, int size, int max) {
             if (size <= 0 || size > max) throw new InvalidDataException("Недопустимый размер блока PBF.");
