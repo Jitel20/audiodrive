@@ -1359,7 +1359,7 @@ static class AutopilotLaneSmoke {
                 "all 89 Russian regions are present without duplicated stations");
             var addedFm=new Dictionary<string,int>{{"KG",199},{"SG",18},{"LI",1},{"BN",17},{"LU",43},{"UZ",150},
                 {"PL",1171},{"TM",269},{"TJ",85},{"SK",435},{"HU",376}};
-            Check(addedFm.All(country=>entries.Count(row=>row.Length==8 && row[7]==country.Key && row[6]=="FM")==country.Value),
+            Check(addedFm.All(country=>entries.Count(row=>(row.Length==8 || row.Length==10) && row[7]==country.Key && row[6]=="FM")==country.Value),
                 "FM catalogue row counts by country");
             var luxDigital=entries.Where(row=>row.Length==11 && row[10]=="LU").Select(row=>new RadioStation(row)).ToArray();
             Check(luxDigital.Length==108 && luxDigital.GroupBy(s=>s.MultiplexKey).Count()==9 &&
@@ -1386,15 +1386,42 @@ static class AutopilotLaneSmoke {
             Check(hungaryAm.Length==10 && hungaryAm.All(s=>s.Band==RadioBand.Mw && s.Url!="") &&
                 hungaryAm.Single(s=>s.Frequency==540).Distance(46.83,19.03)<5,"Hungarian medium wave including Solt");
             foreach(var country in new[]{"SK","HU"}) {
-                var fm=entries.Where(row=>row.Length==8 && row[7]==country && row[6]=="FM").Select(row=>new RadioStation(row)).ToArray();
+                var fm=entries.Where(row=>(row.Length==8 || row.Length==10) && row[7]==country && row[6]=="FM").Select(row=>new RadioStation(row)).ToArray();
                 Check(fm.All(s=>s.Band==RadioBand.Fm && s.Frequency>=87.5 && s.Frequency<=108) &&
                     fm.Select(s=>(s.City,s.Frequency,s.Name)).Distinct().Count()==fm.Length &&
                     fm.Count(s=>s.Url!="")== (country=="SK"?435:367) &&
                     fm.Any(s=>s.Url!="" && (country=="SK"?s.Distance(48.15,17.11):s.Distance(47.5,19.04))<50),
                     country+" FM frequencies, streams and reception in the capital");
             }
+            var schedules=entries.Where(row=>row.Length==10 && row[7]=="SK").Select(row=>new RadioStation(row))
+                .GroupBy(s=>(s.City,s.Latitude,s.Longitude,s.Frequency)).ToArray();
+            Check(schedules.Length==11 && schedules.All(g=>g.Count()==2 && Enumerable.Range(0,24).All(h=>g.Count(s=>s.OnAir(h))==1)),
+                "Every shared Slovak FM frequency has exactly one program per hour");
+            using(var scan=new RadioReceiver(game)) {
+                foreach(var group in schedules)
+                    foreach(int h in new[]{5,6,17,18,23,0}) {
+                        scan.Position(group.Key.Latitude,group.Key.Longitude,h);
+                        var station=scan.Available().Single(s=>s.Frequency==group.Key.Frequency);
+                        Check(station.City==group.Key.City && station.Name.EndsWith(h>=6 && h<18 ? "(6-18)" : "(18-6)"),
+                            "Shared FM frequency schedule at "+group.Key.City+" hour "+h);
+                    }
+            }
             Check(entries.Length==16695 && entries.All(row=>row.Length>=7),
                 $"world radio catalogue row count and format. Actual rows: {entries.Length}");
+        }
+        var day=new RadioStation(new[]{"Site","89.6","Day","48","20","","FM","SK","6","18"});
+        var night=new RadioStation(new[]{"Site","89.6","Night","48","20","","FM","SK","18","6"});
+        using(var shared=new RadioReceiver(game,new[]{day,night})) {
+            shared.Position(48,20,17);
+            shared.Tune(day);
+            shared.Position(48,20,18);
+            Check(shared.Selected==night,"FM program switches at 18:00 without retuning");
+            shared.Tune(day);
+            Check(shared.Selected==night,"stale list entry follows the current FM program");
+            shared.ChangeMode(RadioMode.Am);
+            shared.Position(48,20,6);
+            shared.ChangeMode(RadioMode.Fm);
+            Check(shared.Selected==day,"FM preset follows the morning schedule");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
         Check(japanese.Band==RadioBand.Japan && japanese.ToString().Contains("FM Япония"),"Japanese band can overlap European FM");

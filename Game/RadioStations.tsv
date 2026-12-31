@@ -15700,8 +15700,8 @@ Rimavská Sobota/Martinov vrch (BB)	89.30	Rádio Expres	48.368333	20.065556	http
 Bratislava/Kamzík (BA)	89.30	STVR Rádio_FM	48.182500	17.094722	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK
 Martin/Turčianske Kľačany (ZA)	89.40	Rádio Lumen	49.120833	18.951667	https://audio.lumen.sk/live128.mp3	FM	SK
 Spišská Nová Ves/Smižany (KE)	89.50	Rádio Košice	48.949722	20.502222	https://stream.21.sk/radiokosice-128.mp3	FM	SK
-Plešivec/J. Rudnayho (KE)	89.60	STVR Rádio Devín (18-6)	48.546389	20.410556	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK
-Plešivec/J. Rudnayho (KE)	89.60	STVR Rádio Patria (6-18)	48.546389	20.410556	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Plešivec/J. Rudnayho (KE)	89.60	STVR Rádio Devín (18-6)	48.546389	20.410556	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK	18	6
+Plešivec/J. Rudnayho (KE)	89.60	STVR Rádio Patria (6-18)	48.546389	20.410556	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Námestovo/Veterná (ZA)	89.70	Rádio Melody	49.406111	19.470556	https://stream.bauermedia.sk/melody-hi.mp3	FM	SK
 Michalovce/Hotel Družba (KE)	89.70	Rádio Šírava	48.756944	21.922222	http://radioserver.online:8804/	FM	SK
 Ružomberok/Úložisko (ZA)	89.70	Rádio Lumen	49.104167	19.470000	https://audio.lumen.sk/live128.mp3	FM	SK
@@ -15740,8 +15740,8 @@ Rožňava/Košická (KE)	91.30	Rádio 7	48.657222	20.550556	https://play.radio7.
 Banská Bystrica/Kláry Jarunkovej (BB)	91.30	Rádio Mária	48.737778	19.129444	http://dreamsiteradiocp5.com:8012/streaming.mp3	FM	SK
 Prešov/Šibená Hora II (PO)	91.40	SKY Rádio	49.011667	21.241111	http://stream.skyradio.sk:8000/sky128	FM	SK
 Žiar nad Hronom/Štefana Moyzesa (BB)	91.40	Rádio Beta	48.591667	18.850000	http://109.71.67.102:8000/beta_live_high.mp3	FM	SK
-Šamorín/Veterná (TT)	91.40	STVR Radio Slovakia International (18-6)	48.025278	17.308611	https://icecast.stv.livebox.sk/rsi_128.mp3	FM	SK
-Šamorín/Veterná (TT)	91.40	STVR Rádio Patria (6-18)	48.025278	17.308611	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Šamorín/Veterná (TT)	91.40	STVR Radio Slovakia International (18-6)	48.025278	17.308611	https://icecast.stv.livebox.sk/rsi_128.mp3	FM	SK	18	6
+Šamorín/Veterná (TT)	91.40	STVR Rádio Patria (6-18)	48.025278	17.308611	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Lučenec/Blatný vrch (BB)	91.60	Fun Rádio	48.263889	19.719722	https://stream.funradio.sk:8000/fun192.mp3	FM	SK
 Piešťany/Vrbové II (TT)	91.60	Rádio Best FM	48.618611	17.733056	https://stream3.bestfm.sk:8000/aac	FM	SK
 Poprad/Komín Tatravagónka (PO)	91.70	Rádio Košice	49.061667	20.322222	https://stream.21.sk/radiokosice-128.mp3	FM	SK
@@ -15889,8 +15889,8 @@ Košice/Užhorodská (KE)	97.70	SKY Rádio	48.703056	21.258889	http://stream.sky
 Stropkov/Baňa (PO)	97.80	Rádio Lumen	49.214167	21.595833	https://audio.lumen.sk/live128.mp3	FM	SK
 Medzilaborce/Májová (PO)	97.80	Rádio Lumen	49.268611	21.912500	https://audio.lumen.sk/live128.mp3	FM	SK
 Trenčín/Nad Oborou (TN)	97.80	STVR Rádio Devín	48.991944	18.031389	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK
-Lučenec/Blatný vrch (BB)	98.00	STVR Rádio_FM (18-6)	48.263889	19.719722	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK
-Lučenec/Blatný vrch (BB)	98.00	STVR Rádio Patria (6-18)	48.263889	19.719722	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Lučenec/Blatný vrch (BB)	98.00	STVR Rádio_FM (18-6)	48.263889	19.719722	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK	18	6
+Lučenec/Blatný vrch (BB)	98.00	STVR Rádio Patria (6-18)	48.263889	19.719722	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Zlaté Moravce/Palárikova (NR)	98.00	Rádio Lumen	48.368889	18.390556	https://audio.lumen.sk/live128.mp3	FM	SK
 Humenné/Tolstého (PO)	98.10	Rádio Šírava	48.928333	21.888611	http://radioserver.online:8804/	FM	SK
 Spišská Nová Ves/Teplička (KE)	98.10	Rádio Melody	48.911111	20.583889	https://stream.bauermedia.sk/melody-hi.mp3	FM	SK
@@ -15899,8 +15899,8 @@ Prievidza/Bralova Skala (TN)	98.10	Rádio Lumen	48.763611	18.814167	https://audi
 Čadca/Jurošovský vrch (ZA)	98.10	Fun Rádio	49.450278	18.766667	https://stream.funradio.sk:8000/fun192.mp3	FM	SK
 Trnava/Coburgova (TT)	98.10	Rádio Lumen	48.360833	17.568056	https://audio.lumen.sk/live128.mp3	FM	SK
 Bardejov/Mihaľov - Rúrna (O2) (PO)	98.20	Rádio Expres	49.277778	21.238611	https://stream.bauermedia.sk/expres-hi.mp3	FM	SK
-Modrý Kameň/Španí Laz (BB)	98.30	STVR Rádio_FM (18-6)	48.233056	19.255833	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK
-Modrý Kameň/Španí Laz (BB)	98.30	STVR Rádio Patria (6-18)	48.233056	19.255833	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Modrý Kameň/Španí Laz (BB)	98.30	STVR Rádio_FM (18-6)	48.233056	19.255833	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK	18	6
+Modrý Kameň/Španí Laz (BB)	98.30	STVR Rádio Patria (6-18)	48.233056	19.255833	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Dunajská Streda/Silo (TT)	98.30	Trnavské Rádio	47.994167	17.599722	https://solid33.streamupsolutions.com/proxy/mujdmamw/trnavske	FM	SK
 Žiar nad Hronom/Šibeničný vrch (BB)	98.40	STVR Rádio_FM	48.594444	18.873056	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK
 Tvrdošín/Úplzeň (ZA)	98.50	Fun Rádio	49.328056	19.540833	https://stream.funradio.sk:8000/fun192.mp3	FM	SK
@@ -15912,12 +15912,12 @@ Košice/Dubník (PO)	98.60	Rádio Melody	48.923889	21.462500	https://stream.baue
 Martin/Krásna (ZA)	98.70	Detské Rádio	49.069722	18.871944	http://stream.21.sk/detskeradio-128.mp3	FM	SK
 Banská Bystrica/Laskomer (BB)	98.70	Detské Rádio	48.755556	19.118889	http://stream.21.sk/detskeradio-128.mp3	FM	SK
 Žilina/Dubeň (ZA)	98.70	Detské Rádio	49.231667	18.769444	http://stream.21.sk/detskeradio-128.mp3	FM	SK
-Nové Zámky/Dvorská (NR)	98.70	STVR Rádio Devín (18-6)	47.983333	18.188889	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK
-Nové Zámky/Dvorská (NR)	98.70	STVR Rádio Patria (6-18)	47.983333	18.188889	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Nové Zámky/Dvorská (NR)	98.70	STVR Rádio Devín (18-6)	47.983333	18.188889	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK	18	6
+Nové Zámky/Dvorská (NR)	98.70	STVR Rádio Patria (6-18)	47.983333	18.188889	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Ružomberok/Úložisko (ZA)	98.80	Europa 2	49.104167	19.470000	https://stream.bauermedia.sk/europa2-hi.mp3	FM	SK
 Stará Ľubovňa/Kotník (PO)	98.90	STVR Rádio_FM	49.265833	20.609444	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK
-Bratislava/Mýtna (BA)	98.90	STVR Radio Slovakia International (18-6)	48.153889	17.113889	https://icecast.stv.livebox.sk/rsi_128.mp3	FM	SK
-Bratislava/Mýtna (BA)	98.90	STVR Rádio Patria (6-18)	48.153889	17.113889	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Bratislava/Mýtna (BA)	98.90	STVR Radio Slovakia International (18-6)	48.153889	17.113889	https://icecast.stv.livebox.sk/rsi_128.mp3	FM	SK	18	6
+Bratislava/Mýtna (BA)	98.90	STVR Rádio Patria (6-18)	48.153889	17.113889	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Banská Štiavnica/Sitno (BB)	99.00	STVR Rádio Slovensko	48.401944	18.876111	https://icecast.stv.livebox.sk/slovensko_128.mp3	FM	SK
 Trebišov/Bánovce nad Ondavou (KE)	99.00	Rádio Vlna	48.676111	21.828611	https://stream.radiovlna.sk/vlna-hi.mp3	FM	SK
 Bardejov/Mihaľov (PO)	99.10	Rádio Lumen	49.275000	21.241667	https://audio.lumen.sk/live128.mp3	FM	SK
@@ -15989,8 +15989,8 @@ Nitra/Zobor (NR)	102.20	STVR Rádio Regina (Západ)	48.343056	18.105000	https://
 Stará Ľubovňa/Kotník (PO)	102.30	STVR Rádio Regina (Východ)	49.265833	20.609444	https://icecast.stv.livebox.sk/regina-ke_128.mp3	FM	SK
 Námestovo/Magurka (ZA)	102.40	STVR Rádio Slovensko	49.369167	19.490833	https://icecast.stv.livebox.sk/slovensko_128.mp3	FM	SK
 Rimavská Sobota/Kurinec (BB)	102.40	Mirjam Rádio	48.342222	20.025556	http://193.87.81.131:8081/MariaRadioFelvidek	FM	SK
-Senec/Janka Jesenského (BA)	102.40	STVR Radio Slovakia International (18-6)	48.221389	17.398333	https://icecast.stv.livebox.sk/rsi_128.mp3	FM	SK
-Senec/Janka Jesenského (BA)	102.40	STVR Rádio Patria (6-18)	48.221389	17.398333	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Senec/Janka Jesenského (BA)	102.40	STVR Radio Slovakia International (18-6)	48.221389	17.398333	https://icecast.stv.livebox.sk/rsi_128.mp3	FM	SK	18	6
+Senec/Janka Jesenského (BA)	102.40	STVR Rádio Patria (6-18)	48.221389	17.398333	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Poprad/Dubina (PO)	102.50	Fun Rádio	49.010833	20.306667	https://stream.funradio.sk:8000/fun192.mp3	FM	SK
 Košice/Heringeš II (KE)	102.50	Detské Rádio	48.718333	21.291389	http://stream.21.sk/detskeradio-128.mp3	FM	SK
 Trenčín/Kozí vrch (TN)	102.50	Rádio Expres	48.885278	18.055000	https://stream.bauermedia.sk/expres-hi.mp3	FM	SK
@@ -16050,18 +16050,18 @@ Stupava/Moyzesova (BA)	105.60	Rádio Best FM	48.266944	17.027778	https://stream3
 Stará Ľubovňa/Kotník (PO)	105.70	Rádio Expres	49.265833	20.609444	https://stream.bauermedia.sk/expres-hi.mp3	FM	SK
 Námestovo/Magurka (ZA)	105.80	Rádio Lumen	49.369167	19.490833	https://audio.lumen.sk/live128.mp3	FM	SK
 Prešov/Šibená Hora (PO)	105.80	Rádio Vlna	49.012222	21.241944	https://stream.radiovlna.sk/vlna-hi.mp3	FM	SK
-Moldava nad Bodvou/Budulov (KE)	105.80	STVR Rádio_FM (18-6)	48.593056	20.996389	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK
-Moldava nad Bodvou/Budulov (KE)	105.80	STVR Rádio Patria (6-18)	48.593056	20.996389	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Moldava nad Bodvou/Budulov (KE)	105.80	STVR Rádio_FM (18-6)	48.593056	20.996389	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK	18	6
+Moldava nad Bodvou/Budulov (KE)	105.80	STVR Rádio Patria (6-18)	48.593056	20.996389	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Čadca/Drahošanka (ZA)	105.80	Rádio Lumen	49.458611	18.821389	https://audio.lumen.sk/live128.mp3	FM	SK
-Rožňava/Dievčenská Skala (KE)	105.90	STVR Rádio_FM (18-6)	48.617778	20.545278	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK
-Rožňava/Dievčenská Skala (KE)	105.90	STVR Rádio Patria (6-18)	48.617778	20.545278	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Rožňava/Dievčenská Skala (KE)	105.90	STVR Rádio_FM (18-6)	48.617778	20.545278	https://icecast.stv.livebox.sk/fm_128.mp3	FM	SK	18	6
+Rožňava/Dievčenská Skala (KE)	105.90	STVR Rádio Patria (6-18)	48.617778	20.545278	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Nitra/Na Hôrke II (NR)	105.90	SUB:FM	48.304167	18.047500	https://stream.subfm.sk/subfm	FM	SK
 Banská Bystrica/Suchá Hora (BB)	106.00	Rádio Melody	48.738889	18.995833	https://stream.bauermedia.sk/melody-hi.mp3	FM	SK
 Holíč/Hasičská Stanica (TT)	106.00	Trnavské Rádio	48.809444	17.166111	https://solid33.streamupsolutions.com/proxy/mujdmamw/trnavske	FM	SK
 Bratislava/Dúbravka, Hanulova (BA)	106.10	Top Rádio	48.178333	17.043056	https://solid1.streamupsolutions.com/proxy/vhhggmih/stream	FM	SK
 Košice/Makovica (KE)	106.20	Rádio Expres	48.851944	21.491667	https://stream.bauermedia.sk/expres-hi.mp3	FM	SK
-Štúrovo/Modrý vrch (NR)	106.20	STVR Rádio Devín (18-6)	47.826389	18.643889	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK
-Štúrovo/Modrý vrch (NR)	106.20	STVR Rádio Patria (6-18)	47.826389	18.643889	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Štúrovo/Modrý vrch (NR)	106.20	STVR Rádio Devín (18-6)	47.826389	18.643889	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK	18	6
+Štúrovo/Modrý vrch (NR)	106.20	STVR Rádio Patria (6-18)	47.826389	18.643889	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Trnava/Coburgova (TT)	106.20	Trnavské Rádio	48.361111	17.568611	https://solid33.streamupsolutions.com/proxy/mujdmamw/trnavske	FM	SK
 Rožňava/Šafárikova (KE)	106.30	Rádio Lumen	48.655000	20.551667	https://audio.lumen.sk/live128.mp3	FM	SK
 Považská Bystrica/Rozkvet (TN)	106.30	Fun Rádio	49.108889	18.437778	https://stream.funradio.sk:8000/fun192.mp3	FM	SK
@@ -16071,8 +16071,8 @@ Modrý Kameň/Španí Laz (BB)	106.50	Rádio Expres	48.233056	19.255833	https://
 Poprad/Komín Tatravagónka (PO)	106.60	SKY Rádio	49.061667	20.322222	http://stream.skyradio.sk:8000/sky128	FM	SK
 Banská Bystrica/Vartovka (BB)	106.60	Rádio Rock	48.718056	19.153056	https://stream.bauermedia.sk/rock-hi.mp3	FM	SK
 Bratislava/Kamzík (BA)	106.60	Rádio Melody	48.182500	17.094722	https://stream.bauermedia.sk/melody-hi.mp3	FM	SK
-Trebišov/Bánovce nad Ondavou (KE)	106.70	STVR Rádio Devín (18-6)	48.676111	21.828611	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK
-Trebišov/Bánovce nad Ondavou (KE)	106.70	STVR Rádio Patria (6-18)	48.676111	21.828611	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK
+Trebišov/Bánovce nad Ondavou (KE)	106.70	STVR Rádio Devín (18-6)	48.676111	21.828611	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK	18	6
+Trebišov/Bánovce nad Ondavou (KE)	106.70	STVR Rádio Patria (6-18)	48.676111	21.828611	https://icecast.stv.livebox.sk/patria_128.mp3	FM	SK	6	18
 Prešov/Šibená Hora (PO)	106.70	STVR Rádio Devín	49.012222	21.242500	http://live.slovakradio.sk:8000/Devin_256.mp3	FM	SK
 Rimavská Sobota/Paláska (BB)	106.70	Rádio Vlna	48.430556	20.043056	https://stream.radiovlna.sk/vlna-hi.mp3	FM	SK
 Žilina/Krížava (ZA)	106.90	Rádio Melody	49.095833	18.819167	https://stream.bauermedia.sk/melody-hi.mp3	FM	SK

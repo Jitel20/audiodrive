@@ -15,6 +15,9 @@ namespace AudioDrive {
         internal readonly string Name,City,Url;
         internal readonly double Frequency,Latitude,Longitude;
         internal readonly RadioBand Band;
+        readonly int startHour,endHour;
+        internal bool OnAir(int hour) => startHour==endHour ||
+            (startHour<endHour ? hour>=startHour && hour<endHour : hour>=startHour || hour<endHour);
         internal readonly string Block,Multiplex,Transmitter;
         internal RadioMode Mode { get { return Band==RadioBand.Lw || Band==RadioBand.Mw ? RadioMode.Am :
             Band>=RadioBand.Dab ? RadioMode.Digital : RadioMode.Fm; } }
@@ -27,9 +30,14 @@ namespace AudioDrive {
             Band=Frequency<74.1 ? RadioBand.Oirt : Frequency<87.5 ? RadioBand.Japan : RadioBand.Fm;
             RadioBand explicitBand;
             if(row.Length>6 && Enum.TryParse(row[6],true,out explicitBand)) Band=explicitBand;
+            // Scheduled FM rows have country, start hour (inclusive), end hour (exclusive).
+            if(Band==RadioBand.Fm && row.Length==10) {
+                startHour=int.Parse(row[8],CultureInfo.InvariantCulture);
+                endHour=int.Parse(row[9],CultureInfo.InvariantCulture);
+            }
             Block=row.Length>7?row[7]:Frequency.ToString(CultureInfo.InvariantCulture);
             Multiplex=row.Length>8?row[8]:Name;
-            Transmitter=row.Length>9?row[9]:City;
+            Transmitter=Mode==RadioMode.Digital && row.Length>9?row[9]:City;
         }
         internal double Distance(double latitude,double longitude) {
             double a=Latitude*Math.PI/180,b=latitude*Math.PI/180;
@@ -74,7 +82,7 @@ namespace AudioDrive {
                 bool playing=enabled;
                 Stop();
                 Mode=mode;
-                selected=presets[(int)mode];
+                selected=presets[(int)mode]=CurrentProgram(presets[(int)mode]);
                 enabled=playing;
                 if(playing && positioned && selected!=null) {
                     distance=selected.Distance(lat,lon);
@@ -134,7 +142,7 @@ namespace AudioDrive {
             for(int row=band-span;row<=band+span;row++) {
                 if(!latitudeBands.TryGetValue(row,out var candidates)) continue;
                 foreach(var station in candidates) {
-                    if(station.Mode!=mode) continue;
+                    if(station.Mode!=mode || !station.OnAir(localHour)) continue;
                     double range=mode==RadioMode.Am ? AmRange(station.Band,localHour) : hideWeak ? ClearRange : ScanRange;
                     double km=station.Distance(latitude,longitude);
                     if(!(km<=range)) continue;
@@ -155,11 +163,27 @@ namespace AudioDrive {
             }
         }
         internal static string WeakSignalSuffix=>GameLanguage.Text(". Слабый сигнал",". Weak signal");
+        RadioStation CurrentProgram(RadioStation station) {
+            if(station==null || station.OnAir(hour)) return station;
+            // Stay on the same transmitter even when a closer one uses the same frequency.
+            if(latitudeBands.TryGetValue((int)Math.Floor(station.Latitude),out var stations))
+                foreach(var candidate in stations)
+                    if(candidate.Band==station.Band && candidate.Frequency==station.Frequency &&
+                       candidate.Latitude==station.Latitude && candidate.Longitude==station.Longitude &&
+                       candidate.City==station.City && candidate.OnAir(hour)) return candidate;
+            return null;
+        }
         internal void Position(double latitude,double longitude,int gameHour=12) {
             lock(sync) {
                 if(double.IsNaN(latitude) || double.IsNaN(longitude) || Math.Abs(latitude)>90 || Math.Abs(longitude)>180) { ResetPosition(); return; }
                 hour=gameHour; positioned=true; lat=latitude; lon=longitude;
                 if(selected==null) return;
+                if(!selected.OnAir(hour)) {
+                    StopProcess();
+                    selected=presets[(int)Mode]=CurrentProgram(selected);
+                    retryAfter=0;
+                    if(selected==null) { enabled=false; return; }
+                }
                 distance=selected.Distance(lat,lon);
                 if(!enabled) return;
                 if(OutOfRange(selected,distance)) {
@@ -236,6 +260,8 @@ namespace AudioDrive {
         internal string Tune(RadioStation station) {
             lock(sync) {
                 if(disposed || !positioned) return "В этой точке нет известных станций в этом режиме.";
+                station=CurrentProgram(station);
+                if(station==null) return "Станция вне зоны настройки.";
                 double candidateDistance=station.Distance(lat,lon);
                 if(station.Mode!=Mode || candidateDistance>(Mode==RadioMode.Am ? AmRange(station.Band,hour) : ScanRange)) return "Станция вне зоны настройки.";
                 StopProcess(); tuneIndex=0; noiseInterval=0; noiseRemaining=0; left=right=0; selected=presets[(int)Mode]=station; distance=candidateDistance; enabled=true; receptionLost=receptionNotice=false; retryAfter=0;
