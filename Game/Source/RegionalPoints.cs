@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace AudioDrive {
+    // A selection holds a short ordered list of immutable regional files. Node, way and
+    // relation output is separate because these passes see the regions in the same order.
+    // Hash the actual output, not just the PBF: overlapping extracts, clipped geometry
+    // and a different projection can change which records a region contributes.
+    sealed partial class AddressStore {
+        const long Manifest=-0x41445001;
+        const int DigestBytes=32;
+        internal List<AddressStore> Parts { get; private set; }
+        internal string FilePath => path;
+        AddressStore current;
+        sealed class StreetBounds {
+            internal double MinX=double.PositiveInfinity,MaxX=double.NegativeInfinity;
+            internal double MinY=double.PositiveInfinity,MaxY=double.NegativeInfinity;
+            internal void Add(Spot p) {
+                MinX=Math.Min(MinX,p.X); MaxX=Math.Max(MaxX,p.X);
+                MinY=Math.Min(MinY,p.Y); MaxY=Math.Max(MaxY,p.Y);
+            }
+        }
+        Dictionary<string,StreetBounds> streets;
+        int left=int.MaxValue,right=int.MinValue,bottom=int.MaxValue,top=int.MinValue;
+
+        internal bool Intersects(double x,double y,double radius) =>
+            double.IsPositiveInfinity(radius) ||
+            Cell(x+radius)>=left && Cell(x-radius)<=right && Cell(y+radius)>=bottom && Cell(y-radius)<=top;
+        void Bounds() {
+            foreach(long key in cells.Keys) {
+                int x=(int)(key>>32),y=unchecked((int)key);
+                left=Math.Min(left,x); right=Math.Max(right,x);
+                bottom=Math.Min(bottom,y); top=Math.Max(top,y);
+            }
+        }
+        // Draw from the whole selection. A village with one address must not be
+        // as likely as an entire city merely because it occupies a separate file.
+        internal static IEnumerable<T> ShuffleParts<T>(List<(int Count,IEnumerable<T> Items)> groups,Random random) {
+            var active=new List<(int Remaining,IEnumerator<T> Reader)>();
+            long total=0;
+            try {
+                foreach(var group in groups) if(group.Count>0) {
+                    total+=group.Count;
+                    active.Add((group.Count,group.Items.GetEnumerator()));
+                }
+                while(total>0) {
+                    long pick=active.Count==1 ? 0 : random.NextInt64(total);
+                    int i=0;
+                    while(pick>=active[i].Remaining) pick-=active[i++].Remaining;
+                    var (remaining,reader)=active[i];
+                    if(!reader.MoveNext()) throw new InvalidDataException("Regional index count");
+                    yield return reader.Current;
+                    total--;
+                    if(remaining==1) {
+                        reader.Dispose();
+                        active.RemoveAt(i);
+                    } else active[i]=(remaining-1,reader);
+                }
+            } finally { foreach(var group in active) group.Reader.Dispose(); }
+        }
+
+        internal void EndRegion(double latitude,double longitude) {
+            if(current==null) return;
+            current.Complete(latitude,longitude);
+            current.Bounds();
+            current=null;
+        }
+        string PartPath(byte[] key) => Path.Combine(Path.GetDirectoryName(path),"points-v1-"+Convert.ToHexString(key)+".bin");
+
+        internal static void CollectReferences(string file,HashSet<string> live) {
+            using var input=Open(file);
+            if(input.ReadInt64()!=Manifest) return;
+            input.BaseStream.Position=HeaderSize;
+            int count=ValidateDirectory(input);
+            for(int i=0;i<count;i++) {
+                live.Add("points-v1-"+Convert.ToHexString(input.ReadBytes(DigestBytes)));
+                input.ReadInt64();
+            }
+        }
+        static int ValidateDirectory(BinaryReader input) {
+            int count=input.ReadInt32();
+            if(count<0 || count>100000 || input.BaseStream.Length!=HeaderSize+4L+count*(DigestBytes+8)+DigestBytes)
+                throw new InvalidDataException("Regional point directory");
+            input.BaseStream.Position=0;
+            byte[] directory=input.ReadBytes((int)input.BaseStream.Length-DigestBytes);
+            if(!SHA256.HashData(directory).AsSpan().SequenceEqual(input.ReadBytes(DigestBytes)))
+                throw new InvalidDataException("Regional point directory checksum");
+            input.BaseStream.Position=HeaderSize+4;
+            return count;
+        }
+        void ReadParts(BinaryReader input) {
+            int count=ValidateDirectory(input);
+            var parts=new List<AddressStore>(count);
+            for(int i=0;i<count;i++) {
+                string file=PartPath(input.ReadBytes(DigestBytes));
+                if(new FileInfo(file).Length!=input.ReadInt64()) throw new InvalidDataException("Regional point file size");
+                var part=new AddressStore(file,readOnly:true);
+                if(part.Latitude!=Latitude || part.Longitude!=Longitude) throw new InvalidDataException("Regional point origin");
+                part.Bounds();
+                parts.Add(part);
+            }
+            Parts=parts;
+        }
+
+        // Text search also indexes street aliases from other regions. Only aliases
+        // for streets present in this part can change its search results.
+        byte[] ContentKey(World world,bool addresses,out byte[] content) {
+            using var metadata=new MemoryStream();
+            using var output=new BinaryWriter(metadata,Encoding.UTF8,true);
+            using(var file=File.OpenRead(path)) content=SHA256.HashData(file);
+            output.Write(content);
+            output.Write(MapNames.CacheKey);
+            output.Write(addresses);
+            foreach(string street in streets.Keys.Order(StringComparer.Ordinal)) {
+                if(!world.StreetAliases.TryGetValue(RoutePlan.StreetKey(street),out var aliases)) continue;
+                var area=streets[street];
+                var relevant=aliases.Where(s=>s.Near(area.MinX,area.MinY,area.MaxX,area.MaxY))
+                    .SelectMany(s=>s.Names).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+                bool any=false;
+                foreach(var name in relevant) {
+                    if(!any) { output.Write(street); any=true; }
+                    output.Write(name);
+                }
+                if(any) output.Write("");
+            }
+            return SHA256.HashData(metadata.GetBuffer().AsSpan(0,(int)metadata.Length));
+        }
+        void PublishParts(World world) {
+            using var directory=new MemoryStream();
+            using var output=new BinaryWriter(directory,Encoding.UTF8,true);
+            output.Write(Manifest); output.Write(Latitude); output.Write(Longitude); output.Write(Parts.Count);
+            foreach(var part in Parts) {
+                byte[] key=part.ContentKey(world,this==world.DiskAddresses,out var content);
+                var target=PartPath(key);
+                long length=new FileInfo(part.path).Length;
+                bool reuse=false;
+                if(File.Exists(target) && new FileInfo(target).Length==length) {
+                    using var old=File.OpenRead(target);
+                    reuse=SHA256.HashData(old).AsSpan().SequenceEqual(content);
+                }
+                if(reuse) File.Delete(part.path);
+                else File.Move(part.path,target,true);
+                part.streets=null;
+                part.path=target;
+                output.Write(key); output.Write(length);
+            }
+            writer.BaseStream.Position=0;
+            directory.WriteTo(writer.BaseStream);
+            writer.Write(SHA256.HashData(directory.GetBuffer().AsSpan(0,(int)directory.Length)));
+        }
+    }
+}

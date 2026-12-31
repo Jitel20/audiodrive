@@ -17,8 +17,13 @@ namespace AudioDrive {
             internal long Offset;
         }
         PlaceSearchIndex(string path,AddressStore places) { this.path=path; this.places=places; }
+        PlaceSearchIndex[] parts;
         internal static PlaceSearchIndex Open(string path,AddressStore places) {
             var result=new PlaceSearchIndex(path,places);
+            if(places.Parts!=null) {
+                result.parts=places.Parts.Select(p=>Open(p.FilePath+Suffix,p)).ToArray();
+                return result;
+            }
             try { result.ReadHeader(); return result; }
             catch(InvalidDataException) { result.groups.Clear(); }
             catch(IOException) { result.groups.Clear(); }
@@ -73,6 +78,10 @@ namespace AudioDrive {
             }
         }
         internal IEnumerable<KeyValuePair<string,string>> LandmarkCategories() {
+            if(parts!=null) {
+                foreach(var category in parts.SelectMany(p=>p.LandmarkCategories()).Distinct()) yield return category;
+                yield break;
+            }
             foreach(string key in groups.Keys.Where(key=>key.StartsWith("osm:",StringComparison.Ordinal))) {
                 int separator=key.IndexOf('\t',4);
                 if(separator>=4) yield return new KeyValuePair<string,string>(key.Substring(4,separator-4),key.Substring(separator+1));
@@ -80,6 +89,15 @@ namespace AudioDrive {
         }
         internal IEnumerable<Spot> Near(IEnumerable<string> keys,double x,double y,double radius,System.Threading.CancellationToken cancel=default) {
             cancel.ThrowIfCancellationRequested();
+            if(parts!=null) {
+                var wanted=keys.Distinct().ToArray();
+                foreach(var part in parts) {
+                    cancel.ThrowIfCancellationRequested();
+                    if(part.places.Intersects(x,y,radius))
+                        foreach(var point in part.Near(wanted,x,y,radius,cancel)) yield return point;
+                }
+                yield break;
+            }
             var offsets=new HashSet<long>();
             using(var input=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536))) {
                 foreach(string key in keys.Distinct()) {

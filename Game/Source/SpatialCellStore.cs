@@ -35,8 +35,7 @@ namespace AudioDrive {
                     output.Write(shared ? SharedMagic : Magic); output.Write(0L);
                     var references=shared ? new Dictionary<T,long>() : null;
                     if(shared) foreach(var cell in cells.Values) foreach(var item in cell) {
-                        if(references.ContainsKey(item)) continue;
-                        references.Add(item,output.BaseStream.Position); write(output,item);
+                        if(references.TryAdd(item,output.BaseStream.Position)) write(output,item);
                     }
                     var index=new Dictionary<long,long>(World.GridComparer);
                     foreach(var cell in cells) {

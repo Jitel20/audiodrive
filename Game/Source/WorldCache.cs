@@ -96,9 +96,15 @@ namespace AudioDrive {
                 if(write!=null && method!=null) {
                     writes.Add(Expression.Call(output,write,Expression.Convert(member,primitive)));
                     read=Expression.Convert(Expression.Call(input,method,Type.EmptyTypes),type);
+                } else if(type==typeof(string)) {
+                    writes.Add(Expression.Call(codec,"WriteString",Type.EmptyTypes,member));
+                    read=Expression.Call(codec,"ReadString",Type.EmptyTypes);
                 } else {
-                    writes.Add(Expression.Call(codec,"Write",Type.EmptyTypes,Expression.Constant(type,typeof(Type)),Expression.Convert(member,typeof(object))));
-                    read=Expression.Convert(Expression.Call(codec,"Read",Type.EmptyTypes,Expression.Constant(type,typeof(Type))),type);
+                    // Reference fields never need the nullable/primitive dispatch.
+                    string writeMethod=type.IsValueType ? "Write" : "WriteReference";
+                    string readMethod=type.IsValueType ? "Read" : "ReadReference";
+                    writes.Add(Expression.Call(codec,writeMethod,Type.EmptyTypes,Expression.Constant(type,typeof(Type)),Expression.Convert(member,typeof(object))));
+                    read=Expression.Convert(Expression.Call(codec,readMethod,Type.EmptyTypes,Expression.Constant(type,typeof(Type))),type);
                 }
                 reads.Add(field.IsInitOnly ? (Expression)Expression.Call(Expression.Constant(field),"SetValue",Type.EmptyTypes,
                     value,Expression.Convert(read,typeof(object))) : Expression.Assign(member,read));
@@ -357,6 +363,7 @@ namespace AudioDrive {
             var info=new MemoryInfo { Size=(uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(MemoryInfo)) };
             return GlobalMemoryStatusEx(ref info) ? info.Available>>20 : 1024;
         }
+        internal static bool CanBuildLayersInParallel() => AvailableMiB()>=4096;
         internal static int Workers(int processors,ulong available) {
             return Math.Max(1,Math.Min(processors-1,available<1024 ? 1 : available<4096 ? 2 : 4));
         }
@@ -684,6 +691,9 @@ namespace AudioDrive {
             if(type==typeof(bool)) { writer.Write((bool)value); return; }
             if(type==typeof(byte)) { writer.Write((byte)value); return; }
             if(type.IsValueType) { WriteBody(value); return; }
+            WriteReference(type,value);
+        }
+        void WriteReference(Type type,object value) {
             if(value==null) { writer.Write(0); return; }
             int id;
             if(!page && type==typeof(List<Road>)) { writer.Write(0); return; }
@@ -711,6 +721,9 @@ namespace AudioDrive {
             if(type==typeof(bool)) return reader.ReadBoolean();
             if(type==typeof(byte)) return reader.ReadByte();
             if(type.IsValueType) { var value=Activator.CreateInstance(type); ReadBody(value); return value; }
+            return ReadReference(type);
+        }
+        object ReadReference(Type type) {
             int id=reader.ReadInt32();
             if(id==0) return null;
             if(page && type==typeof(Spot)) {
@@ -755,6 +768,12 @@ namespace AudioDrive {
             return count;
         }
         void WriteBody(object value) {
+            // OSM node ids dominate regional way arrays. Preserve the existing
+            // little-endian layout without boxing every id through Array.
+            if(value is long[] ids64 && BitConverter.IsLittleEndian) {
+                writer.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(ids64.AsSpan()));
+                return;
+            }
             var shape=shapes[ids[value.GetType()]];
             if(shape.Fields!=null) {
                 if(shape.WriteFields!=null) shape.WriteFields(this,value);
@@ -773,6 +792,10 @@ namespace AudioDrive {
             }
         }
         void ReadBody(object value) {
+            if(value is long[] ids64 && BitConverter.IsLittleEndian) {
+                reader.BaseStream.ReadExactly(System.Runtime.InteropServices.MemoryMarshal.AsBytes(ids64.AsSpan()));
+                return;
+            }
             var shape=shapes[ids[value.GetType()]];
             if(shape.Fields!=null) {
                 if(shape.ReadFields!=null) shape.ReadFields(this,value);

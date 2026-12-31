@@ -10,7 +10,7 @@ namespace AudioDrive {
 
     static class GameData {
         static readonly Regex Temporary=new Regex(@"\.[a-f0-9]{32}\.(tmp|part)$",RegexOptions.IgnoreCase);
-        static readonly Regex CacheFile=new Regex(@"^(?:ferry-osm-[0-9]+\.xml|(?:ways|seams)-v[0-9]+-[a-f0-9]+\.bin\.gz|region-v[0-9]+-[a-f0-9]+-[0-2]\.bin(?:\.gz)?|addresses-v[0-9]+-[a-f0-9]+\.bin(?:\.map-v[0-9]+\.gz(?:\.world-v[0-9]+\.(?:bin|gz)(?:\.invalid)?)?|\.places-v[0-9]+\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|\.text-v[0-9]+\.bin|\.(?:barriers|tracks|acoustic|roads|road-tags)-v[0-9]+\.bin)?)$",RegexOptions.IgnoreCase);
+        static readonly Regex CacheFile=new Regex(@"^(?:ferry-osm-[0-9]+\.xml|use-v1-[a-f0-9]{32}\.bin|points-v1-[a-f0-9]{64}\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|(?:ways|seams)-v[0-9]+-[a-f0-9]+\.bin\.gz|region-v[0-9]+-[a-f0-9]+-[0-2]\.bin(?:\.gz)?|addresses-v[0-9]+-[a-f0-9]+\.bin(?:\.map-v[0-9]+\.gz(?:\.world-v[0-9]+\.(?:bin|gz)(?:\.invalid)?)?|\.places-v[0-9]+\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|\.text-v[0-9]+\.bin|\.(?:barriers|tracks|acoustic|roads|road-tags)-v[0-9]+\.bin)?)$",RegexOptions.IgnoreCase);
 
         static readonly Regex CacheScratch=new Regex(@"^ad-cache-[a-f0-9]{32}\.tmp$",RegexOptions.IgnoreCase);
         internal static string CacheTemporary(string target) {
@@ -78,9 +78,30 @@ namespace AudioDrive {
                         if((file.Attributes&FileAttributes.ReparsePoint)==0) file.Delete();
                     }
                 }
+                RetireUnusedParts(folder,cutoff);
                 if(File.Exists(active) && File.GetLastWriteTimeUtc(active)<DateTime.UtcNow.AddDays(-1))
                     File.SetLastWriteTimeUtc(active,DateTime.UtcNow);
             } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+
+        // An old region can still serve several active combinations. Only collect
+        // orphaned files after retiring expired selections and checking every owner.
+        static void RetireUnusedParts(string folder,DateTime cutoff) {
+            var stale=new DirectoryInfo(folder).GetFiles("points-v1-*.bin")
+                .Where(f=>CacheFile.IsMatch(f.Name) && f.LastWriteTimeUtc<cutoff &&
+                    (f.Attributes&FileAttributes.ReparsePoint)==0).ToArray();
+            if(stale.Length==0) return;
+            var live=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(string path in Directory.EnumerateFiles(folder,"addresses-*.bin")) {
+                string name=Path.GetFileName(path);
+                if(!CacheFile.IsMatch(name) || !(name.IndexOf('.')==name.Length-4 ||
+                    name.EndsWith(".places-v1.bin",StringComparison.OrdinalIgnoreCase))) continue;
+                if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) return;
+                try { AddressStore.CollectReferences(path,live); }
+                catch(InvalidDataException) { return; }
+            }
+            foreach(var file in stale)
+                if(!live.Contains(file.Name.Split('.')[0])) file.Delete();
         }
 
         static bool Matches(string name,string file) {

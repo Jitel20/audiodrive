@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.IO.Pipelines;
+using System.Collections.Concurrent;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace AudioDrive {
     sealed class PreparedMapException : Exception {
@@ -17,9 +21,9 @@ namespace AudioDrive {
         void Import(string[] files,Dictionary<string,string> sides,Action<string> progress,string path) {
             if(path==null) { ReadSources(files,sides,progress); return; }
             regionFolder=Path.GetDirectoryName(path);
-            // Keep a compact standalone recovery archive only for single maps.
-            // Every selection already shares the individual region streams.
-            if(files.Length>1) {
+            // The managed cache already holds all three source passes, even for
+            // a single region. Keep reading existing standalone recovery archives.
+            if(files.Length>1 || (AddressStore.IsManaged(path) && !File.Exists(path))) {
                 try { ReadSources(files,sides,progress); }
                 catch(MapFileException error) {
                     if(!(error.InnerException is IOException)) throw;
@@ -186,6 +190,54 @@ namespace AudioDrive {
             WorldCache.WriteWays(layerOutput,layerBatch);
             layerBatch.Clear(); layerNodes=0;
         }
+        // Classification belongs to the source, not to the selection. Relations and
+        // identifiers are still resolved for the current set on every replay.
+        enum WayUse : byte { Full, Ignore, Geometry, Road }
+        WayUse classified;
+        byte[] wayUses;
+        int useIndex;
+        MemoryStream recordingUses;
+        static byte[] UseDigest(string layer,ReadOnlySpan<byte> uses) {
+            using var hash=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(layer)));
+            hash.AppendData(uses);
+            return hash.GetHashAndReset();
+        }
+        void WithWayUses(string layer,bool reuse,Action read) {
+            string file=Path.Combine(regionFolder,Path.GetFileName(layer).Replace("ways-v3-","use-v1-").Replace(".gz",""));
+            const int limit=128*1024*1024;
+            if(reuse && File.Exists(file)) try {
+                using var input=File.OpenRead(file);
+                if(input.Length>=32 && input.Length<=limit+32) {
+                    var bytes=new byte[(int)input.Length];
+                    input.ReadExactly(bytes);
+                    if(UseDigest(layer,bytes.AsSpan(32)).AsSpan().SequenceEqual(bytes.AsSpan(0,32)))
+                        wayUses=bytes;
+                }
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            useIndex=32;
+            try {
+                if(wayUses==null) recordingUses=new MemoryStream();
+                read();
+                if(wayUses!=null) {
+                    if(useIndex!=wayUses.Length) {
+                        TryDeleteIndex(file);
+                        throw new PreparedMapException(new InvalidDataException("Regional way count"));
+                    }
+                    return;
+                }
+                if(recordingUses==null) return;
+                string pending=GameData.CacheTemporary(file);
+                try {
+                    using(var output=File.Create(pending)) {
+                        output.Write(UseDigest(layer,recordingUses.GetBuffer().AsSpan(0,(int)recordingUses.Length)));
+                        recordingUses.WriteTo(output);
+                    }
+                    File.Move(pending,file,true);
+                } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                finally { TryDeleteIndex(pending); }
+            } finally { wayUses=null; recordingUses?.Dispose(); recordingUses=null; }
+        }
         void ImportLayer(string file,int region,bool clipped,Action read,Action<string> progress) {
             // The regional way schema is unchanged. Keep its original key
             // independent of changes to the final compressed road snapshot.
@@ -197,7 +249,7 @@ namespace AudioDrive {
             string path=layers[region],seams=SeamPath(layers[region]);
             if(File.Exists(path) && File.Exists(seams)) {
                 progress("Использую дорожный слой: "+Path.GetFileName(file));
-                read();
+                WithWayUses(path,true,read);
                 return;
             }
             string temporary=GameData.CacheTemporary(path),side=GameData.CacheTemporary(seams);
@@ -212,7 +264,7 @@ namespace AudioDrive {
                     sw.Write(0x41534D31); sw.Write(clipped); sw.Write(region);
                     layerOutput=writer;
                     writer.Write(0x41574C31); writer.Write(clipped); writer.Write(region);
-                    read(); FlushLayer(); writer.Write(0); sw.Write((byte)0);
+                    WithWayUses(path,false,read); FlushLayer(); writer.Write(0); sw.Write((byte)0);
                 }
                 if(!File.Exists(path)) File.Move(temporary,path);
                 if(!File.Exists(seams)) File.Move(side,seams);
@@ -226,6 +278,28 @@ namespace AudioDrive {
             return checked(id+((long)original-region)*100000000000L);
         }
         IEnumerable<Way> LayerWays(string path,int region) {
+            // Decoding works on private batches. Graph mutation and the order of
+            // cross-region references stay on the import thread.
+            if(Environment.ProcessorCount<2 || new FileInfo(path).Length<1048576) {
+                foreach(var batch in LayerBatches(path,region)) foreach(var way in batch) yield return way;
+                yield break;
+            }
+            using var queue=new BlockingCollection<Way[]>(2);
+            using var stop=new CancellationTokenSource();
+            var reader=Task.Run(()=>{
+                try {
+                    foreach(var batch in LayerBatches(path,region)) queue.Add(batch,stop.Token);
+                } catch(OperationCanceledException) when(stop.IsCancellationRequested) {}
+                finally { queue.CompleteAdding(); }
+            });
+            try {
+                foreach(var batch in queue.GetConsumingEnumerable()) foreach(var way in batch) yield return way;
+            } finally {
+                stop.Cancel();
+                reader.GetAwaiter().GetResult();
+            }
+        }
+        IEnumerable<Way[]> LayerBatches(string path,int region) {
             bool invalid=false;
             try {
                 using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,262144))
@@ -261,7 +335,7 @@ namespace AudioDrive {
                             invalid=true;
                             throw new PreparedMapException(error);
                         }
-                        foreach(var way in batch) yield return way;
+                        yield return batch;
                     }
                 }
             } finally { if(invalid) TryDeleteIndex(path); }
@@ -320,7 +394,14 @@ namespace AudioDrive {
                 id=Scope(id,fileIndex,3000000000L);
                 for(int j=0;j<refs.Length;j++) refs[j]=Scope(refs[j],fileIndex,30000000000L);
             }
-            AddWay(id,refs,tags);
+            var usage=wayUses!=null && useIndex<wayUses.Length ? (WayUse)wayUses[useIndex] : WayUse.Full;
+            useIndex++;
+            classified=WayUse.Full;
+            AddWay(id,refs,tags,usage);
+            if(recordingUses!=null) {
+                if(recordingUses.Length>=128*1024*1024) { recordingUses.Dispose(); recordingUses=null; }
+                else recordingUses.WriteByte((byte)classified);
+            }
         }
         void RegionRelation(long id,OsmMember[] members,Dictionary<string,string> tags,bool clipped,bool restriction) {
             RegionRecord(restriction ? Record.Restriction : Record.Relation,id,tags,members:members);
@@ -331,12 +412,62 @@ namespace AudioDrive {
             }
             if(restriction) AddRestriction(id,members,tags); else MapRelation(id,members,tags);
         }
+        // The typed way layer already owns the full record. Ordinary polygons
+        // only need to register their vertices here. New transport and boundary
+        // relations can still promote an old way to a full replay.
+        bool ReplayLightWay(BinaryReader reader,long id,bool clipped) {
+            if(wayUses==null || useIndex>=wayUses.Length || prepared!=null) return false;
+            var usage=(WayUse)wayUses[useIndex];
+            if(usage!=WayUse.Ignore && usage!=WayUse.Geometry) return false;
+            if(clipped) id=Scope(id,fileIndex,3000000000L);
+            if(transit.UsesWay(id) || geometry.ContainsKey((fileIndex,id)) || ferryRelations.ContainsKey((fileIndex,id))) return false;
+            useIndex++;
+            int count=ReadCount(reader,10000000);
+            long previous=0;
+            for(int i=0;i<count;i++) {
+                previous=Delta(reader,previous);
+                if(usage==WayUse.Geometry) nodes.AddGeometry(clipped ? Scope(previous,fileIndex,30000000000L) : previous);
+            }
+            int strings=2*ReadCount(reader,65536);
+            Span<byte> scratch=stackalloc byte[512];
+            for(int i=0;i<strings;i++) {
+                int length=reader.Read7BitEncodedInt();
+                if(length<0) throw new InvalidDataException("Regional tag size");
+                while(length>0) {
+                    int take=Math.Min(length,scratch.Length);
+                    reader.BaseStream.ReadExactly(scratch[..take]);
+                    length-=take;
+                }
+            }
+            return true;
+        }
         bool ReadRegion(string path,bool clipped) {
             if(!File.Exists(path)) return false;
             try {
                 using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1048576))
-                using(var compressed=new GZipStream(stream,CompressionMode.Decompress))
-                using(var reader=new BinaryReader(new BufferedStream(compressed,1048576))) {
+                using(var compressed=new GZipStream(stream,CompressionMode.Decompress)) {
+                    if(Environment.ProcessorCount<2 || stream.Length<1048576) return Replay(compressed);
+                    // Inflate ahead of parsing, with backpressure even for very large maps.
+                    var pipe=new Pipe(new PipeOptions(pauseWriterThreshold:1048576,resumeWriterThreshold:524288,
+                        minimumSegmentSize:65536,useSynchronizationContext:false));
+                    var producer=Task.Run(async ()=>{
+                        try {
+                            while(true) {
+                                int n=compressed.ReadAtLeast(pipe.Writer.GetSpan(65536),65536,false);
+                                if(n==0) break;
+                                pipe.Writer.Advance(n);
+                                if((await pipe.Writer.FlushAsync()).IsCompleted) break;
+                            }
+                        } finally { pipe.Writer.Complete(); }
+                    });
+                    try { return Replay(pipe.Reader.AsStream(leaveOpen:true)); }
+                    finally {
+                        pipe.Reader.Complete();
+                        producer.GetAwaiter().GetResult();
+                    }
+                }
+                bool Replay(Stream source) {
+                    using var reader=new BinaryReader(new BufferedStream(source,262144));
                     if(reader.ReadInt32()!=0x41524432 || reader.ReadBoolean()!=clipped) throw new InvalidDataException("Region cache version");
                     long lastId=0;
                     while(true) {
@@ -348,6 +479,7 @@ namespace AudioDrive {
                         long id=lastId=Delta(reader,lastId);
                         if(kind==Record.Node) RegionNode(id,reader.ReadDouble(),reader.ReadDouble(),ReadTags(reader),clipped);
                         else if(kind==Record.Way) {
+                            if(ReplayLightWay(reader,id,clipped)) continue;
                             var refs=new long[ReadCount(reader,10000000)];
                             for(int i=0;i<refs.Length;i++) refs[i]=Delta(reader,i==0 ? 0 : refs[i-1]);
                             RegionWay(id,refs,ReadTags(reader),clipped);
@@ -358,7 +490,8 @@ namespace AudioDrive {
                         } else throw new InvalidDataException("Region cache record");
                     }
                 }
-            } catch(InvalidDataException error) { TryDeleteIndex(path); throw new PreparedMapException(error); }
+            } catch(FormatException error) { TryDeleteIndex(path); throw new PreparedMapException(error); }
+              catch(InvalidDataException error) { TryDeleteIndex(path); throw new PreparedMapException(error); }
               catch(IOException error) { TryDeleteIndex(path); throw new PreparedMapException(error); }
               catch(ArgumentException error) { TryDeleteIndex(path); throw new PreparedMapException(error); }
         }

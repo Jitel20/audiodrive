@@ -23,14 +23,21 @@ namespace AudioDrive {
         readonly AddressStore store;
         readonly Dictionary<string,IndexRange> groups=new Dictionary<string,IndexRange>(StringComparer.OrdinalIgnoreCase);
         TextSearchIndex(string path,AddressStore store) { this.path=path; this.store=store; }
-        internal static TextSearchIndex Open(string path,AddressStore store,World world) {
+        TextSearchIndex[] parts;
+        internal static TextSearchIndex Open(string path,AddressStore store,World world) =>
+            Open(path,store,world,store==world.DiskAddresses);
+        static TextSearchIndex Open(string path,AddressStore store,World world,bool addresses) {
             var result=new TextSearchIndex(path,store);
+            if(store.Parts!=null) {
+                result.parts=store.Parts.Select(p=>Open(p.FilePath+(addresses ? Suffix : NameSuffix),p,world,addresses)).ToArray();
+                return result;
+            }
             try { result.ReadHeader(); return result; }
             catch(InvalidDataException) { result.groups.Clear(); }
             catch(IOException) { result.groups.Clear(); }
             catch(ArgumentException) { result.groups.Clear(); }
             catch(FormatException) { result.groups.Clear(); }
-            result.Build(world);
+            result.Build(world,addresses);
             result.ReadHeader();
             return result;
         }
@@ -60,7 +67,7 @@ namespace AudioDrive {
             }
             keys.UnionWith(prefixes);
         }
-        void Build(World world) {
+        void Build(World world,bool addresses) {
             using(var entries=new IndexBuilder<long>(path,StringComparer.OrdinalIgnoreCase,
                 (writer,value)=>writer.Write(value),reader=>reader.ReadInt64(),null,1048576)) {
                 var streets=new Dictionary<string,string[]>(StringComparer.Ordinal);
@@ -72,7 +79,7 @@ namespace AudioDrive {
                     AddWords(keys,point.Name,wordCache); AddWords(keys,point.Address,wordCache);
                     if(point.Tags!=null) foreach(var tag in point.Tags) {
                         if(MapNames.IsName(tag.Key) || MapNames.IsAddressPart(tag.Key)) AddWords(keys,tag.Value,wordCache);
-                        if(store==world.DiskAddresses && IsLocality(tag.Key) && !string.IsNullOrWhiteSpace(tag.Value))
+                        if(addresses && IsLocality(tag.Key) && !string.IsNullOrWhiteSpace(tag.Value))
                             keys.Add(LocalityPrefix+tag.Value);
                     }
                     if(point.Street!="") {
@@ -93,6 +100,7 @@ namespace AudioDrive {
             }
         }
         internal IEnumerable<Spot> Candidates(string[] words) {
+            if(parts!=null) return parts.SelectMany(p=>p.Candidates(words));
             // Short queries use the sequential index to preserve all matching possibilities.
             var prefixes=words.Where(word=>word.Length>=3 && word.Take(3).All(WordCharacter)).Select(word=>word.Substring(0,3))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -124,6 +132,12 @@ namespace AudioDrive {
             }
         }
         internal IEnumerable<Spot> RandomLocality(string query,Random random,System.Threading.CancellationToken cancel) {
+            if(parts==null) return LocalityMatches(query,random,cancel).Items;
+            var matches=new List<(int,IEnumerable<Spot>)>();
+            foreach(var part in parts) matches.Add(part.LocalityMatches(query,random,cancel));
+            return AddressStore.ShuffleParts(matches,random);
+        }
+        (int Count,IEnumerable<Spot> Items) LocalityMatches(string query,Random random,System.Threading.CancellationToken cancel) {
             // Use complete locality names so short names, translations and names
             // sharing a prefix cannot be crowded out by unrelated street postings.
             var ranges=new List<(int End,long Offset)>();
@@ -135,8 +149,7 @@ namespace AudioDrive {
                 count=checked(count+pair.Value.Count);
                 ranges.Add((count,pair.Value.Offset));
             }
-            if(count==0) return Enumerable.Empty<Spot>();
-            return store.ReadAt(Pick());
+            return (count,count==0 ? Enumerable.Empty<Spot>() : store.ReadAt(Pick()));
 
             IEnumerable<long> Pick() {
                 using var reader=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,4096,FileOptions.RandomAccess));

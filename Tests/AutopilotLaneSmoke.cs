@@ -2354,7 +2354,101 @@ static class AutopilotLaneSmoke {
             repaired.Junctions.Count==6,"damaged seam rebuilt with other regional layers intact");
         Console.WriteLine("PASS clipped PBFs, synthetic id collisions, different levels, parallel ways, distance, reorder and seam recovery.");
     }
+    static void CheckRegionalPoints(string directory) {
+        string root=Directory.CreateDirectory(Path.Combine(directory,"region-points")).FullName;
+        string a=Path.Combine(root,"a.osm"),b=Path.Combine(root,"b.osm"),c=Path.Combine(root,"c.osm");
+        File.WriteAllText(a,@"<osm version='0.6'>
+            <node id='1' lat='0' lon='0'/><node id='2' lat='0' lon='0.001'/>
+            <node id='11' lat='0' lon='0.0004'><tag k='addr:city' v='Hillford'/><tag k='addr:street' v='River'/><tag k='addr:housenumber' v='17'/></node>
+            <node id='12' lat='0' lon='0.0005'><tag k='name' v='Oak Lodge'/><tag k='tourism' v='hotel'/></node>
+            <node id='13' lat='0.0005' lon='0.0005'/>
+            <way id='90'><nd ref='12'/><nd ref='13'/><tag k='highway' v='footway'/></way>
+            <way id='91'><nd ref='1'/><nd ref='13'/><nd ref='12'/><nd ref='1'/>
+            <tag k='addr:street' v='Birch'/><tag k='addr:housenumber' v='25'/><tag k='building' v='yes'/></way>
+            <way id='51'><nd ref='1'/><nd ref='2'/><tag k='highway' v='residential'/></way></osm>");
+        File.WriteAllText(b,@"<osm version='0.6'>
+            <node id='2' lat='0' lon='0.001'/><node id='3' lat='0' lon='0.002'/>
+            <node id='21' lat='0' lon='0.0018'><tag k='addr:city' v='Hillford'/><tag k='addr:street' v='Cedar'/><tag k='addr:housenumber' v='42'/></node>
+            <node id='22' lat='0' lon='0.0017'><tag k='name' v='Pine Lodge'/><tag k='tourism' v='hotel'/></node>
+            <way id='52'><nd ref='2'/><nd ref='3'/><tag k='highway' v='residential'/></way>
+            <relation id='999'><member type='node' ref='12' role='stop'/><member type='node' ref='13' role='stop'/>
+              <member type='way' ref='90' role=''/><tag k='type' v='route'/><tag k='route' v='bus'/><tag k='ref' v='99'/></relation>
+            </osm>");
+        File.WriteAllText(c,@"<osm version='0.6'><node id='1' lat='0' lon='0'/><node id='4' lat='0.001' lon='0'/>
+            <way id='53'><nd ref='1'/><nd ref='4'/><tag k='name' v='River'/><tag k='name:fr' v='Rivière'/><tag k='highway' v='residential'/></way></osm>");
+        string Index(params string[] files)=>AddressStore.CachePath(root,files,null);
+        var steps=new List<string>();
+        World Load(params string[] files) {
+            steps.Clear();
+            return MapImport.Load(files,double.NaN,0,steps.Add,addressIndex:Index(files));
+        }
+        var first=Load(a);
+        var weighted=new List<(int,IEnumerable<int>)>{(1,new[]{-1}),(99,Enumerable.Range(1,99))};
+        var rng=new Random(873);
+        Check(Enumerable.Range(0,500).Count(_=>AddressStore.ShuffleParts(weighted,rng).First()==-1)<25 &&
+            AddressStore.ShuffleParts(weighted,rng).Distinct().Count()==100,"small address parts are not overrepresented");
+        string folder=Path.GetDirectoryName(Index(a));
+        Check(first.DiskAddresses.Parts.Count==2 && first.AllAddresses.Count()==2,"separate node and polygon address records");
+        var saved=Directory.GetFiles(folder,"points-*.bin").ToDictionary(f=>f,File.GetLastWriteTimeUtc);
+        string use=Directory.GetFiles(folder,"use-*.bin").Single();
+        Check(!File.Exists(Index(a)+MapImport.PreparedMapSuffix),"managed single region has no redundant recovery archive");
+        var pair=Load(a,b);
+        Check(pair.DiskAddresses.Parts.Count==3 && first.DiskAddresses.Parts.All(old=>pair.DiskAddresses.Parts.Any(p=>p.FilePath==old.FilePath)) &&
+            first.DiskPlaces.Parts.All(old=>pair.DiskPlaces.Parts.Any(p=>p.FilePath==old.FilePath)) &&
+            saved.All(s=>File.GetLastWriteTimeUtc(s.Key)==s.Value),"add a region without replacing unrelated point or search files");
+        Check(pair.Transit.Geometry.ContainsKey(90),"new transit relations can use a previously ignored way");
+        void Verify(World map) {
+            Check(map.AllAddresses.Count()==3 && map.AllLandmarks.Count()==2 &&
+                map.DiskAddresses.RandomAddresses(new Random(5)).Count()==3 &&
+                map.AddressSearch.RandomLocality("Hillford",new Random(6),default).Count()==2 &&
+                map.PlaceSearch.Near(new[]{"transfer"},0,0,double.PositiveInfinity).Count()==2 &&
+                map.PlaceSearch.Near(new[]{"transfer"},0,0,80).Single().Name=="Oak Lodge" &&
+                RoutePlan.SearchStart(map,"Birch 25").Any() && RoutePlan.SearchStart(map,"Cedar 42").Any() &&
+                RoutePlan.SearchStart(map,"Pine Lodge").Any(),"regional addresses, locality, categories and distance");
+            var nodes=map.Junctions.OrderBy(n=>n.X).ToArray();
+            var route=RoutePlan.Build(map,nodes.First().Roads.Single(),0,nodes.Last());
+            Check(route!=null && route.Roads.Select(r=>r.WayId).Distinct().SequenceEqual(new long[]{51,52}),
+                "routing still crosses the shared node");
+        }
+        Verify(pair);
+        Verify(Load(a,b));
+        Check(steps.Count==1,"warm regional point load");
+        Check(Load(a).AllAddresses.Count()==2 && steps.Count==1,"disabled region disappears on warm return");
+        var alias=Load(a,b,c);
+        Check(RoutePlan.SearchStart(alias,"Rivière 17").Any() && !RoutePlan.SearchStart(Load(a,b),"Rivière 17").Any(),
+            "a new street translation in the neighbouring extract is searchable only when enabled");
+        var shifted=Load(b,a);
+        Check(shifted.AllAddresses.Count()==3 && shifted.DiskAddresses.Longitude!=first.DiskAddresses.Longitude &&
+            Math.Abs(shifted.Location.Geographic(shifted.AllAddresses.Single(p=>p.OsmId==11).X,0).Item2-0.0004)<1e-8,
+            "reordered regions use the correct projection");
+        // Detect damaged data in a large prefetched stream. A failed reader
+        // must release the producer and rebuild only this pass from its source.
+        string damaged=Directory.GetFiles(folder,"region-v6-*-2.bin.gz").First();
+        using(var large=new FileStream(damaged,FileMode.Create,FileAccess.Write)) large.SetLength(1048577);
+        File.Delete(Index(a)+MapImport.PreparedMapSuffix+WorldCache.Suffix);
+        File.Delete(Index(a,b)+MapImport.PreparedMapSuffix+WorldCache.Suffix);
+        var recovered=Load(a);
+        Check(recovered.AllAddresses.Count()==2 && File.Exists(Index(a)+MapImport.PreparedMapSuffix+WorldCache.Suffix),
+            "single region checkpoint repair");
+        Verify(Load(a,b));
+        Check(new FileInfo(damaged).Length<1048576,"failed compressed read replaced after retry");
+        File.WriteAllBytes(use,new byte[45]);
+        File.WriteAllBytes(first.DiskAddresses.Parts[0].FilePath,new byte[1]);
+        Verify(Load(a,b));
+        Check(File.ReadAllBytes(use).Length!=45 && !Directory.GetFiles(folder,"ad-cache-*").Any(),"recover a broken regional file and way decisions");
+        File.WriteAllBytes(Index(a,b),new byte[1]);
+        Verify(Load(a,b));
+        var orphan=Path.Combine(folder,"points-v1-"+new string('F',64)+".bin");
+        File.WriteAllText(orphan,"unused");
+        foreach(string file in saved.Keys.Append(orphan)) File.SetLastWriteTimeUtc(file,DateTime.UtcNow.AddDays(-40));
+        GameData.RetireIndexes(Index(a,b));
+        Check(!File.Exists(orphan) && saved.Keys.All(File.Exists),"retain shared point files while any selection uses them");
+        Check(GameData.Clear(root,DataCategory.MapCache).Length==0 && !Directory.EnumerateFiles(folder).Any() &&
+            File.Exists(a) && File.Exists(b),"manual cache cleanup removes all shared data without touching maps");
+        Console.WriteLine("PASS regional address and landmark reuse, boundaries, aliases, cold and warm selection changes, repair and cleanup.");
+    }
     static void CheckPreparedMap(string fixture) {
+        CheckRegionalPoints(AppDomain.CurrentDomain.BaseDirectory);
         string folder=AppDomain.CurrentDomain.BaseDirectory;
         Check(WorldCache.Workers(1,8000)==1 && WorldCache.Workers(16,512)==1 &&
             WorldCache.Workers(8,2048)==2 && WorldCache.Workers(16,8192)==4,"bounded worker policy");

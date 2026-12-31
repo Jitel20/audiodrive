@@ -65,18 +65,18 @@ namespace AudioDrive {
             public Dictionary<string,string> Tags;
             public string Source;
         }
-        readonly Dictionary<Tuple<int,long>,FerryRelation> ferryRelations=new Dictionary<Tuple<int,long>,FerryRelation>();
+        readonly Dictionary<(int,long),FerryRelation> ferryRelations=new Dictionary<(int,long),FerryRelation>();
         readonly List<FerryPart> ferryParts=new List<FerryPart>();
         bool ReadFerryRelation(long id,OsmMember[] members,Dictionary<string,string> tags) {
             if(Get(tags,"route")!="ferry") return false;
             RecordRelation(Record.Relation,id,members,tags);
             foreach(var member in members.Where(m=>m.Type==1 && m.Role!="platform" && m.Role!="stop"))
-                ferryRelations[Tuple.Create(fileIndex,member.Id)]=new FerryRelation {Id=id,Tags=tags};
+                ferryRelations[(fileIndex,member.Id)]=new FerryRelation {Id=id,Tags=tags};
             return true;
         }
         bool ReadFerryWay(long id,long[] refs,Dictionary<string,string> tags) {
             FerryRelation relation;
-            ferryRelations.TryGetValue(Tuple.Create(fileIndex,id),out relation);
+            ferryRelations.TryGetValue((fileIndex,id),out relation);
             if(Get(tags,"route")!="ferry" && (relation==null || Get(tags,"highway")!="")) return false;
             RecordWay(id,refs,tags);
             var merged=relation==null ? new Dictionary<string,string>() : new Dictionary<string,string>(relation.Tags);

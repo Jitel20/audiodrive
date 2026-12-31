@@ -444,9 +444,19 @@ namespace AudioDrive {
                 diskRoadCells=new SpatialCellStore<int>(roadsPath,reader=>reader.ReadInt32());
             }
             roadCells=new Dictionary<long,List<int>>(GridComparer);
-            OpenLayer(Barriers.UseDisk,path+".barriers-v1.bin");
+            // The layers have separate cell stores. Keep the two largest temporary
+            // dictionaries sequential on machines with limited free memory.
+            void SaveBarriers() => OpenLayer(Barriers.UseDisk,path+".barriers-v1.bin");
+            void SaveAcoustics() => OpenLayer(Acoustics.UseDisk,path+".acoustic-v1.bin");
+            if(build && Environment.ProcessorCount>=4 && WorldCache.CanBuildLayersInParallel()) {
+                var acoustic=System.Threading.Tasks.Task.Run(SaveAcoustics);
+                try { SaveBarriers(); }
+                finally { acoustic.GetAwaiter().GetResult(); }
+            } else {
+                SaveBarriers();
+                SaveAcoustics();
+            }
             OpenLayer(Tracks.UseDisk,path+".tracks-v2.bin");
-            OpenLayer(Acoustics.UseDisk,path+".acoustic-v1.bin");
             void OpenLayer(Action<string,bool> open,string layer) {
                 try { open(layer,build); }
                 catch(Exception error) when(repair && (error is IOException or InvalidDataException)) {
@@ -472,7 +482,7 @@ namespace AudioDrive {
                 foreach(var point in NamedPlaces) point.IndexKinds|=2;
                 foreach(var point in Entrances) point.IndexKinds|=4;
                 foreach(var point in Places.Concat(NamedPlaces).Concat(Entrances).Distinct()) store.Add(point);
-                store.Complete(DiskAddresses.Latitude,DiskAddresses.Longitude);
+                store.Complete(DiskAddresses.Latitude,DiskAddresses.Longitude,this);
             }
             DiskPlaces=store;
             Places.Clear(); NamedPlaces.Clear(); Entrances.Clear(); cells.Clear();
@@ -557,8 +567,10 @@ namespace AudioDrive {
                 yield break;
             }
             if(consume && layers!=null) {
-                for(int i=0;i<layers.Length;i++)
+                for(int i=0;i<layers.Length;i++) {
                     foreach(var way in LayerWays(layers[i],i)) yield return way;
+                    EndRegion();
+                }
                 yield break;
             }
             if(waySpool==null && layers==null) {
@@ -766,7 +778,7 @@ namespace AudioDrive {
             if(preparedPath!=null) try {
                 return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold);
             } catch(PreparedMapException) {
-                if(files.Length>1) {
+                if(files.Length>1 || AddressStore.IsManaged(addressIndex)) {
                     // Discard partially replayed objects. Completed passes remain reusable.
                     progress("Восстанавливаю индекс карты…");
                     try { return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold); }
@@ -779,8 +791,9 @@ namespace AudioDrive {
         static World LoadCore(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
             Dictionary<string,string> labels,string addressIndex,string preparedPath,long spoolThreshold) {
             files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            using(var store=addressIndex==null ? null : new AddressStore(addressIndex))
-            using(var places=addressIndex==null ? null : new AddressStore(addressIndex+".places-v1.bin"))
+            bool regional=AddressStore.IsManaged(addressIndex);
+            using(var store=addressIndex==null ? null : new AddressStore(addressIndex,regional))
+            using(var places=addressIndex==null ? null : new AddressStore(addressIndex+".places-v1.bin",regional))
             using(var roadTags=addressIndex==null ? null : new RoadTagStore(addressIndex+RoadTagStore.Suffix)) {
                 string snapshot=preparedPath==null ? null : preparedPath+WorldCache.Suffix;
                 bool repairSpatial=false;
@@ -837,6 +850,7 @@ namespace AudioDrive {
                 if(store!=null && !store.IsBuilding) map.Origin(store.Latitude,store.Longitude);
                 else if(!auto) map.Origin(lat,lon);
                 map.Import(files,drivingSides,progress,preparedPath);
+                map.EndRegion();
                 map.world.Transit=map.transit.Finish();
                 map.transit=null;
                 progress("Соединяю дорожную сеть и адреса…");
@@ -845,7 +859,7 @@ namespace AudioDrive {
                 try { result=map.Build(auto,spill && snapshot!=null,progress); }
                 finally { Realism.Building=false; }
                 bool rebuildAddresses=store!=null && store.IsBuilding;
-                if(store!=null) store.Complete(map.lat0,map.lon0);
+                if(store!=null) store.Complete(map.lat0,map.lon0,result);
                 if(roadTags!=null) roadTags.Complete();
                 if(rebuildAddresses) TryDeleteIndex(addressIndex+TextSearchIndex.Suffix);
                 if(places!=null) {
@@ -882,6 +896,7 @@ namespace AudioDrive {
             var indexes=new Dictionary<long,int>[files.Length];
             for(int pass=-1;pass<2;pass++) for(int i=0;i<files.Length;i++) {
                 if(pass==1 && i==0) nodes.Freeze(progress);
+                if(pass==1 && i>0) EndRegion();
                 string file=files[i];
                 string stage=ReadStage(pass,i+1,files.Length,Path.GetFileName(file));
                 progress(stage);
@@ -928,6 +943,10 @@ namespace AudioDrive {
         // osm-cutter reserves separate numeric ranges for locally generated boundary IDs.
         static long Scope(long id,int file,long firstSynthetic) {
             return id<firstSynthetic ? id : -((file+1)*100000000000L+id);
+        }
+        void EndRegion() {
+            world.DiskAddresses?.EndRegion(lat0,lon0);
+            world.DiskPlaces?.EndRegion(lat0,lon0);
         }
         void Origin(double lat,double lon) {
             lat0=lat; lon0=lon; lonScale=Math.Max(0.01,Math.Cos(lat*Math.PI/180))*111195; originSet=true;
@@ -1014,7 +1033,7 @@ namespace AudioDrive {
                 throw new InvalidDataException("Некорректные координаты узла "+id+".");
             bool transport=transit.Node(id,lat,lon,tags);
             if(transport) RecordNode(id,lat,lon,tags);
-            ReadCameraNode(id,tags);
+            if(tags!=null && tags.Count>0) ReadCameraNode(id,tags);
             GeoPoint previous;
             bool known=nodes.TryGetValue(id,out previous);
             bool roadNode=previous==RoadPending;
@@ -1090,12 +1109,18 @@ namespace AudioDrive {
                 (physical || (drive && id>0 && refs.Any(n=>n<0))))
                 WriteSpoolWay(joinWriter,fileIndex,drivingSide,id,refs,tags);
         }
-        void AddWay(long id,long[] refs,Dictionary<string,string> tags) {
+        void AddWay(long id,long[] refs,Dictionary<string,string> tags,WayUse usage=WayUse.Full) {
             bool transport=!replayingWays && transit.Way(id,refs,tags);
             if(transport && tags!=null)world.AddRoadTags(id,tags);
             if(!replayingWays) {
                 if(ReadFerryWay(id,refs,tags)) return;
                 CaptureGeometry(id,refs,tags);
+                if(usage!=WayUse.Full) {
+                    if(usage==WayUse.Ignore) {
+                        if(prepared!=null && (transport || geometry.ContainsKey((fileIndex,id)))) RecordWay(id,refs,tags);
+                    } else RegisterWay(id,refs,tags,usage==WayUse.Road,transport,false);
+                    return;
+                }
             }
             string highway=Get(tags,"highway");
             string barrier=Get(tags,"barrier"),kerb=Get(tags,"kerb");
@@ -1123,7 +1148,9 @@ namespace AudioDrive {
                 if(!replayingWays && highway=="service" && refs.Length>0) { privateAccessNodes.Add(refs[0]); privateAccessNodes.Add(refs[refs.Length-1]); }
             }
             if(Get(tags,"smoothness")=="impassable" || Get(tags,"bridge")=="collapsed" || Get(tags,"destroyed")=="yes") drive=false;
+            bool simple=track==TrackKind.None && highway!="service" && !geometry.ContainsKey((fileIndex,id));
             if(drive && refs.Length>0 && !replayingWays && layers!=null && layerOutput==null) {
+                if(simple) classified=WayUse.Road;
                 RegisterWay(id,refs,tags,true,transport,physical);
                 return;
             }
@@ -1138,10 +1165,12 @@ namespace AudioDrive {
                 searchName=="" && address!="" && world.DiskAddresses!=null && !world.DiskAddresses.IsBuilding) return;
             if((!drive && !physical && place=="" && searchName=="" && address=="" && !zone.HasValue &&
                 audibleTrack==TrackKind.None) || refs.Length==0) {
-                if(transport || geometry.ContainsKey(Tuple.Create(fileIndex,id)) || highway=="service") RecordWay(id,refs,tags);
+                if(simple) classified=WayUse.Ignore;
+                if(prepared!=null && (transport || geometry.ContainsKey((fileIndex,id)) || highway=="service")) RecordWay(id,refs,tags);
                 return;
             }
             if(!replayingWays) {
+                if(simple) classified=drive ? WayUse.Road : WayUse.Geometry;
                 RegisterWay(id,refs,tags,drive,transport,physical);
                 if(layers!=null) {
                     if(layerOutput==null) return;

@@ -10,8 +10,9 @@ namespace AudioDrive {
         public AddressIndexException(Exception cause) : base(cause.Message,cause) {}
     }
     // Records are sequential for text search, with a backwards chain per spatial cell.
-    sealed class AddressStore : IDisposable {
-        readonly string path,temporary;
+    sealed partial class AddressStore : IDisposable {
+        string path;
+        readonly string temporary;
         readonly Dictionary<long,long> cells=new Dictionary<long,long>(World.GridComparer);
         BinaryWriter writer;
         long end;
@@ -42,6 +43,9 @@ namespace AudioDrive {
                 return path+"|"+file.Length+"|"+File.GetLastWriteTimeUtc(path).Ticks+"|"+token;
             }
         }
+        const string CachePrefix="addresses-v10-";
+        internal static bool IsManaged(string path) => path!=null &&
+            Path.GetFileName(path).StartsWith(CachePrefix,StringComparison.OrdinalIgnoreCase);
         internal static string CachePath(string root,string[] files,Dictionary<string,string> labels,Dictionary<string,string> sides=null,IDictionary<string,string> stamps=null) {
             string folder=Path.Combine(root,"MapCache");
             Directory.CreateDirectory(folder);
@@ -54,11 +58,11 @@ namespace AudioDrive {
                     return (stamps!=null && stamps.TryGetValue(path,out stamp) ? stamp : SourceVersion(path))+"|"+label+"|"+side;
                 });
                 string key=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(MapNames.CacheKey+"\n"+string.Join("\n",versions)))).Replace("-","");
-                return Path.Combine(folder,"addresses-v10-"+key.Substring(0,32)+".bin");
+                return Path.Combine(folder,CachePrefix+key.Substring(0,32)+".bin");
             }
         }
 
-        public AddressStore(string path) {
+        public AddressStore(string path,bool regional=false,bool readOnly=false) {
             this.path=path;
             if(File.Exists(path)) {
                 try {
@@ -66,12 +70,15 @@ namespace AudioDrive {
                         end=input.ReadInt64();
                         Latitude=input.ReadDouble(); Longitude=input.ReadDouble();
                         if(!(Math.Abs(Latitude)<=90) || !(Math.Abs(Longitude)<=180)) throw new InvalidDataException();
-                        IndexDirectory.ReadCells(input.BaseStream,end,HeaderSize,cells);
+                        if(end==Manifest && !readOnly) ReadParts(input);
+                        else IndexDirectory.ReadCells(input.BaseStream,end,HeaderSize,cells);
                     }
                     return;
                 } catch(InvalidDataException) { cells.Clear(); }
                   catch(IOException) { cells.Clear(); }
             }
+            if(readOnly) throw new InvalidDataException("Invalid regional point file");
+            if(regional) Parts=new List<AddressStore>();
             temporary=GameData.CacheTemporary(path);
             writer=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536));
             writer.Write(0L);
@@ -82,7 +89,22 @@ namespace AudioDrive {
         }
         public void Add(Spot spot) {
             if(writer==null) return;
-            try { Write(spot); }
+            try {
+                if(Parts==null) Write(spot);
+                else {
+                    if(current==null) {
+                        current=new AddressStore(GameData.CacheTemporary(path));
+                        current.streets=new Dictionary<string,StreetBounds>(StringComparer.Ordinal);
+                        Parts.Add(current);
+                    }
+                    if(spot.Street!="") {
+                        if(!current.streets.TryGetValue(spot.Street,out var area))
+                            current.streets.Add(spot.Street,area=new StreetBounds());
+                        area.Add(spot);
+                    }
+                    current.Write(spot);
+                }
+            }
             catch(IOException error) { throw new AddressIndexException(error); }
         }
         void Write(Spot spot) {
@@ -111,13 +133,17 @@ namespace AudioDrive {
             }
             return spot;
         }
-        public void Complete(double latitude,double longitude) {
+        public void Complete(double latitude,double longitude,World world=null) {
             if(writer==null) return;
             Latitude=latitude; Longitude=longitude;
+            if(Parts!=null) {
+                EndRegion(latitude,longitude);
+                PublishParts(world);
+            }
             end=writer.BaseStream.Position;
             foreach(var cell in cells) { writer.Write(cell.Key); writer.Write(cell.Value); }
             writer.BaseStream.Position=0;
-            writer.Write(end);
+            writer.Write(Parts==null ? end : Manifest);
             writer.Write(latitude); writer.Write(longitude);
             writer.Dispose(); writer=null;
             try { File.Move(temporary,path); }
@@ -143,6 +169,10 @@ namespace AudioDrive {
             }
         }
         public IEnumerable<Spot> All() {
+            if(Parts!=null) {
+                foreach(var part in Parts) foreach(var item in part.All()) yield return item;
+                yield break;
+            }
             using(var input=Open(path)) {
                 input.BaseStream.Position=HeaderSize;
                 while(input.BaseStream.Position<end) { input.ReadInt64(); yield return Read(input); }
@@ -158,6 +188,11 @@ namespace AudioDrive {
             }
         }
         public IEnumerable<Spot> Around(double x,double y,double radius) {
+            if(Parts!=null) {
+                foreach(var part in Parts) if(part.Intersects(x,y,radius))
+                    foreach(var item in part.Around(x,y,radius)) yield return item;
+                yield break;
+            }
             BinaryReader input=null;
             try {
                 for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
@@ -170,6 +205,23 @@ namespace AudioDrive {
             } finally { if(input!=null) input.Dispose(); }
         }
         internal IEnumerable<Spot> RandomAddresses(Random random,double? x=null,double? y=null,double radius=0) {
+            var groups=new List<(int,IEnumerable<List<Spot>>)>();
+            if(Parts==null) AddCells(this);
+            else foreach(var part in Parts)
+                if(!x.HasValue || !y.HasValue || part.Intersects(x.Value,y.Value,radius)) AddCells(part);
+            foreach(var cell in ShuffleParts(groups,random)) {
+                for(int j=0;j<cell.Count;j++) {
+                    int pick=random.Next(j,cell.Count);
+                    var point=cell[pick]; cell[pick]=cell[j];
+                    yield return point;
+                }
+            }
+            void AddCells(AddressStore part) {
+                var offsets=part.CellOffsets(x,y,radius);
+                groups.Add((offsets?.Count??part.cells.Count,part.RandomCells(offsets,random)));
+            }
+        }
+        List<long> CellOffsets(double? x,double? y,double radius) {
             List<long> offsets=null;
             if(x.HasValue && y.HasValue) {
                 offsets=new List<long>();
@@ -179,16 +231,12 @@ namespace AudioDrive {
                         if(cells.TryGetValue(World.GridKey(i,j),out offset)) offsets.Add(offset);
                     }
             }
-            using(var input=Open(path)) {
-                foreach(long offset in RandomCellOffsets(offsets,random)) {
-                    var cell=ReadCell(input,offset).ToList();
-                    for(int j=0;j<cell.Count;j++) {
-                        int pick=random.Next(j,cell.Count);
-                        var point=cell[pick]; cell[pick]=cell[j];
-                        yield return point;
-                    }
-                }
-            }
+            return offsets;
+        }
+        IEnumerable<List<Spot>> RandomCells(List<long> offsets,Random random) {
+            using var input=Open(path);
+            foreach(long offset in RandomCellOffsets(offsets,random))
+                yield return ReadCell(input,offset).ToList();
         }
         IEnumerable<long> RandomCellOffsets(List<long> offsets,Random random) {
             if(offsets!=null || cells.Count<=4096) {
@@ -218,6 +266,7 @@ namespace AudioDrive {
             // Small, repeatedly queried neighbourhoods keep stable Spot references for audio.
             // Large order searches stream directly from disk and do not evict the driving neighbourhood.
             if(radius>1000) return Around(x,y,radius);
+            if(Parts!=null) return Parts.Where(p=>p.Intersects(x,y,radius)).SelectMany(p=>p.AroundCached(x,y,radius));
             lock(recent) {
                 var result=new List<Spot>();
                 BinaryReader input=null;
@@ -239,6 +288,10 @@ namespace AudioDrive {
             }
         }
         public void Dispose() {
+            if(Parts!=null) foreach(var part in Parts) {
+                part.Dispose();
+                if(part.streets!=null && File.Exists(part.path)) File.Delete(part.path);
+            }
             if(writer!=null) { writer.Dispose(); writer=null; }
             if(temporary!=null && File.Exists(temporary)) File.Delete(temporary);
         }

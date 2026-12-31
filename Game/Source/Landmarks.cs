@@ -237,7 +237,7 @@ namespace AudioDrive {
             public Dictionary<string,string> Tags;
         }
         readonly List<MapFeature> geography=new List<MapFeature>();
-        readonly Dictionary<Tuple<int,long>,long[]> geometry=new Dictionary<Tuple<int,long>,long[]>();
+        readonly Dictionary<(int,long),long[]> geometry=new Dictionary<(int,long),long[]>();
         static int AdminLevel(Dictionary<string,string> tags) {
             int level;
             return Get(tags,"boundary")=="administrative" && Name(tags)!="" &&
@@ -306,10 +306,10 @@ namespace AudioDrive {
             RecordRelation(Record.Relation,id,members,tags);
             var inner=members.Where(m=>m.Type==1 && m.Role=="inner").Select(m=>m.Id).ToArray();
             geography.Add(new MapFeature { Id=id,File=fileIndex,Level=level,Outer=outer,Inner=inner,Tags=tags });
-            foreach(long way in outer.Concat(inner)) geometry[Tuple.Create(fileIndex,way)]=null;
+            foreach(long way in outer.Concat(inner)) geometry[(fileIndex,way)]=null;
         }
         void CaptureGeometry(long id,long[] refs,Dictionary<string,string> tags) {
-            var key=Tuple.Create(fileIndex,id);
+            var key=(fileIndex,id);
             int level=AdminLevel(tags);
             if(level>0 && refs.Length>=4 && refs[0]==refs[refs.Length-1])
                 geography.Add(new MapFeature { Id=id,File=fileIndex,Level=level,IsWay=true,Outer=new[] {id},Inner=new long[0],Tags=tags });
@@ -322,7 +322,7 @@ namespace AudioDrive {
             var parts=new long[members.Length][];
             for(int i=0;i<members.Length;i++) {
                 long[] part;
-                if(!geometry.TryGetValue(Tuple.Create(file,members[i]),out part) || part==null || part.Length<2) return null;
+                if(!geometry.TryGetValue((file,members[i]),out part) || part==null || part.Length<2) return null;
                 parts[i]=part;
                 foreach(long end in new[] {part[0],part[part.Length-1]}.Distinct()) {
                     List<int> joined;
@@ -353,7 +353,9 @@ namespace AudioDrive {
         }
         void BuildGeography() {
             var seen=new HashSet<Tuple<string,long>>();
+            int previousFile=-1;
             foreach(var feature in geography) {
+                if(previousFile!=feature.File) { EndRegion(); previousFile=feature.File; }
                 string type=feature.IsWay ? "way" : "relation";
                 var key=Tuple.Create(type,feature.Id);
                 if(seen.Contains(key)) continue;

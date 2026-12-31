@@ -66,9 +66,10 @@ namespace AudioDrive {
             minX=Math.Min(minX,point.X); minY=Math.Min(minY,point.Y);
             maxX=Math.Max(maxX,point.X); maxY=Math.Max(maxY,point.Y);
         }
-        public bool Near(Spot point) {
+        public bool Near(Spot point) => Near(point.X,point.Y,point.X,point.Y);
+        internal bool Near(double left,double bottom,double right,double top) {
             const double margin=250;
-            return point.X>=minX-margin && point.X<=maxX+margin && point.Y>=minY-margin && point.Y<=maxY+margin;
+            return right>=minX-margin && left<=maxX+margin && top>=minY-margin && bottom<=maxY+margin;
         }
     }
     enum RouteMode { Existing, Fastest, Shortest }
