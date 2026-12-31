@@ -193,6 +193,19 @@ namespace AudioDrive {
         }
         public Surrounding Here(double x,double y,bool motorway,bool residentialStreet=false) {
             if(motorway) return Surrounding.Motorway;
+            if(Regions!=null) {
+                int bestRank=int.MinValue;
+                var kind=residentialStreet ? Surrounding.Residential : Surrounding.Countryside;
+                foreach(var r in Regions) {
+                    var found=r.Map.Acoustics.Local(r.LocalX(x),r.LocalY(y),residentialStreet,out int rank);
+                    if(rank>bestRank) { bestRank=rank; kind=found; }
+                }
+                return kind;
+            }
+            return Local(x,y,residentialStreet,out _);
+        }
+        [NonSerialized] internal RegionalMap[] Regions;
+        Surrounding Local(double x,double y,bool residentialStreet,out int rank) {
             List<Area> nearby;
             if(disk==null) cells.TryGetValue(World.GridKey(Cell(x),Cell(y)),out nearby);
             else disk.TryGet(World.GridKey(Cell(x),Cell(y)),out nearby);
@@ -200,6 +213,7 @@ namespace AudioDrive {
             foreach(var area in large) if((best==null || area.Rank>best.Rank) && area.Covers(x,y)) best=area;
             if(nearby!=null) foreach(var area in nearby)
                 if((best==null || area.Rank>best.Rank) && area.Covers(x,y)) best=area;
+            rank=best?.Rank??int.MinValue;
             if(best!=null && best.Kind==Surrounding.Residential && nearby!=null &&
                 nearby.Any(area=>area.Kind==Surrounding.Village && area.Covers(x,y))) return Surrounding.Village;
             return best==null ? (residentialStreet ? Surrounding.Residential : Surrounding.Countryside) : best.Kind;

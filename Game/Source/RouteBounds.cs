@@ -14,6 +14,19 @@ namespace AudioDrive {
         struct Segment { internal int Start; internal float Meters,Seconds; }
         const int Shift=11,Width=1<<Shift,Mask=Width-1;
         readonly int count;
+        readonly RegionalMap region;
+        readonly RegionalMap[] owners;
+        readonly RegionalNetwork network;
+        internal static int Aligned(int count) => checked(BlockCount(count)*Width);
+        // Keep each regional routing directory and its LRU independent. Only the
+        // small page-owner table and transitions at shared nodes span regions.
+        internal RouteBounds(RegionalNetwork network) {
+            this.network=network;
+            count=checked(network.End+network.Extra.Count);
+            owners=new RegionalMap[BlockCount(count)];
+            foreach(var r in network.Regions)
+                Array.Fill(owners,r,r.Offset>>Shift,BlockCount(r.Count));
+        }
         readonly string path;
         readonly long[] offsets;
         readonly byte[] checks;
@@ -72,7 +85,8 @@ namespace AudioDrive {
             output.Write(hashes);
             output.BaseStream.Position=end;
         }
-        internal RouteBounds(string path,BinaryReader input,CancellationToken cancel,int pageLimit=2048) {
+        internal RouteBounds(string path,BinaryReader input,CancellationToken cancel,int pageLimit=2048,RegionalMap region=null) {
+            this.region=region;
             cancel.ThrowIfCancellationRequested();
             this.path=path;
             long size=input.ReadInt64(),start=input.BaseStream.Position;
@@ -105,20 +119,46 @@ namespace AudioDrive {
         readonly int limit;
         internal int Resident { get { lock(recent) return recent.Count; } }
         // A search owns its cursor. A warm search needs no file handle.
-        sealed class Cursor(RouteBounds index) : IDisposable {
+        sealed class Cursor(RouteBounds index,CancellationToken cancel) : IDisposable {
             BinaryReader reader;
             int page=-1;
             Block current;
             internal BinaryReader Reader => reader??=new BinaryReader(new FileStream(index.path,FileMode.Open,FileAccess.Read,FileShare.Read,32768));
+            Dictionary<RegionalMap,Cursor> children;
             internal Block Get(int id) {
                 if(page!=id) {
-                    current=index.Load(id,this);
+                    if(index.owners==null) current=index.Load(id,this);
+                    else if(index.owners[id] is RegionalMap owner) {
+                        children??=new();
+                        if(!children.TryGetValue(owner,out var child)) {
+                            child=new Cursor(owner.Pages.LocalBounds(cancel),cancel);
+                            children.Add(owner,child);
+                        }
+                        current=child.Get(id-(owner.Offset>>Shift));
+                    } else current=index.ExtraBlock(id);
                     page=id;
                 }
                 return current;
             }
-            public void Dispose() => reader?.Dispose();
+            public void Dispose() {
+                reader?.Dispose();
+                if(children!=null) foreach(var child in children.Values) child.Dispose();
+            }
         }
+        Block ExtraBlock(int id) {
+            int start=(id<<Shift)-network.End;
+            int length=Math.Min(Width,network.Extra.Count-start);
+            var result=new Block {Roads=new Segment[length+1],Incoming=Array.Empty<int>(),Flags=Array.Empty<byte>()};
+            for(int i=0;i<length;i++) {
+                var road=network.Extra[start+i];
+                result.Roads[i]=Weight(road);
+            }
+            return result;
+        }
+        static Segment Weight(Road road) => new Segment {
+            Meters=(float)((road.Ferry?.Meters??road.Length)*0.9999999),
+            Seconds=(float)(road.Length/RoutePlan.TravelSpeed(road,double.MaxValue)*0.9999999)
+        };
         Block Load(int id,Cursor cursor) {
             lock(recent) {
                 var block=blocks[id];
@@ -151,12 +191,28 @@ namespace AudioDrive {
                 var segment=block.Roads[i];
                 if(!float.IsFinite(segment.Meters) || !float.IsFinite(segment.Seconds) ||
                     segment.Meters<0 || segment.Seconds<0) throw new InvalidDataException("Routing weight");
+                if(region!=null) {
+                    // A change of projection can shorten a segment. Preserve
+                    // admissibility, including endpoints snapped at a cut.
+                    int global=region.Offset+(id<<Shift)+i+1;
+                    if(region.Network.Weights.TryGetValue(global,out var edge)) {
+                        block.Roads[i]=Weight(edge);
+                        block.Roads[i].Start=pos;
+                    } else if(region.Scale<1) {
+                        block.Roads[i].Meters=(float)(segment.Meters*region.Scale);
+                        block.Roads[i].Seconds=(float)(segment.Seconds*region.Scale);
+                    }
+                }
                 int degree=input.ReadInt32();
                 if(degree<0 || degree>block.Incoming.Length-pos) throw new InvalidDataException("Routing degree");
                 for(int j=0;j<degree;j++,pos++) {
                     int from=input.ReadInt32();
                     if(from<1 || from>count) throw new InvalidDataException("Routing segment");
-                    block.Incoming[pos]=from; block.Flags[pos]=input.ReadByte();
+                    block.Incoming[pos]=from+(region?.Offset??0);
+                    byte flags=input.ReadByte();
+                    // Turn angles can change under reprojection. Forward A* still
+                    // charges the exact delay and enforces all access restrictions.
+                    block.Flags[pos]=region!=null && region.Scale!=1 ? (byte)(flags&(Toll|Ferry)) : flags;
                 }
             }
             if(pos!=block.Incoming.Length) throw new InvalidDataException("Routing arc count");
@@ -215,7 +271,7 @@ namespace AudioDrive {
         internal Estimate Calculate(Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
             CancellationToken cancel,int start=0,int reverse=0) {
             cancel.ThrowIfCancellationRequested();
-            using(var input=new Cursor(this))
+            using(var input=new Cursor(this,cancel))
                 return Search(input,goals,fastest,avoidTolls,avoidFerries,cancel,start,reverse);
         }
         Estimate Search(Cursor input,Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
@@ -250,10 +306,15 @@ namespace AudioDrive {
                 heap[k]=last; position[last]=k; position[v]=0;
                 int page=(v-1)>>Shift,local=(v-1)&Mask;
                 var block=input.Get(page);
-                for(int j=block.Roads[local].Start;j<block.Roads[local+1].Start;j++) {
-                    int flags=block.Flags[j];
+                int[] links=null;
+                network?.Incoming.TryGetValue(v,out links);
+                if(links!=null && avoidFerries && network.Weights[v].Ferry!=null) continue;
+                int first=links==null ? block.Roads[local].Start : 0;
+                int end=links?.Length??block.Roads[local+1].Start;
+                for(int j=first;j<end;j++) {
+                    int flags=links==null ? block.Flags[j] : 0;
                     if((flags&exclude)!=0) continue;
-                    int u=block.Incoming[j],other=(u-1)>>Shift;
+                    int u=links==null ? block.Incoming[j] : links[j],other=(u-1)>>Shift;
                     var road=(other==page ? block : input.Get(other)).Roads[(u-1)&Mask];
                     double next=cost[v]+(fastest?road.Seconds+(flags&63):road.Meters);
                     if(next>=cost[u]) continue;

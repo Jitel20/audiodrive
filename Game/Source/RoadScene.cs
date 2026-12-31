@@ -16,6 +16,7 @@ namespace AudioDrive {
     enum TrackKind { None=0, Railway=1, Tram=2 }
 
     sealed class AudibleTracks {
+        [NonSerialized] internal RegionalMap[] Regions;
         const int CellSize=200;
         struct Segment {
             public float X,Y,DX,DY;
@@ -53,36 +54,60 @@ namespace AudioDrive {
 
         internal IEnumerable<(TrackKind Kind,int Level)> LevelsNear(double x,double y,double radius) {
             var found=new HashSet<(TrackKind,int)>();
+            if(Regions!=null) {
+                foreach(var r in Regions) found.UnionWith(r.Map.Tracks.LevelsNear(x,y,radius,r));
+                return found;
+            }
+            return LevelsNear(x,y,radius,null);
+        }
+        IEnumerable<(TrackKind,int)> LevelsNear(double x,double y,double radius,RegionalMap projection) {
+            double qx=x,qy=y,range=radius;
+            projection?.Local(ref x,ref y,ref radius);
+            var found=new HashSet<(TrackKind,int)>();
             for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
                 for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
                     if(!TryCell(World.GridKey(i,j),out var group)) continue;
                     foreach(var segment in group)
-                        if(RoadLevels.Passes(x,y,segment.X,segment.Y,segment.X+segment.DX,segment.Y+segment.DY,radius))
+                        if(RoadLevels.Passes(qx,qy,projection?.X(segment.X)??segment.X,projection?.Y(segment.Y)??segment.Y,
+                            projection?.X(segment.X+segment.DX)??(segment.X+segment.DX),
+                            projection?.Y(segment.Y+segment.DY)??(segment.Y+segment.DY),range))
                             found.Add((segment.Kind,segment.Level));
                 }
             return found;
         }
 
         public bool Nearest(TrackKind kind,double x,double y,double radius,out double dx,out double dy) {
+            if(Regions==null) return Nearest(kind,x,y,radius,out dx,out dy,null);
+            dx=dy=0;
+            double best=radius*radius;
+            foreach(var r in Regions) {
+                if(!r.Map.Tracks.Nearest(kind,x,y,radius,out double sx,out double sy,r)) continue;
+                if(sx*sx+sy*sy<best) { dx=sx; dy=sy; best=sx*sx+sy*sy; }
+            }
+            return best<radius*radius;
+        }
+        bool Nearest(TrackKind kind,double x,double y,double radius,out double dx,out double dy,RegionalMap projection) {
             dx=dy=0;
             if(disk==null ? cells.Count==0 : disk.Empty) return false;
             double best=radius*radius;
+            double range=radius,scale=projection?.Scale??1;
+            projection?.Local(ref x,ref y,ref radius);
             for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
                 for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
                     List<Segment> group;
                     if(!TryCell(World.GridKey(i,j),out group)) continue;
                     foreach(var segment in group) {
                         if(segment.Kind!=kind || segment.Silent) continue;
-                        double fromX=segment.X-x,fromY=segment.Y-y;
-                        double length=(double)segment.DX*segment.DX+(double)segment.DY*segment.DY;
-                        double t=Math.Max(0,Math.Min(1,-(fromX*segment.DX+fromY*segment.DY)/length));
-                        double nearX=fromX+t*segment.DX,nearY=fromY+t*segment.DY;
+                        double fromX=(segment.X-x)*scale,fromY=segment.Y-y,sx=segment.DX*scale;
+                        double length=sx*sx+(double)segment.DY*segment.DY;
+                        double t=Math.Max(0,Math.Min(1,-(fromX*sx+fromY*segment.DY)/length));
+                        double nearX=fromX+t*sx,nearY=fromY+t*segment.DY;
                         double distance=nearX*nearX+nearY*nearY;
                         if(distance>=best) continue;
                         best=distance; dx=nearX; dy=nearY;
                     }
                 }
-            return best<radius*radius;
+            return best<range*range;
         }
     }
 

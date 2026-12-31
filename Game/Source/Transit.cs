@@ -120,6 +120,9 @@ namespace AudioDrive {
             return new TransitStop { Id=id,Name=name,Language=language,
                 Request=Tag(tags,"request_stop")=="yes"||Tag(tags,"on_demand")=="yes" };
         }
+        internal bool UsesNode(long id) => nodes.ContainsKey(id);
+        internal bool HasGaps(TransitIndex index) => rows.Count!=index.Lines.Length ||
+            index.Lines.Any(line=>line.MissingWays || line.MissingStops);
         internal bool UsesWay(long id) => ways.ContainsKey(id);
         public bool Way(long id,long[] refs,Dictionary<string,string> tags) {
             if(!ways.ContainsKey(id)) return false;

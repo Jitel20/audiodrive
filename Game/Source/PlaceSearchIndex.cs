@@ -18,6 +18,9 @@ namespace AudioDrive {
         }
         PlaceSearchIndex(string path,AddressStore places) { this.path=path; this.places=places; }
         PlaceSearchIndex[] parts;
+        internal static PlaceSearchIndex Join(RegionalMap[] regions) =>
+            regions.Any(r=>r.Map.PlaceSearch==null) ? null :
+            new PlaceSearchIndex(null,null) {parts=regions.SelectMany(r=>r.Map.PlaceSearch.parts).ToArray()};
         internal static PlaceSearchIndex Open(string path,AddressStore places) {
             var result=new PlaceSearchIndex(path,places);
             if(places.Parts!=null) {
@@ -98,6 +101,8 @@ namespace AudioDrive {
                 }
                 yield break;
             }
+            double centerX=x,centerY=y,range=radius;
+            places.Region?.Local(ref x,ref y,ref radius);
             var offsets=new HashSet<long>();
             using(var input=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536))) {
                 foreach(string key in keys.Distinct()) {
@@ -122,7 +127,7 @@ namespace AudioDrive {
             if(offsets.Count==0) yield break;
             foreach(var point in places.ReadAt(offsets.Order())) {
                 cancel.ThrowIfCancellationRequested();
-                yield return point;
+                if(places.Region==null || MapLocation.Distance(point,centerX,centerY)<=range) yield return point;
             }
         }
     }

@@ -62,6 +62,10 @@ namespace AudioDrive {
         double minX=double.PositiveInfinity,minY=double.PositiveInfinity,maxX=double.NegativeInfinity,maxY=double.NegativeInfinity;
 
         public StreetNames(string[] names) { Names=names; }
+        internal void Project(RegionalMap r) {
+            minX=r.X(minX); maxX=r.X(maxX);
+            minY=r.Y(minY); maxY=r.Y(maxY);
+        }
         public void Include(GeoPoint point) {
             minX=Math.Min(minX,point.X); minY=Math.Min(minY,point.Y);
             maxX=Math.Max(maxX,point.X); maxY=Math.Max(maxY,point.Y);
@@ -528,7 +532,10 @@ namespace AudioDrive {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             RouteBounds.Estimate bounds=null;
             var pages=current.To.Pages;
-            bool indexed=mode!=RouteMode.Existing && UseBounds(current,address);
+            // The straight-line distance can be very short across a strait
+            // even when the only way through is a distant ferry terminal.
+            bool indexed=mode!=RouteMode.Existing && (UseBounds(current,address) ||
+                pages?.Region!=null && targets.All(t=>t.Edge.To.Pages!=pages && t.Edge.Back.To.Pages!=pages));
             if(!indexed && !MayReach(current,reverse,targets)) return null;
             var starts=new HashSet<Road>(); LocalGroup(current,starts,cancel);
             var destinations=new HashSet<Road>();

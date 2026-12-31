@@ -93,6 +93,11 @@ namespace AudioDrive {
             left=points.Min(p=>p.X); right=points.Max(p=>p.X);
             bottom=points.Min(p=>p.Y); top=points.Max(p=>p.Y);
         }
+        internal AdministrativeArea Project(RegionalMap region) {
+            GeoPoint[][] Rings(GeoPoint[][] source) => source.Select(r=>r.Select(p=>
+                new GeoPoint {X=region.X(p.X),Y=region.Y(p.Y)}).ToArray()).ToArray();
+            return new AdministrativeArea(Name,Level,Rings(outer),Rings(inner),CountryCode,GameCountryOverride);
+        }
         public bool Contains(double x,double y) {
             return x>=left && x<=right && y>=bottom && y<=top &&
                 outer.Any(r=>Inside(r,x,y)) && !inner.Any(r=>Inside(r,x,y));
@@ -109,6 +114,7 @@ namespace AudioDrive {
 
     sealed class MapLocation {
         readonly double latitude,longitude,scale;
+        internal double Scale => scale;
         public MapLocation(double latitude,double longitude,double scale) {
             this.latitude=latitude; this.longitude=longitude; this.scale=scale;
         }

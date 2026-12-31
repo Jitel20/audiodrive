@@ -11,6 +11,7 @@ using System.Text.RegularExpressions;
 
 namespace AudioDrive {
     sealed class FerryInfo {
+        [NonSerialized] internal bool Projected;
         public double Meters,Seconds;
         public GeoPoint[] Path;
         public double[] Distances;

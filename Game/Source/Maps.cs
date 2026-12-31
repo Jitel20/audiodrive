@@ -85,6 +85,7 @@ namespace AudioDrive {
             get { return extra==null ? 0 : extra.VoiceRadius; }
             set { if(extra!=null || value!=0) Extra.VoiceRadius=value; }
         }
+        internal long NetworkId;
         [NonSerialized] internal WorldCache.Pages Pages;
         [NonSerialized] internal int Ordinal;
         internal int Page;
@@ -99,7 +100,7 @@ namespace AudioDrive {
         public bool HasRoads { get { return Pages!=null ? Page>0 : Link!=null || roads!=null && ((List<Road>)roads).Count>0; } }
         public List<Road> Roads {
             get {
-                if(Pages!=null) return Pages.At(this);
+                if(Pages!=null) return roads as List<Road> ?? Pages.At(this);
                 var link=Link;
                 if(link!=null) link.Owner.Expand();
                 return (List<Road>)(roads??(roads=new List<Road>(2)));
@@ -259,6 +260,8 @@ namespace AudioDrive {
         }
     }
     sealed class World {
+        [NonSerialized] internal RegionalMap[] Regions;
+        [NonSerialized] internal byte[] LinkData;
         public TransitIndex Transit=new TransitIndex();
         public readonly List<Spot> Junctions=new List<Spot>();
         public readonly List<Spot> Places=new List<Spot>();
@@ -300,6 +303,10 @@ namespace AudioDrive {
         }
         internal Dictionary<string,string> RoadTags(long id) {
             if(DiskRoadTags!=null) return DiskRoadTags.Read(id);
+            if(Regions!=null) foreach(var region in Regions) {
+                var result=region.Tags(id);
+                if(result!=null) return result;
+            }
             Dictionary<string,string> tags;
             return roadTags.TryGetValue(id,out tags) ? tags : null;
         }
@@ -363,7 +370,7 @@ namespace AudioDrive {
                 List<Spot> points; if(!localityCells.TryGetValue(key,out points)) localityCells.Add(key,points=new List<Spot>());
                 points.Add(point);
             }
-            IndexRoads();
+            if(Regions==null) IndexRoads();
             IndexAreas();
         }
         static int AreaCell(double coordinate) { return (int)Math.Floor(coordinate/20000); }
@@ -412,7 +419,9 @@ namespace AudioDrive {
             }
             roadsIndexed=true;
         }
-        internal IEnumerable<Spot> RoadsNear(double x,double y,double radius) {
+        internal IEnumerable<Spot> RoadsNear(double x,double y,double radius,RegionalMap projection=null) {
+            if(Regions!=null && radius<=50000)
+                return Regions.SelectMany(r=>r.RoadsNear(x,y,radius)).Distinct();
             if(!roadsIndexed || radius>50000 || double.IsInfinity(radius)) return Junctions;
             var found=new HashSet<Spot>();
             for(int i=Cell(x-radius);i<=Cell(x+radius);i++) for(int j=Cell(y-radius);j<=Cell(y+radius);j++) {
@@ -426,6 +435,8 @@ namespace AudioDrive {
                     found.Add(Junctions[ordinal]);
                 }
             }
+            // Long road endpoints are already in the selection's coordinate system.
+            if(projection!=null) { x=projection.X(x); y=projection.Y(y); radius*=Math.Max(1,projection.Scale); }
             // Check endpoint bounds without pulling remote road blocks into the local cache.
             for(int i=0;i<longRoadNodes.Count;i+=2) {
                 var node=longRoadNodes[i]; var end=longRoadNodes[i+1];
@@ -774,6 +785,26 @@ namespace AudioDrive {
             return Load(new[] {file},lat,lon,progress);
         }
         public static World Load(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides=null,Dictionary<string,string> labels=null,string addressIndex=null,long spoolThreshold=128L*1024*1024) {
+            if(double.IsNaN(lat) && files.Length>1 && AddressStore.IsManaged(addressIndex)) {
+                files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                if(files.Length>1) {
+                    for(int attempt=0;attempt<=files.Length;attempt++) {
+                        try {
+                            var joined=JoinRegions(files,progress,drivingSides,labels,addressIndex,spoolThreshold);
+                            if(joined!=null) return joined;
+                            break;
+                        } catch(InvalidDataException error) when(attempt<files.Length && error.Data.Contains(typeof(WorldCache))) {
+                            // A join may be the first access to a damaged tile.
+                            // The reader has marked its owner for isolated repair.
+                            progress("Восстанавливаю индекс карты…");
+                        }
+                    }
+                }
+            }
+            return LoadFlat(files,lat,lon,progress,drivingSides,labels,addressIndex,spoolThreshold);
+        }
+        static World LoadFlat(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
+            Dictionary<string,string> labels,string addressIndex,long spoolThreshold) {
             string preparedPath=addressIndex==null ? null : addressIndex+PreparedMapSuffix;
             if(preparedPath!=null) try {
                 return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold);
@@ -849,9 +880,12 @@ namespace AudioDrive {
                 bool auto=double.IsNaN(lat);
                 if(store!=null && !store.IsBuilding) map.Origin(store.Latitude,store.Longitude);
                 else if(!auto) map.Origin(lat,lon);
+                if(files.Length==1 && snapshot!=null && AddressStore.IsManaged(addressIndex))
+                    map.linkRecords=new BinaryWriter(new MemoryStream());
                 map.Import(files,drivingSides,progress,preparedPath);
                 map.EndRegion();
                 map.world.Transit=map.transit.Finish();
+                map.RecordTransitGaps();
                 map.transit=null;
                 progress("Соединяю дорожную сеть и адреса…");
                 World result;
@@ -1045,7 +1079,7 @@ namespace AudioDrive {
                 double longitude=lon-lon0;
                 longitude-=360*Math.Floor((longitude+180)/360);
                 double x=longitude*lonScale,y=(lat-lat0)*111195;
-                if(roadNode) nodes[id]=new Spot {X=x,Y=y,GateSideOnly=privateAccessNodes.Contains(id)};
+                if(roadNode) nodes[id]=new Spot {NetworkId=id,X=x,Y=y,GateSideOnly=privateAccessNodes.Contains(id)};
                 else nodes.SetGeometry(id,x,y);
                 return;
             }
@@ -1078,7 +1112,7 @@ namespace AudioDrive {
                 return;
             }
             bool tagged=place!="" || searchName!="" || address!="" || locality || RoadToll.IsPoint(tags) || Get(tags,"barrier")=="border_control" || Get(tags,"amenity")=="border_control";
-            var spot=new Spot { X=delta*lonScale,Y=(lat-lat0)*111195,Name=searchName=="" ? place : searchName,Address=address,Street=tagged ? Street(tags) : "",Voice=voice,
+            var spot=new Spot { NetworkId=id,X=delta*lonScale,Y=(lat-lat0)*111195,Name=searchName=="" ? place : searchName,Address=address,Street=tagged ? Street(tags) : "",Voice=voice,
                 Tags=tagged ? new Dictionary<string,string>(tags) : null,
                 OsmId=tagged ? id : 0,OsmType=tagged ? "node" : null,
                 MapSource=tagged ? mapNames[fileIndex] : null,
@@ -1276,6 +1310,7 @@ namespace AudioDrive {
                     if(id>=0) continue;
                     var point=nodes[id] as Spot;
                     if(point==null) continue;
+                    if(linkRecords!=null) cutNodes.Add((id,way.Id,way.Layer));
                     Spot nearest=null;
                     double best=radius*radius;
                     foreach(var item in candidates) {
@@ -1411,6 +1446,7 @@ namespace AudioDrive {
             pending.Clear();
             if(compacted>0) progress("Уплотнено промежуточных узлов: "+compacted+".");
             progress(GameLanguage.Text("Обрабатываю паромные переправы и границы.","Processing ferry crossings and boundaries."));
+            SaveLinkData();
             BuildFerries();
             ways.Clear();
             BuildGeography();
@@ -1446,11 +1482,7 @@ namespace AudioDrive {
                 if(point.Link!=null) continue;
                 foreach(var road in point.Roads) {
                     if(viaWays.Count!=0 && viaWays.Contains(road.WayId)) restrictedPoints.Add(point);
-                    if(RoadLinks.NodeApplies(road)) continue;
-                    road.Control=null;
-                    road.TollAtEnd=null;
-                    road.EndImpact&=~(RoadImpact.Railway|RoadImpact.Tram|RoadImpact.SpeedBump|RoadImpact.RaisedTable|
-                        RoadImpact.RumbleStrip|RoadImpact.CattleGrid);
+                    RoadLinks.ApplyLevel(road);
                 }
             }
             SpecialRoad.GroupReversibleRoads(world);
@@ -1545,8 +1577,12 @@ namespace AudioDrive {
                     foreach(var exits in paths) {
                         if(incoming.Turns==null) incoming.Turns=new List<TurnPath>();
                         if(incoming.Turns.Any(p=>p.Relation==rule.Id && p.Exits.SequenceEqual(exits))) continue;
-                        incoming.Turns.Add(new TurnPath {Relation=rule.Id,Id=++pathId,Exits=exits,
-                            Only=rule.Kind.StartsWith("only_",StringComparison.Ordinal)});
+                        // Newly joined paths must not collide with a path id
+                        // already allocated by a regional importer.
+                        var path=new TurnPath {Relation=rule.Id,Id=world.Regions==null ? ++pathId : --pathId,Exits=exits,
+                            Only=rule.Kind.StartsWith("only_",StringComparison.Ordinal)};
+                        incoming.Turns.Add(path);
+                        if(world.Regions!=null) incoming.To.Pages.Region.Network.KeepRestriction(incoming);
                     }
                 }
             }

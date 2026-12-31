@@ -410,6 +410,10 @@ namespace AudioDrive {
                 member.Id=Scope(member.Id,fileIndex,member.Type==0 ? 30000000000L : 3000000000L);
                 members[j]=member;
             }
+            if(linkRecords!=null && (restriction || Get(tags,"type")=="connectivity" ||
+                TransitBuilder.Mode(Get(tags,"route"))!="" || TransitBuilder.Mode(Get(tags,"route_master"))!="" ||
+                Get(tags,"public_transport") is "stop_area" or "stop_area_group"))
+                SaveRelation(id,members,tags,restriction);
             if(restriction) AddRestriction(id,members,tags); else MapRelation(id,members,tags);
         }
         // The typed way layer already owns the full record. Ordinary polygons
@@ -428,6 +432,10 @@ namespace AudioDrive {
                 previous=Delta(reader,previous);
                 if(usage==WayUse.Geometry) nodes.AddGeometry(clipped ? Scope(previous,fileIndex,30000000000L) : previous);
             }
+            SkipTags(reader);
+            return true;
+        }
+        static void SkipTags(BinaryReader reader) {
             int strings=2*ReadCount(reader,65536);
             Span<byte> scratch=stackalloc byte[512];
             for(int i=0;i<strings;i++) {
@@ -439,9 +447,8 @@ namespace AudioDrive {
                     length-=take;
                 }
             }
-            return true;
         }
-        bool ReadRegion(string path,bool clipped) {
+        bool ReadRegion(string path,bool clipped,bool transportOnly=false) {
             if(!File.Exists(path)) return false;
             try {
                 using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,1048576))
@@ -477,6 +484,10 @@ namespace AudioDrive {
                             return true;
                         }
                         long id=lastId=Delta(reader,lastId);
+                        if(transportOnly) {
+                            ReplayTransport(reader,kind,id,clipped);
+                            continue;
+                        }
                         if(kind==Record.Node) RegionNode(id,reader.ReadDouble(),reader.ReadDouble(),ReadTags(reader),clipped);
                         else if(kind==Record.Way) {
                             if(ReplayLightWay(reader,id,clipped)) continue;

@@ -229,6 +229,13 @@ namespace AudioDrive {
                 !from.HasLayer && !to.HasLayer && (Level(from)==0 || Level(to)==0) && angle<1.82;
             return slip && (from.WayEnd || to.AtWayStart) && angle<1.05;
         }
+        internal static void ApplyLevel(Road incoming) {
+            if(NodeApplies(incoming)) return;
+            incoming.Control=null;
+            incoming.TollAtEnd=null;
+            incoming.EndImpact&=~(RoadImpact.Railway|RoadImpact.Tram|RoadImpact.SpeedBump|RoadImpact.RaisedTable|
+                RoadImpact.RumbleStrip|RoadImpact.CattleGrid);
+        }
         public static bool NodeApplies(Road incoming) {
             int level=Level(incoming);
             var point=incoming.To;

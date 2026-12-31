@@ -24,6 +24,28 @@ namespace AudioDrive {
         readonly Dictionary<string,IndexRange> groups=new Dictionary<string,IndexRange>(StringComparer.OrdinalIgnoreCase);
         TextSearchIndex(string path,AddressStore store) { this.path=path; this.store=store; }
         TextSearchIndex[] parts;
+        Dictionary<string,HashSet<string>> extraPrefixes;
+        internal static TextSearchIndex Join(RegionalMap[] regions,Func<World,TextSearchIndex> get,
+            Dictionary<string,HashSet<string>> extra) {
+            if(regions.Any(r=>get(r.Map)==null)) return null;
+            var combined=new TextSearchIndex(null,null) {parts=regions.SelectMany(r=>get(r.Map).parts).ToArray()};
+            foreach(var part in combined.parts) part.extraPrefixes=extra;
+            return combined;
+        }
+        internal static Dictionary<string,HashSet<string>> Aliases(World world) {
+            // A neighbouring extract may supply a translation for a previously
+            // indexed street. Widen only the affected prefix lists. The normal
+            // address matcher verifies the full name and geographic proximity.
+            var extra=new Dictionary<string,HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach(var street in world.StreetAliases.Values.SelectMany(s=>s).Where(s=>s.Names.Length>1).Distinct()) {
+                var keys=street.Names.SelectMany(Prefixes).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                foreach(var key in keys) {
+                    if(!extra.TryGetValue(key,out var options)) extra.Add(key,options=new(StringComparer.OrdinalIgnoreCase));
+                    options.UnionWith(keys);
+                }
+            }
+            return extra;
+        }
         internal static TextSearchIndex Open(string path,AddressStore store,World world) =>
             Open(path,store,world,store==world.DiskAddresses);
         static TextSearchIndex Open(string path,AddressStore store,World world,bool addresses) {
@@ -105,6 +127,13 @@ namespace AudioDrive {
             var prefixes=words.Where(word=>word.Length>=3 && word.Take(3).All(WordCharacter)).Select(word=>word.Substring(0,3))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if(prefixes.Length==0) return store.All();
+            if(extraPrefixes!=null && prefixes.Any(extraPrefixes.ContainsKey)) {
+                var options=prefixes.Select(key=>extraPrefixes.TryGetValue(key,out var keys) ?
+                    keys.Where(groups.ContainsKey).Select(k=>groups[k]).ToArray() :
+                    groups.TryGetValue(key,out var only) ? new[]{only} : Array.Empty<IndexRange>())
+                    .MinBy(group=>group.Sum(g=>(long)g.Count));
+                return store.ReadAt(options.SelectMany(Offsets).Distinct());
+            }
             var lists=new List<IndexRange>();
             foreach(string key in prefixes) {
                 IndexRange group;
@@ -135,7 +164,7 @@ namespace AudioDrive {
             if(parts==null) return LocalityMatches(query,random,cancel).Items;
             var matches=new List<(int,IEnumerable<Spot>)>();
             foreach(var part in parts) matches.Add(part.LocalityMatches(query,random,cancel));
-            return AddressStore.ShuffleParts(matches,random);
+            return AddressStore.ShuffleParts(matches,random).Where(p=>p!=null);
         }
         (int Count,IEnumerable<Spot> Items) LocalityMatches(string query,Random random,System.Threading.CancellationToken cancel) {
             // Use complete locality names so short names, translations and names
@@ -149,7 +178,7 @@ namespace AudioDrive {
                 count=checked(count+pair.Value.Count);
                 ranges.Add((count,pair.Value.Offset));
             }
-            return (count,count==0 ? Enumerable.Empty<Spot>() : store.ReadAt(Pick()));
+            return (count,count==0 ? Enumerable.Empty<Spot>() : store.ReadAt(Pick(),preserveCount:true));
 
             IEnumerable<long> Pick() {
                 using var reader=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,4096,FileOptions.RandomAccess));

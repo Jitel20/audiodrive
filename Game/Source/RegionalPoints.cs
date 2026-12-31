@@ -27,9 +27,11 @@ namespace AudioDrive {
         Dictionary<string,StreetBounds> streets;
         int left=int.MaxValue,right=int.MinValue,bottom=int.MaxValue,top=int.MinValue;
 
-        internal bool Intersects(double x,double y,double radius) =>
-            double.IsPositiveInfinity(radius) ||
-            Cell(x+radius)>=left && Cell(x-radius)<=right && Cell(y+radius)>=bottom && Cell(y-radius)<=top;
+        internal bool Intersects(double x,double y,double radius) {
+            if(double.IsPositiveInfinity(radius)) return true;
+            Region?.Local(ref x,ref y,ref radius);
+            return Cell(x+radius)>=left && Cell(x-radius)<=right && Cell(y+radius)>=bottom && Cell(y-radius)<=top;
+        }
         void Bounds() {
             foreach(long key in cells.Keys) {
                 int x=(int)(key>>32),y=unchecked((int)key);
@@ -37,6 +39,42 @@ namespace AudioDrive {
                 bottom=Math.Min(bottom,y); top=Math.Max(top,y);
             }
         }
+        // Probe only overlapping occupied cells, not every record in either
+        // extract. Compare OSM identity, never names or rounded coordinates.
+        internal static HashSet<(string,long)> Overlap(AddressStore first,AddressStore second) {
+            var duplicates=new HashSet<(string,long)>();
+            foreach(var a in first.Parts) foreach(var b in second.Parts) {
+                var (small,big)=a.cells.Count<=b.cells.Count ? (a,b) : (b,a);
+                var nearby=new HashSet<long>();
+                var selected=new List<long>();
+                foreach(var pair in small.cells) {
+                    double x=small.Region.X(((int)(pair.Key>>32)+0.5)*250);
+                    double y=small.Region.Y((unchecked((int)pair.Key)+0.5)*250);
+                    double radius=130*Math.Max(1,small.Region.Scale);
+                    big.Region.Local(ref x,ref y,ref radius);
+                    bool found=false;
+                    for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
+                        for(int j=Cell(y-radius);j<=Cell(y+radius);j++)
+                            if(big.cells.TryGetValue(World.GridKey(i,j),out var offset)) {
+                                nearby.Add(offset);
+                                found=true;
+                            }
+                    if(found) selected.Add(pair.Value);
+                }
+                if(selected.Count==0) continue;
+                using var left=Open(small.path);
+                using var right=Open(big.path);
+                var ids=new HashSet<(string,long)>();
+                foreach(var offset in selected.Order())
+                    foreach(var p in small.ReadCell(left,offset,true))
+                        if(p.OsmId>0) ids.Add((p.OsmType,p.OsmId));
+                foreach(var offset in nearby.Order())
+                    foreach(var p in big.ReadCell(right,offset,true))
+                        if(ids.Contains((p.OsmType,p.OsmId))) duplicates.Add((p.OsmType,p.OsmId));
+            }
+            return duplicates;
+        }
+
         // Draw from the whole selection. A village with one address must not be
         // as likely as an entire city merely because it occupies a separate file.
         internal static IEnumerable<T> ShuffleParts<T>(List<(int Count,IEnumerable<T> Items)> groups,Random random) {

@@ -2342,6 +2342,16 @@ static class AutopilotLaneSmoke {
             var world=MapImport.Load(new[]{files[0],files[i]},0,0,_=>{},addressIndex:Path.Combine(dir,"pair"+i+".bin"));
             Check(world.Junctions.Count==(i==1 ? 3 : 4),"synthetic seam way, level and distance "+i);
         }
+        for(int i=1;i<data.Length;i++) {
+            var pair=new[]{files[0],files[i]};
+            for(int j=0;j<2;j++) {
+                string key=AddressStore.CachePath(dir,pair,null);
+                var map=MapImport.Load(pair,double.NaN,0,_=>{},addressIndex:key);
+                Check(map.Regions?.Length==2 && map.Junctions.Count==(i==1 ? 3 : 4),
+                    "independent synthetic seam way, level, order and distance "+i);
+                Array.Reverse(pair);
+            }
+        }
         var steps=new List<string>();
         var reverse=MapImport.Load(new[]{files[1],files[0]},0,0,steps.Add,addressIndex:Path.Combine(dir,"reverse.bin"));
         Check(reverse.Junctions.Count==3 && steps.Count(t=>t.Contains("дорожный слой"))==2,
@@ -2354,6 +2364,115 @@ static class AutopilotLaneSmoke {
             repaired.Junctions.Count==6,"damaged seam rebuilt with other regional layers intact");
         Console.WriteLine("PASS clipped PBFs, synthetic id collisions, different levels, parallel ways, distance, reorder and seam recovery.");
     }
+    static void CheckRegionalRoads(string directory) {
+        string root=Directory.CreateDirectory(Path.Combine(directory,"region-roads")).FullName;
+        string Write(string name,string data) {
+            var path=Path.Combine(root,name+".osm");
+            File.WriteAllText(path,"<osm version='0.6'>"+data+"</osm>");
+            return path;
+        }
+        string a=Write("west",@"<node id='1' lat='50' lon='1'/><node id='2' lat='50.1' lon='1.2'/>
+            <way id='51'><nd ref='1'/><nd ref='2'/><tag k='highway' v='primary'/></way>");
+        string b=Write("middle",@"<node id='2' lat='50.1' lon='1.2'/><node id='3' lat='50.2' lon='1.4'/>
+            <way id='52'><nd ref='2'/><nd ref='3'/><tag k='highway' v='primary'/><tag k='name' v='Bridge'/></way>");
+        string c=Write("east",@"<node id='3' lat='50.2' lon='1.4'/><node id='4' lat='50.3' lon='1.6'/>
+            <node id='5' lat='50.30001' lon='1.6'><tag k='tourism' v='hotel'/><tag k='name' v='Lodge'/></node>
+            <node id='6' lat='50.301' lon='1.601'/>
+            <way id='53'><nd ref='3'/><nd ref='4'/><tag k='highway' v='primary'/></way>
+            <way id='54'><nd ref='5'/><nd ref='6'/><tag k='railway' v='tram'/></way>");
+        string Index(params string[] files)=>AddressStore.CachePath(root,files,null);
+        string Snapshot(params string[] files)=>Index(files)+MapImport.PreparedMapSuffix+WorldCache.Suffix;
+        World Load(params string[] files)=>MapImport.Load(files,double.NaN,0,_=>{},addressIndex:Index(files),spoolThreshold:0);
+        Spot Node(World w,long id)=>w.Junctions.Single(p=>p.NetworkId==id);
+        RoutePlan[] Plans(World w,long from,long to)=>RoutePlan.Alternatives(w,Node(w,from).Roads.Single(),0,Node(w,to),null,0,180);
+        void Verify(World w) {
+            Check(w.Regions?.Length==3 && w.Junctions.Count==4 && w.Junctions.SelectMany(p=>p.Roads)
+                .Select(r=>r.CacheId).Distinct().Count()==6,"separate global routing ids");
+            foreach(var p in w.Junctions) foreach(var road in p.Roads)
+                Check(road.Back.To==p && road.To.Roads.Contains(road.Back),"reciprocal regional edge");
+            var routes=Plans(w,1,4);
+            Check(routes.Length==2 && routes.All(r=>r.Roads.Select(e=>e.WayId).SequenceEqual(new long[]{51,52,53}) &&
+                r.Meters>50000 && r.Meters<60000) && Plans(w,4,1).Length==2,"both long routes in both directions");
+            var at=w.Location.Point(50.3,1.6);
+            Check(w.RoadTags(52)["name"]=="Bridge" && w.PlacesFor(new[]{"transfer"},at.X,at.Y,5).Single().Name=="Lodge" &&
+                w.Tracks.Nearest(TrackKind.Tram,at.X,at.Y,5,out _,out _) && w.Around(at.X,at.Y,10).Any(p=>p.OsmId==5),
+                "spatial layers and tags agree across projections");
+            Check(w.Regions.All(r=>!r.Pages.HoldingBounds),"release all regional search scopes");
+        }
+        Load(a,b);
+        var pair=Index(a,b)+".links-v2.bin";
+        var pairTime=File.GetLastWriteTimeUtc(pair);
+        var before=new[]{a,b}.Select(f=>File.GetLastWriteTimeUtc(Snapshot(f))).ToArray();
+        Verify(Load(a,b,c));
+        Check(File.Exists(pair) && File.GetLastWriteTimeUtc(pair)==pairTime &&
+            !File.Exists(Snapshot(a,b)) && !File.Exists(Snapshot(a,b,c)) &&
+            before.SequenceEqual(new[]{a,b}.Select(f=>File.GetLastWriteTimeUtc(Snapshot(f)))),"only C is compiled when adding it to A+B");
+        Check(Plans(Load(a,c),1,4).Length==0,"no crossing a missing region");
+        var reordered=Load(c,b,a);
+        Verify(reordered);
+        Check(Math.Abs(Plans(reordered,1,4)[0].Meters-Plans(Load(a,b,c),1,4)[0].Meters)<0.001,
+            "map order does not change route distance");
+        File.WriteAllBytes(pair,new byte[47]);
+        Verify(Load(a,b,c));
+        Check(new FileInfo(pair).Length>47,"damaged pair directory recreated");
+        Verify(Load(a,b,c));
+        using(var file=File.Open(Snapshot(b),FileMode.Open,FileAccess.ReadWrite))
+        using(var reader=new BinaryReader(file)) {
+            file.Position=4;
+            file.Position=reader.ReadInt64()+12;
+            long end=reader.ReadInt64();
+            file.Position=end-1;
+            byte rotated=(byte)(file.ReadByte()^1);
+            file.Position=end-1;
+            file.WriteByte(rotated);
+        }
+        Verify(Load(a,b,c));
+        Check(!File.Exists(Snapshot(b)+".invalid"),"broken seam tile repaired on first access");
+        File.WriteAllBytes(Snapshot(b),new byte[31]);
+        Verify(Load(a,b,c));
+        Check(File.GetLastWriteTimeUtc(Snapshot(a))==before[0] && new FileInfo(Snapshot(b)).Length>31,
+            "repair only B when its network is damaged");
+        var changed=File.ReadAllText(b).Replace("Bridge","Renamed Road");
+        File.WriteAllText(b,changed);
+        var updated=Load(a,b,c);
+        Check(updated.RoadTags(52)["name"]=="Renamed Road" && Plans(updated,1,4).Length==2 &&
+            File.GetLastWriteTimeUtc(Snapshot(a))==before[0],"updating B invalidates its links, not A");
+        File.WriteAllText(b,changed.Replace("Renamed Road","Bridge"));
+        string middle=string.Concat(System.Xml.Linq.XElement.Load(b).Elements());
+        string denied=Write("ban",middle+@"
+            <relation id='77'><member type='way' ref='51' role='from'/><member type='node' ref='2' role='via'/>
+            <member type='way' ref='52' role='to'/><tag k='type' v='restriction'/><tag k='restriction' v='no_straight_on'/></relation>");
+        var closed=Load(a,denied,c);
+        Check(Plans(closed,1,4).Length==0 && Plans(closed,4,1).Length==2,"one-way restriction spanning the boundary");
+        string via=Write("via",middle+@"<relation id='78'><member type='way' ref='51' role='from'/>
+            <member type='way' ref='52' role='via'/><member type='way' ref='53' role='to'/>
+            <tag k='type' v='restriction'/><tag k='restriction' v='no_straight_on'/></relation>");
+        var limited=Load(a,via,c);
+        Check(Plans(limited,1,4).Length==0 && Plans(limited,4,1).Length==2,"turn restriction across three regions");
+        string overlap=Write("overlap",@"<node id='1' lat='50' lon='1'/><node id='2' lat='50.1' lon='1.2'/>
+            <node id='3' lat='50.2' lon='1.4'/>
+            <way id='51'><nd ref='1'/><nd ref='2'/><tag k='highway' v='primary'/></way>
+            <way id='52'><nd ref='2'/><nd ref='3'/><tag k='highway' v='primary'/><tag k='name' v='Bridge'/></way>");
+        Verify(Load(a,overlap,c));
+        string ferry=Write("ferry",@"<node id='2' lat='50.1' lon='1.2'/><node id='3' lat='50.2' lon='1.4'/>
+            <node id='40' lat='50.19' lon='1.39'/>
+            <way id='52'><nd ref='2'/><nd ref='3'/><tag k='route' v='ferry'/><tag k='duration' v='00:15'/></way>
+            <way id='99'><nd ref='3'/><nd ref='40'/><tag k='highway' v='primary'/></way>");
+        var island=Load(a,ferry,c);
+        Check(RoutePlan.Alternatives(island,Node(island,1).Roads.Single(),0,Node(island,4),null,0,180,false,true).Length==0,
+            "avoid ferries across separate networks");
+        var token=new CancellationTokenSource();
+        try {
+            RoutePlan.Alternatives(island,Node(island,1).Roads.Single(),0,Node(island,4),null,0,180,false,false,
+                token.Token,progress:_=>token.Cancel());
+            Check(false,"multi-region cancellation");
+        } catch(OperationCanceledException) {}
+        Check(island.Regions.All(r=>!r.Pages.HoldingBounds),"cancelled multi-region search releases scopes");
+        Check(Plans(island,1,4).Count(r=>r.Roads.Any(e=>e.Ferry!=null))==2 &&
+            Plans(Load(a,ferry,c),4,1).Length==2,"cross-region ferry contributes both directions to routing");
+        Console.WriteLine("PASS independent road networks, long routes, missing middle, restrictions, overlap, ferry, repair and spatial layers.");
+    }
+
     static void CheckRegionalPoints(string directory) {
         string root=Directory.CreateDirectory(Path.Combine(directory,"region-points")).FullName;
         string a=Path.Combine(root,"a.osm"),b=Path.Combine(root,"b.osm"),c=Path.Combine(root,"c.osm");
@@ -2391,6 +2510,7 @@ static class AutopilotLaneSmoke {
         Check(first.DiskAddresses.Parts.Count==2 && first.AllAddresses.Count()==2,"separate node and polygon address records");
         var saved=Directory.GetFiles(folder,"points-*.bin").ToDictionary(f=>f,File.GetLastWriteTimeUtc);
         string use=Directory.GetFiles(folder,"use-*.bin").Single();
+        string damaged=Directory.GetFiles(folder,"region-v6-*-2.bin.gz").Single();
         Check(!File.Exists(Index(a)+MapImport.PreparedMapSuffix),"managed single region has no redundant recovery archive");
         var pair=Load(a,b);
         Check(pair.DiskAddresses.Parts.Count==3 && first.DiskAddresses.Parts.All(old=>pair.DiskAddresses.Parts.Any(p=>p.FilePath==old.FilePath)) &&
@@ -2411,8 +2531,14 @@ static class AutopilotLaneSmoke {
                 "routing still crosses the shared node");
         }
         Verify(pair);
+        var copy=Path.Combine(root,"overlap.osm");
+        File.Copy(a,copy);
+        var overlap=Load(a,copy,b);
+        Verify(overlap);
+        Check(overlap.Regions.Length==3 && overlap.Around(0,0,100).Count(p=>p.Name=="Oak Lodge")==1 &&
+            RoutePlan.SearchStart(overlap,"Birch 25").Count()==1,"overlap emits a point once in nearby and text indexes");
         Verify(Load(a,b));
-        Check(steps.Count==1,"warm regional point load");
+        Check(steps.Count==1,"warm regional point load: "+string.Join(" / ",steps));
         Check(Load(a).AllAddresses.Count()==2 && steps.Count==1,"disabled region disappears on warm return");
         var alias=Load(a,b,c);
         Check(RoutePlan.SearchStart(alias,"Rivière 17").Any() && !RoutePlan.SearchStart(Load(a,b),"Rivière 17").Any(),
@@ -2423,20 +2549,21 @@ static class AutopilotLaneSmoke {
             "reordered regions use the correct projection");
         // Detect damaged data in a large prefetched stream. A failed reader
         // must release the producer and rebuild only this pass from its source.
-        string damaged=Directory.GetFiles(folder,"region-v6-*-2.bin.gz").First();
         using(var large=new FileStream(damaged,FileMode.Create,FileAccess.Write)) large.SetLength(1048577);
         File.Delete(Index(a)+MapImport.PreparedMapSuffix+WorldCache.Suffix);
-        File.Delete(Index(a,b)+MapImport.PreparedMapSuffix+WorldCache.Suffix);
+        var untouched=Index(b)+MapImport.PreparedMapSuffix+WorldCache.Suffix;
+        var unchanged=File.GetLastWriteTimeUtc(untouched);
         var recovered=Load(a);
         Check(recovered.AllAddresses.Count()==2 && File.Exists(Index(a)+MapImport.PreparedMapSuffix+WorldCache.Suffix),
             "single region checkpoint repair");
         Verify(Load(a,b));
-        Check(new FileInfo(damaged).Length<1048576,"failed compressed read replaced after retry");
+        Check(new FileInfo(damaged).Length<1048576 && File.Exists(untouched) && File.GetLastWriteTimeUtc(untouched)==unchanged,
+            "failed compressed read replaced after retry without touching the healthy region");
         File.WriteAllBytes(use,new byte[45]);
         File.WriteAllBytes(first.DiskAddresses.Parts[0].FilePath,new byte[1]);
         Verify(Load(a,b));
         Check(File.ReadAllBytes(use).Length!=45 && !Directory.GetFiles(folder,"ad-cache-*").Any(),"recover a broken regional file and way decisions");
-        File.WriteAllBytes(Index(a,b),new byte[1]);
+        File.WriteAllBytes(Index(a,b)+".transit-v1.bin",new byte[1]);
         Verify(Load(a,b));
         var orphan=Path.Combine(folder,"points-v1-"+new string('F',64)+".bin");
         File.WriteAllText(orphan,"unused");
@@ -2449,6 +2576,7 @@ static class AutopilotLaneSmoke {
     }
     static void CheckPreparedMap(string fixture) {
         CheckRegionalPoints(AppDomain.CurrentDomain.BaseDirectory);
+        CheckRegionalRoads(AppDomain.CurrentDomain.BaseDirectory);
         string folder=AppDomain.CurrentDomain.BaseDirectory;
         Check(WorldCache.Workers(1,8000)==1 && WorldCache.Workers(16,512)==1 &&
             WorldCache.Workers(8,2048)==2 && WorldCache.Workers(16,8192)==4,"bounded worker policy");
@@ -4106,8 +4234,11 @@ static class AutopilotLaneSmoke {
                 <osm><node id="2" lat="0" lon="0.001"/><node id="3" lat="0.01" lon="0.05"/><node id="4" lat="0" lon="0.1"/>
                 <way id="100"><nd ref="2"/><nd ref="3"/><nd ref="4"/><tag k="route" v="ferry"/><tag k="motorcar" v="yes"/><tag k="duration" v="2"/></way></osm>
                 """);
-            var index=Path.Combine(folder.FullName,"addresses.bin");
-            var world=MapImport.Load(new[]{west,east},0,0,_=>{},addressIndex:index);
+            var files=new[]{west,east};
+            var index=AddressStore.CachePath(folder.FullName,files,null);
+            File.Copy(Path.Combine(folder.FullName,"ferry-osm-100.xml"),Path.Combine(folder.FullName,"MapCache","ferry-osm-100.xml"));
+            var world=MapImport.Load(files,double.NaN,0,_=>{},addressIndex:index);
+            Check(world.Regions?.Length==2,"international ferry uses regional networks");
             var roads=world.Junctions.SelectMany(p=>p.Roads).ToArray();
             var ferry=roads.Single(r=>r.Ferry!=null && r.MappedForward);
             Check(ferry.Back.Allowed && ferry.Ferry.Path.Length==3 && ferry.Ferry.Path[1].Y>1000,"original geometry joins both docks");

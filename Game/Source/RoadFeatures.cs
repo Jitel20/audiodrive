@@ -258,7 +258,8 @@ namespace AudioDrive {
         public readonly string Key;
         TurnState(List<Progress> paths) {
             active=paths;
-            Key=string.Join(",",paths.OrderBy(p=>p.Path.Id).ThenBy(p=>p.Step).Select(p=>p.Path.Id+":"+p.Step));
+            Key=string.Join(",",paths.OrderBy(p=>p.Path.Relation).ThenBy(p=>p.Path.Id).ThenBy(p=>p.Step)
+                .Select(p=>p.Path.Relation+":"+p.Path.Id+":"+p.Step));
         }
         public TurnState Advance(Road incoming,Road outgoing) {
             if(active.Count==0 && incoming.Turns==null) return Empty;

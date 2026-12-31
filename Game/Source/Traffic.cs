@@ -3,6 +3,7 @@ using System.Collections.Generic;
 
 namespace AudioDrive {
     sealed class BarrierMap {
+        [NonSerialized] internal RegionalMap[] Regions;
         sealed class Segment {
             public double X,Y,DX,DY;
             public int Layer;
@@ -15,7 +16,7 @@ namespace AudioDrive {
             sections=new Dictionary<long,List<Segment>>(World.GridComparer);
         }
         bool TryCell(long key,out List<Segment> list) { return disk==null ? sections.TryGetValue(key,out list) : disk.TryGet(key,out list); }
-        bool Empty { get { return disk==null ? sections.Count==0 : disk.Empty; } }
+        bool Empty { get { return Regions==null && (disk==null ? sections.Count==0 : disk.Empty); } }
         static int Cell(double coord) { return (int)Math.Floor(coord/24); }
         public void Add(GeoPoint from,GeoPoint to,int layer) {
             double dx=to.X-from.X,dy=to.Y-from.Y;
@@ -36,6 +37,11 @@ namespace AudioDrive {
         public double Limit(double x,double y,double dx,double dy,int layer,double padding=0.06) {
             if(Empty) return 1;
             double nearest=1;
+            if(Regions!=null) {
+                foreach(var r in Regions)
+                    nearest=Math.Min(nearest,r.Map.Barriers.Limit(r.LocalX(x),r.LocalY(y),dx/r.Scale,dy,layer,padding));
+                return nearest;
+            }
             for(int cx=Cell(Math.Min(x,x+dx));cx<=Cell(Math.Max(x,x+dx));cx++)
                 for(int cy=Cell(Math.Min(y,y+dy));cy<=Cell(Math.Max(y,y+dy));cy++) {
                     List<Segment> list;

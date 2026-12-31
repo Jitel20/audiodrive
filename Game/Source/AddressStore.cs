@@ -120,7 +120,20 @@ namespace AudioDrive {
             writer.Write(spot.Tags==null ? 0 : spot.Tags.Count);
             if(spot.Tags!=null) foreach(var tag in spot.Tags) { writer.Write(tag.Key); writer.Write(tag.Value); }
         }
-        static Spot Read(BinaryReader input) {
+        internal RegionalMap Region;
+        internal readonly HashSet<(string,long)> Omitted=new();
+        bool Visible(Spot p) => Omitted.Count==0 || !Omitted.Contains((p.OsmType,p.OsmId));
+        AddressStore() {}
+        internal static AddressStore Join(RegionalMap[] regions,Func<World,AddressStore> get) {
+            var first=get(regions[0].Map);
+            var view=new AddressStore {Latitude=first.Latitude,Longitude=first.Longitude,Parts=new()};
+            foreach(var region in regions) foreach(var part in get(region.Map).Parts) {
+                part.Region=region;
+                view.Parts.Add(part);
+            }
+            return view;
+        }
+        Spot Read(BinaryReader input) {
             var spot=new Spot {X=input.ReadDouble(),Y=input.ReadDouble(),Name=input.ReadString(),
                 Address=input.ReadString(),Street=input.ReadString(),Level=input.ReadInt32(),HasLevel=input.ReadBoolean(),
                 IndexKinds=input.ReadByte(),Voice=(PlaceVoice)input.ReadInt32(),VoiceRadius=input.ReadDouble(),Entrance=input.ReadBoolean(),
@@ -130,6 +143,10 @@ namespace AudioDrive {
             if(count>0) {
                 spot.Tags=new Dictionary<string,string>(count);
                 for(int i=0;i<count;i++) spot.Tags.Add(input.ReadString(),input.ReadString());
+            }
+            if(Region!=null) {
+                Region.Project(spot);
+                spot.OsmId=Region.Scope(spot.OsmId);
             }
             return spot;
         }
@@ -159,12 +176,14 @@ namespace AudioDrive {
                 }
             }
         }
-        internal IEnumerable<Spot> ReadAt(IEnumerable<long> offsets) {
+        internal IEnumerable<Spot> ReadAt(IEnumerable<long> offsets,bool preserveCount=false) {
             using(var input=Open(path)) {
                 foreach(long offset in offsets) {
                     if(offset<HeaderSize || offset>=end) throw new InvalidDataException("Place index address");
                     input.BaseStream.Position=offset; input.ReadInt64();
-                    yield return Read(input);
+                    var p=Read(input);
+                    if(Visible(p)) yield return p;
+                    else if(preserveCount) yield return null;
                 }
             }
         }
@@ -175,16 +194,21 @@ namespace AudioDrive {
             }
             using(var input=Open(path)) {
                 input.BaseStream.Position=HeaderSize;
-                while(input.BaseStream.Position<end) { input.ReadInt64(); yield return Read(input); }
+                while(input.BaseStream.Position<end) {
+                    input.ReadInt64();
+                    var p=Read(input);
+                    if(Visible(p)) yield return p;
+                }
             }
         }
-        static IEnumerable<Spot> ReadCell(BinaryReader input,long offset) {
+        IEnumerable<Spot> ReadCell(BinaryReader input,long offset,bool all=false) {
             while(offset!=0) {
                 input.BaseStream.Position=offset;
                 long previous=input.ReadInt64();
                 if(previous!=0 && (previous<HeaderSize || previous>=offset)) throw new InvalidDataException("Address cell chain");
                 offset=previous;
-                yield return Read(input);
+                var p=Read(input);
+                if(all || Visible(p)) yield return p;
             }
         }
         public IEnumerable<Spot> Around(double x,double y,double radius) {
@@ -193,6 +217,7 @@ namespace AudioDrive {
                     foreach(var item in part.Around(x,y,radius)) yield return item;
                 yield break;
             }
+            Region?.Local(ref x,ref y,ref radius);
             BinaryReader input=null;
             try {
                 for(int i=Cell(x-radius);i<=Cell(x+radius);i++)
@@ -224,6 +249,9 @@ namespace AudioDrive {
         List<long> CellOffsets(double? x,double? y,double radius) {
             List<long> offsets=null;
             if(x.HasValue && y.HasValue) {
+                double cx=x.Value,cy=y.Value;
+                Region?.Local(ref cx,ref cy,ref radius);
+                x=cx; y=cy;
                 offsets=new List<long>();
                 for(int i=Cell(x.Value-radius);i<=Cell(x.Value+radius);i++)
                     for(int j=Cell(y.Value-radius);j<=Cell(y.Value+radius);j++) {
@@ -267,6 +295,7 @@ namespace AudioDrive {
             // Large order searches stream directly from disk and do not evict the driving neighbourhood.
             if(radius>1000) return Around(x,y,radius);
             if(Parts!=null) return Parts.Where(p=>p.Intersects(x,y,radius)).SelectMany(p=>p.AroundCached(x,y,radius));
+            Region?.Local(ref x,ref y,ref radius);
             lock(recent) {
                 var result=new List<Spot>();
                 BinaryReader input=null;
