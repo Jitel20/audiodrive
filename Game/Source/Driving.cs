@@ -427,7 +427,7 @@ namespace AudioDrive {
                             group.Key>0?GameLanguage.Text("Направо","Right"):GameLanguage.Text("Прямо","Straight ahead"))+
                             " — "+string.Join(", ",group.Select(exit=>exit.Name).Distinct())).ToArray();
                     if(names.Length>0) return GameLanguage.Text($"Перекрёсток через {Math.Round(distance)} м. ",
-                        $"Intersection in {Math.Round(distance)} meters. ")+string.Join(". ",names)+".";
+                        $"Intersection in {GameLanguage.Meters(distance)}. ")+string.Join(". ",names)+".";
                 }
                 var next=choices.Count==1?choices[0]:Choose(road,choices)??Continuation(road,choices);
                 if(next==null) break;
@@ -463,7 +463,7 @@ namespace AudioDrive {
                 index=exitIndex;
                 return close;
             }
-            if(index<0) return GameLanguage.Text($"До цели примерно {Math.Round(distance)} м.",$"About {Math.Round(distance)} meters to your destination.");
+            if(index<0) return GameLanguage.Text($"До цели примерно {Math.Round(distance)} м.",$"About {GameLanguage.Meters(distance)} to your destination.");
             var from=Route.Roads[index-1]; var to=Route.Roads[index];
             string direction=side<0 ? GameLanguage.Text("поверните налево","turn left") :
                 side>0 ? GameLanguage.Text("поверните направо","turn right") : GameLanguage.Text("продолжайте прямо","continue straight");
@@ -484,7 +484,7 @@ namespace AudioDrive {
                     .Where(lane=>connection.Carry(from,to,lane).HasValue).ToArray();
                 if(suitable.Length>0) lanes=GameLanguage.Text(" Подходящие полосы, счёт слева: "," Suitable lanes, counting from the left: ")+string.Join(", ",suitable)+".";
             }
-            return GameLanguage.Text($"Через {Math.Round(distance)} м {direction}.",$"In {Math.Round(distance)} meters, {direction}.")+lanes;
+            return GameLanguage.Text($"Через {Math.Round(distance)} м {direction}.",$"In {GameLanguage.Meters(distance)}, {direction}.")+lanes;
         }
 
         int RoundaboutExit(int start,TurnState turns) {

@@ -34,6 +34,14 @@ static class LocalizationSmoke {
                 }
             }
         }
+        string combined=GameWindow.DrivingNotice(null,null,"Съезд перекрыт ограждением.",true,true,"Cruise control reduced to 30 kilometers per hour.");
+        if(combined!="The exit is blocked by a fence. A physical barrier prevents you from changing lanes. Crossing a solid lane line. Cruise control reduced to 30 kilometers per hour." ||
+            GameWindow.DrivingNotice(null,null,null,false,false,null)!=null)
+            throw new Exception("Unexpected combined warning: "+combined);
+        if(GameLanguage.Meters(1.4)!="1 meter" || GameLanguage.Meters(0.9)!="1 meter" ||
+            GameLanguage.Meters(1.4,1)!="1.4 meters" || GameLanguage.Meters(0)!="0 meters" ||
+            GameLanguage.Meters(2)!="2 meters" || GameLanguage.Meters(21)!="21 meters")
+            throw new Exception("Distance units must agree with the rounded value");
         using var list=new MenuListBox();
         void CheckItem(string text) {
             list.Items.Add(text);

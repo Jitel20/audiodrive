@@ -159,7 +159,8 @@ namespace AudioDrive {
                         tollStartsSection=next.Toll!=null;
                         if(distance<gateDistance) { gateRoad=null; gateDistance=distance; }
                         if(announcedToll!=UpcomingTollKey)
-                            SpecialMessage("Пункт оплаты через "+Math.Round(distance)+" метров. Автомобиль остановится. Для оплаты нажмите F11.");
+                            SpecialMessage(GameLanguage.Text("Пункт оплаты через ","Toll booth in ")+GameLanguage.Meters(distance)+
+                                GameLanguage.Text(". Автомобиль остановится. Для оплаты нажмите F11.",". The car will stop. Press F11 to pay."));
                         break;
                     }
                     turns=turns.Advance(road,next);

@@ -188,7 +188,7 @@ namespace AudioDrive {
                 speedWarnings=new SpeedWarnings();
                 speedWarnings.Update(car.SpeedLimit,0,0,false);
                 environment=new EnvironmentDirector(); environmentClock=0;
-                string report=(GameLanguage.Text("Вы вернулись на базу. Расстояние ","You have returned to base. Distance: ")+Math.Round(transfer.Meters)+GameLanguage.Text(" м. Прошло "," meters. Time elapsed: ")+
+                string report=(GameLanguage.Text("Вы вернулись на базу. Расстояние ","You have returned to base. Distance: ")+GameLanguage.Meters(transfer.Meters,shortRussian:true)+GameLanguage.Text(". Прошло ",". Time elapsed: ")+
                     Math.Round(transfer.Seconds)+GameLanguage.Text(" секунд. Израсходовано "," seconds. Fuel used: ")+transfer.Liters.ToString("0.00")+GameLanguage.Text(" л. "," liters. ")+
                     driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd();
                 try { UseBase(rental,arrivalReport:report); }

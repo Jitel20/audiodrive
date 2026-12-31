@@ -87,7 +87,7 @@ namespace AudioDrive {
             return string.IsNullOrWhiteSpace(l.Network)?string.IsNullOrWhiteSpace(l.Operator)?GameLanguage.Text("Прочие маршруты","Other routes"):l.Operator:
                 l.Network+(string.IsNullOrWhiteSpace(l.Operator)||l.Network==l.Operator?"":". "+l.Operator);
         }
-        static string Km(double m) {return m<1000?Math.Round(m)+GameLanguage.Text(" м"," meters"):(m/1000).ToString("0.0")+GameLanguage.Text(" км"," km");}
+        static string Km(double m) {return m<1000?GameLanguage.Meters(m,shortRussian:true):(m/1000).ToString("0.0")+GameLanguage.Text(" км"," km");}
         void TransitMenu(RentalBase rental) {
             var d=tripProfiles.Active;
             if(d.TransitJob!=null){ResumeTransit();return;}

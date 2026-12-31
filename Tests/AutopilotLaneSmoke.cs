@@ -1325,7 +1325,7 @@ static class AutopilotLaneSmoke {
                 estonianDab.GroupBy(s=>s.MultiplexKey).All(g=>g.Select(s=>s.Name).Distinct().Count()==(g.First().Multiplex=="2002"?1:12)) &&
                 estonianDab.Where(s=>s.Url!="").Select(s=>s.Name).Distinct().Count()==23,"Estonian DAB+ catalogue");
             var amRows=entries.Where(row=>row[6]=="Mw" || row[6]=="Lw").ToArray();
-            Check(amRows.Length==30 && amRows.Count(row=>row[6]=="Lw")==2 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
+            Check(amRows.Length==40 && amRows.Count(row=>row[6]=="Lw")==2 && amRows.Count(row=>row[7]=="RU")==10 && amRows.Count(row=>row[7]=="EE" && row[1]=="1035" && row[2]=="Radio Eli" && row[5]!="")==1 &&
                 amRows.Count(row=>row[1]=="765" && row[5]!="")==8 &&
                 amRows.Count(row=>row[7]=="RU" && (row[1]=="1485" || row[1]=="1584"))==2,"FMscan AM catalogue");
             var finnish=entries.Where(row=>row.Length==8 && row[7]=="FI").Select(row=>new RadioStation(row)).ToArray();
@@ -1358,7 +1358,7 @@ static class AutopilotLaneSmoke {
                 russian.Select(s=>Tuple.Create(s.City,s.Frequency,s.Name)).Distinct().Count()==9255 && russian.Count(s=>s.Url!="")==8524,
                 "all 89 Russian regions are present without duplicated stations");
             var addedFm=new Dictionary<string,int>{{"KG",199},{"SG",18},{"LI",1},{"BN",17},{"LU",43},{"UZ",150},
-                {"PL",1171},{"TM",269},{"TJ",85}};
+                {"PL",1171},{"TM",269},{"TJ",85},{"SK",435},{"HU",376}};
             Check(addedFm.All(country=>entries.Count(row=>row.Length==8 && row[7]==country.Key && row[6]=="FM")==country.Value),
                 "FM catalogue row counts by country");
             var luxDigital=entries.Where(row=>row.Length==11 && row[10]=="LU").Select(row=>new RadioStation(row)).ToArray();
@@ -1377,7 +1377,23 @@ static class AutopilotLaneSmoke {
                 amRows.Where(row=>row[7]=="TJ").Select(row=>new RadioStation(row)).Select(s=>s.Frequency)
                 .OrderBy(f=>f).SequenceEqual(new[]{972.0,1143.0,1251.0,1296.0,1323.0}),
                 "Polish and Tajik AM frequencies");
-            Check(entries.Length==15664 && entries.All(row=>row.Length>=7),
+            var slovak=entries.Where(row=>row.Length==11 && row[10]=="SK").Select(row=>new RadioStation(row)).ToArray();
+            Check(slovak.Length==210 && slovak.All(s=>s.Band==RadioBand.DabPlus && s.Url!="") &&
+                slovak.GroupBy(s=>s.MultiplexKey).Count()==15 &&
+                slovak.GroupBy(s=>s.MultiplexKey).All(g=>g.Select(s=>s.Name).Distinct().Count()==14) &&
+                slovak.Any(s=>s.Distance(48.15,17.11)<50),"Slovak DAB+ services and Bratislava reception");
+            var hungaryAm=amRows.Where(row=>row[7]=="HU").Select(row=>new RadioStation(row)).ToArray();
+            Check(hungaryAm.Length==10 && hungaryAm.All(s=>s.Band==RadioBand.Mw && s.Url!="") &&
+                hungaryAm.Single(s=>s.Frequency==540).Distance(46.83,19.03)<5,"Hungarian medium wave including Solt");
+            foreach(var country in new[]{"SK","HU"}) {
+                var fm=entries.Where(row=>row.Length==8 && row[7]==country && row[6]=="FM").Select(row=>new RadioStation(row)).ToArray();
+                Check(fm.All(s=>s.Band==RadioBand.Fm && s.Frequency>=87.5 && s.Frequency<=108) &&
+                    fm.Select(s=>(s.City,s.Frequency,s.Name)).Distinct().Count()==fm.Length &&
+                    fm.Count(s=>s.Url!="")== (country=="SK"?435:367) &&
+                    fm.Any(s=>s.Url!="" && (country=="SK"?s.Distance(48.15,17.11):s.Distance(47.5,19.04))<50),
+                    country+" FM frequencies, streams and reception in the capital");
+            }
+            Check(entries.Length==16695 && entries.All(row=>row.Length>=7),
                 $"world radio catalogue row count and format. Actual rows: {entries.Length}");
         }
         var japanese=new RadioStation(new[]{"Tokyo","90.1","Test","35.7","139.7","","Japan"});
