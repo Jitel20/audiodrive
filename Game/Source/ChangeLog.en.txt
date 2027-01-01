@@ -1,3 +1,8 @@
+Version 0.7.4
+- AudioDrive now saves each region’s road network separately. Adding a neighboring map takes less time and memory because the game can reuse the roads it has already processed.
+- Finding routes across maps is faster, including routes that use ferries. Fixed duplicate landmarks where maps overlap.
+- The first time you open your maps after this update, AudioDrive will rebuild their road networks. You won’t need to download the maps again.
+
 Version 0.7.3
 - Added radio coverage in Slovakia (FM and DAB+) and Hungary (FM and medium wave).
 - Fixed mixed-language driving alerts and the wording of distance announcements in English.
