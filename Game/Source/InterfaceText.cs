@@ -279,42 +279,66 @@ namespace AudioDrive {
         static readonly Regex appName=new(@"(?<![\p{L}\p{N}])(Такси|Еда)\.([a-z]{2})(?![\p{L}\p{N}])",RegexOptions.CultureInvariant);
         static readonly Lazy<Dictionary<string,string[]>> additional=new(()=>
             GameLanguage.LocalizedRows("Interface.en.tsv",2,0,loadRegardlessOfLanguage:true));
-        static readonly Lazy<(Regex Pattern,Dictionary<string,string[]> Rows)> fragments=new(()=> {
+        static readonly Lazy<(Regex Pattern,Dictionary<string,string[]> Rows)> fragments=new(()=>FragmentCatalogue(false));
+        static readonly Lazy<(Regex Pattern,Dictionary<string,string[]> Rows)> polishFragments=new(()=>FragmentCatalogue(true));
+        static (Regex Pattern,Dictionary<string,string[]> Rows) FragmentCatalogue(bool polish) {
             var rows=GameLanguage.LocalizedRows("InterfaceFragments.en.tsv",2,0,loadRegardlessOfLanguage:true);
+            if(polish) foreach(var row in GameLanguage.LocalizedRows("InterfaceFragments.pl.tsv",2,0,loadRegardlessOfLanguage:true))
+                rows[row.Key]=row.Value;
             string alternatives=string.Join("|",rows.Keys.OrderByDescending(key=>key.Length).Select(key=>
                 (char.IsLetterOrDigit(key[0]) ? @"(?<![\p{L}\p{N}])" : "")+Regex.Escape(key)+
                 (char.IsLetterOrDigit(key[^1]) ? @"(?![\p{L}\p{N}])" : "")));
             var pattern=new Regex(alternatives.Length==0 ? "(?!)" : alternatives,
                 RegexOptions.CultureInvariant|RegexOptions.Compiled);
             return (pattern,rows);
+        }
+
+        // Polish captions share the Russian keys. A missing row falls back to English.
+        static readonly Lazy<Dictionary<string,string[]>> polishCaptions=new(()=>
+            GameLanguage.LocalizedRows("Interface.pl.tsv",2,0,loadRegardlessOfLanguage:true));
+        static readonly Lazy<Dictionary<string,string>> polishCountries=new(()=> {
+            var names=GameLanguage.LocalizedRows("Countries.pl.tsv",2,0,loadRegardlessOfLanguage:true);
+            var result=new Dictionary<string,string>(StringComparer.Ordinal);
+            using var reader=new StreamReader(typeof(InterfaceText).Assembly.GetManifestResourceStream("Countries.tsv"));
+            while(reader.ReadLine() is string line) {
+                var fields=line.Split('\t');
+                if(fields.Length>=2 && names.TryGetValue(fields[0],out var name)) result[fields[1]]=name[1];
+            }
+            return result;
         });
 
-        internal static string Translate(string text) => GameLanguage.Code==GameLanguage.English ? English(text) : text;
+        internal static string Translate(string text) => GameLanguage.Code switch {
+            GameLanguage.English=>English(text),
+            GameLanguage.Polish=>Polish(text),
+            _=>text
+        };
+        internal static string English(string text) => Render(text,false);
+        internal static string Polish(string text) => Render(text,true);
 
-        internal static string English(string text) {
+        static string Render(string text,bool polish) {
             if(string.IsNullOrEmpty(text)) return text;
-            if(TryCaption(text,out var translation)) return translation;
-            if(countries.Value.TryGetValue(text,out translation)) return translation;
+            if(TryCaption(text,polish,out var translation)) return translation;
+            if(TryCountry(text,polish,out translation)) return translation;
             if(!text.Any(c=>c is >= '\u0400' and <= '\u04ff')) return text;
             // Look up complete rows before applying any fragment replacements.
             // A fragment inside a book title or a sentence can destroy its key.
             if(text.Contains('\n'))
                 return string.Join(Environment.NewLine,text.Split('\n').Select(line=>English(line.TrimEnd('\r'))));
             const string granted=", оформлено по заявлению";
-            if(text.EndsWith(granted,StringComparison.Ordinal) && TryCaption(granted,out var suffix))
-                return English(text[..^granted.Length])+suffix;
-            text=appName.Replace(text,app=>(app.Groups[1].Value=="Такси" ? "Taxi." : "Food.")+app.Groups[2].Value);
-            var catalogue=fragments.Value;
+            if(text.EndsWith(granted,StringComparison.Ordinal) && TryCaption(granted,polish,out var suffix))
+                return Render(text[..^granted.Length],polish)+suffix;
+            text=appName.Replace(text,app=>(app.Groups[1].Value=="Такси" ? "Taxi." : polish ? "Jedzenie." : "Food.")+app.Groups[2].Value);
+            var catalogue=(polish ? polishFragments : fragments).Value;
             text=catalogue.Pattern.Replace(text,match=>catalogue.Rows[match.Value][1]);
-            return TranslateParts(text,0);
+            return TranslateParts(text,0,polish);
         }
 
         // A settings label can contain commas or a dash. Keep the entire
         // label together until it has been looked up separately from its value.
         static readonly string[] separators={". ","; ",": "," — ",", "};
         // Bound recursion by the number of separator types even for very long reports.
-        static string TranslateParts(string text,int start) {
-            if(TryCaption(text,out var value) || countries.Value.TryGetValue(text,out value)) return value;
+        static string TranslateParts(string text,int start,bool polish) {
+            if(TryCaption(text,polish,out var value) || TryCountry(text,polish,out value)) return value;
             for(int i=start;i<separators.Length;i++) {
                 string separator=separators[i];
                 if(!text.Contains(separator,StringComparison.Ordinal)) continue;
@@ -323,8 +347,8 @@ namespace AudioDrive {
                     string part=parts[k];
                     bool sentence=separator==". " && k<parts.Length-1;
                     // Splitting sentences removes the period from the lookup key.
-                    string translated=sentence && TryCaption(part+".",out string full) ?
-                        full : TranslateParts(part,i+1);
+                    string translated=sentence && TryCaption(part+".",polish,out string full) ?
+                        full : TranslateParts(part,i+1,polish);
                     if(sentence && translated!=part) translated=translated.TrimEnd('.');
                     parts[k]=translated;
                 }
@@ -332,7 +356,10 @@ namespace AudioDrive {
             }
             return text;
         }
-        static bool TryCaption(string text,out string translation) {
+        static bool TryCountry(string text,bool polish,out string translation) =>
+            (polish ? polishCountries : countries).Value.TryGetValue(text,out translation);
+        static bool TryCaption(string text,bool polish,out string translation) {
+            if(polish && polishCaptions.Value.TryGetValue(text,out var localized)) { translation=localized[1]; return true; }
             if(captions.TryGetValue(text,out translation)) return true;
             if(!additional.Value.TryGetValue(text,out var row)) return false;
             translation=row[1];

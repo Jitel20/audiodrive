@@ -15,7 +15,9 @@ namespace AudioDrive {
         readonly HashSet<string> keys=new HashSet<string>(StringComparer.Ordinal);
         bool multinational;
         internal string Name { get { return multinational ? Brand+" ("+InterfaceText.Translate(CountryName)+")" : Brand; } }
-        internal string Description { get { if(GameLanguage.Code==GameLanguage.English)
+        internal string Description { get { if(GameLanguage.Code==GameLanguage.Polish)
+            return $"Dostawa zakupów ze sklepów sieci {Brand}. Aby się zarejestrować, odwiedź najbliższy sklep. Dostawy zwiększają reputację w tej sieci.";
+            if(GameLanguage.Code==GameLanguage.English)
             return $"Deliver groceries from {Brand} stores. To register, visit the nearest branch. Deliveries earn reputation with this chain.";
             return "Доставка продуктов из магазинов сети "+Brand+
             ". Для регистрации посетите ближайший филиал. За доставки начисляется репутация этой сети."; } }
@@ -114,7 +116,8 @@ namespace AudioDrive {
             var letter=PhoneData.Send(driver,Country,"Регистрация завершена",
                 driver.FullName+", теперь вы можете доставлять заказы из магазинов нашей сети. Оплачен взнос: "+
                 money.DescribeAmount(currency,fee,System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+".",now,true,Name,englishSubject:"Registration complete",
-                englishBody:$"{driver.FullName}, you can now deliver orders from our stores. Registration fee paid: {money.DescribeAmount(currency,fee,System.Globalization.CultureInfo.GetCultureInfo("en-US"))}.");
+                englishBody:$"{driver.FullName}, you can now deliver orders from our stores. Registration fee paid: {money.DescribeAmount(currency,fee,System.Globalization.CultureInfo.GetCultureInfo("en-US"))}.",
+                polishSubject:"Rejestracja zakończona",polishBody:$"{driver.FullName}, możesz teraz dostarczać zamówienia z naszych sklepów. Zapłacona opłata rejestracyjna: {money.DescribeAmount(currency,fee,System.Globalization.CultureInfo.GetCultureInfo("pl-PL"))}.");
             try { save(); }
             catch {
                 account.Registered=false;
@@ -129,9 +132,15 @@ namespace AudioDrive {
         static readonly int[] thresholds={0,100,250,500,900,1500};
         internal static int Level(long reputation) { return Array.FindLastIndex(thresholds,value=>value<=Math.Max(0,reputation)); }
         internal static int Discount(long reputation) { return Level(reputation)*5; }
-        internal static string Progress(long reputation,bool? english=null) {
+        internal static string Progress(long reputation,string language=null) {
             int level=Level(reputation);
-            if(english??(GameLanguage.Code==GameLanguage.English)) {
+            language??=GameLanguage.Code;
+            if(language==GameLanguage.Polish) {
+                string next=level==ranks.Length-1 ? "Najwyższa ranga." :
+                    $"Następna ranga: {InterfaceText.Polish(ranks[level+1])}, od {thresholds[level+1]} punktów reputacji.";
+                return $"{InterfaceText.Polish(ranks[level])}. Reputacja: {reputation}. {next} Zniżka w sklepach sieci: {Discount(reputation)}%.";
+            }
+            if(language==GameLanguage.English) {
                 string next=level==ranks.Length-1 ? "Highest rank." :
                     $"Next rank: {InterfaceText.English(ranks[level+1])} at {thresholds[level+1]} reputation.";
                 return $"{InterfaceText.English(ranks[level])}. Reputation: {reputation}. {next} Store discount: {Discount(reputation)}%.";

@@ -1,0 +1,245 @@
+Wersja 0.7.3
+- Dodano radio na Słowacji (FM i DAB+) i na Węgrzech (FM i fale średnie).
+- W wersji angielskiej poprawiono łączone ostrzeżenia drogowe i podawanie odległości.
+
+Wersja 0.7.2
+- Szkolenie czeka z pierwszą wskazówką, aż okno jazdy stanie się aktywne. Każda nowa trasa zaczyna się od wskazówek. F8 powtarza je, a F10 ponownie wyznacza trasę szkoleniową.
+- Spacja podczas wczytywania map podaje, jaka część pliku jest już odczytana albo ile obiektów mapy przetworzono przy łączeniu dróg i adresów.
+- Naprawiono nieprzetłumaczone komunikaty wczytywania i sortowanie alfabetyczne w języku angielskim. Poprawiono angielskie teksty w całej grze.
+
+Wersja 0.7.1.1
+- Drobne poprawki
+
+Wersja 0.7.1
+- Poprawiono angielskie teksty w menu, wskazówkach, poczcie, pomocy i egzaminach na obywatelstwo.
+- Naprawiono zapowiedzi eSpeak NG dla pasażerów, gdy ścieżka folderu tymczasowego zawiera znaki spoza alfabetu łacińskiego.
+- Czytnik ekranu odczytuje pytanie o język. Wybór języka zapisuje się w ustawieniach gry.
+- Dodano instrukcje po rosyjsku i angielsku, odnośnik do anglojęzycznej grupy na Telegramie i opis zmian w języku gry w oknie aktualizacji.
+
+Wersja 0.7
+- Dodano język angielski. Język wybiera się przy pierwszym uruchomieniu albo w ustawieniach.
+
+Wersja 0.6.7
+- Dodano radio w Polsce. Dostępne są FM, DAB+, fale długie i średnie.
+- Dodano radio w Turkmenistanie. Dostępne są FM i DAB+.
+- Dodano radio w Tadżykistanie. Dostępne są FM i fale średnie.
+
+Wersja 0.6.6
+- Dodano radio FM w Uzbekistanie.
+
+Wersja 0.6.5
+- Usunięto zbędną zapowiedź „Okno dialogowe” w menu bazy i przy wyborze kursu komunikacji miejskiej.
+- Dodano FM w Kirgistanie, Singapurze, Liechtensteinie, Brunei i Luksemburgu, fale średnie w Kirgistanie i DAB+ w Luksemburgu.
+
+Wersja 0.6.4
+- Dodano radio w Kazachstanie. Odbiornik obsługuje FM, UKF i jedną częstotliwość fal średnich.
+- Ctrl+H podaje drogi i tory powyżej i poniżej. Radio włącza i wyłącza teraz Ctrl+Shift+R.
+
+Wersja 0.6.3
+- Radio cichnie po wyjściu z samochodu. Po powrocie odbiornik znów stroi się na poprzednią stację, stosownie do miejsca i pory dnia.
+- Radio w taksówce i w każdym kursie komunikacji miejskiej obsługuje się osobno. Po wyjściu wyłącza się, aby nie przeszkadzać w czytaniu raportu.
+- Tytuły okien, komunikaty i dokumentacja używają teraz nazwy AudioDrive.
+
+Wersja 0.6.2
+- W menu głównym jest dział „Kontakt i grupy”, w którym można napisać do autora i otworzyć rosyjskojęzyczną grupę gry na Telegramie.
+- Usunięto zbędne zapowiedzi NVDA przy przechodzeniu między menu i wczytywaniu map. Zmiana ustawienia podaje jego nową wartość. Powrót z podmenu przywraca wybraną pozycję.
+- Dla międzynarodowych przepraw promowych gra może pobrać brakujące odcinki trasy z OpenStreetMap i je zapamiętać. Sprawdzenie położenia na promie poza granicami krajów daje odpowiedź „Wody neutralne”.
+
+Wersja 0.6.1
+- Skrócono zapowiedzi NVDA przy otwieraniu ekranów gry.
+- Ustawienia korzystają ze zwykłych list. Głośność i szybkość mowy zmienia się strzałkami w lewo i w prawo. Przy zmianie szybkości SAPI gra podaje nową wartość procentową.
+- Wyszukiwanie adresów i punktów orientacyjnych podzielono na ekran wpisywania i ekran wyników. Enter rozpoczyna wyszukiwanie lub wybiera wynik, a Escape wraca do zapytania.
+
+Wersja 0.6
+- Gra działa teraz na .NET 11 i zawiera potrzebne środowisko.
+- Postacie zapisują się teraz w bazie SQLite, z historią zmian i kopią zapasową.
+- Usprawniono obliczanie tras, odczyt pamięci podręcznej map i wczytywanie dźwięków.
+- Szybsze jest wyszukiwanie zamówień i losowych adresów bazy. Gra dokładniej rozróżnia miejscowości o podobnych nazwach. Escape przerywa długie wyszukiwanie.
+- Przy pierwszym otwarciu mapy gra zaktualizuje pamięć podręczną dróg oraz indeksy adresów i kategorii punktów.
+- Naprawiono wybór zleceń państwowych na drogach jednokierunkowych.
+- Naciśnięcie Ctrl, które przerywa mowę SAPI, przywraca głośność dźwięków ściszonych na czas mowy.
+- Radio ponownie łączy się ze strumieniem po przerwie w przesyłaniu danych. Naprawiono spóźnione dźwięki odtwarzane po zakończeniu jazdy.
+- W samochodzie znów działa Shift+F3. Zmiany pasa i wybór skrętu wykonują się w kolejności naciskania klawiszy.
+- Naprawiono utratę fokusu po powrocie do jazdy: przytrzymanie Tab lub Escape nie przełącza już menu w kółko.
+- Przy otwieraniu mapy gra sprawdza bloki dróg w miarę ich używania. Podczas odtwarzania uszkodzonych danych poprawne indeksy zostają zachowane.
+- Podczas jazdy nawigacja ma pierwszeństwo przed komunikatami w tle. Nieaktualne komunikaty są pomijane.
+- Usprawniono odtwarzanie gry po przerwanej instalacji aktualizacji.
+
+Wersja 0.5.1
+- Naprawiono przywracanie postaci z kopii zapasowej. Jeśli zapis przy wyjściu z jazdy się nie uda, można spróbować ponownie albo zostać w grze.
+- Naprawiono wykrywanie podmienionych lub uszkodzonych map i skrócono nazwy plików pamięci podręcznej. Po aktualizacji pamięć podręczna odtworzy się raz, bez ponownego pobierania map.
+- Oczekiwanie na zezwolenie na przejazd wlicza się do czasu trasy, ale nie zwiększa odległości zamówienia. Autopilot czeka na zakończenie kontroli granicznej.
+- Dowóz paliwa można wezwać na drodze płatnej. Nieopłacone przejazdy nadal trzeba zapłacić.
+- Jeśli podczas zamówienia lub kursu włączysz ignorowanie zamknięć dróg, obniżenie nagrody obowiązuje do końca. Doprecyzowano wysokość nagród i premii.
+- Naprawiono część błędów mowy i radia cyfrowego.
+
+Wersja 0.5
+- Gra ponownie wykorzystuje dane przetworzonych już regionów i zużywa mniej pamięci przy tworzeniu pamięci podręcznej map. Po aktualizacji pamięć podręczna odtworzy się na nowo. Pobrane mapy można zachować.
+- W ustawieniach gry jest dział „Ustawienia realizmu”. Opcja ignorowania zamknięć dróg jest domyślnie wyłączona. Gdy działa, pieniądze, doświadczenie i reputacja za zamówienia i kursy są niższe o 50 procent. Kara sumuje się z innymi.
+- Przed wjazdem na teren prywatny zatrzymaj się i naciśnij F11, aby bezpłatnie poprosić o zezwolenie. Oczekiwanie trwa od 1 do 5 minut czasu gry.
+
+Wersja 0.4.7
+- Dodano radio na Litwie.
+
+Wersja 0.4.6
+- Nawigacja potrafi prowadzić przez granice i wybiera przejścia graniczne oznaczone na mapie, jeśli wymagają niewielkiego objazdu.
+
+Wersja 0.4.5
+- Dodano radio w Finlandii.
+
+Wersja 0.4.4
+- Naprawiono błąd, który uniemożliwiał wczytanie dużych map.
+
+Wersja 0.4.3
+- W tramwajach F4 i L podają ulicę, jeśli da się ją ustalić.
+- Shift+F3 podaje w tramwaju najbliższe przecięcie z ulicą o znanej nazwie, a w samochodzie najbliższe skrzyżowanie z drogą o znanej nazwie.
+
+Wersja 0.4.2
+- Nawigacja szybciej znajduje najszybsze i najkrótsze dalekie trasy. Wcześniej uwzględnia zakazy skrętu, drogi płatne i promy.
+- Spacja podczas obliczeń podaje etap i czas wyszukiwania. Escape przerywa obliczenia.
+- Przy pierwszym otwarciu map gra raz zaktualizuje indeks dróg. Map nie trzeba pobierać ponownie.
+
+Wersja 0.4.1
+- Dalekie trasy powstają szybciej, a nawigacja prędzej wykrywa brak dojazdu do celu na włączonych mapach.
+- Po aktualizacji gra raz odtworzy indeks dróg. Map nie trzeba pobierać ponownie.
+
+Wersja 0.4
+- Radio ma trzy tryby: 1 włącza FM, 2 fale średnie i długie AM, a 3 radio cyfrowe. Tab przełącza między dwoma panelami.
+- Zasięg fal średnich zmienia się z porą dnia w grze. Odbiornik cyfrowy stroi się na multipleks konkretnego nadajnika.
+- Dodano listy FM i DAB+ dla Estonii oraz nadajniki fal średnich w Rosji i Estonii.
+
+Wersja 0.3.9.1
+- Minibusy jeżdżą teraz po drogach z sygnalizacją świetlną, przejściami dla pieszych, przejazdami kolejowymi i zaporami. Autopilot uwzględnia te ograniczenia.
+- W minibusie pas zmienia się klawiszami A i D, a skręt wybiera strzałkami w lewo i w prawo. Na przystanku zajmij skrajny dostępny pas po stronie przystanku.
+- F3 podaje najbliższe rozwidlenie, F7 następny przystanek, a F8 najbliższy manewr. Po zjechaniu z trasy Ctrl+N wyznacza drogę do następnego przystanku.
+- Odświeżono dźwięki tramwaju. Słychać pracę urządzeń, przyspieszanie, hamowanie, złącza szyn i zgrzyt na zakrętach, drzwi mają osobne dźwięki otwierania i zamykania, a klawisz H uruchamia dzwonek.
+
+Wersja 0.3.9
+- Dodano nowe dźwięki ruszania, jazdy i hamowania autobusów i trolejbusów.
+- Autobusy i trolejbusy korzystają ze wskazówek nawigacji i reagują na sygnalizację, przejścia dla pieszych, przejazdy kolejowe i zapory. Autopilot uwzględnia ograniczenia na drodze.
+- Pas wybiera się klawiszami A i D, a skręt strzałkami w lewo i w prawo. Na przystanku zajmij skrajny dostępny pas po stronie wsiadania.
+- F3 podaje najbliższe rozwidlenie, F7 następny przystanek, a F8 najbliższy manewr. Po zjechaniu z trasy naciśnij Ctrl+N, aby wyznaczyć drogę do następnego przystanku.
+- Alt+F4 zapisuje kurs i wraca do menu głównego. Działa to także podczas przejazdu taksówką na trasę i z powrotem.
+
+Wersja 0.3.8.2
+- AudioDrive zawiera teraz nadajniki radiowe wszystkich regionów Rosji.
+
+Wersja 0.3.8.1
+- Dodano stacje radiowe krajów Stawropolskiego, Ałtajskiego i Nadmorskiego, Republiki Ałtaju i Kabardo-Bałkarii.
+
+Wersja 0.3.8
+- Odświeżono dźwięki metra.
+
+Wersja 0.3.7.1
+- Przesiadki wyraźnie oznaczone w OpenStreetMap są podawane na liście przystanków metra i w zapowiedziach.
+
+Wersja 0.3.7
+- Natychmiastowe przejazdy na kursy komunikacji miejskiej obliczają czas podróży bezpośrednio z odległości.
+- Podczas kursu lub jazdy taksówką można wrócić do menu głównego, a potem kontynuować od tego samego miejsca.
+- W tunelach dźwięki z powierzchni są wyciszone. Sygnał przystanku pozostaje po jego stronie i znajduje się dokładnie z boku, gdy zrównasz się z przystankiem.
+- Raport z kursu czyta się strzałkami w górę i w dół. Na dole jest przycisk „Zamknij raport”.
+
+Wersja 0.3.6
+- Dodano nadajniki Adygei, Kraju Krasnodarskiego, obwodów astrachańskiego, rostowskiego, kurgańskiego, kemerowskiego i tomskiego, Krymu i Sewastopola.
+- Dodano 1263 wpisy częstotliwości, w tym 1152 z odnośnikami do strumieni.
+
+Wersja 0.3.5
+- Dodano nadajniki obwodów biełgorodzkiego, woroneskiego, kałuskiego, lipieckiego, tambowskiego, królewieckiego, murmańskiego, kirowskiego, orenburskiego, saratowskiego i wołgogradzkiego oraz Karelii, Komi, Kałmucji i Nienieckiego Okręgu Autonomicznego.
+- Dodano 1226 wpisów częstotliwości, w tym 1094 z odnośnikami do strumieni.
+
+Wersja 0.3.4
+- Zapowiedzi dla pasażerów komunikacji miejskiej czyta teraz wbudowany eSpeak NG. W ustawieniach zapowiedzi można wybrać język wymowy nazw, automatyczne rozpoznawanie języka, szybkość i głośność. Pozostała mowa korzysta z dotychczasowych ustawień.
+
+Wersja 0.3.3
+- Shift+W otwiera i zamyka okna w samochodach i pojazdach naziemnych. Zamknięte okna tłumią odgłosy ulicy.
+- Lista tras łączy różne kierunki i warianty tej samej trasy, jeśli wiążą je dane mapy.
+
+Wersja 0.3.2
+- Dodano 353 wpisy częstotliwości i nadajników w obwodach wołogodzkim, jarosławskim, archangielskim, kostromskim i iwanowskim. 333 wpisy mają odnośnik do strumienia.
+
+Wersja 0.3.1
+- Każdy środek komunikacji miejskiej ma własny dźwięk uruchamiania. Odświeżono dźwięki jazdy, hamowania, otwierania drzwi i wyłączania zasilania w metrze.
+- Podczas kursów i przejazdów taksówką działają zapowiedzi granic, dróg i punktów orientacyjnych. F5 podaje pobliskie punkty, Ctrl+M otwiera wyszukiwanie i kategorie, L podaje położenie, Shift+L szczegóły, a Ctrl+Shift+T tagi drogi lub torów.
+- W menu każdego środka transportu sieci i przewoźnicy są teraz osobno. Trasy bez sieci i przewoźnika są w dziale „Inne trasy”.
+- Przy pierwszym otwarciu mapy po aktualizacji gra przygotuje indeks tagów torów i dróg.
+
+Wersja 0.3
+- W bazach stałych i tymczasowych jest dział „Zlecenia specjalne” z kursami autobusów, minibusów, trolejbusów, tramwajów, metra, lekkiej kolei i kolei jednoszynowej.
+- Na liście są trasy z początkiem lub końcem w promieniu 50 km od bazy, według danych OpenStreetMap. Pamięć podręczna zaktualizuje się przy pierwszym uruchomieniu mapy.
+- Sterowanie: E uruchamia zasilanie, W i S to przyspieszanie i hamowanie, X obsługuje drzwi, V zapowiedzi dla pasażerów, a P autopilota. F7 podaje następny przystanek, F10 liczbę pasażerów. Kierunek jazdy po torach ustala gra.
+- W ustawieniach komunikacji miejskiej można wybrać stopień pomocy autopilota, pokazać ukończone trasy oraz dostosować podpowiedzi i głos zapowiedzi.
+- Działają przejazdy taksówką na trasę i z powrotem, radio, przyspieszanie czasu i zapis postępu kursu. Za ukończony kurs dostaje się pieniądze, doświadczenie i reputację państwową.
+
+Wersja 0.2.6
+- Drogi wczytują się z dysku fragmentami podczas jazdy i obliczania trasy. Przy pierwszym otwarciu po aktualizacji gra na nowo przygotuje pamięć podręczną dróg. Dla dużych map może to potrwać kilka minut.
+- Aktywna postać jest pierwsza na liście. Każdą postać można po potwierdzeniu usunąć z jej menu.
+- Nawigacja może teraz wyznaczyć trasę do domu. Jeśli masz kilka baz, wybierz stałą albo wynajętą. Z menu jazdy nadal można wrócić natychmiast.
+
+Wersja 0.2.5
+- Gra przechowuje trzy kopie zapasowe i potrafi odtworzyć uszkodzony zapis. Prosi wtedy o ponowne uruchomienie z tego samego folderu.
+- Nawigacja porównuje wjazdy w promieniu 50 metrów i szuka tras w kraju, w którym wykonywane jest zamówienie. Escape przerywa obliczanie trasy i szukanie pomocy drogowej.
+- Przy holowaniu uwzględnia się rodzaj paliwa i to, czy stacja będzie otwarta. Promy są w menu F11. Przejścia graniczne pamiętają zakończoną kontrolę.
+- W rozkładach z wyjątkami świątecznymi używany jest zwykły tydzień gry, bez świąt.
+- Po awarii urządzenia dźwiękowego gra próbuje przywrócić dźwięk, a ważne sygnały podaje głosem. Odświeżono dźwięk przejeżdżających samochodów i przyspieszono szukanie stacji radiowych.
+- Usprawniono zapis automatyczny i pamięć podręczną map. Sieć dróg odtworzy się przy pierwszym otwarciu. Nieaktualne indeksy nieużywanych zestawów map są usuwane po 30 dniach.
+
+Wersja 0.2.4
+- Podczas jazdy słychać mijane samochody osobowe i ciężarowe. Odgłosy ruchu zależą od drogi i otoczenia, a ich położenie od pasa i kierunku jazdy. Można je wyłączyć razem z innymi dźwiękami otoczenia.
+
+Wersja 0.2.3
+- Dodano odnośniki do strumieni dla 47 częstotliwości. Podczas sprawdzania każdy serwer zwrócił dźwięk lub strumień HLS.
+- Wymieniono odnośniki Pierwszego Kanału Narodowego Białoruskiego Radia i kanału „Kultura”.
+
+Wersja 0.2.2
+- Rozszerzono zasięg radia od Brześcia do Nowosybirska i od Petersburga do Samary. Odbiór zależy od najbliższego nadajnika, więc na niektórych odcinkach może go brakować.
+
+Wersja 0.2.1
+- Przebudowano wyszukiwanie zamówień w aplikacjach taksówek, dostaw jedzenia, sieci sklepów i zleceń państwowych.
+- Po przemieszczeniu samochodu lub zmianie włączonych map odległości, czas, zapłata i dostępność zapisanych ofert są obliczane na nowo.
+- Wyszukiwanie uwzględnia omijanie dróg płatnych i promów, cechy pojazdu i ograniczenia taryfy.
+- Zamówienia są bardziej różnorodne, a miejsca odbioru i dostawy już się nie powtarzają.
+- Naprawiono kierunek zleceń państwowych i wpływ kar na reputację państwową.
+- We wszystkich usługach po przyjęciu zamówienia gra proponuje wyznaczenie trasy do pierwszego punktu.
+
+Wersja 0.2
+- O obywatelstwo można wystąpić w urzędzie państwowym, mając zezwolenie na pobyt, 6 poziom reputacji państwowej i zdany egzamin.
+- Egzaminy dla 196 krajów, w tym wspólny dla Włoch i Watykanu, mają po 10 pytań z czterema odpowiedziami. Do zaliczenia potrzeba 7 poprawnych.
+- Pierwsza próba jest bezpłatna, a następne kosztują równowartość 400 dolarów w miejscowej walucie. Postęp egzaminu i liczba prób są zapisywane.
+- Obywatelstwo znosi ograniczenie reputacji państwowej.
+- Archiwum gry ma stałą nazwę. Dostępne są bezpośredni odnośnik do najnowszej wersji i automatyczna aktualizacja.
+
+Wersja 0.1.3.4
+- Domyślnie przywrócono poprzednie źródło map.
+- Geofabrik jest w ustawieniach jako źródło alternatywne. Dla regionów Rosji oferuje mapy okręgów federalnych.
+
+Wersja 0.1.3.3
+- Wszystkie nowe mapy są pobierane z Geofabrik. Dla regionów bez osobnego pliku gra proponuje mapę większego obszaru.
+- Po wpisaniu współrzędnych gra proponuje odpowiednią mapę z katalogu Geofabrik.
+
+Wersja 0.1.3.2
+- Wybór źródła map jest teraz w ustawieniach gry.
+
+Wersja 0.1.3.1
+- Wybrane źródło map zapisuje się i dotyczy wszystkich pobrań. Mapy alternatywne pochodzą z katalogów OSMLab i Geofabrik.
+- Mapa całego kraju jest teraz na początku listy regionów.
+
+Wersja 0.1.3
+- Dodano ręczny wybór źródła map regionów Rosji, w tym alternatywne źródło OSMLab.
+- Na promie można przyspieszać czas, słuchać radia i korzystać z innych dostępnych tam funkcji.
+- Klawisze A i D zmieniają pas lub pozwalają zjechać na pobocze. Strzałki w lewo i w prawo wybierają skręt z odpowiedniego pasa. Na poboczu można się zatrzymać i odpocząć.
+- Gdy brakuje danych o pasach, gra przyjmuje po jednym w każdym dozwolonym kierunku.
+- Usunięto pozycję „Profil” z telefonu.
+- Zlecenia państwowe uwzględniają godziny otwarcia. Po przyjęciu zlecenia gra proponuje wyznaczenie trasy do pierwszego punktu.
+
+Wersja 0.1.2
+- Oferty dostaw uwzględniają godziny otwarcia, przewidywany czas przyjazdu i 15 minut zapasu. Przyjęte zamówienie można odebrać także po zamknięciu lokalu.
+- Dodano w radiu opcję ukrywania słabych stacji.
+- W menu jazdy dodano działy „Postać” i „Samochód”.
+
+Wersja 0.1.1
+- Taryfy i rodzaje zamówień taksówkowych odblokowują się w nowej kolejności: po Komforcie są Transfer, Międzymiastowa, Fotelik dziecięcy, Komfort Plus i Biznes.
+- Szybkość mowy SAPI zmienia się suwakiem w menu głosu.
+- W hotelach i innych miejscach noclegowych można spać osiem godzin za jedną trzecią stawki dobowej.
+
+Wersja 0.1
+Pierwsza publiczna wersja gry.

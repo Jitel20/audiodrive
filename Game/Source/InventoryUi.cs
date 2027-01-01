@@ -53,7 +53,7 @@ namespace AudioDrive {
             int selected=0;
             while(true) {
                 string title=InterfaceText.Translate(storage ? "Хранилище" : "Инвентарь")+
-                    GameLanguage.Text($". Занято {items.Count} из {capacity} ячеек.",$". {items.Count} of {capacity} slots used.");
+                    GameLanguage.Text($". Занято {items.Count} из {capacity} ячеек.",$". {items.Count} of {capacity} slots used.",$". Zajęte miejsca: {items.Count} z {capacity}.");
                 var rows=Enumerable.Range(0,capacity).Select(i=>GameLanguage.Text("Ячейка ","Slot ")+(i+1)+". "+
                     (i<items.Count ? items[i].Label : GameLanguage.Text("Пусто","Empty"))).Concat(new[]{"Назад"}).ToArray();
                 bool quick=false;
@@ -129,7 +129,7 @@ namespace AudioDrive {
         int AskFuelAmount(string action,int max) {
             using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=500,Height=130,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=InterfaceText.Translate(action)+GameLanguage.Text(
-                $". Введите литры от 0,1 до {max/10.0:0.#}",$". Enter liters from 0.1 to {max/10.0:0.#}")})
+                $". Введите литры от 0,1 до {max/10.0:0.#}",$". Enter liters from 0.1 to {max/10.0:0.#}",$". Wpisz liczbę litrów od 0,1 do {max/10.0:0.#}")})
             using(var ok=new Button {Text=GameLanguage.Text("Продолжить","Continue"),Dock=DockStyle.Bottom,DialogResult=DialogResult.OK})
             using(var cancel=new Button {Text=GameLanguage.Text("Назад","Back"),Dock=DockStyle.Bottom,DialogResult=DialogResult.Cancel}) {
                 dialog.Controls.Add(input); dialog.Controls.Add(ok); dialog.Controls.Add(cancel);

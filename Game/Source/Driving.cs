@@ -427,7 +427,7 @@ namespace AudioDrive {
                             group.Key>0?GameLanguage.Text("Направо","Right"):GameLanguage.Text("Прямо","Straight ahead"))+
                             " — "+string.Join(", ",group.Select(exit=>exit.Name).Distinct())).ToArray();
                     if(names.Length>0) return GameLanguage.Text($"Перекрёсток через {Math.Round(distance)} м. ",
-                        $"Intersection in {GameLanguage.Meters(distance)}. ")+string.Join(". ",names)+".";
+                        $"Intersection in {GameLanguage.Meters(distance)}. ",$"Skrzyżowanie za {GameLanguage.Meters(distance)}. ")+string.Join(". ",names)+".";
                 }
                 var next=choices.Count==1?choices[0]:Choose(road,choices)??Continuation(road,choices);
                 if(next==null) break;
@@ -463,7 +463,7 @@ namespace AudioDrive {
                 index=exitIndex;
                 return close;
             }
-            if(index<0) return GameLanguage.Text($"До цели примерно {Math.Round(distance)} м.",$"About {GameLanguage.Meters(distance)} to your destination.");
+            if(index<0) return GameLanguage.Text($"До цели примерно {Math.Round(distance)} м.",$"About {GameLanguage.Meters(distance)} to your destination.",$"Odległość do celu: {GameLanguage.Meters(distance)}.");
             var from=Route.Roads[index-1]; var to=Route.Roads[index];
             string direction=side<0 ? GameLanguage.Text("поверните налево","turn left") :
                 side>0 ? GameLanguage.Text("поверните направо","turn right") : GameLanguage.Text("продолжайте прямо","continue straight");
@@ -473,7 +473,7 @@ namespace AudioDrive {
             else {
                 if(!IsRoundabout(from) && IsRoundabout(to)) {
                     int exit=RoundaboutExit(index,maneuverTurns.Advance(from,to)??TurnState.Empty);
-                    direction=exit>0 ? GameLanguage.Text("въезжайте на круг, съезд номер "+exit,$"enter the roundabout and take exit {exit}") :
+                    direction=exit>0 ? GameLanguage.Text("въезжайте на круг, съезд номер "+exit,$"enter the roundabout and take exit {exit}",$"wjedź na rondo, zjazd numer {exit}") :
                         GameLanguage.Text("въезжайте на круг","enter the roundabout");
                 } else if(IsRoundabout(from) && !IsRoundabout(to)) direction=GameLanguage.Text("съезжайте с круга","exit the roundabout");
             }
@@ -484,7 +484,7 @@ namespace AudioDrive {
                     .Where(lane=>connection.Carry(from,to,lane).HasValue).ToArray();
                 if(suitable.Length>0) lanes=GameLanguage.Text(" Подходящие полосы, счёт слева: "," Suitable lanes, counting from the left: ")+string.Join(", ",suitable)+".";
             }
-            return GameLanguage.Text($"Через {Math.Round(distance)} м {direction}.",$"In {GameLanguage.Meters(distance)}, {direction}.")+lanes;
+            return GameLanguage.Text($"Через {Math.Round(distance)} м {direction}.",$"In {GameLanguage.Meters(distance)}, {direction}.",$"Za {GameLanguage.Meters(distance)} {direction}.")+lanes;
         }
 
         int RoundaboutExit(int start,TurnState turns) {

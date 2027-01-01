@@ -357,7 +357,7 @@ namespace AudioDrive {
                 if(missing==null) DialogResult=DialogResult.OK;
                 else {
                     MessageBox.Show(this,GameLanguage.Text($"Заполните поле «{missing.AccessibleName}».",
-                        $"Enter a value for {missing.AccessibleName}."),Text);
+                        $"Enter a value for {missing.AccessibleName}.",$"Wypełnij pole „{missing.AccessibleName}”."),Text);
                     missing.Focus();
                 }
             };

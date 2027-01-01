@@ -13,6 +13,12 @@ namespace AudioDrive {
         public static string Number(double kph) { return kph.ToString("0.#",GameLanguage.Culture); }
         public static string Unit(double kph) { return Number(kph)+GameLanguage.Text(" километров в час"," kilometers per hour"); }
         public string Describe() {
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                if(Source==SpeedSource.Unrestricted) return "Brak stałego ograniczenia prędkości.";
+                if(Source==SpeedSource.Walking) return "Prędkość pieszego. Limit w grze: "+Unit(Kph)+".";
+                return (Source==SpeedSource.Estimated ? "Szacowane ograniczenie prędkości: " :
+                    Source==SpeedSource.Zone ? "Ograniczenie strefowe według mapy: " : "Ograniczenie prędkości: ")+Unit(Kph)+".";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 if(Source==SpeedSource.Unrestricted) return "No fixed speed limit.";
                 if(Source==SpeedSource.Walking) return "Walking pace. Game limit "+Unit(Kph)+".";
@@ -95,8 +101,8 @@ namespace AudioDrive {
             if(Toward>0) {
                 if(FlowAt(lane)==LaneFlow.WithTraffic)
                     return GameLanguage.Text($"Полоса {lane-FirstLane+1} из {Toward} по ходу движения, счёт слева.",
-                        $"Lane {lane-FirstLane+1} of {Toward} in your direction, counting from the left.");
-                return GameLanguage.Text($"Попутных полос: {Toward}.",$"Lanes in your direction: {Toward}.");
+                        $"Lane {lane-FirstLane+1} of {Toward} in your direction, counting from the left.",$"Pas {lane-FirstLane+1} z {Toward} w twoim kierunku, licząc od lewej.");
+                return GameLanguage.Text($"Попутных полос: {Toward}.",$"Lanes in your direction: {Toward}.",$"Pasy w twoim kierunku: {Toward}.");
             }
             if(Shared>0 && Toward==0) return GameLanguage.Text("Общая полоса.","Shared lane.");
             return GameLanguage.Text("Число попутных полос не указано.","The number of lanes in your direction is unknown.");

@@ -113,6 +113,10 @@ namespace AudioDrive {
             return ChoosePhoneIntro(title,prompt,null,-1,new object[]{"Назад",action})==1;
         }
         static string AppWelcome(string name,TaxiAccount account=null) {
+            if(GameLanguage.Code==GameLanguage.Polish)
+                return "Witamy w aplikacji "+InterfaceText.Translate(name)+"."+
+                    (account==null || account.Registered ? "" : account.RegistrationPoint!=null ?
+                        " Nie masz jeszcze konta. Rejestracja jest rozpoczęta." : " Nie masz jeszcze konta.");
             if(GameLanguage.Code==GameLanguage.English)
                 return "Welcome to "+InterfaceText.Translate(name)+"."+
                     (account==null || account.Registered ? "" : account.RegistrationPoint!=null ?
@@ -245,6 +249,8 @@ namespace AudioDrive {
             string price=money.DescribeAmount(currency,money.AdministrationFee(code,food ? 35 : 50));
             string prompt=Identity(driver)+" Регистрация нужна, чтобы принимать заказы и получать репутацию. Она доступна в стране приложения при наличии права на работу. "+
                 "Разовый взнос составляет "+price+". После подтверждения взнос спишется, и вы сможете принимать заказы. Готовы начать регистрацию?";
+            if(GameLanguage.Code==GameLanguage.Polish)
+                prompt=Identity(driver)+$" Aby przyjmować zamówienia i zdobywać reputację, trzeba się zarejestrować. Można to zrobić w kraju aplikacji, mając prawo do pracy. Jednorazowa opłata wynosi {price} i zostanie pobrana po potwierdzeniu. Czy chcesz się zarejestrować?";
             if(GameLanguage.Code==GameLanguage.English)
                 prompt=Identity(driver)+$" Register to accept orders and earn reputation. You must be in the app's country and have permission to work there. The one-time fee is {price}. The fee will be charged when you confirm. Would you like to register?";
             if(!ConfirmRegistration("Регистрация. "+name,prompt,"Зарегистрироваться")) return;
@@ -356,7 +362,7 @@ namespace AudioDrive {
                     if(car.Appearance<proposal.Terms.MinimumAppearance) {
                         ShowResult(GameLanguage.Text(
                             $"Для тарифа «{proposal.Terms.Label}» нужен внешний вид от {proposal.Terms.MinimumAppearance} процентов.",
-                            $"Your car’s exterior condition must be at least {proposal.Terms.MinimumAppearance}% for {InterfaceText.Translate(proposal.Terms.Label)} rides."),name);
+                            $"Your car’s exterior condition must be at least {proposal.Terms.MinimumAppearance}% for {InterfaceText.Translate(proposal.Terms.Label)} rides.",$"Taryfa „{InterfaceText.Translate(proposal.Terms.Label)}” wymaga wyglądu samochodu na poziomie co najmniej {proposal.Terms.MinimumAppearance} procent."),name);
                         continue;
                     }
                     if(proposal.Tariff==TaxiTariff.Child && !InventoryRules.HasChildSeat(driver,car)) {
@@ -395,7 +401,7 @@ namespace AudioDrive {
         }
         string TaxiCategoryLabel(TaxiAccount account,TaxiRank rank) {
             return InterfaceText.Translate(rank.Label)+(rank.Available(account.Reputation,administratorMode) ? "" :
-                GameLanguage.Text($". Откроется при {rank.Threshold} репутации.",$". Unlocks at {rank.Threshold} reputation."));
+                GameLanguage.Text($". Откроется при {rank.Threshold} репутации.",$". Unlocks at {rank.Threshold} reputation.",$". Dostępne od {rank.Threshold} punktów reputacji."));
         }
         void ShowTaxiRank(string name,TaxiAccount account) {
             DetailScreen.Show(ActiveScreen,"Ранг и репутация",new[]{Identity(TaxiDriver),TaxiRank.Progress(account.Reputation)});

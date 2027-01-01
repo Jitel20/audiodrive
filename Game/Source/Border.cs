@@ -71,12 +71,12 @@ namespace AudioDrive {
             string country=car.BorderDestination;
             string name=InterfaceText.Translate(Array.Find(PhoneData.Countries(root),c=>c.Key==country).Value??country);
             if(CountryAccess.Effective(driver,country).Status==CountryStatus.None) {
-                ShowResult(GameLanguage.Text($"Для въезда в {name} требуется гостевой статус.",$"Guest status is required to enter {name}."));
+                ShowResult(GameLanguage.Text($"Для въезда в {name} требуется гостевой статус.",$"Guest status is required to enter {name}.",$"Wjazd do kraju {name} wymaga statusu gościa."));
                 return;
             }
             if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text(
                 $"Пограничный контроль. {name}. Формальности займут от {Skills.BorderMinutes(driver,30)} до {Skills.BorderMinutes(driver,120)} минут игрового времени.",
-                $"Border control. {name}. Formalities take {Skills.BorderMinutes(driver,30)} to {Skills.BorderMinutes(driver,120)} minutes of game time."),
+                $"Border control. {name}. Formalities take {Skills.BorderMinutes(driver,30)} to {Skills.BorderMinutes(driver,120)} minutes of game time.",$"Kontrola graniczna. {name}. Formalności potrwają od {Skills.BorderMinutes(driver,30)} do {Skills.BorderMinutes(driver,120)} minut czasu gry."),
                 "Пройти пограничный контроль","Назад")!=0) return;
             int minutes=Skills.BorderMinutes(driver,new Random().Next(30,121));
             car.ClearBorder();
@@ -85,7 +85,7 @@ namespace AudioDrive {
             car.AdvanceParkedTime(minutes*60);
             sound.Play(Cue.Stamp);
             ShowResult(GameLanguage.Text($"Пограничный контроль завершён. Прошло {minutes} минут. Можно продолжать поездку.",
-                $"Border control complete. {minutes} minutes have elapsed. You may continue driving."));
+                $"Border control complete. {minutes} minutes have elapsed. You may continue driving.",$"Kontrola graniczna zakończona. Minęło {minutes} minut. Można jechać dalej."));
         }
     }
 }

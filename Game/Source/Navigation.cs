@@ -28,7 +28,7 @@ namespace AudioDrive {
             if(!LocalNames) {
                 string translated=GameLanguage.MapTranslation(tags,key);
                 if(!string.IsNullOrWhiteSpace(translated)) return translated;
-                if(!string.IsNullOrWhiteSpace(local) && ((GameLanguage.Code==GameLanguage.Russian && string.Equals(MapLocation.Tag(tags,"addr:country"),GameLanguage.Region,StringComparison.OrdinalIgnoreCase)) ||
+                if(!string.IsNullOrWhiteSpace(local) && ((GameLanguage.Code!=GameLanguage.English && string.Equals(MapLocation.Tag(tags,"addr:country"),GameLanguage.Region,StringComparison.OrdinalIgnoreCase)) ||
                     GameLanguage.Matches(MapLocation.Tag(tags,"name:language")))) return local;
                 translated=MapLocation.Tag(tags,key+":en");
                 if(!string.IsNullOrWhiteSpace(translated)) return translated;

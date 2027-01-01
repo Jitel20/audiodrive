@@ -24,8 +24,8 @@
     <EmbeddedResource Include="GeofabrikMaps.tsv;GeofabrikAreas.json.gz;LegacySourceFiles.txt;ChangeLog.txt;CitizenshipQuestions.tsv;TaxiDescriptions.tsv;GroceryBrands.tsv;../Countries.tsv;../Regions.tsv;../junction-course.osm;../Audio.dat;../Espeak.zip;../RadioStations.tsv;../Currencies.tsv;../FuelPrices.tsv;../Economy.tsv;../CountryAccess.tsv">
       <LogicalName>%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
-    <EmbeddedResource Include="../Readme-Ru.txt;../Readme-eng.txt" WithCulture="false"><LogicalName>%(Filename)%(Extension)</LogicalName></EmbeddedResource>
-    <EmbeddedResource Include="*.en.tsv;*.en.txt" WithCulture="false">
+    <EmbeddedResource Include="../Readme-Ru.txt;../Readme-eng.txt;../Readme-pl.txt" WithCulture="false"><LogicalName>%(Filename)%(Extension)</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="*.en.tsv;*.en.txt;*.pl.tsv;*.pl.txt" WithCulture="false">
       <LogicalName>%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>

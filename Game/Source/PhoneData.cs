@@ -102,8 +102,10 @@ namespace AudioDrive {
         public string Body {get;set;}
         public string EnglishSubject {get;set;}
         public string EnglishBody {get;set;}
-        internal string DisplaySubject => GameLanguage.Text(Subject,EnglishSubject??InterfaceText.Translate(Subject));
-        internal string DisplayBody => GameLanguage.Text(Body,EnglishBody??InterfaceText.Translate(Body));
+        public string PolishSubject {get;set;}
+        public string PolishBody {get;set;}
+        internal string DisplaySubject => GameLanguage.Text(Subject,EnglishSubject??InterfaceText.Translate(Subject),PolishSubject??InterfaceText.Translate(Subject));
+        internal string DisplayBody => GameLanguage.Text(Body,EnglishBody??InterfaceText.Translate(Body),PolishBody??InterfaceText.Translate(Body));
         public string Date {get;set;}
         public bool Read {get;set;}
         public bool Deleted {get;set;}
@@ -120,12 +122,11 @@ namespace AudioDrive {
             }
             return descriptions;
         });
-        static readonly Lazy<Dictionary<string,string[]>> englishTaxiDescriptions=new(()=>
-            GameLanguage.LocalizedRows("TaxiDescriptions.en.tsv",2,0,loadRegardlessOfLanguage:true));
+        static readonly GameLanguage.Table localizedTaxiDescriptions=new("TaxiDescriptions",2,0);
 
         internal static string TaxiDescription(string country) {
-            return GameLanguage.Code==GameLanguage.English && englishTaxiDescriptions.Value.TryGetValue(country,out var english)
-                ? english[1] : taxiDescriptions.Value[country];
+            return localizedTaxiDescriptions.TryGetValue(country,out var localized)
+                ? localized[1] : taxiDescriptions.Value[country];
         }
         internal static void ChangeLetter(DriverProfile driver,PhoneLetter letter,bool deleted,bool permanent,Action save) {
             bool previous=letter.Deleted;
@@ -208,7 +209,10 @@ namespace AudioDrive {
                 ". Вам доступен тариф «Эконом». За выполненные заказы начисляется репутация. До встречи на дороге!\r\nДиспетчерская служба",now,food,
                 englishSubject:"You're registered",englishBody:food ?
                     $"Hello, {driver.FullName}! Your courier profile is active. Registration fee: {money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("en-US"))}. Start by delivering groceries. As you complete deliveries and build your reputation, more types of jobs will open up." :
-                    $"Hello, {driver.FullName}! Your driver profile is active. Registration fee: {money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("en-US"))}. You can now accept Economy rides. Each completed ride builds your reputation. See you out there!\r\nDispatch");
+                    $"Hello, {driver.FullName}! Your driver profile is active. Registration fee: {money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("en-US"))}. You can now accept Economy rides. Each completed ride builds your reputation. See you out there!\r\nDispatch",
+                polishSubject:"Rejestracja zakończona",polishBody:food ?
+                    $"Dzień dobry, {driver.FullName}! Twój profil kuriera jest aktywny. Opłata rejestracyjna: {money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("pl-PL"))}. Zacznij od sklepów spożywczych. Dostawy zwiększają reputację i dają dostęp do nowych zamówień." :
+                    $"Dzień dobry, {driver.FullName}! Twój profil kierowcy jest aktywny. Opłata rejestracyjna: {money.DescribeAmount(currency,price,System.Globalization.CultureInfo.GetCultureInfo("pl-PL"))}. Możesz przyjmować przejazdy w taryfie ekonomicznej. Każdy ukończony przejazd zwiększa reputację. Do zobaczenia na drodze!\r\nDyspozytornia");
             try { save(); }
             catch {
                 account.Registered=false;
@@ -219,9 +223,10 @@ namespace AudioDrive {
             return true;
         }
         internal static PhoneLetter Send(DriverProfile driver,string country,string subject,string body,DateTimeOffset now,
-            bool food=false,string sender=null,string englishSubject=null,string englishBody=null) {
+            bool food=false,string sender=null,string englishSubject=null,string englishBody=null,
+            string polishSubject=null,string polishBody=null) {
             var letter=new PhoneLetter {Sender=sender??AppName(country,food),Subject=subject,Body=body,
-                EnglishSubject=englishSubject,EnglishBody=englishBody,Date=GameClock.Stamp(now)};
+                EnglishSubject=englishSubject,EnglishBody=englishBody,PolishSubject=polishSubject,PolishBody=polishBody,Date=GameClock.Stamp(now)};
             driver.Mailbox.Add(letter);
             return letter;
         }

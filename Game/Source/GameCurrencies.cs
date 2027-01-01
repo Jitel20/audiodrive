@@ -146,10 +146,9 @@ namespace AudioDrive {
                 (source.MinorScale*source.Rate*target.RateScale);
         }
         internal string[] Codes { get { return currencies.Keys.OrderBy(code=>code).ToArray(); } }
-        static readonly Lazy<Dictionary<string,string[]>> currencyNames=new(()=>
-            GameLanguage.LocalizedRows("Currencies.en.tsv",2,0,loadRegardlessOfLanguage:true));
-        static string DisplayName(Currency currency) => GameLanguage.Code==GameLanguage.English &&
-            currencyNames.Value.TryGetValue(currency.Code,out var row) ? row[1] : currency.Name;
+        static readonly GameLanguage.Table currencyNames=new("Currencies",2,0);
+        static string DisplayName(Currency currency) =>
+            currencyNames.TryGetValue(currency.Code,out var row) ? row[1] : currency.Name;
         internal string CurrencyLabel(string code) { return code+" — "+DisplayName(currencies[code]); }
         internal BigInteger ConvertFuelMinor(int mills,long microliters,string code) {
             var target=currencies[code];

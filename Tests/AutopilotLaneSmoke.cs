@@ -457,6 +457,7 @@ static class AutopilotLaneSmoke {
         }
     }
     [STAThread] static void Main(string[] args) {
+        if(args.Length==2 && args[0]=="--polish") { PolishSmoke.Run(args[1]); return; }
         if(args.Length==1 && args[0]=="--bases") { BenchmarkBases(); return; }
         if(args.Length is 1 or 2 && args[0]=="--disk") { BenchmarkDisk(args.ElementAtOrDefault(1)); return; }
         if(args.Length==1 && args[0]=="--benchmark") { BenchmarkNavigation(); CheckOrderRouting(true); BenchmarkDirectory(); return; }

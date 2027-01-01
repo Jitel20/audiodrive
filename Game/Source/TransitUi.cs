@@ -14,7 +14,8 @@ namespace AudioDrive {
         bool transitBusy;
         static readonly string[] RussianLevels={"Помощник водителя","Автоматическое вождение","Автоматическое обслуживание","Полная автоматизация"};
         static readonly string[] EnglishLevels={"Driver assistance","Automatic driving","Automatic stop service","Full automation"};
-        static string[] levels => GameLanguage.Code==GameLanguage.English?EnglishLevels:RussianLevels;
+        static readonly string[] PolishLevels={"Pomoc kierowcy","Automatyczna jazda","Automatyczna obsługa przystanków","Pełna automatyzacja"};
+        static string[] levels => GameLanguage.Code==GameLanguage.Polish?PolishLevels:GameLanguage.Code==GameLanguage.English?EnglishLevels:RussianLevels;
         void TransitAudio(IWin32Window owner) {
             var settings=speechSettings;
             using(var screen=new VolumeScreen(owner as IMenuSound,value=>speech.SayNvda(value,true))) {
@@ -498,7 +499,7 @@ namespace AudioDrive {
                         if(line.Mode=="subway")phrase(transfers[j.Index+1]);
                     } else if(j.Index==0) {
                         phrase(GameLanguage.Text(spec.Unit+" следует по маршруту "+line.Number+". Конечная остановка:",
-                            "Route "+line.Number+". Final stop:"));
+                            "Route "+line.Number+". Final stop:","Linia "+line.Number+". Przystanek końcowy:"));
                         stop(line.Calls.Length-1);
                     } else {
                         stop(j.Index);

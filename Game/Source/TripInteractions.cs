@@ -116,7 +116,7 @@ namespace AudioDrive {
                             if(receipt.NewMail) {
                                 var rank=TaxiRank.Current(PhoneData.Account(driver,order.Country).Reputation);
                                 feedback+=GameLanguage.Text($" Новый ранг: {rank.Name}. Открылся тариф «{rank.Label}».",
-                                    $" New rank: {InterfaceText.Translate(rank.Name)}. You’ve unlocked {InterfaceText.Translate(rank.Label)} rides.");
+                                    $" New rank: {InterfaceText.Translate(rank.Name)}. You’ve unlocked {InterfaceText.Translate(rank.Label)} rides.",$" Nowa ranga: {InterfaceText.Translate(rank.Name)}. Odblokowana taryfa: „{InterfaceText.Translate(rank.Label)}”.");
                                 newMail=true;
                             }
                             PlayWorkReward(newMail,2600);

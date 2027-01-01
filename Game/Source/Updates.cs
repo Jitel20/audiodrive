@@ -80,7 +80,7 @@ namespace AudioDrive {
         }
         internal static void InstallReadmes(string root) {
             try {
-                foreach(string name in new[]{"Readme-Ru.txt","Readme-eng.txt"}) {
+                foreach(string name in new[]{"Readme-Ru.txt","Readme-eng.txt","Readme-pl.txt"}) {
                     using var source=typeof(Updates).Assembly.GetManifestResourceStream(name);
                     if(source==null) return;
                     using var content=new MemoryStream();
@@ -313,6 +313,12 @@ namespace AudioDrive {
             lock(progressLock) { bytes=received; total=size; }
         }
         internal static string ProgressText(long received,long size) {
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                if(received<0) return "Pobieranie zakończone. Sprawdzam archiwum.";
+                if(size>0) return $"Pobrano {Math.Min(100,received*100/size)} procent.";
+                if(received==0) return "Łączę się z serwisem GitHub.";
+                return $"Pobrano {received/1048576.0:0.0} megabajta.";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 if(received<0) return "Download complete. Checking the archive.";
                 if(size>0) return $"Downloaded {Math.Min(100,received*100/size)} percent.";
@@ -364,7 +370,7 @@ namespace AudioDrive {
             versionInfo.HorizontalScrollbar=true;
             versionInfo.Items.Add(GameLanguage.Text(
                 $"Доступна версия {release.tag_name}. Установлена версия {Updates.VersionText}.",
-                $"Version {release.tag_name} is available. Installed version is {Updates.VersionText}.")+
+                $"Version {release.tag_name} is available. Installed version is {Updates.VersionText}.",$"Dostępna jest wersja {release.tag_name}. Zainstalowana wersja: {Updates.VersionText}.")+
                 (hasTrip ? GameLanguage.Text(" Текущая поездка завершится при обновлении."," Updating will end the current drive.") : ""));
             versionInfo.SelectedIndex=0;
             install.DialogResult=DialogResult.OK; later.DialogResult=DialogResult.Cancel;
@@ -402,7 +408,7 @@ namespace AudioDrive {
             var sections=Regex.Matches(body,@"(?ms)^#{1,6}[ \t]+(?:\[)?(ru|en|Русский|English)(?:\])?[ \t]*\r?$\n(.*?)(?=^#{1,6}[ \t]+(?:\[)?(?:ru|en|Русский|English)(?:\])?[ \t]*\r?$|\z)",RegexOptions.IgnoreCase);
             if(sections.Count>0) {
                 var selected=sections.Cast<Match>().FirstOrDefault(section=>
-                    GameLanguage.Code==GameLanguage.English ?
+                    GameLanguage.Code!=GameLanguage.Russian ?
                     section.Groups[1].Value.Equals("en",StringComparison.OrdinalIgnoreCase) ||
                     section.Groups[1].Value.Equals("English",StringComparison.OrdinalIgnoreCase) :
                     section.Groups[1].Value.Equals("ru",StringComparison.OrdinalIgnoreCase) ||

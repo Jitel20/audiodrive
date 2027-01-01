@@ -25,6 +25,8 @@ namespace AudioDrive {
         }
         static double Clamp(double value) { return Math.Max(0,Math.Min(100,value)); }
         internal string Describe() {
+            if(GameLanguage.Code==GameLanguage.Polish)
+                return "Głód: "+Math.Round(Hunger)+"%. Pragnienie: "+Math.Round(Thirst)+"%. Energia: "+Math.Round(Alertness)+"%.";
             if(GameLanguage.Code==GameLanguage.English)
                 return "Hunger: "+Math.Round(Hunger)+"%. Thirst: "+Math.Round(Thirst)+"%. Energy: "+Math.Round(Alertness)+"%.";
             return string.Format(GameLanguage.Culture,GameLanguage.Text(

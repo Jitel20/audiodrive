@@ -26,6 +26,11 @@ namespace AudioDrive {
         internal bool Available(long reputation,bool administrator) { return administrator || reputation>=Threshold; }
         internal static string Progress(long reputation) {
             var next=ranks.FirstOrDefault(rank=>rank.Threshold>reputation);
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                string status=$"Poziom {Array.IndexOf(ranks,Current(reputation))+1}. Reputacja: {reputation}";
+                return next==null ? status+". Wszystkie kategorie dostępne." :
+                    status+$" z {next.Threshold}. Następna kategoria: {InterfaceText.Polish(next.Label)}.";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 string progress=$"Level {Array.IndexOf(ranks,Current(reputation))+1}. Reputation: {reputation}";
                 return next==null ? progress+". All categories unlocked." :
@@ -71,6 +76,16 @@ namespace AudioDrive {
         internal string Describe(GameCurrencies money,DriverNeeds needs,double appearance=100,DriverProfile driver=null) {
             var brand=BrandAppKey==null ? null : GroceryBrand.Find(BrandAppKey);
             var account=driver==null ? null : brand==null ? PhoneData.Account(driver,Country,true) : brand.Account(driver);
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                string kind=IsGovernment ? InterfaceText.Translate(GovernmentTask)+". " :
+                    BrandAppKey==null ? InterfaceText.Translate(Rank.Label)+". " : "";
+                string source=IsGovernment ? (GovernmentPassenger ? "Odbierz pasażera" : "Odbierz ładunek") : "Odbiór";
+                int xp=Collected ? PickupReward : Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty);
+                return $"{kind}{source}: {Pickup.Label}. Cel: {Dropoff.Label}. "+
+                    $"Do odbioru: {PickupMeters/1000.0:0.#} km. Dostawa: {DeliveryMeters/1000.0:0.#} km. "+
+                    $"{(IsGovernment ? "Zwrot za paliwo" : "Zapłata")}: {money.DescribeAmount(Currency,Payment)}. Doświadczenie: {xp}. "+
+                    $"{(IsGovernment ? "Reputacja państwowa" : "Reputacja")}: {ReputationQuote(driver,appearance,account).Points}.";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 string category=IsGovernment ? InterfaceText.Translate(GovernmentTask)+". " :
                     BrandAppKey==null ? InterfaceText.Translate(Rank.Label)+". " : "";
@@ -236,20 +251,23 @@ namespace AudioDrive {
                 if(order.IsGovernment) {
                     if(Government.Level(driver,order.Country)==oldLevel) return null;
                     return PhoneData.Send(driver,order.Country,"Новый государственный ранг",
-                        Government.Progress(driver,order.Country,false),now,sender:Government.Name(order.Country),
-                        englishSubject:"New government rank",englishBody:Government.Progress(driver,order.Country,true));
+                        Government.Progress(driver,order.Country,GameLanguage.Russian),now,sender:Government.Name(order.Country),
+                        englishSubject:"New government rank",englishBody:Government.Progress(driver,order.Country,GameLanguage.English),
+                        polishSubject:"Nowa ranga państwowa",polishBody:Government.Progress(driver,order.Country,GameLanguage.Polish));
                 }
                 if(brand!=null) {
                     if(GroceryBrand.Level(previous)==GroceryBrand.Level(reputation)) return null;
                     return PhoneData.Send(driver,order.Country,"Новый уровень курьера",
-                        driver.FullName+", вы достигли нового уровня в нашей сети. "+GroceryBrand.Progress(reputation,false),now,true,brand.Name,
-                        englishSubject:"New courier rank",englishBody:$"{driver.FullName}, you have reached a new rank with our chain. "+GroceryBrand.Progress(reputation,true));
+                        driver.FullName+", вы достигли нового уровня в нашей сети. "+GroceryBrand.Progress(reputation,GameLanguage.Russian),now,true,brand.Name,
+                        englishSubject:"New courier rank",englishBody:$"{driver.FullName}, you have reached a new rank with our chain. "+GroceryBrand.Progress(reputation,GameLanguage.English),
+                        polishSubject:"Nowy poziom kuriera",polishBody:$"{driver.FullName}, masz nowy poziom w naszej sieci. "+GroceryBrand.Progress(reputation,GameLanguage.Polish));
                 }
                 var rank=FoodRank.Current(reputation);
                 if(FoodRank.Current(previous)==rank) return null;
                 return PhoneData.Send(driver,order.Country,"Новая категория доставки",
                     driver.FullName+", теперь вы можете принимать заказы из категории «"+rank.Label+"». Ваша репутация: "+reputation+".",now,true,
-                    englishSubject:"New delivery category",englishBody:$"{driver.FullName}, you can now accept orders in the {InterfaceText.English(rank.Label)} category. Your reputation: {reputation}.");
+                    englishSubject:"New delivery category",englishBody:$"{driver.FullName}, you can now accept orders in the {InterfaceText.English(rank.Label)} category. Your reputation: {reputation}.",
+                    polishSubject:"Nowa kategoria dostaw",polishBody:$"{driver.FullName}, możesz teraz przyjmować zamówienia z kategorii „{InterfaceText.Polish(rank.Label)}”. Twoja reputacja: {reputation}.");
             },save);
             return true;
         }

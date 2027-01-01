@@ -21,6 +21,11 @@ namespace AudioDrive {
         internal bool Active(DateTimeOffset now) { return Reserved(now) && now>=Begins; }
         internal BigInteger Daily { get { return BigInteger.Parse(DailyMinor,CultureInfo.InvariantCulture); } }
         internal string Label(DateTimeOffset now) {
+            if(GameLanguage.Code==GameLanguage.Polish) {
+                string state=Cancelled ? "Wynajem przerwany" : now>=Expires ? "Wynajem zakończony" :
+                    now<Begins ? "Zarezerwowano" : "Baza tymczasowa";
+                return $"{Location.Label}. {state}. Od {Begins:dd.MM.yyyy} do {Expires.AddDays(-1):dd.MM.yyyy} włącznie.";
+            }
             if(GameLanguage.Code==GameLanguage.English) {
                 string status=Cancelled ? "Rental ended early" : now>=Expires ? "Rental expired" :
                     now<Begins ? "Reserved" : "Temporary base";
@@ -148,11 +153,11 @@ namespace AudioDrive {
             var previous=driver.CurrentNeeds;
             if(!Lodging.BuySleep(driver,money,currency,price,tripTime.Now,time=>CommitParkedTime(time,car,NeedsActivity.Sleeping)))
                 return GameLanguage.Text($"Недостаточно средств в валюте {currency}. Стоимость {amount}.",
-                    $"Insufficient funds in {currency}. Cost: {amount}.");
+                    $"Insufficient funds in {currency}. Cost: {amount}.",$"Za mało środków w walucie {currency}. Koszt: {amount}.");
             car.AdvanceParkedTime(TimeSpan.FromHours(8).TotalSeconds);
             sound.Play(Cue.Yawn); sound.Play(Cue.Cash,delayMs:1800);
             return (GameLanguage.Text($"Вы поспали 8 часов. Бодрость 100 процентов. Списано {amount}. ",
-                $"You slept for 8 hours. Energy is at 100 percent. Charged {amount}. ")+FormatTime(tripTime.Now)+" "+driver.CurrentNeeds.WarningsSince(previous)).TrimEnd();
+                $"You slept for 8 hours. Energy is at 100 percent. Charged {amount}. ",$"Sen trwał 8 godzin. Energia: 100 procent. Pobrano {amount}. ")+FormatTime(tripTime.Now)+" "+driver.CurrentNeeds.WarningsSince(previous)).TrimEnd();
         }
         void BookRental(Spot point,DriverProfile driver) {
             string country,currency;
@@ -178,7 +183,7 @@ namespace AudioDrive {
             int days=Lodging.Days(start,last);
             string total=money.DescribeAmount(currency,daily*days);
             if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text($"Аренда на {days} суток, по {last:dd.MM.yyyy} включительно. Стоимость {total}.",
-                $"Rental for {days} days, through {last:dd.MM.yyyy}, inclusive. Total: {total}."),"Назад","Оплатить")==1) {
+                $"Rental for {days} days, through {last:dd.MM.yyyy}, inclusive. Total: {total}.",$"Wynajem, liczba dób: {days}, do {last:dd.MM.yyyy} włącznie. Koszt: {total}."),"Назад","Оплатить")==1) {
                 var rental=Lodging.Book(driver,TaxiPoint.From(world,point),money,currency,daily,start,last,SaveTripTime);
                 ShowResult(rental==null ? "Недостаточно средств." : rental.Label(tripTime.Now));
             }

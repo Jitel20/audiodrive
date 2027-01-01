@@ -27,6 +27,8 @@ namespace AudioDrive {
                 throw new InvalidDataException("Таблица цен топлива не соответствует списку стран.");
         }
         internal static string Name(FuelKind kind) {
+            if(GameLanguage.Code==GameLanguage.Polish)
+                return new[]{"benzyna 92","benzyna 95","benzyna 98","olej napędowy"}[(int)kind];
             if(GameLanguage.Code==GameLanguage.English)
                 return new[]{"92 RON petrol","95 RON petrol","98 RON petrol","Diesel"}[(int)kind];
             return new[]{"АИ-92","АИ-95","АИ-98","ДТ"}[(int)kind];

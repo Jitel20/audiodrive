@@ -1,0 +1,704 @@
+. Карта: 	. Mapa: 
+. Координаты: 	. Współrzędne: 
+ метров по прямой	 metrów w linii prostej
+Автопилот завершил поездку.	Autopilot zakończył przejazd.
+Автопилот остановился. 	Autopilot zatrzymany. 
+Вы поспали 8 часов. 	Sen trwał 8 godzin. 
+Гараж. 	Garaż. 
+Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. 	Przegląd zakończony. Samochód jest sprawny. Minęło 15 minut. 
+Постоянная база. 	Stała baza. 
+Не удалось найти базу. 	Nie udało się znaleźć bazy. 
+Не удалось рассчитать поездку. 	Nie udało się obliczyć przejazdu. 
+Недостаточно средств для оплаты проезда. 	Za mało środków na opłatę za przejazd. 
+Плата за проезд: 	Opłata za przejazd: 
+Не удалось сохранить возврат на базу. 	Nie udało się zapisać powrotu do bazy. 
+Вы вернулись на базу. Расстояние 	Jesteś z powrotem w bazie. Odległość: 
+ м. Прошло 	 metrów. Czas: 
+ секунд. Израсходовано 	 sekund. Zużyte paliwo: 
+ л. 	 litra. 
+Не удалось завершить поездку до базы. 	Nie udało się dokończyć powrotu do bazy. 
+Для сдачи экзамена необходимо находиться на территории этой страны.	Egzamin na obywatelstwo można zdawać tylko na terenie tego kraju.
+Не удалось сохранить ответ. 	Nie udało się zapisać odpowiedzi. 
+Экзамен приостановлен. Вы можете продолжить его в государственном учреждении этой страны.	Egzamin przerwany. Można go dokończyć w urzędzie państwowym w tym kraju.
+Экзамен сдан. Гражданство получено. 	Egzamin zdany, obywatelstwo przyznane. 
+Экзамен не сдан. Для получения гражданства нужна новая попытка.	Egzamin niezdany. Możesz ponownie ubiegać się o obywatelstwo.
+. Основание: 	. Podstawa: 
+Требуется гостевой статус для въезда: 	Do wjazdu potrzebny jest status gościa: 
+. Вы можете остановиться и отдохнуть.	. Można się tu zatrzymać na odpoczynek.
+Над уровнем улицы. 	Powyżej poziomu ulicy. 
+Ниже уровня улицы. 	Poniżej poziomu ulicy. 
+Ограждение через 	Zapora za 
+ метров. 	 metrów. 
+Слева 	Po lewej: 
+Справа 	Po prawej: 
+При повороте пересекается 	Przy skręcie przecinasz 
+. Уступите, если там есть транспорт. 	. Ustąp pierwszeństwa pojazdom na tym pasie. 
+Требуется разрешение на проезд. Остановитесь и нажмите F11.	Potrzebne jest zezwolenie na wjazd. Zatrzymaj się i naciśnij F11.
+Проезд закрыт для автомобиля.	Zakaz wjazdu pojazdów silnikowych.
+Ворота закрыты. Открытие примерно через 	Brama zamknięta. Otworzy się za około 
+ секунд.	 sekund.
+Ворота открыты. Проезд разрешён.	Brama otwarta. Można jechać.
+Общая центральная полоса только для поворота. 	Wspólny środkowy pas do skrętu. 
+Дорога два плюс один. Попутных полос 	Droga dwa plus jeden. Pasy w twoim kierunku: 
+Через 	Za 
+номер 	numer 
+в сторону 	w stronę 
+Сужение через 	Zwężenie za 
+Проезд слишком узок для машины.	Ten odcinek drogi jest za wąski dla twojego pojazdu.
+Проезд шириной в одну полосу.	Przejazd ma szerokość jednego pasa.
+Следите за краями полосы.	Uważaj na krawędzie pasa.
+Проезд слишком узок для машины. 	Ten odcinek drogi jest za wąski dla twojego pojazdu. 
+Узкий участок дороги. 	Wąski odcinek drogi. 
+Продолжайте до следующего. Нужен 	Jedź do następnego zjazdu. Potrzebny jest 
+Выбран 	Wybrano: 
+ метров	 metrów
+ До первого съезда держитесь полосы для движения прямо.	 Do minięcia pierwszego zjazdu trzymaj się pasa do jazdy na wprost.
+Голод: {0}%. Жажда: {1}%. Бодрость: {2}%.	Głód: {0}%. Pragnienie: {1}%. Energia: {2}%.
+Персонаж проголодался. 	Czujesz głód. 
+Персонаж очень голоден. 	Czujesz bardzo silny głód. 
+Персонаж хочет пить. 	Czujesz pragnienie. 
+У персонажа сильная жажда. 	Czujesz bardzo silne pragnienie. 
+Персонаж устал. 	Czujesz zmęczenie. 
+Персонаж сильно устал. 	Czujesz skrajne zmęczenie. 
+Имя персонажа	Imię i nazwisko postaci
+ Стартовые преимущества. 	 Korzyści na start. 
+Налево	W lewo
+Направо	W prawo
+Прямо	Prosto
+Маршрут не задан. Откройте «Навигатор» в меню поездки.	Trasa nie jest wyznaczona. Otwórz nawigację z menu jazdy.
+Вы прибыли.	Jesteś na miejscu.
+Вы прибыли к месту остановки. 	Dojeżdżasz do miejsca postoju. 
+Вы отклонились от маршрута. F10 перестроит маршрут.	Zjazd z trasy. Naciśnij F10, aby wyznaczyć ją ponownie.
+Включите переднюю передачу для движения по маршруту.	Włącz bieg do przodu, aby jechać trasą.
+Маршрут начинается в обратном направлении. Остановитесь и развернитесь сочетанием Shift+U.	Trasa zaczyna się w przeciwnym kierunku. Zatrzymaj się i naciśnij Shift+U, aby zawrócić.
+поверните налево	skręć w lewo
+поверните направо	skręć w prawo
+продолжайте прямо	jedź prosto
+развернитесь	zawróć
+въезжайте на круг	wjedź na rondo
+съезжайте с круга	zjedź z ronda
+ Подходящие полосы, счёт слева: 	 Właściwe pasy, licząc od lewej: 
+Соседняя 	Sąsiedni 
+. Оставайтесь в попутном ряду.	. Trzymaj się pasa w swoim kierunku jazdy.
+Выбран поворот налево.	Wybrano skręt w lewo.
+Выбран поворот направо.	Wybrano skręt w prawo.
+Посёлок	Wieś
+Жилой квартал	Osiedle mieszkaniowe
+Городская улица	Ulica miejska
+Автомагистраль	Autostrada
+Лес или парк	Las lub park
+Промышленная зона	Teren przemysłowy
+У воды	Nabrzeże
+Загородная местность	Teren pozamiejski
+ Паромных переправ: 	 Przeprawy promowe: 
+бесплатно	bezpłatnie
+стоимость неизвестна	cena nieznana
+ мин., 	 min, 
+На пароме. До прибытия 	Na promie. Do przybycia: 
+ мин.	 min.
+Паромная переправа. 	Przeprawa promowa. 
+ км. 	 km. 
+Паром сейчас не работает. Часы работы: 	Prom teraz nie kursuje. Godziny kursowania: 
+ Перед посадкой будет пограничный контроль, от 	 Kontrola graniczna przed wjazdem na prom potrwa od 
+ до 	 do 
+ минут игрового времени.	 minut czasu gry.
+Переправа. 	Przeprawa promowa. 
+. Длительность 	. Czas trwania: 
+ минут.	 minut.
+Пограничный контроль завершён. Прошло 	Kontrola graniczna zakończona. Minęło 
+ минут. 	 minut. 
+Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.	Przeprawa rozpoczęta. Silnik wyłączony. F11 podaje pozostały czas.
+Не удалось начать переправу. 	Nie udało się rozpocząć przeprawy. 
+. Заказ в машине	. Zamówienie w samochodzie
+. Заказ ожидает получения	. Czeka na odbiór
+Следующее действие. 	Następna czynność. 
+Сначала завершите или отмените заказ в приложении 	Najpierw zakończ lub anuluj zamówienie w aplikacji 
+Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. 	W pobliżu nie ma otwartego lokalu z zamówieniem, które da się dowieźć pod adres. 
+Заказы на доставку. 	Zamówienia z dostawą. 
+ за литр	 za litr
+Выберите топливо. Для автомобиля требуется 	Wybierz paliwo. Twój samochód wymaga: 
+Свободный объём 	Wolne miejsce: 
+ л.	 l.
+Регистрация бесплатна и доступна только на территории страны. Она позволит пользоваться государственным профилем и заказами. Зарегистрироваться?	Rejestracja jest bezpłatna i dostępna na terenie kraju. Daje dostęp do profilu państwowego i zleceń. Czy chcesz się zarejestrować?
+Подходящих заказов нет. 	Brak odpowiednich zleceń. 
+Государственные заказы. 	Zlecenia państwowe. 
+Регистрация. 	Rejestracja. 
+Магазин закрыт. Часы работы: 	Sklep zamknięty. Godziny otwarcia: 
+Завершить регистрацию? Взнос: 	Dokończyć rejestrację? Opłata: 
+Не удалось завершить регистрацию. Проверьте баланс. Взнос: 	Nie udało się dokończyć rejestracji. Sprawdź stan konta. Opłata: 
+Регистрация завершена. 	Rejestracja zakończona. 
+Установлены: 	Zamontowane: 
+Ячейка 	Miejsce 
+Пусто	Puste
+Предмет употреблён. 	Przedmiot zużyty. 
+Долито 	Dolano 
+Продолжить	Dalej
+Назад	Wstecz
+Покупки. Свободно 	Zakupy. Wolne miejsca: 
+ ячеек.	.
+Количество. 	Liczba sztuk. 
+ шт.	 szt.
+Купить 	Kup 
+ шт. 	 szt.: 
+. Стоимость 	. Koszt: 
+Залить 	Nalej 
+ л 	 l, paliwo: 
+Канистра заполнена. 	Kanister napełniony. 
+Вы покинули территорию 	Opuszczasz obszar: 
+Вы пересекли границу. Текущая территория: 	Granica przekroczona. Obecny obszar: 
+Объект OSM. 	Obiekt OSM. 
+Карта. 	Mapa. 
+рядом с адресом 	w pobliżu adresu 
+Координаты WGS 84, широта и долгота: 	Współrzędne WGS 84, szerokość i długość geograficzna: 
+На пароме: 	Na promie: 
+. До прибытия 	. Do przybycia: 
+Текущая дорога: 	Obecna droga: 
+Уровень дороги по карте: 	Poziom drogi według mapy: 
+Страна: 	Kraj: 
+Административная территория: 	Obszar administracyjny: 
+Ближайший адрес: 	Najbliższy adres: 
+, примерно 	, w przybliżeniu 
+ м	 m
+Ближайшая отметка населённого пункта или района: 	Najbliższa miejscowość lub dzielnica na mapie: 
+Реверсивный проезд	Droga o zmiennym kierunku ruchu
+Реверсивная полоса	Pas o zmiennym kierunku ruchu
+. Открыто в вашем направлении.	. Otwarte w twoim kierunku.
+. Скоро закрытие. 	. Wkrótce zamknięcie. 
+Завершите проезд.	Jedź dalej, aż opuścisz ten odcinek.
+Выйдите в попутную полосу.	Zjedź na pas w swoim kierunku.
+Въезд закрыт.	Wjazd zamknięty.
+. Открыто только для встречного направления.	. Otwarte tylko dla ruchu z przeciwka.
+. Оба направления закрыты. 	. Zamknięte w obu kierunkach. 
+Освободите участок.	Opuść ten odcinek.
+Дождитесь разрешающего сигнала.	Czekaj na sygnał zezwalający na wjazd.
+Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список	Sygnały dźwiękowe dla kierowcy. Enter odtwarza dźwięk, Escape zamyka listę.
+. Для этой клавиши нет отдельной команды игры.	. Do tego klawisza nie przypisano żadnej czynności.
+Установленные карты (	Zainstalowane mapy (
+, включено 	, włączone 
+Geofabrik предоставляет эту территорию в составе карты «	W Geofabrik ten obszar należy do mapy „
+».	”.
+Скачать карту 	Pobierz mapę 
+ — включена	 – włączona
+ — отключена	 – wyłączona
+Не удалось изменить карту. 	Nie udało się zmienić mapy. 
+Нет доступа к файлу карты. 	Nie udało się otworzyć pliku mapy. 
+Установленных карт нет.	Brak zainstalowanych map.
+Карты OpenStreetMap	Mapy OpenStreetMap
+Регион: 	Region: 
+Geofabrik не предоставляет карту для этой точки.	Geofabrik nie ma mapy dla tego miejsca.
+. Карта доступна в меню «Начать поездку».	. Mapa jest dostępna w menu „Rozpocznij jazdę”.
+. Карта отключена. Её можно включить в меню «Установленные карты».	. Mapa jest wyłączona. Włącz ją w menu „Zainstalowane mapy”.
+Загрузка карты. 	Pobieranie mapy. 
+. Подключаюсь к источнику.	. Łączenie ze źródłem.
+Подключаюсь к источнику карты…	Łączenie ze źródłem map…
+Не удалось загрузить карту. 	Nie udało się pobrać mapy. 
+Загружено 	Pobrano 
+ процентов.	 procent.
+ МБ.	 MB.
+Читаю границы и ориентиры.	Czytam granice i punkty orientacyjne.
+Читаю дороги.	Czytam drogi.
+Читаю координаты.	Czytam współrzędne.
+Обрабатываю паромные переправы и границы.	Przetwarzam przeprawy promowe i granice.
+Проверяю перекрёстки и ограничения поворотов.	Sprawdzam skrzyżowania i zakazy skrętu.
+От места остановки до выбранной точки примерно 	Odległość w linii prostej od miejsca postoju do celu: 
+ м по прямой.	 metrów w linii prostej.
+. Бесплатно.	. Bezpłatnie.
+ оформлен. 	 – przyznano. 
+Новое. 	Nowa. 
+. Папка пуста.	. Folder jest pusty.
+Отправитель: 	Od: 
+. Пассажир в машине	. Pasażer w samochodzie
+. Подача автомобиля	. Dojazd po pasażera
+Следующие новые заказы в 	Nowe oferty o 
+Объект	Miejsce
+Игра уже запущена или устанавливается обновление.	Gra jest już uruchomiona albo trwa instalowanie aktualizacji.
+Не удалось восстановить прерванное обновление. Закройте другие копии игры и повторите запуск. Сохраните папку .updates. 	Nie udało się naprawić przerwanej aktualizacji. Zamknij inne kopie gry i spróbuj ponownie. Zachowaj folder .updates. 
+Произошла ошибка. Игра будет закрыта. При повторном запуске доступно последнее успешное сохранение.	Wystąpił błąd i gra zostanie zamknięta. Po ponownym uruchomieniu będzie dostępny ostatni udany zapis.
+Не удалось сохранить язык игры. 	Nie udało się zapisać języka gry. 
+Главное меню	Menu główne
+Поездка	Jazda
+Автоматические подсказки	Automatyczne podpowiedzi
+Звуковые эффекты	Efekty dźwiękowe
+Открыть англоязычную группу игры в Telegram	Otwórz angielskojęzyczną grupę gry na Telegramie
+Проверка обновлений уже выполняется.	Trwa już sprawdzanie aktualizacji.
+Источник обновлений GitHub ещё не настроен.	Źródło aktualizacji GitHub nie jest jeszcze skonfigurowane.
+Установлена актуальная версия.	Masz najnowszą wersję.
+Не удалось обновить игру. 	Nie udało się zaktualizować gry. 
+Включите звуковые эффекты и установите громкость выше нуля в настройках.	Włącz efekty dźwiękowe i ustaw ich głośność powyżej zera w ustawieniach.
+Продолжить рейс за 	Wznów kurs. Postać: 
+Играть за 	Graj postacią: 
+, активный персонаж	, aktywna postać
+, база не выбрана	, nie wybrano bazy
+, база: 	, baza: 
+Удалить персонажа 	Usunąć postać 
+? Его прогресс, имущество и заказы будут удалены.	? Jej postępy, majątek i zamówienia zostaną usunięte.
+Персонаж 	Postać 
+ удалён.	 – usunięta.
+ Активный персонаж — 	 Aktywna postać: 
+не выбрана	nie wybrano
+Игровое время. 	Czas gry. 
+Опыт: 	Doświadczenie: 
+Страны и разрешения. 	Kraje i zezwolenia. 
+. Разрешения оформляются в учреждениях во время поездки.	. O zezwolenie można się ubiegać w urzędzie państwowym podczas jazdy.
+Не удалось прочитать карты: 	Nie udało się odczytać map: 
+Эти файлы не удалось прочитать: 	Nie udało się odczytać plików: 
+Населённый пункт. Оставьте пустым для выбора по всей стране.	Miejscowość. Zostaw puste pole, aby szukać w całym kraju.
+Предлагаемый адрес базы: 	Proponowany adres bazy: 
+База персонажа 	Baza postaci: 
+включено	włączone
+выключено	wyłączone
+Автоматические подсказки: 	Automatyczne podpowiedzi: 
+Язык игры. Русский	Język gry. Polski
+Завершите поездку, чтобы изменить язык игры.	Zakończ jazdę, aby zmienić język gry.
+Игнорировать закрытие дорог. 	Ignoruj zamknięcia dróg. 
+Язык игры, английский, местный	Polskie, potem angielskie i miejscowe
+Язык названий на карте. Сейчас: 	Nazwy na mapie. Obecnie: 
+местные названия.	nazwy miejscowe.
+Завершите поездку, чтобы очистить данные игры.	Zakończ jazdę, aby wyczyścić dane gry.
+. Выбрано	. Zaznaczone
+. Не выбрано	. Niezaznaczone
+Выберите хотя бы одну категорию.	Zaznacz co najmniej jedną kategorię.
+ Подключённые файлы за пределами папок игры останутся на диске.	 Podłączone pliki spoza folderów gry pozostaną na dysku.
+. Данные будут удалены без возможности восстановления.	. Zaznaczone dane zostaną trwale usunięte.
+Выбранные данные удалены. Игра будет перезапущена.	Zaznaczone dane usunięto. Gra uruchomi się ponownie.
+Очистка завершилась с ошибками. Игра будет перезапущена.\r\n	Części danych nie udało się usunąć. Gra uruchomi się ponownie.\r\n
+Формат часов. 	Format godziny. 
+12-часовой	12-godzinny
+24-часовой	24-godzinny
+Формат даты. 	Format daty. 
+числами	cyframi
+словами	słownie
+Настройки громкости	Ustawienia głośności
+Автоматически, русский при наличии	Automatycznie, w miarę możliwości polski głos
+Озвучивание	Ustawienia mowy
+SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.	SAPI nie może mówić. Sprawdź, czy w systemie Windows jest zainstalowany głos SAPI.
+Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.	Ustawienia będą działać do zamknięcia gry. Aby je zapisać, potrzebne jest prawo zapisu w folderze gry.
+Версия 	Wersja 
+ — текущая	 – obecna
+Не удалось открыть журнал изменений. 	Nie udało się otworzyć listy zmian. 
+Строю маршрут. Пробел — ход расчёта. Escape — отмена. 	Wyznaczam trasę. Spacja podaje postęp, Escape anuluje. 
+Ищу без исключений. 	Szukam trasy bez wykluczeń. 
+Автопилот выключен. 	Autopilot wyłączony. 
+Маршрут построен. 	Trasa wyznaczona. 
+ Закройте меню клавишей Tab, чтобы продолжить поездку.	 Zamknij menu klawiszem Tab, aby jechać dalej.
+Не удалось построить маршрут. 	Nie udało się wyznaczyć trasy. 
+Скорость игрового времени. 	Tempo czasu gry: 
+ раз.	 razy.
+Скорость: 	Prędkość: 
+ Рекомендованная скорость: 	 Prędkość zalecana: 
+Подъём 	Podjazd 
+Спуск 	Zjazd w dół 
+ процентов. 	 procent. 
+Неровная дорога. 	Nierówna droga. 
+По центру полосы. 	Środek pasa. 
+По центру дороги. 	Środek drogi. 
+ метра 	 m 
+левее	w lewo od
+правее	w prawo od
+ центра полосы. 	 środka pasa. 
+ центра дороги. 	 środka drogi. 
+Общая полоса. 	Wspólny pas. 
+Перестраиваемся. 	Zmiana pasa. 
+Курс 	Kierunek 
+Ремень пристёгнут.	Pas bezpieczeństwa zapięty.
+Ремень отстёгнут.	Pas bezpieczeństwa odpięty.
+Бак пуст.	Bak jest pusty.
+Автомобиль: 	Samochód: 
+Передача: 	Bieg: 
+задний ход.	wsteczny.
+передний ход.	do przodu.
+Текущая скорость: 	Obecna prędkość: 
+Максимальная скорость автомобиля: 	Prędkość maksymalna: 
+Двигатель: 	Silnik: 
+Коробка автомобиля: 	Skrzynia biegów: 
+Двигатель работает.	Silnik pracuje.
+Двигатель запускается.	Silnik się uruchamia.
+Двигатель выключен.	Silnik wyłączony.
+Круиз: 	Tempomat: 
+Круиз выключен.	Tempomat wyłączony.
+В тоннеле. 	W tunelu. 
+На крытом участке. 	Na zadaszonym odcinku. 
+На путепроводе. 	Na wiadukcie. 
+На мосту. 	Na moście. 
+На броде. 	W brodzie. 
+Рельсы в покрытии. 	Tory w jezdni. 
+Перекрёсток через 	Skrzyżowanie za 
+ м. 	 metrów. 
+безымянная дорога	droga bez nazwy
+Задний ход. До начала участка 	Bieg wsteczny. Do początku odcinka 
+ метров.	 metrów.
+Дальнейшие манёвры с этого подхода запрещены. 	Z tej strony nie ma dozwolonego skrętu ani przejazdu. 
+Конец доступной дороги. 	Koniec drogi przejezdnej. 
+До перекрёстка 	Do skrzyżowania 
+разворот через разделительный проезд	Zawracanie przez przerwę w pasie rozdzielczym
+Развилка через 	Rozwidlenie za 
+Разрешённые манёвры. 	Dozwolone manewry. 
+Выберите нужный поворот из крайней полосы стрелкой влево или вправо.	Ze skrajnego pasa wybierz skręt strzałką w lewo lub w prawo.
+Выбранное направление: 	Wybrany kierunek: 
+Текстовый фильтр. 	Filtr tekstowy. 
+. Найдено 	. Znaleziono 
+. Страница 	. Strona 
+ из 	 z 
+Теги OSM. 	Tagi OSM. 
+слева	po lewej
+справа	po prawej
+Полоса 	Pas 
+Дополнительная полоса 	Dodatkowy pas 
+с обеих сторон	po obu stronach
+Широта и долгота	Szerokość i długość geograficzna
+Скачать участок	Pobierz obszar
+Открыть карту	Otwórz mapę
+Отмена	Anuluj
+Широта и долгота через пробел, например 55,75 37,60.	Szerokość i długość oddziel spacją, na przykład 55.75 37.60.
+Широта и долгота через пробел. Пусто — старт в центре карты.	Szerokość i długość oddziel spacją. Zostaw puste pole, aby zacząć na środku mapy.
+Введите, например, 55,75 37,60.	Wpisz współrzędne, na przykład 55.75 37.60.
+ Не удалось построить учебный маршрут. Нажмите Ctrl+N и выберите «Повторить текущее учебное задание».	 Nie znaleziono trasy. Naciśnij Ctrl+N i wybierz powtórzenie bieżącego zadania szkoleniowego, aby spróbować ponownie.
+Лимит камеры: 	Limit fotoradaru: 
+Лимит дороги: 	Limit na drodze: 
+УКВ	UKF
+FM Япония	Japońskie FM
+кГц	kHz
+. Поток недоступен	. Strumień niedostępny
+. Слабый сигнал	. Słaby sygnał
+Радио выключено	Radio wyłączone
+сигнал потерян	brak sygnału
+подключение	łączenie
+Не удалось подключиться к потоку	Nie udało się połączyć ze strumieniem
+уверенный сигнал	silny sygnał
+слабый сигнал	słaby sygnał
+неустойчивый сигнал	niestabilny sygnał
+Частоты и мультиплексы	Częstotliwości i multipleksy
+Режим радиоприёмника	Tryb radia
+Прекратить аренду сейчас? Возврат: 	Zakończyć wynajem teraz? Zwrot: 
+Аренда прекращена. Возвращено 	Wynajem zakończony. Zwrócono 
+Поспать 8 часов за 	Śpij 8 godzin za 
+Стоимость за сутки: 	Cena za dobę: 
+Дата окончания аренды включительно, день месяц год через точку	Ostatni dzień wynajmu włącznie. Dzień, miesiąc i rok oddziel kropkami.
+Гравийная обочина	Pobocze żwirowe
+Травяная обочина	Pobocze trawiaste
+Грунтовая обочина	Pobocze gruntowe
+Обочина	Pobocze
+автобусная полоса	buspas
+велосипедная полоса	pas rowerowy
+трамвайная полоса	pas tramwajowy
+обычная полоса	pas ogólny
+ м по прямой. 	 metrów w linii prostej. 
+ м.	 m.
+Отдохнуть 	Odpocznij 
+ минут	 minut
+Прошло 	Minęło 
+часть стоимости неизвестна	część kosztu nieznana
+ Плата за проезд: 	 Opłaty drogowe: 
+Светофор	Sygnalizacja świetlna
+Знак СТОП	Znak stop
+Уступите дорогу	Ustąp pierwszeństwa
+Пешеходный переход	Przejście dla pieszych
+Железнодорожный переезд со шлагбаумом	Przejazd kolejowy z zaporami
+Железнодорожный переезд	Przejazd kolejowy
+Оставайтесь в полосе 	Zostań na pasie 
+Займите полосу 	Zjedź na pas 
+ по ходу, счёт слева	 w twoim kierunku, licząc od lewej
+, направление 	, w stronę 
+Впереди нет отмеченного перекрёстка или переезда.	Przed tobą nie ma oznaczonego skrzyżowania ani przejścia.
+ через 	 za 
+Жёлтый.	Żółte.
+Красный.	Czerwone.
+Зелёный.	Zielone.
+Полностью остановитесь перед стоп-линией.	Zatrzymaj się całkowicie przed linią stop.
+Остановка засчитана. Можно продолжить.	Samochód stoi. Można jechać.
+Снизьте скорость перед перекрёстком.	Zwolnij przed skrzyżowaniem.
+Пропустите пешеходов.	Ustąp pierwszeństwa pieszym.
+Переход свободен.	Przejście jest wolne.
+Шлагбаум закрыт. 	Zapora jest opuszczona. 
+Сигнал переезда включён. 	Działa sygnał ostrzegawczy na przejeździe. 
+Ждите открытия переезда.	Czekaj na otwarcie przejazdu.
+Шлагбаум открыт.	Zapora jest otwarta.
+Переезд свободен.	Przejazd kolejowy jest wolny.
+Стоп-линия. Отпустите газ или нажмите тормоз для полной остановки.	Linia stop. Puść gaz lub naciśnij hamulec, aby całkowicie się zatrzymać.
+дорога без названия	droga bez nazwy
+трамвайные пути	tory tramwajowe
+железнодорожные пути	tory kolejowe
+Выше: 	Powyżej: 
+Ниже: 	Poniżej: 
+АЗС	Stacja paliw
+Звонок службы помощи. Эвакуация завершена. Автомобиль у заправки. 	Holowanie zakończone. Samochód jest na stacji paliw. 
+ Списано 	 Pobrano 
+Управление автомобилем	Sterowanie samochodem
+Меню поездки	Menu jazdy
+Название: 	Tytuł: 
+Автор: 	Autor: 
+Год издания: 	Rok wydania: 
+Описание: 	Opis: 
+Открываемый навык: 	Rozwija umiejętność: 
+. Первичное гражданство: 	. Pierwsze obywatelstwo: 
+Навыки. Опыт: 	Umiejętności. Doświadczenie: 
+. Уровень 	. Poziom 
+ из 5	 z 5
+Уровень 	Poziom 
+ из 5.	 z 5.
+Следующий уровень: 	Następny poziom: 
+Стоимость: 	Koszt: 
+ опыта. Время: 	 punktów doświadczenia. Czas: 
+ ч.	 godz.
+Место: 	Miejsce: 
+Навык полностью развит.	Umiejętność w pełni rozwinięta.
+Всемирная библиотечная система (ВБС)	Światowa Sieć Biblioteczna (WLS)
+Единая Всемирная Образовательная Система (ЕВОС)	Zjednoczony Światowy System Edukacji (UWES)
+. Бесплатная регистрация открывает доступ к 	. Bezpłatna rejestracja daje dostęp do 
+книгам во всех библиотеках мира.	książek w bibliotekach na całym świecie.
+курсам во всех учебных заведениях мира.	kursów w placówkach edukacyjnych na całym świecie.
+Номер читательского билета: 	Numer karty bibliotecznej: 
+Номер учётной записи: 	Numer konta: 
+Фамилия: 	Nazwisko: 
+Имя: 	Imię: 
+Первичное гражданство: 	Pierwsze obywatelstwo: 
+Прочитано книг: 	Przeczytane książki: 
+Завершено курсов: 	Ukończone kursy: 
+, уровень 	, poziom 
+Каталог. Опыт: 	Katalog. Doświadczenie: 
+. Прочитана	. Przeczytana
+. Стоимость 100 опыта, 5 часов.	. Koszt: 100 punktów doświadczenia, 5 godzin.
+Учебные курсы. Опыт: 	Kursy. Doświadczenie: 
+ опыта. 	 punktów doświadczenia. 
+ Стоимость: 	 Koszt: 
+ часов.	 godz.
+Заведение закрыто. Часы работы: 	Miejsce jest teraz zamknięte. Godziny otwarcia: 
+Навык «	Umiejętność „
+» повышен до уровня 	” rozwinięta do poziomu 
+ Осталось опыта: 	 Pozostałe doświadczenie: 
+ Скидка 	 Zniżka: 
+ километров в час	 kilometrów na godzinę
+Общая полоса.	Wspólny pas.
+Число попутных полос не указано.	Liczba pasów w twoim kierunku jest nieznana.
+ Круиз снижен до 	 Tempomat zmniejszony do 
+Превышение скорости. 	Przekroczona dozwolona prędkość. 
+Русский	Rosyjski
+Английский	Angielski
+Белорусский	Białoruski
+Украинский	Ukraiński
+Польский	Polski
+Немецкий	Niemiecki
+Французский	Francuski
+Испанский	Hiszpański
+Итальянский	Włoski
+Португальский	Portugalski
+Турецкий	Turecki
+Китайский	Chiński
+Японский	Japoński
+Корейский	Koreański
+Арабский	Arabski
+Хинди	Hindi
+Финский	Fiński
+Латышский	Łotewski
+Литовский	Litewski
+Эстонский	Estoński
+Автобусы	Autobusy
+Автобус	Autobus
+Маршрутные такси	Minibusy
+Маршрутное такси	Minibus
+Троллейбусы	Trolejbusy
+Троллейбус	Trolejbus
+Трамваи	Tramwaje
+Трамвай	Tramwaj
+Метро	Metro
+Поезд метро	Pociąg metra
+Лёгкий рельсовый транспорт	Lekka kolej
+Скоростной трамвай	Pojazd lekkiej kolei
+Монорельсы	Koleje jednoszynowe
+Монорельс	Pociąg jednoszynowy
+Рельсовый путь. Улица не определена.	Tor. Ulica nieokreślona.
+Рельсовый путь. Улица — 	Tor. Ulica: 
+В ближайшем километре пересечение с именованной улицей не найдено.	W promieniu najbliższego kilometra nie ma skrzyżowania z ulicą o znanej nazwie.
+ м пересечение. Улица — 	 metrów, skrzyżowanie z: 
+Объявления и остановки	Zapowiedzi i przystanki
+Звуковой сигнал остановочной зоны	Dźwięk strefy przystanku
+Сообщать расстояние до остановки	Podawaj odległość do przystanku
+Сообщать о завершении посадки	Informuj o zakończeniu wsiadania
+Сообщать количество вошедших и вышедших	Podawaj liczbę wsiadających i wysiadających
+Подсказывать момент объявления	Przypominaj o zapowiedzi dla pasażerów
+Язык названий остановок	Język nazw przystanków
+Автоматически определять язык названий	Automatycznie rozpoznawaj język nazw przystanków
+Скорость информатора	Szybkość mowy zapowiedzi
+Громкость информатора	Głośność zapowiedzi
+Участие автопилота. 	Udział autopilota. 
+Показывать пройденные маршруты. 	Pokazuj ukończone trasy. 
+Общественный транспорт	Komunikacja miejska
+Участие автопилота	Udział autopilota
+. Остановки, двери и объявления вручную	. Ręczne zatrzymywanie, drzwi i zapowiedzi
+. Двери и объявления вручную	. Ręczne drzwi i zapowiedzi
+. Объявления вручную	. Ręczne zapowiedzi
+Остановка 	Przystanek 
+Прочие маршруты	Inne trasy
+ км	 km
+Сначала завершите текущий заказ.	Najpierw dokończ bieżące zamówienie.
+В пределах 50 км от базы нет доступных направлений. Проверьте карты и показ пройденных маршрутов.	Żadna trasa nie zaczyna się ani nie kończy w promieniu 50 km od bazy. Sprawdź mapy i ustawienie pokazywania ukończonych tras.
+Сети	Sieci
+Операторы	Przewoźnicy
+В этом разделе нет доступных маршрутов.	W tym dziale nie ma dostępnych tras.
+. Остановок 	. Przystanki: 
+. Пройдено	. Ukończona
+Маршрут 	Trasa 
+. Вариантов 	. Warianty: 
+Варианты маршрута. 	Warianty trasy. 
+В карте есть только остановки. Выберите путь между ними.	Na mapie są przystanki, ale nie ma przebiegu trasy. Wybierz sposób przejazdu między nimi.
+Самый быстрый	Najszybsza
+Самый короткий	Najkrótsza
+Путь не удалось связать с остановками. Проверьте соседние карты.	Nie udało się połączyć przystanków trasą. Sprawdź, czy mapy sąsiednich regionów są włączone.
+Не удалось определить страну отправления.	Nie udało się ustalić kraju odjazdu.
+. До начала 	. Odległość do początku: 
+. Ориентировочно 	. Przewidywany czas: 
+ мин. Базовая оплата 	 minut. Podstawowe wynagrodzenie: 
+Принять поручение	Przyjmij zlecenie
+Просмотреть остановки	Pokaż przystanki
+Информация о маршруте	Informacje o trasie
+Маршрут	Trasa
+Конечные определены по пути.	Pierwszy i ostatni przystanek ustalono na podstawie trasy.
+Путь рассчитан по остановкам.	Trasa wyznaczona według przystanków.
+Путь из OpenStreetMap.	Trasa z OpenStreetMap.
+Для работы в стране отправления нужно разрешение.	Potrzebne jest pozwolenie na pracę w kraju odjazdu.
+Для проезда через другую страну нужен статус гостя.	Do przejazdu przez inny kraj potrzebny jest status gościa.
+Расчёт пути общественного транспорта.	Wyznaczam trasę komunikacji miejskiej.
+Не удалось рассчитать путь. 	Nie udało się wyznaczyć trasy. 
+ (линия 	 (linia 
+. Пересадка: 	. Przesiadka: 
+. Пересадки. 	. Przesiadki: 
+Остановки	Przystanki
+. По требованию	. Na żądanie
+. Только посадка	. Tylko wsiadanie
+. Только высадка	. Tylko wysiadanie
+Карта рейса недоступна или изменилась.	Mapa tego kursu jest niedostępna albo się zmieniła.
+Вернуться в главное меню	Wróć do menu głównego
+Отменить поручение	Anuluj zlecenie
+Итоги рейса	Raport z kursu
+Закрыть отчёт	Zamknij raport
+Аренда завершилась. Служба доставит вас и автомобиль на постоянную базу.	Wynajem się skończył. Firma przewozowa zabierze cię razem z pojazdem do stałej bazy.
+Включите карту постоянной базы.	Włącz mapę swojej stałej bazy.
+Нет автомобильного пути до постоянной базы.	Brak drogi samochodowej do stałej bazy.
+Поездка к началу маршрута	Dojazd na początek trasy
+Возвращение на базу	Powrót do bazy
+Мгновенная поездка	Przejazd natychmiastowy
+Поехать на такси	Pojedź taksówką
+Сохранить и выйти в главное меню	Zapisz i wróć do menu głównego
+До места нет автомобильного пути на включённых картах.	Na włączonych mapach nie ma drogi samochodowej do tego miejsca.
+Сохранить и выйти	Zapisz i wyjdź
+Рейс не завершён. Вознаграждение не начислено.	Kurs nieukończony. Nagroda nie została przyznana.
+Рейс завершён.	Kurs zakończony.
+ Пройден впервые.	 Pierwszy ukończony raz.
+. Время в рейсе 	. Czas kursu: 
+ мин. Остановок обслужено 	 minut. Obsłużone przystanki: 
+, пропущено 	, pominięte: 
+, точно 	, dokładne zatrzymania: 
+.\nПеревезено пассажиров 	.\nPrzewiezieni pasażerowie: 
+. Объявлений 	. Zapowiedzi: 
+.\nОплата 	.\nWynagrodzenie: 
+. Опыт 	. Doświadczenie: 
+. Репутация 	. Reputacja: 
+E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. В трамвае Shift+F3 — ближайшее пересечение с улицей. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl+R — радиоприёмник. Ctrl+Shift+R — включить или выключить радио. Ctrl+H — пути выше и ниже. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.	E włącza i wyłącza zasilanie. W przyspiesza, S hamuje, A i D zmieniają pas. F4 podaje bieżący odcinek, F5 pobliskie miejsca, Ctrl+M otwiera wyszukiwanie miejsc. L podaje położenie, Shift+L szczegóły, Ctrl+Shift+T tagi odcinka. W autobusie, minibusie i trolejbusie strzałki w lewo i w prawo wybierają skręt, a F3 podaje rozwidlenie. W tramwaju Shift+F3 podaje następne skrzyżowanie z ulicą. F8 podaje wskazówkę nawigacji, Ctrl+N wyznacza na nowo trasę do przystanku, Shift+U zawraca pojazd. Aby wpuścić pasażerów, zatrzymaj się na skrajnym dostępnym pasie po stronie przystanku. Alt+F4 zapisuje kurs i wraca do menu głównego. X otwiera i zamyka drzwi, V wygłasza zapowiedź, P włącza i wyłącza autopilota. F2 podaje prędkość, F7 następny przystanek, F9 przebieg kursu, F10 pasażerów. Ctrl+R otwiera radio, Ctrl+Shift+R włącza je i wyłącza. Ctrl+H podaje drogi powyżej i poniżej. Ctrl+T otwiera telefon, T podaje czas, plus i minus zmieniają tempo czasu. Shift+W otwiera i zamyka okna w pojazdach naziemnych. Tab otwiera menu.
+Рядом нет доступной дороги. Проверьте загруженные карты.	W pobliżu nie ma drogi przejezdnej. Sprawdź pobrane mapy.
+Сохранить рейс и выйти в главное меню	Zapisz kurs i wróć do menu głównego
+Прекратить рейс без награды	Zakończ kurs bez nagrody
+Поездка на такси	Przejazd taksówką
+Вы отклонились от маршрута. Нажмите Ctrl+N, чтобы перестроить путь к остановке.	Zjazd z trasy. Naciśnij Ctrl+N, aby na nowo wyznaczyć drogę do przystanku.
+Позади 	Za tobą: 
+. Справа.	. Po prawej.
+. Слева.	. Po lewej.
+Осторожно, двери закрываются. Следующая остановка:	Uwaga, drzwi się zamykają. Następny przystanek:
+Конечная. Просьба освободить салон.	Przystanek końcowy. Prosimy o opuszczenie pojazdu.
+Информатор eSpeak NG недоступен.	Zapowiedzi eSpeak NG są niedostępne.
+Нет пути к следующей остановке. Повторите расчёт по Ctrl+N.	Brak trasy do następnego przystanku. Naciśnij Ctrl+N, aby spróbować ponownie.
+Для посадки займите полосу 	Do wsiadania zajmij pas 
+Вышло 	Wysiadło: 
+. Вошло 	. Wsiadło: 
+Путь к остановке не найден. Для повторного расчёта нажмите Ctrl+N.	Brak trasy do przystanku. Naciśnij Ctrl+N, aby spróbować ponownie.
+Начальная остановка. 	Pierwszy przystanek. 
+Высадка завершена. Закройте двери.	Wszyscy pasażerowie wysiedli. Zamknij drzwi.
+Посадка завершена.	Wsiadanie zakończone.
+Остановка пропущена.	Przystanek pominięty.
+Не удалось сохранить рейс. 	Nie udało się zapisać kursu. 
+Сначала завершите посадку.	Najpierw zaczekaj na koniec wsiadania.
+Маршрут перестроен. 	Trasa wyznaczona na nowo. 
+Нет проезда к остановке. Попробуйте из другой точки.	Brak trasy do przystanku. Spróbuj z innego miejsca.
+Телефон	Telefon
+Почта	Poczta
+Будильник	Budzik
+Меню рейса	Menu kursu
+Радиоприёмник	Radio
+Настройки общественного транспорта	Ustawienia komunikacji miejskiej
+Список остановок	Lista przystanków
+Управление	Sterowanie
+Завершить поездку на такси мгновенно	Zakończ przejazd taksówką natychmiast
+Прекратить рейс	Zakończ kurs
+Ориентиры	Punkty orientacyjne
+Местоположение	Położenie
+Теги участка пути	Tagi odcinka
+Прекратить рейс без награды?	Zakończyć ten kurs bez nagrody?
+Нет	Nie
+Да	Tak
+До прибытия 	Do celu: 
+Обслужено 	Obsłużone: 
+. Пропущено 	. Pominięte: 
+. Осталось 	. Pozostało: 
+ км/ч. Ограничение 	 km/h. Ograniczenie: 
+. Полоса 	. Pas 
+ Рельсовый путь.	 Tor.
+ Полоса 	 Pas 
+Питание включено. 	Zasilanie włączone. 
+Питание отключено. 	Zasilanie wyłączone. 
+Идёт посадка.	Trwa wsiadanie.
+Двери закрыты.	Drzwi zamknięte.
+В салоне 	W pojeździe: 
+. Свободно 	. Wolne miejsca: 
+. На следующей остановке выходят 	. Wysiada na następnym przystanku: 
+. Всего перевезено 	. Przewiezieni pasażerowie: 
+Автопилот. 	Autopilot. 
+Автопилот выключен.	Autopilot wyłączony.
+Трамвай выехал на новую улицу. 	Tramwaj wjechał na nową ulicę. 
+Рейс приостановлен. 	Kurs wstrzymany. 
+Поездка на такси.	Przejazd taksówką.
+Рейс. 	Kurs. 
+. F1 — управление.	. F1 podaje sterowanie.
+Проезд разрешён. Время ожидания в минутах: 	Wjazd dozwolony. Czas oczekiwania w minutach: 
+Пассажир высажен. Получено 	Pasażer wysiadł. Otrzymano 
+Заказ доставлен. Получено 	Zamówienie dostarczone. Otrzymano 
+Пассажир в машине. Опыт за заказ: 	Pasażer w samochodzie. Doświadczenie za zamówienie: 
+Войти в 	Wejdź: 
+. Закрыто	. Zamknięte
+Просмотреть информацию о 	Informacje: 
+Точка сейчас недоступна. Часы работы: 	Miejsce jest teraz zamknięte. Godziny otwarcia: 
+Часы работы: 	Godziny otwarcia: 
+ Стоимость 	 Koszt: 
+ Восстановление до 100 процентов займёт 	 Przywrócenie wyglądu do 100 procent potrwa 
+ мин. 	 min 
+ сек.	 s.
+Недостаточно средств.	Za mało środków.
+Внешний вид восстановлен до 100 процентов.	Wygląd samochodu przywrócony do 100 procent.
+Введите сумму в 	Wpisz kwotę w walucie 
+Списать 	Pobranie 
+. Получить 	. Otrzymasz 
+Обмен выполнен. 	Wymiana zakończona. 
+Заправить 	Zatankuj 
+Недостаточно средств в валюте 	Za mało środków w walucie 
+Заправлено 	Zatankowano 
+ л. Списано 	 l. Pobrano 
+Поесть за 	Zjedz za 
+ Голод и жажда утолены. 	 Głód i pragnienie zaspokojone. 
+Разворот выполнен. 	Zawracanie zakończone. 
+Не удалось установить обновление. 	Nie udało się zainstalować aktualizacji. 
+Обновление установлено. Запустите AudioDrive.exe вручную.	Aktualizacja jest zainstalowana. Uruchom AudioDrive.exe ręcznie.
+Сообщить ход скачивания	Podaj postęp pobierania
+Скачивание обновления. Пробел сообщает прогресс	Pobieranie aktualizacji. Spacja podaje postęp
+Обновить и перезапустить	Zaktualizuj i uruchom ponownie
+Отказаться от обновления	Odrzuć aktualizację
+Список изменений	Lista zmian
+Новая версия	Nowa wersja
+ Текущая поездка завершится при обновлении.	 Aktualizacja zakończy bieżącą jazdę.
+Автор релиза не указал список изменений.	Autor wydania nie podał listy zmian.
+ по прямой	 w linii prostej
+. Прошло 	. Minęło 
+ по прямой.	 w linii prostej.
+ по прямой. 	 w linii prostej. 
+Круиз снижен до 	Tempomat zmniejszony do 
+Камера скорости через 	Fotoradar za 
+Пункт оплаты через 	Punkt poboru opłat za 
+. Автомобиль остановится. Для оплаты нажмите F11.	. Samochód się zatrzyma. Aby zapłacić, naciśnij F11.
+ пересечение. Улица — 	 przecięcie. Ulica: 
