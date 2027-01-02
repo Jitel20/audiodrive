@@ -99,7 +99,7 @@ namespace AudioDrive {
                 return GameLanguage.Text($"Попутных полос: {Toward}.",$"Lanes in your direction: {Toward}.");
             }
             if(Shared>0 && Toward==0) return GameLanguage.Text("Общая полоса.","Shared lane.");
-            return GameLanguage.Text("Число попутных полос не указано.","The number of lanes in your direction is unknown.");
+            return GameLanguage.Text("Число попутных полос не указано.","The map does not specify how many lanes run in your direction.");
         }
 
     }

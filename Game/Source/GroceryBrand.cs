@@ -104,7 +104,7 @@ namespace AudioDrive {
             if(account==null || account.Registered || car.Speed>0.1 || car.SeatBeltFastened ||
                 !CanWork(driver,CountryAccess.At(world,car.X,car.Y))) return false;
             var point=RegistrationStop(world,car,account);
-            if(point==null || !FoodService.IsOpen(point,now)) return false;
+            if(point==null || !FoodService.IsOpen(point,now,requiresKitchen:false)) return false;
             string currency=money.CurrencyFor(Country);
             var fee=money.AdministrationFee(Country,20);
             if(!money.Debit(driver,currency,fee)) return false;

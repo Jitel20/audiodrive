@@ -77,6 +77,8 @@ static class TrainingMapSmoke {
         Check(lesson.Advance(learner)==null,"lesson waits for braking");
         learner.Speed=0;
         Check(lesson.Advance(learner)!=null && learner.Route!=null,"lesson starts first route after stopping");
+        Check(!lesson.IdleReminder(true,0) && !lesson.IdleReminder(false,85000) && !lesson.IdleReminder(true,91000) &&
+              lesson.IdleReminder(true,181000) && !lesson.IdleReminder(true,281000),"one idle reminder per stage after a real stop");
         Check(lesson.Prompt(learner).Contains("F8") && lesson.Prompt(learner).Contains("F10"),"navigation shortcuts");
         learner.SetRoute(null);
         Check(lesson.Prompt(learner).Contains("Ctrl+N"),"failed routes offer recovery");

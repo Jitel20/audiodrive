@@ -86,7 +86,7 @@ namespace AudioDrive {
             var point=brand.RegistrationStop(world,car,account);
             if(account.Registered || point==null || !brand.CanWork(driver,CountryAccess.At(world,car.X,car.Y)))
                 return "Регистрация в этом месте недоступна.";
-            if(!FoodService.IsOpen(point,tripTime.Now))
+            if(!FoodService.IsOpen(point,tripTime.Now,requiresKitchen:false))
                 return GameLanguage.Text("Магазин закрыт. Часы работы: ","Store closed. Opening hours: ")+OpeningHours.Schedule(point)+".";
             using var parked=sound.Radio.LeaveVehicle();
             string currency=money.CurrencyFor(brand.Country);

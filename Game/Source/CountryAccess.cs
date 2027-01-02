@@ -125,8 +125,8 @@ namespace AudioDrive {
         }
         static AdministrativeArea AreaAt(World world,double x,double y) {
             AdministrativeArea best=null;
-            foreach(var area in world.AreasAt(x,y))
-                if(area.CountryCode!="" && (best==null || (area.GameCountryOverride && !best.GameCountryOverride) || (area.GameCountryOverride==best.GameCountryOverride && area.Level<best.Level)))
+            foreach(var area in world.AreasAt(x,y,countriesOnly:true))
+                if(best==null || (area.GameCountryOverride && !best.GameCountryOverride) || (area.GameCountryOverride==best.GameCountryOverride && area.Level<best.Level))
                     best=area;
             return best;
         }
@@ -143,10 +143,13 @@ namespace AudioDrive {
                 double from=i==0 ? (road==current ? offset : road==current.Back ? road.Length-offset : 0) : 0;
                 double to=i==route.Roads.Length-1 ? route.DestinationOffset : road.Length;
                 int steps=road.Ferry!=null ? 1 : Math.Max(1,(int)Math.Ceiling(Math.Abs(to-from)/500));
-                for(int j=0;j<=steps;j++) {
+                var start=road.Back.To;
+                // Adjacent road segments share their endpoint. Check it once,
+                // using exact junction coordinates even on a country boundary.
+                for(int j=i>0 && route.Roads[i-1].To==start ? 1 : 0;j<=steps;j++) {
                     double weight=(from+(to-from)*j/steps)/road.Length;
-                    var start=road.Back.To;
-                    var area=AreaAt(world,start.X+(road.To.X-start.X)*weight,start.Y+(road.To.Y-start.Y)*weight);
+                    var area=j==steps && to==road.Length ? AreaAt(world,road.To.X,road.To.Y) :
+                        AreaAt(world,start.X+(road.To.X-start.X)*weight,start.Y+(road.To.Y-start.Y)*weight);
                     if(area!=null) check(area.CountryCode,area.Name);
                 }
             }

@@ -68,6 +68,10 @@ namespace AudioDrive {
         }
         internal Spot Canonical(int ordinal) => Aliases.TryGetValue(ordinal,out var node) ? node : Map.Junctions[ordinal];
         internal IEnumerable<Spot> RoadsNear(double x,double y,double radius) {
+            // Exclude distant extracts before consulting their on-disk cells.
+            // Keep the same margin used when joining boundary aliases.
+            if(y+radius<minY-5 || y-radius>maxY+5 ||
+                LongitudeDistance(x,(minX+maxX)/2)>(maxX-minX)/2+radius+5*Scale) yield break;
             Local(ref x,ref y,ref radius);
             foreach(var spot in Map.RoadsNear(x,y,radius,this)) yield return Canonical(spot.Ordinal);
         }

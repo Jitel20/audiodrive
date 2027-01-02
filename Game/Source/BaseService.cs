@@ -52,7 +52,7 @@ namespace AudioDrive {
                             string warning=AdvanceAtBase(TimeSpan.FromHours(8),NeedsActivity.Sleeping);
                             sound.Play(Cue.Yawn);
                             ShowResult((GameLanguage.Text("Вы поспали 8 часов. ","You slept for 8 hours. ")+FormatTime(tripTime.Now)+" "+warning).TrimEnd(),"Жильё");
-                            if(rental!=null && !rental.Active(tripTime.Now)) return "Срок аренды завершён.";
+                            if(rental!=null && !rental.Active(tripTime.Now)) return GameLanguage.Text("Срок аренды завершён.","Your rental has ended.")+TripWarnings.LeftBehind(rental);
                         }
                     } finally { sound.Indoor=IndoorSound.None; storageRental=null; }
                     continue;
@@ -141,8 +141,8 @@ namespace AudioDrive {
                 else await BuildRoute(home);
                 return;
             }
-            if(ChoiceScreen.Choose(ActiveScreen,"Вернуться на базу? Будут израсходованы топливо и игровое время.",
-                "Отмена","Вернуться на базу")==1) {
+            // Plan once so confirmation can include the actual duration, fuel and fees.
+            {
                 var map=world;
                 var origin=car;
                 BaseTransfer transfer;
@@ -165,9 +165,15 @@ namespace AudioDrive {
                 var previousNeeds=driver.CurrentNeeds;
                 if(money==null) money=GameCurrencies.Load(root);
                 string fees=string.Join(", ",transfer.Fees.Select(f=>money.DescribeAmount(f.Key,f.Value)));
-                if(transfer.Fees.Any(f=>money.Balance(driver,f.Key)<f.Value)) { SpeakStatus(GameLanguage.Text("Недостаточно средств для оплаты проезда. ","Insufficient funds to pay the toll. ")+fees,SpeechGroup.Requested); return; }
-                if(transfer.Fees.Count>0 && ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Плата за проезд: ","Toll: ")+fees+".","Оплатить и вернуться","Отмена")!=0) return;
-                foreach(var fee in transfer.Fees) money.Debit(driver,fee.Key,fee.Value);
+                var preview=GameLanguage.Text("Вернуться на базу? ","Return to base? ")+GameLanguage.Meters(transfer.Meters,shortRussian:true)+
+                    ". "+TravelMinutes(transfer.Seconds)+GameLanguage.Text(". Потребуется топлива: ",". Fuel required: ")+
+                    transfer.Liters.ToString("0.00",GameLanguage.Culture)+GameLanguage.Text(" л."," L.")+
+                    (fees=="" ? "" : GameLanguage.Text(" Плата за проезд: "," Tolls: ")+fees+".")+
+                    TripWarnings.Deadlines(driver,tripTime.Now,tripTime.Now.AddSeconds(transfer.Seconds));
+                if(ChoiceScreen.Choose(ActiveScreen,preview,"Отмена","Вернуться на базу")!=1) return;
+                var vehicleNotice=transfer.Arrival.TakeFuelWarning()+TaxiRank.LostTariffs(driver,car.Appearance,transfer.Arrival.Appearance);
+                var oldWallet=driver.Wallet;
+                if(!money.PayRoadFees(driver,transfer.Fees,out var receipt)) { SpeakStatus(GameLanguage.Text("Недостаточно средств для оплаты проезда. ","Insufficient funds to pay the toll. ")+fees,SpeechGroup.Requested); return; }
                 bool oldTaxi=driver.TaxiOrder!=null && driver.TaxiOrder.UsedRelaxedDriving;
                 bool oldFood=driver.FoodOrder!=null && driver.FoodOrder.UsedRelaxedDriving;
                 if(transfer.Meters>0) RewardedWork.RecordTravel(driver);
@@ -175,26 +181,31 @@ namespace AudioDrive {
                 catch(Exception error) {
                     if(driver.TaxiOrder!=null) driver.TaxiOrder.UsedRelaxedDriving=oldTaxi;
                     if(driver.FoodOrder!=null) driver.FoodOrder.UsedRelaxedDriving=oldFood;
-                    foreach(var fee in transfer.Fees) money.Credit(driver,fee.Key,fee.Value); SpeakStatus(GameLanguage.Text("Не удалось сохранить возврат на базу. ","Could not save your return to base. ")+error.Message,SpeechGroup.Requested); return; }
+                    driver.Wallet=oldWallet;
+                    SpeakStatus(GameLanguage.Text("Не удалось сохранить возврат на базу. ","Could not save your return to base. ")+error.Message,SpeechGroup.Requested); return; }
                 if(car.SeatBeltFastened) transfer.Arrival.ToggleSeatBelt();
-                car=transfer.Arrival;
-                CheckAlarm();
-                car.SettleToll=SettleRoadToll;
-                tripCountry=CountryAccess.At(world,car.X,car.Y);
-                countryClock=0;
-                workNavigation=null; lastNotice=null; routeNotice=false; pendingExitNotice=null; lastGuidedTurn=-1;
-                edgeNotice=forkNotice=barrierNotice=specialStopNotice=atEnd=false;
-                journey=new JourneyAnnouncements(world,car);
-                speedWarnings=new SpeedWarnings();
-                speedWarnings.Update(car.SpeedLimit,0,0,false);
-                environment=new EnvironmentDirector(); environmentClock=0;
+                ArriveAfterTransfer(transfer.Arrival);
+                double elapsedSeconds=Math.Round(transfer.Seconds);
                 string report=(GameLanguage.Text("Вы вернулись на базу. Расстояние ","You have returned to base. Distance: ")+GameLanguage.Meters(transfer.Meters,shortRussian:true)+GameLanguage.Text(". Прошло ",". Time elapsed: ")+
-                    Math.Round(transfer.Seconds)+GameLanguage.Text(" секунд. Израсходовано "," seconds. Fuel used: ")+transfer.Liters.ToString("0.00")+GameLanguage.Text(" л. "," liters. ")+
-                    driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd();
+                    elapsedSeconds+GameLanguage.Text(" секунд. Израсходовано ",elapsedSeconds==1 ? " second. Fuel used: " : " seconds. Fuel used: ")+transfer.Liters.ToString("0.00",GameLanguage.Culture)+GameLanguage.Text(" л. "," L. ")+
+                    driver.CurrentNeeds.WarningsSince(previousNeeds)).TrimEnd()+receipt+vehicleNotice;
                 try { UseBase(rental,arrivalReport:report); }
                 catch(Exception error) { ShowResult("Не удалось выполнить действие на базе. "+error.Message); }
                 finally { if(trip!=null) trip.SetMenu(false); }
             }
+        }
+        void ArriveAfterTransfer(Drive arrival) {
+            car=arrival;
+            car.SettleToll=SettleRoadToll;
+            tripCountry=CountryAccess.At(world,car.X,car.Y);
+            countryClock=0;
+            workNavigation=null; lastNotice=null; routeNotice=false; pendingExitNotice=null; lastGuidedTurn=-1;
+            edgeNotice=forkNotice=barrierNotice=specialStopNotice=atEnd=false;
+            journey=new JourneyAnnouncements(world,car);
+            speedWarnings=new SpeedWarnings();
+            speedWarnings.Update(car.SpeedLimit,0,0,false);
+            environment=new EnvironmentDirector(); environmentClock=0;
+            CheckAlarm();
         }
     }
     sealed class ParkedVehicle {
@@ -205,6 +216,7 @@ namespace AudioDrive {
         public int Level {get;set;}
         public double Lateral {get;set;}
         public double Fuel {get;set;}
+        public int FuelNotices {get;set;}
         public bool WindowsOpen {get;set;}
         public double? Appearance {get;set;}
         public System.Collections.Generic.List<ItemKind> Accessories {get;set;}
@@ -226,7 +238,7 @@ namespace AudioDrive {
             var ferry=car.RidingFerry;
             var target=ferry==null ? Tuple.Create(0d,0d) : world.Location.Geographic(ferry.To.X,ferry.To.Y);
             return new ParkedVehicle {Clearance=car.Clearance,ClearanceLat=car.ClearanceLat,ClearanceLon=car.ClearanceLon,FerryWay=ferry==null ? (long?)null : ferry.WayId,FerrySeconds=car.FerryRemaining,FerryTargetLatitude=target.Item1,FerryTargetLongitude=target.Item2,Latitude=geo.Item1,Longitude=geo.Item2,WayId=road.WayId,Direction=road.Angle,
-                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,Appearance=car.Appearance,WindowsOpen=car.WindowsOpen,Accessories=car.Accessories.ToList(),PaidTollKey=car.PaidTollKey,
+                Level=RoadLinks.Level(road),Lateral=car.Lateral,Fuel=car.FuelLiters,FuelNotices=car.CurrentFuelNotices,Appearance=car.Appearance,WindowsOpen=car.WindowsOpen,Accessories=car.Accessories.ToList(),PaidTollKey=car.PaidTollKey,
                 TollJourney=car.TollJourney==null ? null : car.TollJourney.Copy()};
         }
         internal Drive Restore(World world) {
@@ -252,6 +264,7 @@ namespace AudioDrive {
             if(best==null) return null;
             var car=new Drive(world,engineRunning:false);
             car.RestoreParked(best,bestOffset,Lateral,Fuel);
+            car.FuelNotices=FuelNotices;
             car.RestoreAppearance(Appearance??100);
             car.WindowsOpen=WindowsOpen;
             if(Accessories!=null) car.Accessories.AddRange(Accessories.Where(InventoryRules.Accessory).Distinct());
@@ -281,8 +294,11 @@ namespace AudioDrive {
             var car=new Drive(world,engineRunning:true,vehicle:origin.Vehicle);
             car.RestoreParked(origin.Lane,origin.Offset,origin.Lateral,origin.FuelLiters);
             car.CopyTransferContext(origin);
+            car.RestoreClearance(origin.Clearance,origin.ClearanceLat,origin.ClearanceLon);
             car.PaidTollKey=origin.PaidTollKey;
             car.TollJourney=origin.TollJourney==null ? null : origin.TollJourney.Copy();
+            // Simulate the chosen exit afresh, including an unpaid exit at the start.
+            car.TollJourney?.LeaveExit();
             car.SettleToll=journey=>{result.AddFee(journey.Currency,journey.Balance); return true;};
             car.EnableBorders(world);
             car.RestoreAppearance(origin.Appearance);
@@ -345,6 +361,11 @@ namespace AudioDrive {
         }
         void RecordMovement(double meters) {
             Travel+=meters;
+            if(meters>0 && TollJourney!=null && Lane.Toll!=null) {
+                // Backing away from the booth keeps every unpaid meter on the journey.
+                if(TollExitPending) TollJourney.LeaveExit();
+                TollJourney.Meters+=meters;
+            }
             var surface=AudioMix.Classify(Lane.Surface);
             int dirt=surface==RoadSound.Dirt ? 3 : surface==RoadSound.Gravel ? 2 : 1;
             RestoreAppearance(Appearance-meters*dirt/25000.0*Skills.Factor(SkillDriver,SkillKind.CarCare,5));
@@ -359,9 +380,22 @@ namespace AudioDrive {
         }
         internal void CopyTransferContext(Drive source) {
             SkillDriver=source.SkillDriver;
+            FuelNotices=source.CurrentFuelNotices;
             Turns=source.Turns;
             gateClock=source.gateClock;
             RoadControls.CopyClock(source.RoadControls);
+        }
+        internal Drive TransportTo(World map,Road road,double offset) {
+            var arrival=new Drive(map,engineRunning:false,vehicle:Vehicle);
+            // Copy clocks first. SetStart inside RestoreParked clears the old road's turn restrictions.
+            arrival.CopyTransferContext(this);
+            arrival.RestoreParked(road,offset,0,FuelLiters);
+            arrival.RestoreAppearance(Appearance);
+            arrival.WindowsOpen=WindowsOpen;
+            arrival.Accessories.AddRange(Accessories);
+            arrival.ParkAfterTransfer(this);
+            arrival.EnableBorders(map);
+            return arrival;
         }
         internal void ParkAfterTransfer(Drive origin) {
             Travel+=origin.Travel;

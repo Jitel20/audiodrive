@@ -18,6 +18,23 @@ namespace AudioDrive {
             GameLanguage.LocalizedRows("Regions.en.tsv",2,0,loadRegardlessOfLanguage:true));
         internal static string RegionName(string id,string localName) =>
             GameLanguage.Code==GameLanguage.English && englishRegions.Value.TryGetValue(id,out var row) ? row[1] : localName;
+        // The source label participates in both disk cache keys and serialized
+        // map features. Keep that identity stable when revising menu captions.
+        static readonly Lazy<Dictionary<string,string[]>> legacyLabels=new(()=>
+            GameLanguage.LocalizedRows("LegacyRegionLabels.tsv",3,0,loadRegardlessOfLanguage:true));
+        static readonly Lazy<Dictionary<string,string[]>> sourceCaptions=new(()=> {
+            var captions=new Dictionary<string,string[]>(StringComparer.Ordinal);
+            foreach(var row in legacyLabels.Value.Values) captions[row[1]]=row;
+            return captions;
+        });
+        internal static string RegionSource(string id,string caption) {
+            if(!legacyLabels.Value.TryGetValue(id,out var row)) return caption;
+            return GameLanguage.Code==GameLanguage.English || row[2]!="-" ? row[1] : caption;
+        }
+        internal static string SourceCaption(string source) {
+            if(string.IsNullOrEmpty(source) || !sourceCaptions.Value.TryGetValue(source,out var row)) return source;
+            return RegionName(row[0],row[2]=="-" ? source : row[2]);
+        }
         const string ExternalRegistry="ExternalMaps.txt";
         const string DisabledRegistry="DisabledMaps.txt";
         const string LegacyRegistry="Внешние карты.txt";
@@ -32,8 +49,9 @@ namespace AudioDrive {
             public string Code,Name;
             public override string ToString() { return Name; }
         }
-        readonly string folder,registry,disabledRegistry,sourceRegistry;
-        bool alternate;
+        readonly string folder,registry,disabledRegistry;
+        readonly SourcePreference source;
+        bool alternate => source.Alternate;
         readonly Entry[] downloads,defaultDownloads;
         readonly Country[] countries;
         readonly Entry[] entries;
@@ -41,10 +59,11 @@ namespace AudioDrive {
         readonly HashSet<string> disabled;
         public int InstalledCount { get { return local.Count; } }
         public string[] Files { get { return local.Where(IsEnabled).ToArray(); } }
-        public Dictionary<string,string> Labels() { return Files.ToDictionary(Path.GetFullPath,Label,StringComparer.OrdinalIgnoreCase); }
+        public Dictionary<string,string> Labels() { return Files.ToDictionary(Path.GetFullPath,file=>Label(file,forCache:true),StringComparer.OrdinalIgnoreCase); }
         internal string CountryBySource(string label) {
             if(string.IsNullOrEmpty(label)) return null;
-            var codes=entries.Where(entry=>string.Equals(entry.Name,label,StringComparison.OrdinalIgnoreCase))
+            string caption=SourceCaption(label);
+            var codes=entries.Where(entry=>string.Equals(entry.Name,caption,StringComparison.OrdinalIgnoreCase))
                 .Select(entry=>entry.Country).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             return codes.Length==1 && !string.IsNullOrEmpty(codes[0]) ? codes[0] : null;
         }
@@ -65,8 +84,7 @@ namespace AudioDrive {
             folder=Path.GetFullPath(Path.Combine(root,MapsDirectory));
             registry=Path.Combine(folder,ExternalRegistry);
             disabledRegistry=Path.Combine(folder,DisabledRegistry);
-            sourceRegistry=Path.Combine(folder,"MapSource.txt");
-            alternate=File.Exists(sourceRegistry) && File.ReadAllText(sourceRegistry).Trim()=="alternate";
+            source=new SourcePreference(root);
 
             disabled=new HashSet<string>(File.Exists(disabledRegistry) ? File.ReadAllLines(disabledRegistry) : new string[0],
                 StringComparer.OrdinalIgnoreCase);
@@ -159,16 +177,30 @@ namespace AudioDrive {
                 }
             }
         }
-        internal string SourceLabel { get { return alternate ? "Geofabrik" : "По умолчанию"; } }
-        internal void SetSource(bool useGeofabrik) {
-            Directory.CreateDirectory(folder);
-            SaveRegistry(sourceRegistry,new[]{useGeofabrik ? "alternate" : "default"});
-            alternate=useGeofabrik;
-        }
-        internal void SelectSource(IWin32Window owner) {
-            int selected=ChoiceScreen.ChooseAt(owner,"Источник карт",alternate ? 1 : 0,"По умолчанию",
-                "Geofabrik. Работает в России без VPN, но требует загрузки карт федеральных округов РФ","Назад");
-            if(selected==0 || selected==1) SetSource(selected==1);
+        internal string SourceLabel => source.Label;
+        internal void SetSource(bool useGeofabrik) => source.Set(useGeofabrik);
+
+        // The settings menu should not scan installed maps or parse the full
+        // download catalogue just to display a single preference.
+        internal sealed class SourcePreference {
+            readonly string path;
+            internal bool Alternate { get; private set; }
+            internal string Label => Alternate ? "Geofabrik" : "По умолчанию";
+            internal SourcePreference(string root) {
+                path=Path.Combine(root,MapsDirectory,"MapSource.txt");
+                Alternate=File.Exists(path) && File.ReadAllText(path).Trim()=="alternate";
+            }
+            internal void Set(bool alternate) {
+                if(alternate==Alternate) return;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                SaveRegistry(path,new[]{alternate ? "alternate" : "default"});
+                Alternate=alternate;
+            }
+            internal void Select(IWin32Window owner) {
+                int selected=ChoiceScreen.ChooseAt(owner,"Источник карт",Alternate ? 1 : 0,"По умолчанию",
+                    "Geofabrik. Работает в России без VPN, но требует загрузки карт федеральных округов РФ","Назад");
+                if(selected is 0 or 1) Set(selected==1);
+            }
         }
         Entry[] SelectedCatalog { get { return alternate ? downloads : defaultDownloads; } }
         internal string[] OrderedRegionIds(string country) {
@@ -319,10 +351,12 @@ namespace AudioDrive {
                 if(File.Exists(registry)) File.Replace(temporary,registry,null); else File.Move(temporary,registry);
             } finally { if(File.Exists(temporary)) File.Delete(temporary); }
         }
-        string Label(string path) {
+        string Label(string path) => Label(path,false);
+        string Label(string path,bool forCache) {
             string id=MapId(path);
             var match=entries.FirstOrDefault(e=>e.Id.Equals(id,StringComparison.OrdinalIgnoreCase));
-            return match==null ? Path.GetFileName(path) : match.Name;
+            if(match==null) return Path.GetFileName(path);
+            return forCache ? RegionSource(match.Id,match.Name) : match.Name;
         }
         void SelectDownload(IWin32Window owner,Action<string> announce) {
             int choice=ChoiceScreen.Choose(owner,"Выбор страны",countries);
@@ -341,13 +375,14 @@ namespace AudioDrive {
                 if(!SpawnPosition.Ask(owner,ref lat,ref lon,true)) return;
                 if(!alternate) {
                     string id=GridId(lat,lon);
-                    Install(owner,id,"Участок "+id,GridSource(id),announce);
+                    Install(owner,id,GameLanguage.Text("Участок ","Map tile ")+id,GridSource(id),announce);
                     return;
                 }
                 var extract=CoordinateExtract(lat,lon==180 ? -180 : lon);
                 if(extract==null) { MessageBox.Show(owner,GameLanguage.Text("Geofabrik не предоставляет карту для этой точки.","Geofabrik has no map for this location."),Program.GameName); return; }
-                if(ChoiceScreen.Choose(owner,"Доступная карта Geofabrik: "+extract.label,"Скачать","Назад")==0)
-                    Install(owner,extract.id,extract.label,new Uri(extract.url),announce);
+                string caption=entries.FirstOrDefault(e=>e.Id==extract.id)?.Name ?? RegionName(extract.id,extract.label);
+                if(ChoiceScreen.Choose(owner,GameLanguage.Text("Доступная карта Geofabrik: ","Available Geofabrik map: ")+caption,"Скачать","Назад")==0)
+                    Install(owner,extract.id,caption,new Uri(extract.url),announce);
                 return;
             }
             DownloadSelected(owner,regions[region],announce);
@@ -359,7 +394,7 @@ namespace AudioDrive {
                 SaveEnabled(path,true);
             }
             if(!local.Contains(path,StringComparer.OrdinalIgnoreCase)) local.Add(path);
-            MessageBox.Show(owner,name+(IsEnabled(path) ? GameLanguage.Text(". Карта доступна в меню «Начать поездку».",". The map is available from Start a drive.") :
+            MessageBox.Show(owner,name+(IsEnabled(path) ? GameLanguage.Text(". Карта доступна в меню «Начать поездку».",". The map is available under Start driving.") :
                 GameLanguage.Text(". Карта отключена. Её можно включить в меню «Установленные карты».",". The map is disabled. Enable it under Installed maps.")),Program.GameName);
         }
         internal static Button ButtonFor(string text) { return new Button { Text=InterfaceText.Translate(text),AutoSize=true }; }
@@ -383,7 +418,7 @@ namespace AudioDrive {
                     GameLanguage.Text(". Подключаюсь к источнику.",". Connecting to the source."));
                 heading.SelectedIndex=0;
                 var status=new Label {Dock=DockStyle.Top,AutoSize=true,Text=GameLanguage.Text(
-                    "Подключаюсь к источнику карты…","Connecting to the map source…")};
+                    "Подключаюсь к источнику карты…","Connecting to the map provider…")};
                 var stop=MapManager.ButtonFor("Отменить загрузку"); stop.Dock=DockStyle.Bottom;
                 stop.TabIndex=1;
                 dialog.Controls.Add(status); dialog.Controls.Add(stop); dialog.Controls.Add(heading);
@@ -404,7 +439,7 @@ namespace AudioDrive {
                         await Download(source,path,progress,cancel.Token);
                         running=false;
                         dialog.DialogResult=DialogResult.OK;
-                    } catch(OperationCanceledException) {
+                    } catch(OperationCanceledException) when(cancel.IsCancellationRequested) {
                         running=false; dialog.DialogResult=DialogResult.Cancel;
                     } catch(Exception ex) {
                         running=false; MessageBox.Show(dialog,GameLanguage.Text("Не удалось загрузить карту. ","Could not download the map. ")+InterfaceText.Translate(ex.Message),Program.GameName);
@@ -415,13 +450,15 @@ namespace AudioDrive {
             }
         }
         internal static async Task Download(Uri source,string path,IProgress<string> progress,CancellationToken token) {
-            if(source.Scheme!=Uri.UriSchemeHttps) throw new InvalidDataException("Источник карты требует защищённого соединения.");
+            token.ThrowIfCancellationRequested();
+            if(source.Scheme!=Uri.UriSchemeHttps) throw new InvalidDataException(GameLanguage.Text(
+                "Источник карты требует защищённого соединения.","The map provider requires a secure connection."));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temp=path+"."+Guid.NewGuid().ToString("N")+".part";
             try {
                 await Task.Run(()=>MapTransport.Copy(source,temp,progress,token),token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
-                progress.Report("Проверяю загруженную карту.");
+                progress?.Report(GameLanguage.Text("Проверяю загруженную карту.","Checking the downloaded map."));
                 Pbf.ValidateDownload(temp,token);
                 token.ThrowIfCancellationRequested();
                 File.Move(temp,path);

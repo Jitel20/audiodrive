@@ -17,6 +17,7 @@ namespace AudioDrive {
     sealed class TransitCall {
         public TransitStop Stop,Platform;
         public bool EntryOnly,ExitOnly;
+        internal bool OnRequest => Stop.Request || Platform?.Request==true;
         public long[] TransferAreas;
     }
     sealed class TransitLine {

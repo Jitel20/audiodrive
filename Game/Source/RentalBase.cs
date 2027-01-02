@@ -38,8 +38,7 @@ namespace AudioDrive {
     }
     static class Lodging {
         internal static int DailyUsd(Spot point) {
-            string access=MapLocation.Tag(point.Tags,"access");
-            if(RoadAccess.Restricted(access) || access=="employees" || access=="members" || MapLocation.Tag(point.Tags,"disused")=="yes" || MapLocation.Tag(point.Tags,"abandoned")=="yes") return 0;
+            if(!PointInteraction.PublicService(point)) return 0;
             switch(MapLocation.Tag(point.Tags,"tourism")) {
                 case "hotel": return 160;
                 case "motel": return 90;
@@ -65,10 +64,11 @@ namespace AudioDrive {
         internal static int Days(DateTimeOffset start,DateTimeOffset last) { return (last.Date-start.Date).Days+1; }
         internal static RentalBase Book(DriverProfile driver,TaxiPoint point,GameCurrencies money,string currency,BigInteger daily,DateTimeOffset start,DateTimeOffset last,Action save) {
             int days=Days(start,last);
+            if(days<1 || daily<=0 || point==null || last.Date==DateTime.MaxValue.Date || last.UtcDateTime>DateTime.MaxValue.AddDays(-1)) return null;
             if(driver.Rentals.Any(r=>!r.Cancelled && r.Expires>start && r.Begins<=last &&
                 (point.OsmId!=0 && r.Location.OsmId==point.OsmId && r.Location.OsmType==point.OsmType || point.OsmId==0 && Math.Abs(r.Location.Latitude-point.Latitude)<0.00005 && Math.Abs(r.Location.Longitude-point.Longitude)<0.0001))) return null;
-            if(days<1 || daily<=0 || !money.Debit(driver,currency,daily*days)) return null;
             var rental=new RentalBase {Location=point,Currency=currency,DailyMinor=daily.ToString(CultureInfo.InvariantCulture),Start=GameClock.Stamp(start),End=GameClock.Stamp(last.AddDays(1))};
+            if(!money.Debit(driver,currency,daily*days)) return null;
             driver.Rentals.Add(rental);
             try { save(); } catch { driver.Rentals.Remove(rental); money.Credit(driver,currency,daily*days); throw; }
             return rental;
@@ -80,9 +80,10 @@ namespace AudioDrive {
             return rental.Daily*days*70/100;
         }
         internal static bool Cancel(DriverProfile driver,RentalBase rental,GameCurrencies money,DateTimeOffset now,Action save) {
-            if(!rental.Reserved(now)) return false;
+            if(rental==null || !driver.Rentals.Contains(rental) || !rental.Reserved(now)) return false;
             var refund=Refund(rental,now);
-            rental.Cancelled=true; if(refund>0) money.Credit(driver,rental.Currency,refund);
+            if(refund>0) money.Credit(driver,rental.Currency,refund);
+            rental.Cancelled=true;
             try { save(); } catch { rental.Cancelled=false; if(refund>0) money.Debit(driver,rental.Currency,refund); throw; }
             return true;
         }
@@ -127,7 +128,7 @@ namespace AudioDrive {
                 else if(options[action]=="Прекратить аренду досрочно") {
                     var refund=Lodging.Refund(rental,tripTime.Now);
                     if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Прекратить аренду сейчас? Возврат: ","End the rental now? Refund: ")+
-                        money.DescribeAmount(rental.Currency,refund)+".","Назад","Прекратить")==1 && Lodging.Cancel(driver,rental,money,tripTime.Now,SaveTripTime))
+                        money.DescribeAmount(rental.Currency,refund)+"."+TripWarnings.LeftBehind(rental),"Назад","Прекратить")==1 && Lodging.Cancel(driver,rental,money,tripTime.Now,SaveTripTime))
                         ShowResult(GameLanguage.Text("Аренда прекращена. Возвращено ","Rental ended. Refunded ")+money.DescribeAmount(rental.Currency,refund)+".");
                 } else {
                     storageRental=rental; reclaimRental=true;
@@ -159,14 +160,14 @@ namespace AudioDrive {
             if(!PointCurrency(point,out country,out currency)) { ShowResult("Не удалось определить валюту аренды."); return; }
             var daily=RentalDailyPrice(point,country,currency);
             int choice=ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Стоимость за сутки: ","Daily rate: ")+
-                money.DescribeAmount(currency,daily)+".","Начать сегодня","Начать завтра","Назад");
+                money.DescribeAmount(currency,daily)+"."+TripWarnings.ShortRental(tripTime.Now),"Начать сегодня","Начать завтра","Назад");
             if(choice<0 || choice>1) return;
             var start=Lodging.Midnight(tripTime.Now).AddDays(choice);
             DateTimeOffset last;
             using(var form=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,Width=460,Height=130,StartPosition=FormStartPosition.CenterParent})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=GameLanguage.Text(
                 "Дата окончания аренды включительно, день месяц год через точку",
-                "Last day of rental, inclusive. Use day, month and year separated by dots."),Text=start.ToString("dd.MM.yyyy")}) {
+                "Last day of your rental, inclusive. Enter the day, month, and year separated by periods."),Text=start.ToString("dd.MM.yyyy")}) {
                 var ok=MapManager.ButtonFor("Подтвердить"); var cancel=MapManager.ButtonFor("Назад");
                 ok.DialogResult=DialogResult.OK; cancel.DialogResult=DialogResult.Cancel;
                 form.Controls.Add(input); form.Controls.Add(MapManager.Buttons(ok,cancel)); form.AcceptButton=ok; form.CancelButton=cancel; form.ActiveControl=input;

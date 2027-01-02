@@ -14,6 +14,25 @@ namespace AudioDrive {
         const long Manifest=-0x41445001;
         const int DigestBytes=32;
         internal List<AddressStore> Parts { get; private set; }
+        // Nodes, outlines and relations may have separate files even for one
+        // region. Report a single scan weighted by the logical record bytes.
+        internal T[] IndexParts<T>(Func<AddressStore,Action<int>,T> open,Action<int> progress) {
+            if(progress==null || Parts.Count<2) return Parts.Select(p=>open(p,progress)).ToArray();
+            double total=Parts.Sum(p=>Math.Max(1d,p.end-HeaderSize)),before=0;
+            int last=-1;
+            var result=new T[Parts.Count];
+            for(int i=0;i<Parts.Count;i++) {
+                var part=Parts[i];
+                double size=Math.Max(1d,part.end-HeaderSize);
+                result[i]=open(part,percent=>{
+                    int current=percent==100 && i==Parts.Count-1 ? 100 :
+                        Math.Min(99,(int)((before*100+size*percent)/total));
+                    if(current>last) { last=current; progress(current); }
+                });
+                before+=size;
+            }
+            return result;
+        }
         internal string FilePath => path;
         AddressStore current;
         sealed class StreetBounds {

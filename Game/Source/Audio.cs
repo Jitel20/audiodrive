@@ -64,6 +64,9 @@ namespace AudioDrive {
 
         readonly short[][] fleet=new short[9][];
         internal int Vehicle;
+        // The passenger taxi and the drivable minibus share a motor recording.
+        internal bool PassengerTaxi;
+        internal bool RoadService => Vehicle is 1 or 3 || (Vehicle==2 && !PassengerTaxi);
         internal bool HasWindows,WindowsOpen;
         double outsideLevel=1,outsideLeft,outsideRight;
         internal float Motion,Beacon,BeaconDistance;
@@ -602,7 +605,12 @@ namespace AudioDrive {
             float laneLine=0,float tireSlip=0,float shoulder=0,
             float verge=0,RoadSound vergeSurface=RoadSound.Asphalt,bool grassShoulder=false,bool engineRunning=true,float menuMusicVolume=0,float lanePosition=0,bool suppressMenuMusic=false,
             Cue? warningLoop=null,bool ferry=false,IndoorSound indoor=IndoorSound.None,bool wipers=false) {
-            bool serviceRunning=Vehicle==1 || Vehicle==3;
+            bool serviceRunning=RoadService;
+            if(Vehicle>0) {
+                // A service vehicle must not inherit the parked car’s tyre and verge noises.
+                laneLine=tireSlip=shoulder=verge=0;
+                grassShoulder=false;
+            }
             UpdateRoadWarning((running || serviceRunning) && !muted ? warningLoop : null);
             var outside=(running||Vehicle>0) && !muted && !ferry && (context&RoadContext.Tunnel)==0 ? scene : null;
             ambience.Select(outside);
@@ -871,7 +879,7 @@ namespace AudioDrive {
         int announcementFrame;
         volatile int warningLoop=-1;
         public volatile int TransitVehicle;
-        public volatile bool WindowsOpen,TransitWindows;
+        public volatile bool WindowsOpen,TransitWindows,PassengerTaxi;
         public volatile bool MetroDoors;
         public volatile int MetroPassingSide;
         public volatile float BusThrottle,TrolleyAcceleration;
@@ -903,6 +911,9 @@ namespace AudioDrive {
         }
         public void EndTripAudio() {
             Radio.ResetPosition(); Indoor=IndoorSound.None; Wipers=false;
+            EndVehicleAudio();
+        }
+        internal void EndVehicleAudio() {
             PassengerAnnouncement=null;
             SetRoadWarning(null);
             ducking.Clear();
@@ -942,14 +953,16 @@ namespace AudioDrive {
                         Thread.Sleep(2);
                         continue;
                     }
-                    requests.Drain(mix,Running || TransitVehicle==1 || TransitVehicle==3,Muted);
+                    mix.Vehicle=TransitVehicle;
+                    mix.PassengerTaxi=PassengerTaxi;
+                    bool effectsMuted=Muted;
+                    requests.Drain(mix,Running,effectsMuted);
                     var announcement=PassengerAnnouncement;
                     if(announcement!=currentAnnouncement) {currentAnnouncement=announcement;announcementFrame=0;}
-                    if(Muted && announcement!=null) announcementFrame=announcement.Length;
                     bool passengerSpeaking=announcement!=null&&announcementFrame<announcement.Length;
                     bool speaking=passengerSpeaking||ducking.Active;
                     int warning=warningLoop;
-                    mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance;mix.Vehicle=TransitVehicle; mix.Motion=TransitSpeed; mix.BusThrottle=BusThrottle; mix.TrolleyAcceleration=TrolleyAcceleration;
+                    mix.Beacon=Beacon;mix.BeaconDistance=BeaconDistance; mix.Motion=TransitSpeed; mix.BusThrottle=BusThrottle; mix.TrolleyAcceleration=TrolleyAcceleration;
                     mix.MetroAcceleration=MetroAcceleration;
                     mix.TramCurve=TramCurve;
                     mix.MetroDistance=MetroDistance;
@@ -957,11 +970,12 @@ namespace AudioDrive {
                     mix.MetroDoors=MetroDoors;
                     mix.MetroPassingSide=MetroPassingSide;
                     mix.HasWindows=Running&&!Ferry || TransitWindows; mix.WindowsOpen=WindowsOpen;
-                    mix.Render(buffer.Samples,Running,Muted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
+                    mix.Render(buffer.Samples,Running,effectsMuted,speaking,Surface,Speed,Throttle,Volume,Context,Environment,
                         Roughness,Grade,Train,LaneLine,TireSlip,Shoulder,Verge,VergeSurface,GrassShoulder,EngineRunning,MenuMusic ? MusicVolume*MusicScale : 0,LanePosition,SuppressMenuMusic,
                         warning<0 ? (Cue?)null : (Cue)warning,Ferry,Indoor,Wipers);
-                    Radio.Mix(buffer.Samples,speaking,Muted,!Running && TransitVehicle==0);
-                    if(passengerSpeaking && !Muted) for(int i=0;i<buffer.Samples.Length&&announcementFrame<announcement.Length;i+=2) {
+                    // Radio and passenger announcements have their own volume controls.
+                    Radio.Mix(buffer.Samples,speaking,muted:false,paused:!Running && mix.Vehicle==0);
+                    if(passengerSpeaking) for(int i=0;i<buffer.Samples.Length&&announcementFrame<announcement.Length;i+=2) {
                         int sample=announcement[announcementFrame++];
                         buffer.Samples[i]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,buffer.Samples[i]+sample));
                         buffer.Samples[i+1]=(short)Math.Max(short.MinValue,Math.Min(short.MaxValue,buffer.Samples[i+1]+sample));

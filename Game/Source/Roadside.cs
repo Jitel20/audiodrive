@@ -10,12 +10,13 @@ namespace AudioDrive {
         internal string Country;
         internal double Meters,Seconds;
         internal static RoadsidePlan Find(World world,Drive car,string country,bool fuel,Func<string,string> sourceCountry,DateTimeOffset? now=null,System.Threading.CancellationToken cancel=default(System.Threading.CancellationToken)) {
+            cancel.ThrowIfCancellationRequested();
             var location=new Spot {X=car.X,Y=car.Y,Level=RoadLinks.Level(car.Lane),HasLevel=true};
             RoadsidePlan best=null;
             var checkedStations=new System.Collections.Generic.HashSet<Tuple<double,double,long>>();
             foreach(int radius in new[]{5000,20000,50000,150000,500000}) {
                 var points=world.PlaceSearch!=null ?
-                    world.PlacesFor(new[]{"service:Заправки"},location.X,location.Y,radius) :
+                    world.PlacesFor(new[]{"service:Заправки"},location.X,location.Y,radius,cancel) :
                     world.AllPlaces.Where(p=>PointInteraction.FuelStation(p) && MapLocation.Distance(p,location.X,location.Y)<=radius);
                 foreach(var station in points.Where(PointInteraction.FuelStation)
                     .OrderBy(p=>MapLocation.Distance(p,location.X,location.Y))) {
@@ -26,11 +27,13 @@ namespace AudioDrive {
                     string local=TaxiService.Country(world,station,sourceCountry);
                     if(string.IsNullOrEmpty(local) || country!=null && local!=country) continue;
                     if(fuel && now.HasValue && !PointInteraction.IsOpen(station,now.Value)) continue;
-                    if(!FuelPrices.Available(station,local).Contains(car.Vehicle.RequiredFuel)) continue;
+                    var available=FuelPrices.Available(station,local);
+                    if(fuel ? !available.Contains(car.Vehicle.RequiredFuel) :
+                        !available.Any(kind=>FuelPrices.Compatible(car.Vehicle.RequiredFuel,kind))) continue;
                     RoutePlan route;
                     if(fuel) {
                         if(!RoutePlan.HasApproach(world,station,world.RoadsNear(station.X,station.Y,RoutePlan.MaxApproachDistance))) continue;
-                        var start=RoutePlan.StartAt(world,station);
+                        var start=RoutePlan.StartAt(world,station,cancel:cancel);
                         if(start==null) continue;
                         route=RoutePlan.Build(world,start.Item1,start.Item2,location,mode:RouteMode.Shortest,avoidFerries:true,maxCost:best==null ? double.PositiveInfinity : best.Meters,cancel:cancel,country:local);
                         if(route==null) continue;
@@ -102,43 +105,32 @@ namespace AudioDrive {
                     "Your car will be towed to the fuel station.";
                 message=$"{name}. {plan.Meters/1000:0.##} km. Cost: {money.DescribeAmount(currency,price)}. Expected wait: {minutes} min. {service}";
             }
+            if(fuel && volume<19.995) message+=GameLanguage.Text(
+                $" Вы заплатите за все 20 л. Не поместится {20-volume:0.##} л.",
+                $" You’ll pay for all 20 liters. {20-volume:0.##} liters won’t fit in the tank.");
             if(PhoneChoose(message,"Подтвердить вызов","Назад")!=0) return false;
             if(!money.Debit(driver,currency,price)) { ShowResult("Недостаточно средств."); return false; }
             using var parked=fuel ? null : sound.Radio.LeaveVehicle();
             double oldFuel=origin.FuelLiters;
+            var order=(RewardedWork)driver.TaxiOrder??driver.FoodOrder;
+            bool previousPenalty=order?.UsedRelaxedDriving??false;
             Drive arrival=origin;
             try {
                 if(fuel) {
                     if(!origin.AddFuel(origin.Vehicle.RequiredFuel,volume)) throw new InvalidOperationException("Не удалось пополнить бак.");
                 } else {
-                    arrival=new Drive(map,engineRunning:false,vehicle:origin.Vehicle);
-                    arrival.RestoreParked(plan.Route.Roads.Last(),plan.Route.DestinationOffset,0,origin.FuelLiters);
-                    arrival.RestoreAppearance(origin.Appearance);
-                    arrival.Accessories.AddRange(origin.Accessories);
-                    arrival.CopyTransferContext(origin);
-                    arrival.ParkAfterTransfer(origin);
-                    arrival.EnableBorders(map);
+                    arrival=origin.TransportTo(map,plan.Route.Roads.Last(),plan.Route.DestinationOffset);
+                    if(order!=null && plan.Meters>0 && Realism.IgnoreClosures) order.UsedRelaxedDriving=true;
                 }
                 CommitParkedTime(tripTime.Now.AddMinutes(minutes),arrival);
             } catch {
                 origin.RestoreFuel(oldFuel);
+                if(order!=null) order.UsedRelaxedDriving=previousPenalty;
                 money.Credit(driver,currency,price);
                 throw;
             }
             arrival.AdvanceParkedTime(minutes*60);
-            if(!fuel) {
-                car=arrival;
-                car.SettleToll=SettleRoadToll;
-                tripCountry=CountryAccess.At(world,car.X,car.Y);
-                countryClock=0;
-                workNavigation=null; lastNotice=null; routeNotice=false; pendingExitNotice=null; lastGuidedTurn=-1;
-                edgeNotice=forkNotice=barrierNotice=specialStopNotice=atEnd=false;
-                journey=new JourneyAnnouncements(world,car);
-                speedWarnings=new SpeedWarnings();
-                speedWarnings.Update(car.SpeedLimit,0,0,false);
-                environment=new EnvironmentDirector(); environmentClock=0;
-            }
-            CheckAlarm();
+            if(!fuel) ArriveAfterTransfer(arrival);
             sound.Play(Cue.PhoneRing);
             if(fuel) sound.Play(Cue.FuelFill,delayMs:1800);
             sound.Play(Cue.Cash,delayMs:fuel ? 3600 : 1800);

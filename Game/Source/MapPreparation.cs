@@ -19,7 +19,7 @@ namespace AudioDrive {
         }
         sealed record Request(string[] Files,string Index,bool Local,long Limit,string Token);
         sealed record Message(string Kind,string Text=null,string File=null);
-        readonly long ceiling;
+        readonly long? ceiling;
         readonly List<Stream> temporaryLinks=new();
         readonly HashSet<string> requestedIndexes=new(StringComparer.OrdinalIgnoreCase);
         internal void MissingIndex(string path) {
@@ -46,7 +46,7 @@ namespace AudioDrive {
         internal bool SingleRegion {get;private set;}
         internal int Builds {get;private set;}
         internal MapPreparation(long maximum=long.MaxValue) {
-            ceiling=Math.Min(maximum,MapMemory.Ceiling());
+            if(MapMemory.Enabled) ceiling=Math.Min(maximum,MapMemory.Ceiling());
         }
         internal World Open(string[] files,Action<string> progress,Dictionary<string,string> sides,
             Dictionary<string,string> labels,string index) {
@@ -67,16 +67,18 @@ namespace AudioDrive {
             }
         }
         internal void Check(long required=0) {
-            if(MapMemory.PrivateBytes()+required<=ceiling) return;
+            if(!ceiling.HasValue || required<=ceiling.Value-MapMemory.PrivateBytes()) return;
             GC.Collect(GC.MaxGeneration,GCCollectionMode.Aggressive,true,true);
-            if(MapMemory.PrivateBytes()+required>ceiling) throw new MapMemoryException();
+            if(required>ceiling.Value-MapMemory.PrivateBytes()) throw new MapMemoryException();
         }
         internal void Build(string[] files,string index,Action<string> progress) {
             // A failed probe can leave a partly decoded region awaiting collection.
-            if(GC.GetTotalMemory(false)>128*MapMemory.MiB)
-                GC.Collect(GC.MaxGeneration,GCCollectionMode.Aggressive,true,true);
-            long limit=Math.Min(ceiling,MapMemory.Ceiling())-MapMemory.PrivateBytes();
-            if(limit<256*MapMemory.MiB) throw new MapMemoryException();
+            long limit=0;
+            if(ceiling.HasValue) {
+                MapMemory.CollectBeforeLoad();
+                limit=Math.Min(ceiling.Value,MapMemory.Ceiling())-MapMemory.PrivateBytes();
+                if(limit<256*MapMemory.MiB) throw new MapMemoryException();
+            }
             string token=Guid.NewGuid().ToString("N").Substring(0,16);
             var request=new Request(files,index,MapNames.LocalNames,limit,token);
             var start=new ProcessStartInfo {
@@ -89,9 +91,7 @@ namespace AudioDrive {
                 StandardInputEncoding=new UTF8Encoding(false),StandardOutputEncoding=Encoding.UTF8
             };
             start.ArgumentList.Add("--prepare-maps");
-            // Leave room inside the job for the runtime, native decoders and stacks.
-            start.Environment["DOTNET_GCHeapHardLimit"]=(limit/4*3).ToString("X",CultureInfo.InvariantCulture);
-            start.Environment["DOTNET_GCConserveMemory"]="4";
+            ConfigureRuntime(start,limit);
             using var job=MapMemory.CreateJob(limit);
             using var child=Process.Start(start);
             Builds++;
@@ -130,6 +130,13 @@ namespace AudioDrive {
             }
         }
 
+        internal static void ConfigureRuntime(ProcessStartInfo start,long limit) {
+            if(limit==0) return;
+            // Leave room inside the job for the runtime, native decoders and stacks.
+            start.Environment["DOTNET_GCHeapHardLimit"]=MapMemory.ManagedHeapLimit(limit).ToString("X",CultureInfo.InvariantCulture);
+            start.Environment["DOTNET_GCConserveMemory"]="4";
+        }
+
         // Runs before the instance lock and touches neither the player profile nor
         // the UI. Do not start any import until the parent has assigned the job.
         internal static int Worker() {
@@ -155,9 +162,11 @@ namespace AudioDrive {
                     throw new IOException(GameLanguage.Text("Список карт или их содержимое изменились. Откройте карты заново.",
                         "The selected maps or their contents have changed. Please reopen the maps."));
                 ScratchPrefix=request.Token;
-                MapMemory.WorkerLimit=request.Limit;
-                long threshold=Math.Clamp(request.Limit/64,8*MapMemory.MiB,48*MapMemory.MiB);
-                MapImport.LoadFlat(files,double.NaN,0,text=>Send(new Message("progress",text)),sides,labels,index,threshold);
+                MapMemory.ConfigureWorker(request.Limit);
+                // Keep the large-map disk format even without a process budget.
+                long threshold=request.Limit==0 ? 48*MapMemory.MiB :
+                    Math.Clamp(request.Limit/64,8*MapMemory.MiB,48*MapMemory.MiB);
+                MapImport.LoadFlat(files,double.NaN,0,text=>Send(new Message("progress",text)),sides,labels,index,threshold,prepareOnly:true);
                 Send(new Message("ready"));
             } catch(Exception error) {
                 if(error.GetBaseException() is OutOfMemoryException) Send(new Message("memory"));

@@ -27,7 +27,7 @@ namespace AudioDrive {
                 switch(AudioMix.Classify(Surface)) {
                     case RoadSound.Gravel: return GameLanguage.Text("Гравийная обочина","Gravel shoulder");
                     case RoadSound.Dirt: return Surface=="grass" ? GameLanguage.Text("Травяная обочина","Grass shoulder") : GameLanguage.Text("Грунтовая обочина","Dirt shoulder");
-                    default: return GameLanguage.Text("Обочина","Road shoulder");
+                    default: return GameLanguage.Text("Обочина","Shoulder");
                 }
             }
         }
@@ -210,7 +210,7 @@ namespace AudioDrive {
         }
         public LaneUse Edge(int side) { return side<0 ? OutsideLeft : OutsideRight; }
         public static string Label(LaneUse use) {
-            return use==LaneUse.Bus ? GameLanguage.Text("автобусная полоса","bus lane") : use==LaneUse.Bicycle ? GameLanguage.Text("велосипедная полоса","cycle lane") :
+            return use==LaneUse.Bus ? GameLanguage.Text("автобусная полоса","bus lane") : use==LaneUse.Bicycle ? GameLanguage.Text("велосипедная полоса","bicycle lane") :
                 use==LaneUse.Tram ? GameLanguage.Text("трамвайная полоса","tram lane") : GameLanguage.Text("обычная полоса","general traffic lane");
         }
     }

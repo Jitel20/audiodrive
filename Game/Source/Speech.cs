@@ -53,6 +53,7 @@ namespace AudioDrive {
         public void SetWarning(WarningKind kind,WarningMode mode) { warnings[(int)kind]=mode; }
         readonly SpeechChannel[] channels={SpeechChannel.Sapi,SpeechChannel.Sapi,SpeechChannel.Nvda,
             SpeechChannel.Nvda,SpeechChannel.Sapi,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda,SpeechChannel.Nvda};
+        public bool AutomaticHints=true,EffectsEnabled=true,EnvironmentEnabled=true;
         public bool SpeakUnnamedJunctionRoads=true;
         public string VoiceName="";
         public int RatePercent=100;
@@ -71,6 +72,7 @@ namespace AudioDrive {
         public bool TransitBeacon=true,TransitApproach=true,TransitReady=true,TransitCounts,TransitPrompt=true;
         public bool ShowCompleted;
         public bool AvoidTolls,AvoidFerries,LocalMapNames,IgnoreClosures;
+        public bool ProtectMemory=true;
         public SpeechChannel this[SpeechGroup group] {
             get { return channels[(int)group]; }
             set { channels[(int)group]=value; }
@@ -91,6 +93,9 @@ namespace AudioDrive {
                     if(key.StartsWith("Warning.",StringComparison.Ordinal) &&
                         Enum.TryParse(key.Substring(8),out warning) && Enum.IsDefined(typeof(WarningKind),warning) &&
                         Enum.TryParse(value,out mode) && Enum.IsDefined(typeof(WarningMode),mode)) settings.SetWarning(warning,mode);
+                    else if(key=="AutomaticHints" && bool.TryParse(value,out speakUnnamed)) settings.AutomaticHints=speakUnnamed;
+                    else if(key=="EffectsEnabled" && bool.TryParse(value,out speakUnnamed)) settings.EffectsEnabled=speakUnnamed;
+                    else if(key=="EnvironmentEnabled" && bool.TryParse(value,out speakUnnamed)) settings.EnvironmentEnabled=speakUnnamed;
                     else if(key=="SpeakUnnamedJunctionRoads" && bool.TryParse(value,out speakUnnamed)) settings.SpeakUnnamedJunctionRoads=speakUnnamed;
                     else if(key=="TwelveHourClock" && bool.TryParse(value,out speakUnnamed)) settings.TwelveHourClock=speakUnnamed;
                     else if(key=="ClockSeconds" && bool.TryParse(value,out speakUnnamed)) settings.ClockSeconds=speakUnnamed;
@@ -109,6 +114,7 @@ namespace AudioDrive {
                     else if(key=="ShowCompleted" && bool.TryParse(value,out speakUnnamed))settings.ShowCompleted=speakUnnamed;
                     else if(key=="LocalMapNames" && bool.TryParse(value,out speakUnnamed)) settings.LocalMapNames=speakUnnamed;
                     else if(key=="AvoidFerries" && bool.TryParse(value,out speakUnnamed)) settings.AvoidFerries=speakUnnamed;
+                    else if(key=="ProtectMemory" && bool.TryParse(value,out speakUnnamed)) settings.ProtectMemory=speakUnnamed;
                     else if(key=="IgnoreClosures" && bool.TryParse(value,out speakUnnamed)) settings.IgnoreClosures=speakUnnamed;
                     else if(key=="AvoidTolls" && bool.TryParse(value,out speakUnnamed)) settings.AvoidTolls=speakUnnamed;
                     else if(key=="Voice") settings.VoiceName=value;
@@ -127,13 +133,23 @@ namespace AudioDrive {
             } catch(IOException) {} catch(UnauthorizedAccessException) {}
             return settings;
         }
+        internal bool ToggleMemoryProtection(string path,Func<bool> confirmDisable) {
+            if(ProtectMemory && !confirmDisable()) return false;
+            ProtectMemory=!ProtectMemory;
+            try { Save(path); }
+            catch { ProtectMemory=!ProtectMemory; throw; }
+            MapMemory.Enabled=ProtectMemory;
+            return true;
+        }
         public void Save(string path) {
-            var lines=new[] {"SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"RatePercent="+RatePercent.ToString(CultureInfo.InvariantCulture),
+            var lines=new[] {"AutomaticHints="+AutomaticHints,"EffectsEnabled="+EffectsEnabled,"EnvironmentEnabled="+EnvironmentEnabled,
+                "SpeakUnnamedJunctionRoads="+SpeakUnnamedJunctionRoads,"Voice="+VoiceName,"RatePercent="+RatePercent.ToString(CultureInfo.InvariantCulture),
                 "Volume="+Volume.ToString(CultureInfo.InvariantCulture),"MenuMusicVolume="+MenuMusicVolume,"RadioVolume="+RadioVolume,"HideWeakRadioStations="+HideWeakRadioStations,"EffectsVolume="+EffectsVolume,
                 "TwelveHourClock="+TwelveHourClock,"ClockSeconds="+ClockSeconds,"NumericDate="+NumericDate,"SlowTimeForControls="+SlowTimeForControls,
                 "TransitVolume="+TransitVolume,"TransitRate="+TransitRate,"TransitLanguage="+TransitLanguage,"TransitAutoLanguage="+TransitAutoLanguage,
                 "TransitBeacon="+TransitBeacon,"TransitApproach="+TransitApproach,"TransitReady="+TransitReady,
-                "TransitCounts="+TransitCounts,"TransitPrompt="+TransitPrompt,"TransitLevel="+TransitLevel,"ShowCompleted="+ShowCompleted,"AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"IgnoreClosures="+IgnoreClosures,"LocalMapNames="+LocalMapNames};
+                "TransitCounts="+TransitCounts,"TransitPrompt="+TransitPrompt,"TransitLevel="+TransitLevel,"ShowCompleted="+ShowCompleted,"AvoidTolls="+AvoidTolls,"AvoidFerries="+AvoidFerries,"IgnoreClosures="+IgnoreClosures,"LocalMapNames="+LocalMapNames,
+                "ProtectMemory="+ProtectMemory};
             string language=File.Exists(path) ? File.ReadLines(path).LastOrDefault(line=>line.StartsWith("GameLanguage=",StringComparison.Ordinal)) : null;
             if(language!=null) lines=lines.Append(language).ToArray();
             string temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";

@@ -8,12 +8,12 @@
 Автобусные остановки	Bus stops
 Автобусы	Buses
 Автовокзал	Bus station
-Автомагистраль	Highway
-Автоматически определять язык названий	Automatically determine the language of names
-Автоматически, русский при наличии	Automatically, Russian if available
+Автомагистраль	Motorway
+Автоматически определять язык названий	Detect stop name language automatically
+Автоматически, русский при наличии	Automatic, prefer an English voice
 Автоматическое вождение	Automatic driving
 Автоматическое обслуживание	Automatic stop service
-Автомобиль будет доставлен к заправке.	Your car will be towed to the gas station.
+Автомобиль будет доставлен к заправке.	Your car will be towed to the fuel station.
 Автомобиль для вас — гораздо больше, чем средство передвижения. Вы с удовольствием проводите время за рулём, интересуетесь устройством машин и готовы часами обсуждать всё, что связано с автомобилями.	You love driving as much as you love finding out how cars work. Get you talking about cars and you could go on for hours.
 Автомобиль как новый	Your car is as good as new
 Автомобиль уже находится у базы.	The car is already at the base.
@@ -22,10 +22,10 @@
 Автопилот включён. Для ручного управления нажмите клавишу вождения или P.	Autopilot on. Press a driving key or P to take control.
 Автопилот завершил поездку.	Autopilot has finished the trip.
 Автопилот недоступен.	Autopilot unavailable.
-Автор релиза не указал список изменений.	The author of the release did not specify a list of changes.
+Автор релиза не указал список изменений.	The release author did not provide release notes.
 Адрес базы	Base address
-Адрес базы недоступен во включённых картах	The address of the base is not available in the included maps
-Адрес базы недоступен на включённых картах.	The address of the base is not available on the included maps.
+Адрес базы недоступен во включённых картах	Your home base address is unavailable on the enabled maps
+Адрес базы недоступен на включённых картах.	Your home base address is unavailable on the enabled maps.
 Адрес в стране гражданства не найден. Уточните запрос или проверьте включённые карты.	No address found in your country of citizenship. Refine your search or check which maps are enabled.
 Адрес или название места	Address or place name
 Адрес, название места или координаты	Address, place name, or coordinates
@@ -43,7 +43,7 @@
 Аптеки	Pharmacies
 Аренда доступна в поездке за персонажа.	Rentals are available when you play as a character.
 Аренда завершена	Rental ended
-Аренда завершилась. Служба доставит вас и автомобиль на постоянную базу.	Your rental has ended. A service will take you and your car back to your permanent base.
+Аренда завершилась. Служба доставит вас и автомобиль на постоянную базу.	Your rental has ended. You and your vehicle will be taken back to your permanent base.
 Аренда и жильё	Rent and lodging
 Аренда прекращена	Rental canceled
 Арендовать жильё	Rent a place
@@ -51,9 +51,9 @@
 Архив содержит повторяющиеся файлы.	The archive contains duplicate files.
 База экзаменов не соответствует списку стран.	The exam database does not correspond to the list of countries.
 Бак автомобиля уже полон.	The fuel tank is already full.
-Бак пуст. На заправке нажмите F11.	The fuel tank is empty. Press F11 at a gas station.
+Бак пуст. На заправке нажмите F11.	The fuel tank is empty. Press F11 at a fuel station.
 Бак уже полон.	The fuel tank is already full.
-Банки, банкоматы и обмен валют	Banks, ATMs and Currency Exchange
+Банки, банкоматы и обмен валют	Banks, ATMs and currency exchange
 Банкомат	ATM
 Без ограничения	No limit
 безымянная дорога	unnamed road
@@ -68,11 +68,11 @@
 Быстрый маршрут найден. Ищу короткий.	Fastest route found. Finding the shortest route…
 Бюрократия	Bureaucracy
 В баке нет места для топлива.	There's no room in the tank for fuel.
-В ближайшем километре пересечение с именованной улицей не найдено.	No crossing with a named street in the next kilometer.
+В ближайшем километре пересечение с именованной улицей не найдено.	No intersection with a named street in the next kilometer.
 В ближайшем километре по ходу движения перекрёсток с именованной дорогой не найден.	No intersection with a named road in the next kilometer.
-В инвентаре нет канистры со свободным объёмом.	You have no gas can with room for more fuel.
-В канистре уже находится другой вид топлива.	There's a different kind of fuel in the gas can.
-В карте есть только остановки. Выберите путь между ними.	The map only shows the stops. Choose a route between them.
+В инвентаре нет канистры со свободным объёмом.	None of your fuel cans have room for more fuel.
+В канистре уже находится другой вид топлива.	There's a different kind of fuel in the fuel can.
+В карте есть только остановки. Выберите путь между ними.	The map lists the stops but does not include a route. Choose how to travel between them.
 В кошельке нет средств.	Your wallet is empty.
 В момент прибытия аренда не будет действовать.	Your rental will not be active when you arrive.
 В обновлении найден пустой файл.	An empty file was found in the update.
@@ -80,10 +80,10 @@
 В пределах 200 м на загруженной карте нет номера дома.	No street number is mapped within 200 meters.
 В пределах 250 м нет ориентиров из включённых категорий.	No points of interest in enabled categories within 250 meters.
 В пределах 50 км нет магазина сети на загруженных картах.	The downloaded maps have no stores in this chain within 50 km.
-В пределах 50 км от базы нет доступных направлений. Проверьте карты и показ пройденных маршрутов.	No eligible routes start or end within 50 km of your base. Check your maps and whether completed routes are shown.
+В пределах 50 км от базы нет доступных направлений. Проверьте карты и показ пройденных маршрутов.	No route starts or ends within 50 km of the base. Check your maps and the setting for completed routes.
 В пределах 50 метров нет точек, с которыми можно взаимодействовать.	There are no locations you can interact with within 50 meters.
-В пределах поиска развилка не найдена.	No junction found within range.
-В приложениях телефона можно принимать заказы, зарабатывать деньги, опыт и репутацию. Голод, жажда и бодрость меняются с игровым временем. На базе можно спать, пользоваться хранилищем и обслуживать автомобиль. В навигаторе можно построить маршрут домой и самостоятельно доехать до выбранной базы. Возврат на базу через меню поездки расходует время, топливо и при необходимости оплачивает платный проезд. Настройки речи, звука и предупреждений доступны из меню.	Use the phone apps to accept orders and earn money, experience and reputation. Hunger, thirst and energy change with game time. At your base you can sleep, access storage and maintain the vehicle. Use the navigator to plan a route home and drive to your chosen base. Instant return from the driving menu consumes time and fuel, and pays any applicable tolls. Speech, sound and warning settings are available in the menu.
+В пределах поиска развилка не найдена.	No fork found within the search range.
+В приложениях телефона можно принимать заказы, зарабатывать деньги, опыт и репутацию. Голод, жажда и бодрость меняются с игровым временем. На базе можно спать, пользоваться хранилищем и обслуживать автомобиль. В навигаторе можно построить маршрут домой и самостоятельно доехать до выбранной базы. Возврат на базу через меню поездки расходует время, топливо и при необходимости оплачивает платный проезд. Настройки речи, звука и предупреждений доступны из меню.	Use the phone apps to accept orders and earn money, experience and reputation. Hunger, thirst and energy change with game time. At your base you can sleep, access storage and maintain the vehicle. Use Navigation to plan a route home and drive to your chosen base. Instant return from the drive menu consumes time and fuel, and pays any applicable tolls. Speech, sound and warning settings are available in the menu.
 В радиусе 20 км нет подходящих точек.	No suitable locations within 20 kilometers.
 В сборке карт нет автомобильных дорог.	There are no drivable roads in this map set.
 В сборке отсутствует история версий.	This build has no version history.
@@ -95,7 +95,7 @@
 Ваша жизнь полна новых открытий, амбиций и планов на будущее. Вы привыкли учиться, совмещать разные занятия и справляться с трудностями студенческой жизни.	You have plenty of plans for the future. Between classes, new interests and the occasional setback, you’ve learned to juggle the demands of student life.
 Ваши заказы	Your jobs
 Введите допустимое количество с точностью до 0,1 литра.	Enter a valid amount to the nearest tenth of a liter.
-Введите, например, 55,75 37,60.	Enter, for example, 55.75 37.60.
+Введите, например, 55,75 37,60.	Enter coordinates such as 55.75 37.60.
 велосипедная полоса	bicycle lane
 Вернитесь на свою сторону, чтобы включить круиз.	Return to a lane in your direction before turning on cruise control.
 Вернуться в главное меню	Return to the main menu
@@ -104,14 +104,14 @@
 Версия индекса карты не поддерживается.	The map index version is not supported.
 Взаимодействие с точкой	Interact with a location
 Вид заказа	Order type
-Вид на жительство: уровень 4.	Residence Permit: Level 4.
+Вид на жительство: уровень 4.	Residence permit at level 4.
 включено	on
-Включите звуковые эффекты и установите громкость выше нуля в настройках.	Turn on sound effects and set the volume above zero in the settings.
+Включите звуковые эффекты и установите громкость выше нуля в настройках.	Enable sound effects and raise their volume above zero in Settings.
 Включите карту постоянной базы.	Enable the map for your permanent base.
-Включите переднюю передачу для движения по маршруту.	Select a forward gear to follow the route.
-Вмещает до 20 литров топлива. Заполняется на заправке. Можно доливать топливо в бак.	Holds up to 20 liters. Fill it at a gas station and use it to top up your car’s tank.
-Внешний вид восстановлен до 100 процентов.	Appearance restored to 100 percent.
-Внешний вид уже 100 процентов.	Appearance is already 100 percent.
+Включите переднюю передачу для движения по маршруту.	Shift into drive to follow the route.
+Вмещает до 20 литров топлива. Заполняется на заправке. Можно доливать топливо в бак.	Holds up to 20 liters. Fill it at a fuel station and use it to top up your car’s tank.
+Внешний вид восстановлен до 100 процентов.	Your car’s exterior condition is back to 100%.
+Внешний вид уже 100 процентов.	Your vehicle’s exterior condition is already at 100%.
 Водитель	Driver
 Водитель бизнес-класса	Business class driver
 Водитель дальних поездок	Long-distance driver
@@ -126,13 +126,13 @@
 Вокзал	Train station
 Вокзальная улица	Station Street
 Вокзальная улица 7, Учебный район	7 Station Street, Training District
-Ворота открыты. Проезд разрешён.	The gate is open. You can proceed.
+Ворота открыты. Проезд разрешён.	Gate open. You may proceed.
 Восстанавливаю вспомогательные индексы карты…	Restoring additional map indexes…
 Восстанавливаю индекс карты…	Restoring the map index…
 Восстанавливаю положение автомобиля.	Restoring your vehicle position.
-Восстановить внешний вид	Restore vehicle appearance
+Восстановить внешний вид	Restore exterior condition
 Восточная объездная	East Bypass
-Впереди нет отмеченного перекрёстка или переезда.	There is no marked intersection or crossing ahead.
+Впереди нет отмеченного перекрёстка или переезда.	No marked intersection or crossing ahead.
 Впереди нужно повернуть. Выберите поворот стрелкой влево или вправо.	A turn is required ahead. Press Left or Right to choose.
 Впереди паромная переправа. Остановитесь и нажмите F11 для посадки.	There's a ferry ahead. Stop and press F11 to board.
 Впереди поворот налево. Нажмите стрелку влево.	Turn left ahead. Press left.
@@ -148,31 +148,31 @@
 Встречные полосы	Oncoming lanes
 Встречные полосы, старт	Oncoming lanes, start
 Встречные полосы, финиш	Oncoming lanes, finish
-Вход в метро	Subway entrance
-Въезд закрыт.	Entrance is closed.
+Вход в метро	Metro entrance
+Въезд закрыт.	Entry closed.
 въезжайте на круг	enter the roundabout
 Вы вернулись на дорожное полотно.	You're back on the road.
 Вы зарегистрированы	You're registered
 Вы знакомы с миром торговли. Ценники, акции, переговоры и покупательские привычки давно стали частью вашей повседневной жизни. Вы знаете, что даже самая обычная покупка порой требует особого подхода.	Working in retail has taught you to read a price tag, spot a promotion and understand what makes customers tick. You know when it pays to negotiate.
 Вы на закрытой дороге. Чтобы автомобиль не застрял, выключите настройку после выезда на открытую дорогу. Пока она включена.	You are on a closed road. Leave this option on until you reach an open road to avoid getting stuck.
 Вы на пароме. F11 сообщает время до прибытия.	You are aboard the ferry. Press F11 for the time remaining.
-Вы отклонились от маршрута. Нажмите Ctrl+N, чтобы перестроить путь к остановке.	You’re off route. Press Ctrl+N to recalculate the route to the stop.
+Вы отклонились от маршрута. Нажмите Ctrl+N, чтобы перестроить путь к остановке.	You have left the route. Press Ctrl+N to recalculate the route to the stop.
 Вы отклонились от маршрута. F10 перестроит маршрут.	You are off route. Press F10 to recalculate.
 Вы прибыли.	You have arrived.
 Вы привыкли проводить дни в движении. Забрать заказ, найти нужный адрес и доставить его получателю — привычная часть вашей жизни. Вы любите динамичную работу и редко задерживаетесь на одном месте.	You spend your days on the move, picking up orders, finding the right address and making deliveries. You like a fast-paced job that takes you somewhere new every day.
 Вы уже на месте. Постройте новый маршрут.	You’ve arrived. Plan a new route.
 Выберите базу	Select a base
-Выберите канистру	Select a gas can
-Выберите нужный поворот из крайней полосы стрелкой влево или вправо.	Move to the lane closest to the turn, then press the corresponding Left or Right arrow key.
+Выберите канистру	Select a fuel can
+Выберите нужный поворот из крайней полосы стрелкой влево или вправо.	Move to the outer lane on the side you want to turn toward, then press the Left or Right arrow key.
 Выберите страну для гостевого статуса	Select a country for guest status
 Выберите язык.	Choose a language.
 Выбран поворот налево.	Left turn selected.
 Выбран поворот направо.	Right turn selected.
 Выбрана левая ветка	Left branch selected
 Выбрана правая ветка	Right branch selected
-Выбранные данные удалены. Игра будет перезапущена.	Selected data deleted. The game will be restarted.
+Выбранные данные удалены. Игра будет перезапущена.	The selected data was deleted. The game will restart.
 Выбрать этот адрес	Select this address
-Выйдите в попутную полосу.	Move into a lane going your way.
+Выйдите в попутную полосу.	Move into a lane in your direction.
 Выйти без сохранения	Exit without saving
 выключено	off
 Выносливость	Endurance
@@ -196,14 +196,14 @@
 Гражданство персонажа отсутствует в таблице валют.	The character’s citizenship is not in the currency table.
 Гражданство уже имеется.	You are already a citizen.
 Гражданство: уровень 6, вид на жительство и экзамен (7 из 10). Первая попытка бесплатная, следующие — эквивалент 400 долларов США.	Citizenship requires level 6, a residence permit and at least 7 correct answers out of 10 on the exam. Your first attempt is free. Each retake costs the equivalent of 400 US dollars.
-Граница страны впереди. Автомобиль остановится. Для прохождения контроля нажмите F11.	The border is ahead. The car will stop. To pass the control press F11.
+Граница страны впереди. Автомобиль остановится. Для прохождения контроля нажмите F11.	Border ahead. The car will stop automatically. Press F11 to go through border control.
 Громкость информатора	Announcement volume
 Грузоподъёмность	Carrying capacity
 Грунтовая обочина	Dirt shoulder
 Далее попробуем круиз-контроль. На свободной прямой разгонитесь до безопасной скорости.	Next, try cruise control. Find a clear, straight stretch of road and accelerate to a safe speed.
 Дальнейший проезд по маршруту недоступен.	Further travel on the route is not available.
-Дата окончания аренды включительно, день месяц год через точку	Last rental day, inclusive. Enter day, month and year separated by periods.
-Двери закрыты.	Doors are closed.
+Дата окончания аренды включительно, день месяц год через точку	Last day of your rental, inclusive. Enter the day, month, and year separated by periods.
+Двери закрыты.	Doors closed.
 Двигатель выключен.	Engine off.
 Двигатель запускается.	Engine starting.
 Двигатель работает.	Engine running.
@@ -214,19 +214,19 @@
 Дипломатическое учреждение	Diplomatic institution
 Для возвращения на базу необходимо пройти паромную переправу в обычной поездке.	To return to base, drive the route yourself and take the ferry.
 Для возвращения на базу необходимо пройти пограничный контроль в обычной поездке.	To return to base, drive the route yourself and clear border control.
-Для въезда в эту страну требуется гостевой статус.	Visitor status is required to enter this country.
+Для въезда в эту страну требуется гостевой статус.	Guest status is required to enter this country.
 Для въезда требуется разрешение. Бесплатно, ожидание от 1 до 5 минут.	Request permission to enter. It is free and takes 1 to 5 minutes.
 Для дальнейшего роста ранга необходимо гражданство. Репутация продолжает накапливаться.	You need citizenship to advance to the next rank. You can still earn reputation.
 Для заказа с детьми необходимо детское кресло.	You need a child safety seat to accept this job.
 Для заказов в этой стране нужно право на работу. Откройте «Страны и разрешения» в меню персонажа.	You need permission to work in this country before accepting jobs. Open Countries and Permits from the Character menu.
 Для одной валюты указаны разные курсы или разрядность.	A currency has conflicting exchange rates or decimal precision.
 Для поиска перекрёстка включите переднюю передачу.	Select a forward gear to check the intersection ahead.
-Для прибытия в другую страну требуется гостевой статус.	You need visitor status in the destination country.
-Для проезда через другую страну нужен статус гостя.	You need visitor status to travel through another country.
-Для работы в стране отправления нужно разрешение.	A permit is required to work in the country of departure.
+Для прибытия в другую страну требуется гостевой статус.	You need guest status in the destination country.
+Для проезда через другую страну нужен статус гостя.	You need guest status to travel through another country.
+Для работы в стране отправления нужно разрешение.	You need permission to work in the departure country.
 Для регистрации требуется разрешение на работу в этой стране.	Registration requires a work permit in this country.
-Для сдачи экзамена необходимо находиться на территории этой страны.	You must be in this country to take its exam.
-Для старта в этой стране нужно получить гостевой статус в дипломатическом учреждении.	Obtain visitor status at a diplomatic office before starting in this country.
+Для сдачи экзамена необходимо находиться на территории этой страны.	You must be in this country to take its citizenship exam.
+Для старта в этой стране нужно получить гостевой статус в дипломатическом учреждении.	Obtain guest status at a diplomatic office before starting in this country.
 Для тарифа «	For the fare
 До 10 км	Up to 10 km
 До 2 км	Up to 2 km
@@ -234,10 +234,10 @@
 До 50 км	Up to 50 km
 До 500 метров	Up to 500 meters
 До базы нет доступного маршрута без парома.	There is no accessible route to the base without a ferry.
-До места нет автомобильного пути на включённых картах.	The enabled maps have no driving route to this location.
+До места нет автомобильного пути на включённых картах.	The enabled maps do not contain a driving route to this location.
 До метро	To the metro
 До окончания аренды осталось меньше восьми часов.	Your rental ends in less than eight hours.
-Добавить другой регион из файла	Add another region from the file
+Добавить другой регион из файла	Add another region from a file
 Добавить файлы с диска	Add local files
 Добро пожаловать на учебную карту. Пристегните ремень клавишей B и запустите двигатель клавишей E. Чтобы повторить задание, нажмите Ctrl+N и выберите «Повторить текущее учебное задание».	Welcome to the training map. Press B to fasten your seat belt and E to start the engine. To hear your task again, press Ctrl+N and choose Repeat the current training assignment.
 Добропорядочный гражданин	Citizen in good standing
@@ -286,7 +286,7 @@
 Живые перекрёстки	Intersection practice
 Живые перекрёстки, старт	Intersection practice, start
 Живые перекрёстки, финиш	Intersection practice, finish
-Жилой квартал	Residential neighborhood
+Жилой квартал	Residential area
 Жильё для аренды	Housing for rent
 За двадцать лет работы в такси автор встретил тысячи самых разных людей. Его книга научит находить общий язык с пассажирами и превращать обычную поездку в приятное путешествие.	In twenty years behind the wheel of a taxi, the author has met thousands of people. He shares how to put passengers at ease and make even a short ride enjoyable.
 За рулём вы чувствуете себя как дома. Вы привыкли к городскому движению, ежедневному общению с пассажирами и разговорам на самые неожиданные темы. Каждая поездка для вас — маленькая история.	You feel at home behind the wheel. You know city traffic, talk to passengers every day, and never know where a conversation will lead. Every ride has a story.
@@ -298,12 +298,12 @@
 Заведение закрыто или закроется до прибытия.	This business is closed or will close before you arrive.
 Заведение уже закрыто или закроется до предполагаемого получения заказа.	This business is closed or will close before the estimated pickup time.
 Завершающий участок	Final stretch
-Завершите поездку, чтобы изменить язык игры.	End your trip before changing the game language.
+Завершите поездку, чтобы изменить язык игры.	End your drive before changing the game language.
 Завершите поездку, чтобы изменить язык названий.	End your trip before changing the language used for map names.
-Завершите поездку, чтобы очистить данные игры.	End your trip before clearing game data.
-Завершите проезд.	Finish driving through.
+Завершите поездку, чтобы очистить данные игры.	End the drive before clearing game data.
+Завершите проезд.	Continue until you clear the section.
 Завершить поездку	End the trip
-Завершить поездку на такси мгновенно	Finish the taxi ride instantly
+Завершить поездку на такси мгновенно	Finish taxi ride instantly
 Заглушка ремня безопасности	Seat belt buckle insert
 Загородная дорога	Country Road
 Загородная местность	Countryside
@@ -326,21 +326,21 @@
 закордонних справ	foreign affairs
 Закрывается шлагбаум	Gate closing
 Закрыто.	Closed.
-Закрыть отчёт	Close the report
+Закрыть отчёт	Close report
 замежных спраў	foreign affairs
 Западная объездная	West Bypass
 Записываю указатель дорожных блоков и проверяю кеш…	Saving the road block index and checking the cache…
 Заполните поле «	Fill in the field
-Заполнить канистру	Fill the gas can
-Заполнить канистру полностью	Fill the gas can completely
+Заполнить канистру	Fill the fuel can
+Заполнить канистру полностью	Fill the fuel can completely
 Заправить бак	Fill the tank
 Заправить до полного бака	Fill the tank
-Заправка	Gas station
-Заправка недоступна.	Gas station unavailable.
+Заправка	Fuel station
+Заправка недоступна.	Fuel station unavailable.
 Запросить разрешение на проезд	Request permission to travel
 Зарегистрироваться	Register
 Заслуженный гражданин	Honored citizen
-Звонок активного железнодорожного переезда	Active railway crossing bell
+Звонок активного железнодорожного переезда	Active railroad crossing bell
 Звонок службы помощи на дороге	Roadside assistance call
 Звуковая экскурсия	Sound tour
 Звуковая экскурсия, старт	Sound tour, start
@@ -349,7 +349,7 @@
 Звуковой контейнер не прошёл проверку целостности.	The sound container failed the integrity check.
 Звуковой контейнер повреждён.	The sound container is damaged.
 Звуковой сигнал остановочной зоны	Stop zone beacon
-Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список	Driver alerts. Press Enter to play a sound or Escape to close the list.
+Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список	Driver sound cues. Press Enter to play a sound or Escape to close the list.
 Здания	Buildings
 Здравоохранение	Health care
 Зелёный.	Green.
@@ -361,20 +361,20 @@
 Зона отдыха	Rest area
 Игра не закрылась. Обновление отменено.	Game hasn't closed. Update canceled.
 Игра снова запущена. Закройте её и повторите обновление.	The game is running again. Close it and update it again.
-Игра уже запущена или устанавливается обновление.	The game has already been launched or an update is being installed.
+Игра уже запущена или устанавливается обновление.	The game is already running or an update is being installed.
 Игровое заявление	In-game application
 Игровые службы помощи на дороге. Здесь можно вызвать доставку топлива и эвакуатор.	Request roadside fuel delivery or a tow truck.
-Идёт посадка.	Boarding is in progress.
+Идёт посадка.	Boarding in progress.
 Из этой полосы продолжить движение нельзя. Перестройтесь в разрешённую полосу.	This lane does not continue ahead. Move to a lane that allows you to proceed.
 Изменился лимит скорости	The speed limit has changed
 Именованные здания	Named buildings
-Имя персонажа	Character name:
+Имя персонажа	Character name
 Инвентарь доступен в поездке за персонажа.	Inventory is available when driving as a character.
 Инвентарь заполнен.	The inventory is full.
 Индекс карты недоступен. Читаю исходный файл OSM…	Map index is not available. I'm reading the original OSM file.
 Иногда обстоятельства складываются удивительно удачно. Возможно, вы выиграли в лотерею, получили неожиданное наследство или просто оказались в нужное время в нужном месте. Кто знает, что ещё приготовила вам судьба?	Maybe you won the lottery, came into an unexpected inheritance or just happened to be in the right place at the right time. Who knows what luck will bring you next?
 Информатор eSpeak NG недоступен.	eSpeak NG announcements are unavailable.
-Информация о маршруте	Route details
+Информация о маршруте	Route information
 Информация о месте	Location details
 Искусство выгодной покупки	The Art of Finding a Good Deal
 Искусство довольствоваться малым	The Art of Making Do with Less
@@ -383,26 +383,26 @@
 История обучения	Learning history
 История пуста.	History is empty.
 Источник вернул данные другого формата.	The source returned data in an unexpected format.
-Источник карты требует защищённого соединения.	The source of the map requires a secure connection.
+Источник карты требует защищённого соединения.	The map provider requires a secure connection.
 Источник обновлений GitHub ещё не настроен.	The GitHub update source has not been configured.
 Итальянский курьер рассказывает о тонкостях доставки, взаимодействии с заведениями и получателями заказов. Книга поможет разобраться в профессии и завоевать доверие клиентов.	An Italian courier shares practical advice on picking up orders, handling deliveries and earning customers’ trust.
-Итоги рейса	Run report
+Итоги рейса	Service report
 Ищу автомобильную дорогу рядом с точкой…	Finding a drivable road near the location…
 Ищу адрес базы.	I'm looking for a base address.
 Ищу адрес или место в загруженных картах…	Searching downloaded maps for an address or place…
 Ищу ближайший магазин сети. Escape отменяет поиск.	Finding the nearest store in this chain. Press Escape to cancel.
 Ищу быстрый маршрут.	Finding the fastest route.
-Ищу государственные заказы. Escape отменяет поиск.	Looking for government jobs. Escape cancels search.
-Ищу заказы на доставку. Escape отменяет поиск.	Looking for delivery orders. Escape cancels search.
-Ищу заказы такси. Escape отменяет поиск.	I'm looking for taxi orders. Escape cancels the search.
-Ищу открытую заправку с подходящим топливом. Escape отменяет поиск.	Looking for an open gas station with the right fuel, Escape cancels the search.
+Ищу государственные заказы. Escape отменяет поиск.	Looking for government jobs. Press Escape to cancel.
+Ищу заказы на доставку. Escape отменяет поиск.	Looking for delivery orders. Press Escape to cancel.
+Ищу заказы такси. Escape отменяет поиск.	Looking for taxi jobs. Press Escape to cancel.
+Ищу открытую заправку с подходящим топливом. Escape отменяет поиск.	Looking for an open fuel station with the right fuel, Escape cancels the search.
 Ищу стартовую точку…	Looking for a starting point...
 Каждый литр на счету	Every Liter Counts
-Канистра пуста.	The gas can is empty.
+Канистра пуста.	The fuel can is empty.
 Канистры доступны в поездке за персонажа.	Fuel cans are available when driving as a character.
 Карим Аль-Мансури	Karim Al-Mansouri
 Карман для остановки	Pullout
-Карта рейса недоступна или изменилась.	The service map is unavailable or has changed.
+Карта рейса недоступна или изменилась.	The map for this service is unavailable or has changed.
 Каталог книг	Book catalog
 Категории для озвучивания	Categories to announce
 Категория доставки	Delivery category
@@ -413,7 +413,7 @@
 Кеш карт	Map cache
 Клавиша K включает поддержание скорости. Page Up и Page Down меняют заданную скорость, тормоз отключает круиз. Продолжайте поездку, соблюдая ограничения и сигналы.	Press K to turn cruise control on. Use Page Up and Page Down to change the set speed. Braking turns cruise control off. Keep driving and obey speed limits and traffic signals.
 Книга уже прочитана.	You have already read this book.
-книгам во всех библиотеках мира.	books in all the libraries of the world.
+книгам во всех библиотеках мира.	books in libraries worldwide.
 Конец испытательного проезда	End of the test track
 Конец моста	End of the bridge
 Конец проезда	End of drive
@@ -428,19 +428,19 @@
 Кошелёк.	Wallet.
 Край проезда справа	Road edge on the right
 Красный.	Red.
-круглосуточно	round the clock
+круглосуточно	24 hours a day
 Круиз включается только при движении вперёд.	Cruise control is available only while driving forward.
 Круиз выключен.	Cruise control off.
 Купить	Buy
 Купить предметы	Purchase items
 Купить хот-доги и кофе	Buy hot dogs and coffee
-курсам во всех учебных заведениях мира.	courses in all educational institutions of the world.
+курсам во всех учебных заведениях мира.	courses in educational institutions worldwide.
 Курьерское мастерство	Courier skills
 Кэндзи Мори	Kenji Mori
 Латышский	Latvian
 Лёгкий рельсовый транспорт	Light rail
 Лежачий полицейский	Speed bump
-Лес или парк	Forest or park
+Лес или парк	Woodland or park
 Литовский	Lithuanian
 Лишние данные в индексе карты.	Excess data in the map index.
 Магазин	Shop
@@ -448,14 +448,14 @@
 Манёвр вправо отклонён: край дороги или встречная полоса	Cannot move right. Road edge or oncoming lane.
 Манёвр навигатора	Upcoming maneuver
 Марко Беллини	Marco Bellini
-Маршрут начинается в обратном направлении. Остановитесь и развернитесь сочетанием Shift+U.	The route starts in the opposite direction. Stop and turn around with Shift+U.
+Маршрут начинается в обратном направлении. Остановитесь и развернитесь сочетанием Shift+U.	The route starts in the opposite direction. Stop and press Shift+U to turn around.
 Маршрут не задан. Откройте «Навигатор» в меню поездки.	No route set. Open Navigation from the Drive menu.
 Маршрут недоступен.	No route available.
 Маршрут очищен.	Route cleared.
 Маршрутное такси	Minibus
 Маршрутные такси	Minibuses
 Маршруты	Routes
-Мгновенная поездка	Instant trip
+Мгновенная поездка	Instant travel
 между библиотеками	between libraries
 между учреждениями	between institutions
 меньше 0,1	less than 0.1
@@ -475,25 +475,25 @@
 Минус. Снижает скорость игрового времени.	Minus. Slows down game time.
 Мой профиль	My profile
 Монорельс	Monorail
-Монорельсы	Monorails
+Монорельсы	Monorail services
 на восток	eastward
 на дом	to the house
 на запад	westward
 на избирательный участок	to the polling station
-На карте не удалось определить валюту пункта оплаты.	Could not determine the currency of the toll station from the map.
+На карте не удалось определить валюту пункта оплаты.	Could not determine the currency of the toll booth from the map.
 На карте нет доступных для движения дорог.	There are no roads available on the map.
 На перекрёстках слушайте направление сигнала и указания навигатора. Перед знаком СТОП полностью остановитесь. На кольце следуйте подсказкам о съезде.	At intersections, listen for the directional cue and follow the navigation prompts. Come to a full stop at stop signs. At roundabouts, follow the exit instructions.
 На постоянной или арендованной базе откройте «Специальные поручения», затем «Общественный транспорт». Начало или конец рейса должно быть в пределах 50 км. Для работы потребуется разрешение в стране отправления. Пройденные направления можно вернуть в список через настройки.	At a permanent or rented base, open Special assignments, then Public transport. The route must start or end within 50 km of your base. You need permission to work in the country where the route starts. You can show completed routes again in Settings.
 на север	north
 на северо-восток	northeast
 на северо-запад	northwest
-На этой АЗС нет доступных в игре видов топлива.	This gas station has no fuel types supported by the game.
+На этой АЗС нет доступных в игре видов топлива.	This fuel station has no fuel types supported by the game.
 на юго-восток	southeast
 на юго-запад	southwest
 Набережная	Waterfront Drive
 Навигатор. Через двести метров поверните направо.	Navigation. In 200 meters, turn right.
-Навык «	Skill
-Навык полностью развит.	The skill is fully developed.
+Навык «	Skill “
+Навык полностью развит.	Skill fully developed.
 Надёжный человек	Reliable person
 Нажмите клавишу, чтобы узнать её назначение. Команды игры здесь не выполняются. Escape закрывает обучение.	Press a key to hear what it does. Game commands are disabled here. Press Escape to exit.
 Название, перевод, адрес или тег OSM	Name, translation, address, or OSM tag
@@ -508,13 +508,13 @@
 направо	right
 направо.	right.
 Населённые пункты и районы	Settlements and districts
-Населённый пункт. Оставьте пустым для выбора по всей стране.	Town or city. Leave blank to search the whole country.
-Настройки общественного транспорта	Public transit settings
-Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.	These settings apply until you close the game. The game folder must be writable to save them.
+Населённый пункт. Оставьте пустым для выбора по всей стране.	City, town, or village. Leave blank to search the entire country.
+Настройки общественного транспорта	Public transport settings
+Настройки применены до закрытия игры. Для сохранения нужна папка игры с доступом на запись.	Your settings will apply until the game closes. Write access to the game folder is required to save them.
 Национальное достояние	National Treasure
 Начало испытательной дороги	Test Road
 Начало испытательной дороги 1	1 Test Road
-Начало моста	The beginning of the bridge
+Начало моста	Start of the bridge
 Начало поездки	Start of the trip
 Начало путепровода	Overpass start
 Начать завтра	Start tomorrow
@@ -524,7 +524,7 @@
 Начать сегодня	Start today
 Начинается новая полоса слева	A new lane begins on the left
 Начинается новая полоса справа	A new lane begins on the right
-Начнём поездку по городу. F3 описывает развилку, F8 повторяет указание навигатора. Для поворота займите крайнюю полосу и нажмите стрелку влево или вправо. Если собьётесь с пути, нажмите F10.	Let’s drive through town. Press F3 to hear about the next junction or F8 to repeat directions. To turn, move into the lane on that side and press the left or right arrow. If you go off route, press F10.
+Начнём поездку по городу. F3 описывает развилку, F8 повторяет указание навигатора. Для поворота займите крайнюю полосу и нажмите стрелку влево или вправо. Если собьётесь с пути, нажмите F10.	Let’s drive through town. Press F3 to hear about the next fork or F8 to repeat directions. To turn, move into the lane on that side and press the left or right arrow. If you go off route, press F10.
 не выбрана	not selected
 Не найдено сохранение другого персонажа.	No other character has been saved.
 Не удалось восстановить персонажей из истории сохранений.	Could not restore characters from save history.
@@ -535,7 +535,7 @@
 Не удалось определить валюту аренды.	Could not determine the rental currency.
 Не удалось определить валюту услуги.	Could not determine the currency for this service.
 Не удалось определить стоимость платной дороги.	Could not determine the toll.
-Не удалось определить страну отправления.	Could not determine the departure country.
+Не удалось определить страну отправления.	Could not identify the departure country.
 Не удалось определить страну учреждения.	Could not identify the country of this institution.
 Не удалось определить цену переправы.	Could not determine the price of the crossing.
 Не удалось открыть карту «	Could not open the map
@@ -555,7 +555,7 @@
 Недостаточно опыта для обучения.	Not enough experience to learn.
 Недостаточно средств для повторной попытки.	You don’t have enough money for another attempt.
 Недостаточно средств или свободных ячеек.	Not enough money or inventory space.
-Недостаточно средств.	There's not enough money.
+Недостаточно средств.	Insufficient funds.
 Недостаточно топлива, чтобы вернуться на базу.	There's not enough fuel to get back to base.
 Незнакомец	Stranger
 Неизвестная запись в индексе карты.	Unknown entry in the map index.
@@ -589,7 +589,7 @@
 Нет исходных тегов OSM для этого участка.	No original OpenStreetMap tags are available for this segment.
 Нет исходных тегов OSM для этой дороги.	There are no original OSM tags for this road.
 Нет краше Красной Цены	Nothing Beats a Red Price Tag
-Нет проезда к остановке. Попробуйте из другой точки.	No drivable route to the stop. Try from a different location.
+Нет проезда к остановке. Попробуйте из другой точки.	No route to the stop. Try from another location.
 Нет пути к следующей остановке. Повторите расчёт по Ctrl+N.	No route to the next stop. Press Ctrl+N to try again.
 Нет свободной ячейки в инвентаре.	Your inventory is full.
 Нет свободной ячейки.	No free slots.
@@ -605,7 +605,7 @@
 Обмен валют	Currency exchange
 Обмен валют доступен персонажу.	You need a character to exchange currency.
 Обновить и перезапустить	Update and restart
-Обновление установлено. Запустите AudioDrive.exe вручную.	Update installed. Run AudioDrive.exe manually.
+Обновление установлено. Запустите AudioDrive.exe вручную.	The update is installed. Start AudioDrive.exe manually.
 Обочина	Shoulder
 Обочина дороги	Road shoulder
 Обучение доступно персонажу.	You need a character to study.
@@ -616,7 +616,7 @@
 Общение с пассажирами	Passenger communication
 Объект	Location
 Объявления и остановки	Announcements and stops
-обычная полоса	regular lane
+обычная полоса	general traffic lane
 Ограждения и ворота	Fences and gates
 Окружная автомагистраль	Beltway
 Операторы	Operators
@@ -630,32 +630,32 @@
 Ориентиры на включённых картах	Points of interest on enabled maps
 Ориентиры поблизости	Nearby points of interest
 Ориентиры, маршрут и взаимодействие	Points of interest, navigation, and interactions
-Освободите участок.	Clear this section of the road.
+Освободите участок.	Clear the section.
 Осмотреть автомобиль. 15 минут	Inspect the car. 15 minutes.
 Основное сохранение недоступно. Загружена резервная копия. Последние изменения могли не сохраниться.	Loaded a backup because the main save was unavailable. Your latest changes may be missing.
 Особо уважаемый гражданин	Esteemed Citizen
 Остановитесь, чтобы взаимодействовать с точкой.	Stop before interacting with this location.
-Остановка засчитана. Можно продолжить.	Stop recorded. You can continue.
+Остановка засчитана. Можно продолжить.	You have stopped. You may proceed.
 Остановка пропущена.	Stop missed.
 Остановки	Stops
 Остаться в поездке	Keep driving
-Осторожно, двери закрываются. Следующая остановка:	Careful, the doors are closing. Next stop:
+Осторожно, двери закрываются. Следующая остановка:	Please stand clear of the closing doors. Next stop:
 От двери до двери	Door to door
 Отдохнуть	Rest
 Отдохнуть 30 минут	Rest for 30 minutes
 Отключает сигнал отстёгнутого ремня. Чтобы пристегнуться, заглушку нужно снять.	Silences the seat belt reminder. Remove the insert before fastening your seat belt.
 Откройте двери на первой остановке. Сигнал звучит со стороны платформы. Тормозите так, чтобы он оказался точно сбоку. После проезда остановки меняется тембр сигнала. После посадки объявите отправление и закройте двери. Для оплаты обслужите обе конечные и минимум 80 процентов обязательных остановок.	Open the doors at the first stop. Listen for the signal on the platform side. Brake so the sound is directly beside you when you stop. Its tone changes if you go too far. Once everyone has boarded, announce your departure and close the doors. To earn a reward, serve both ends of the route and at least 80% of the required stops.
-Откройте навигатор, чтобы выбрать адрес или место назначения. Меню ориентиров позволяет искать места по карте, смотреть их теги и строить маршрут. Для взаимодействия остановитесь в радиусе 50 метров от точки, отстегните ремень клавишей B и нажмите F11.	Open the navigator to select an address or destination. The points of interest menu lets you search the map, view tags and plan a route. To interact, stop within 50 meters of the location, unfasten your seat belt with B and press F11.
+Откройте навигатор, чтобы выбрать адрес или место назначения. Меню ориентиров позволяет искать места по карте, смотреть их теги и строить маршрут. Для взаимодействия остановитесь в радиусе 50 метров от точки, отстегните ремень клавишей B и нажмите F11.	Open Navigation to select an address or destination. The points of interest menu lets you search the map, view tags and plan a route. To interact, stop within 50 meters of the location, unfasten your seat belt with B and press F11.
 Открывается шлагбаум	Gate opening
 Открываю готовую дорожную сеть…	Opening the prepared road network…
 Открыть инвентарь	Open inventory
-Открыть карту	Open the map
+Открыть карту	Open map
 Отменить	Cancel
 Отменить государственный заказ?	Cancel this government job?
 Отменить доставку? Оплата и награда за заказ начислены не будут.	Cancel this delivery? You will forfeit payment and rewards for the job.
 Отменить загрузку	Cancel download
 Отменить заказ	Cancel order
-Отменить заказ такси?	Cancel your taxi order?
+Отменить заказ такси?	Cancel your taxi job?
 Отменить начатую регистрацию?	Cancel your pending registration?
 Отменить поручение	Cancel assignment
 Отменить регистрацию	Cancel registration
@@ -716,16 +716,16 @@
 передний ход.	forward.
 Переезд	Railroad crossing
 Переезд свободен.	The railroad crossing is clear.
-Перекрёсток, разрешён поворот налево	Junction, left turn permitted
-Перекрёсток, разрешён поворот направо	Junction, right turn permitted
+Перекрёсток, разрешён поворот налево	Intersection, left turn permitted
+Перекрёсток, разрешён поворот направо	Intersection, right turn permitted
 Переложить в хранилище	Move to storage
-Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.	The ferry is underway. Engine off. Press F11 to hear the remaining crossing time.
+Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.	The crossing has started. Engine off. Press F11 for the remaining time.
 Пересечение административной границы	Crossing an administrative boundary
 Пересечение границы полосы справа	Crossing the lane marking on the right
 Пересечение сплошной разметки.	Crossing a solid lane line.
 Переход свободен.	The pedestrian crossing is clear.
 Персонаж и телефон	Character and phone
-Персонажи и их прогресс, включая заказы такси	Characters and their progress, including taxi orders
+Персонажи и их прогресс, включая заказы такси	Characters and their progress, including taxi jobs
 Пешеходный переход	Pedestrian crossing
 Пешеходный переход впереди	Pedestrian crossing ahead
 Пешеходный переход занят, уступите	Pedestrians crossing. Yield.
@@ -765,7 +765,7 @@
 Подходящая заправка с доступным автомобильным маршрутом не найдена на включённых картах.	A suitable fueling station with an accessible road route is not found on the maps included.
 Подходящие адреса не найдены. Проверьте населённый пункт и включённые карты.	No matching addresses. Check the town or city name and the maps you’ve enabled.
 Подъедьте к месту посадки парома по автомобильной дороге и нажмите F11.	Drive to the ferry terminal by road and press F11.
-Поезд метро	Subway train
+Поезд метро	Metro train
 Поездка к началу маршрута	Travel to the start of the route
 Поездка на такси	Taxi ride
 Поездка на такси.	Taxi ride.
@@ -773,12 +773,12 @@
 Поиск заказов доступен после прибытия парома.	You can look for jobs once the ferry arrives.
 Поиск или фильтр по тексту	Search or filter by text
 Поиск по всем включённым картам	Search all enabled maps
-Пока настройка включена, штраф ко всем наградам за работу и рейсы составляет 50%. Он действует на деньги, опыт и репутацию. Если вы двигались с этой настройкой, штраф сохранится до завершения заказа или рейса. Он складывается с другими штрафами вплоть до 100%. Включить игнорирование закрытия дорог?	While this setting is enabled, all work and public transit rewards are reduced by 50%, including money, experience and reputation. If you drive with it enabled, the penalty applies until the current order or service is complete. It combines with other penalties up to a maximum of 100%. Ignore road closures?
+Пока настройка включена, штраф ко всем наградам за работу и рейсы составляет 50%. Он действует на деньги, опыт и репутацию. Если вы двигались с этой настройкой, штраф сохранится до завершения заказа или рейса. Он складывается с другими штрафами вплоть до 100%. Включить игнорирование закрытия дорог?	While this setting is enabled, all work and public transport rewards are reduced by 50%, including money, experience and reputation. If you drive with it enabled, the penalty applies until the current order or service is complete. It combines with other penalties up to a maximum of 100%. Ignore road closures?
 Показатели доступны в поездке за персонажа.	Character stats are available when you play as a character.
 Покупка выполнена. Предметы в инвентаре.	Purchase complete. The items are now in your inventory.
 Покупки доступны в поездке за персонажа.	Purchases are available when you play as a character.
 Полная автоматизация	Full automation
-Полностью остановитесь перед стоп-линией.	Come to a full stop before the stop line.
+Полностью остановитесь перед стоп-линией.	Come to a complete stop before the stop line.
 Получить вид на жительство	Obtain a residence permit
 Получить гостевой статус в другой стране	Apply for guest status in another country
 Получить гостевой статус в представляемой стране	Apply for guest status in the country represented here
@@ -820,11 +820,11 @@
 Предыдущая страница	Previous page
 Прежний маршрут отменён. На нём есть закрытые участки.	Your previous route was canceled because it includes closed roads.
 Прекратить аренду досрочно	End rental early
-Прекратить рейс	End the run
-Прекратить рейс без награды	End the run without a reward
-Прекратить рейс без награды?	End the run without a reward?
+Прекратить рейс	End service
+Прекратить рейс без награды	End service without a reward
+Прекратить рейс без награды?	End this service without a reward?
 Препятствие освободилось, ожидание закончилось	The obstruction has cleared. You can proceed.
-Привести автомобиль в порядок	Restore the car's appearance
+Привести автомобиль в порядок	Restore exterior condition
 Принять заказ	Accept the order
 Принять поручение	Accept assignment
 Приподнятый переход	Raised crossing
@@ -843,18 +843,18 @@
 продолжайте прямо	Continue straight ahead
 Продолжить поездку	Continue the trip
 Проедьте участок с мостом, тоннелем и дорожными неровностями. Прислушайтесь к изменению покрытия и акустики. F4 поможет узнать состояние дороги.	Drive through the section with a bridge, a tunnel, and bumps. Listen for changes in the road surface and acoustics. Press F4 to hear the road conditions.
-Проезд закрыт для автомобиля.	This road is closed to your vehicle.
+Проезд закрыт для автомобиля.	Closed to motor vehicles.
 Проезд остаётся заблокированным.	The road is still blocked.
-Проезд слишком узок для машины.	This section is too narrow for a car.
+Проезд слишком узок для машины.	This section of the road is too narrow for your vehicle.
 Проезд шириной в одну полосу.	The road is only one lane wide.
 Произошла ошибка. Игра будет закрыта. При повторном запуске доступно последнее успешное сохранение.	An error occurred and the game will close. Your last successful save will be available when you restart.
 Пройти курс	Take a course
 Пройти пограничный контроль	Go through border control
-Промышленная зона	Industrial zone
+Промышленная зона	Industrial area
 Промышленное предприятие	Industrial facility
 Пропустите пешеходов.	Yield to pedestrians.
 Прослушать образец SAPI	Listen to a SAPI sample
-Просмотреть остановки	View the stops
+Просмотреть остановки	View stops
 Профессионал	Professional
 Профессиональное развитие	Professional development
 Профессиональное развитие и Неприхотливость, уровень 2.	Level 2 in Professional Development and Adaptability.
@@ -864,24 +864,24 @@
 Пустой файл PBF.	Empty PBF file.
 Путь из OpenStreetMap.	Route from OpenStreetMap.
 Путь к остановке не найден. Для повторного расчёта нажмите Ctrl+N.	No route to the stop. Press Ctrl+N to try again.
-Путь не удалось связать с остановками. Проверьте соседние карты.	Could not connect the route to the stops. Check that neighboring maps are enabled.
+Путь не удалось связать с остановками. Проверьте соседние карты.	Could not connect the stops to the route. Make sure the maps for nearby regions are enabled.
 Путь рассчитан по остановкам.	Route calculated from the stops.
 Радар-детектор	Radar detector
-развернитесь	turn around
+развернитесь	make a U-turn
 разворот через разделительный проезд	U-turn through the median opening
-Размер архива не совпадает с данными релиза.	The size of the archive does not match the release data.
+Размер архива не совпадает с данными релиза.	The archive size does not match the size listed for this release.
 Разрешение на работу: уровень 1 или действующее международное соглашение.	Work permit: Level 1 or current international agreement.
 Разрешения доступны в поездке за персонажа.	You can apply for permits when you play as a character.
 Ранг и репутация	Rank and reputation
 Расстояние до ориентира	Distance to point of interest
 Рассчитываю поездку до базы.	Calculating the trip back to base.
 Рассчитываю разрешённые переходы между дорогами…	Checking which turns are allowed at intersections…
-Расчёт пути общественного транспорта.	Calculating the public transit route.
+Расчёт пути общественного транспорта.	Calculating the public transport route.
 Расширенный доступ включён.	Expanded access enabled.
 Расширенный доступ выключен.	Extended access is off.
 Реверсивная полоса	Reversible lane
 Реверсивный проезд	Reversible road
-Регистрация бесплатна и доступна только на территории страны. Она позволит пользоваться государственным профилем и заказами. Зарегистрироваться?	Registration is free and available only within the country. It gives you access to your government profile and government jobs. Register now?
+Регистрация бесплатна и доступна только на территории страны. Она позволит пользоваться государственным профилем и заказами. Зарегистрироваться?	Registration is free. You must be in the country to register. Once registered, you can view your government profile and take government jobs. Register now?
 Регистрация в национальном приложении Еда, третий уровень репутации. Курьерское мастерство, уровень 2.	You’re registered with your country’s Food app at reputation level 3. You start with level 2 in Courier Skills.
 Регистрация в национальном приложении Такси, третий ранг. Общение с пассажирами, уровень 2.	You’re registered with your country’s Taxi app at rank 3. You start with level 2 in Passenger Communication.
 Регистрация в этом месте недоступна.	Registration at this location is not available.
@@ -889,8 +889,8 @@
 Регистрация завершена	Registration completed
 Регистрация завершена.	Registration is complete.
 Режим радиоприёмника	Radio mode
-Рейс завершён.	Route complete.
-Рейс не завершён. Вознаграждение не начислено.	Run incomplete. No reward earned.
+Рейс завершён.	Service completed.
+Рейс не завершён. Вознаграждение не начислено.	Service incomplete. No reward earned.
 Религии	Religions
 Рельсовый путь. Улица не определена.	On the tracks. Street name unavailable.
 Ремень отстёгнут	Seat belt unfastened
@@ -898,14 +898,14 @@
 Ресторан	Restaurant
 Рестораны	Restaurants
 Решётка для скота	Cattle guard
-Рядом нет доступной дороги. Проверьте загруженные карты.	There's no accessible road nearby. Check the downloaded maps.
+Рядом нет доступной дороги. Проверьте загруженные карты.	No drivable road nearby. Check the downloaded maps.
 Рядом нет размеченных дорог или рельсовых путей на других уровнях.	There are no mapped roads or tracks nearby at other levels.
 Рядом с адресом нет доступной дороги в стране гражданства.	No drivable road near this address within your country of citizenship.
 Рядом с этой точкой нет доступной автомобильной дороги. Выберите другую точку.	There is no drivable road near this location. Select another location.
 с обеих сторон	on both sides
 Садовая улица	Garden Street
-Самый быстрый	The fastest
-Самый короткий	The shortest
+Самый быстрый	Fastest
+Самый короткий	Shortest
 Сведения о заказе	Order details
 Светофор	Traffic light
 Светофор: жёлтый, приготовьтесь остановиться	Traffic light: yellow, prepare to stop
@@ -923,13 +923,13 @@
 Сигнал потерян	Signal lost
 Скачайте нужный регион в разделе «Управление картами». В разделе «Персонажи» можно создать водителя и выбрать адрес постоянной базы в стране первичного гражданства. Игра за нового персонажа начинается на базе. В свободной поездке выберите любой доступный адрес или место. Учебная карта доступна в разделе «Справка и обучение».	Download a region in Manage maps. In Characters, create a driver and choose a permanent base address in the driver's country of primary citizenship. New characters start at their base. In free drive, choose any available address or place. The training map is in Help and training.
 Скачать участок	Download area
-Скачать участок по координатам	Download area by coordinates
+Скачать участок по координатам	Download an area by coordinates
 Скачивание завершено. Проверяю архив.	Download complete. Verifying the archive.
-Скачивание обновления. Пробел сообщает прогресс	Downloading the update. Press Space for progress.
-Скоростной трамвай	High-speed tram
+Скачивание обновления. Пробел сообщает прогресс	Downloading the update. Press Space to check progress.
+Скоростной трамвай	Light rail vehicle
 Скорость информатора	Announcement speech rate
 слабый сигнал	weak signal
-Следите за краями полосы.	Watch the edges of the lane.
+Следите за краями полосы.	Watch the lane edges.
 Следующий этап — перекрёстки. F9 сообщает состояние дорожных объектов. На красный сигнал, при занятом переходе и закрытом переезде остановитесь и дождитесь разрешения.	Next up, intersections. Press F9 to check what’s ahead. Stop at red lights, occupied crosswalks and closed railroad crossings. Wait until it’s safe to proceed.
 Слишком большой архив обновления.	The update archive is too large.
 Смотровые площадки	Lookout decks
@@ -937,7 +937,7 @@
 Сначала заберите предмет в инвентарь.	Move the item to your inventory first.
 Сначала завершите или отмените текущий заказ.	First, complete or cancel your current order.
 Сначала завершите посадку.	Finish boarding first.
-Сначала завершите текущий заказ.	First, complete your current order.
+Сначала завершите текущий заказ.	Finish your current order first.
 Сначала завершите текущую дорожную формальность.	Complete the current roadside procedure first.
 Сначала остановитесь на дороге.	Stop on the road first.
 Сначала остановитесь.	Stop first.
@@ -950,18 +950,18 @@
 Снижает голод на 15 процентных пунктов, до минимальных 20 процентов.	Reduces hunger by 15 percentage points, to a minimum of 20 percent.
 Снижает жажду на 15 процентных пунктов, до минимальных 20 процентов.	Reduces thirst by 15 percentage points, to a minimum of 20 percent.
 Снизьте скорость перед перекрёстком.	Slow down before the intersection.
-Снять в инвентарь	Inventory
+Снять в инвентарь	Return to inventory
 Соединяю дорожную сеть и адреса…	Connecting the road network and addresses.
 Создаю индекс поиска адресов и названий…	Indexing addresses and place names.
 Сообщать количество вошедших и вышедших	Announce how many passengers boarded and got off
 Сообщать о завершении посадки	Announce when boarding is complete
-Сообщать расстояние до остановки	Announce distance to the stop
-Сообщить ход скачивания	Report the download progress
+Сообщать расстояние до остановки	Announce the distance to the stop
+Сообщить ход скачивания	Report download progress
 Сооружения	Facilities
 Сохранение создано в более новой версии игры.	This save was created in a newer version of the game.
 Сохранить и выйти	Save and exit
-Сохранить и выйти в главное меню	Save and go to the main menu
-Сохранить рейс и выйти в главное меню	Save service and return to the main menu
+Сохранить и выйти в главное меню	Save and return to the main menu
+Сохранить рейс и выйти в главное меню	Save this service and return to the main menu
 Сохраняю готовую дорожную сеть…	Saving the prepared road network…
 Спать 8 часов	Sleep 8 hours
 Специализированные магазины	Specialty shops
@@ -982,9 +982,9 @@
 Старший водитель	Senior driver
 Старый маяк	Old lighthouse
 Статус уже получен.	You already have this status.
-стоимость неизвестна	The cost is unknown
-Стоимость: 100 опыта. Время: 5 часов.	Cost: 100 experiences. Time: 5 hours.
-Стоп-линия. Отпустите газ или нажмите тормоз для полной остановки.	Stop line ahead. Ease off the accelerator or brake to come to a complete stop.
+стоимость неизвестна	fare unknown
+Стоимость: 100 опыта. Время: 5 часов.	Cost: 100 XP. Reading time: 5 hours.
+Стоп-линия. Отпустите газ или нажмите тормоз для полной остановки.	Stop line. Release the accelerator or apply the brake to come to a complete stop.
 Страна учреждения не входит в игровой список.	The game does not support this location’s country.
 Стрелка вверх. Предыдущий пункт меню.	Up arrow. Previous menu item.
 Стрелка влево. Выбрать левый поворот из подходящей полосы.	Left arrow. Select a left turn from a lane that allows it.
@@ -1006,29 +1006,29 @@
 Такой аксессуар уже установлен.	This accessory is already installed.
 Такси.	Taxi.
 Таксист	Taxi driver
-Теги участка пути	Track section tags
+Теги участка пути	Route segment tags
 Текущий государственный заказ	Current government job
 Телефон доступен в поездке за персонажа по загруженным картам.	The phone is available when you drive as a character on a downloaded map.
 Теперь направляйтесь к учебному проспекту. F4 сообщает число попутных полос и положение машины. Следите за лимитом скорости.	Head to Training Avenue. Press F4 to hear how many lanes go your way and which one you’re in. Watch the speed limit.
 Только высадка	Alighting only
 Только посадка	Boarding only
 Тоннель.	Tunnel.
-Топливная канистра	Gas can
+Топливная канистра	Fuel can
 Топливо в канистре не подходит автомобилю.	The fuel in the can is not suitable for the car.
-Топливо закончилось. Если заправка рядом, остановитесь и нажмите F11.	You have run out of fuel. If a gas station is nearby, stop and press F11.
+Топливо закончилось. Если заправка рядом, остановитесь и нажмите F11.	You have run out of fuel. If a fuel station is nearby, stop and press F11.
 Торговля	Trading
 Торговля и Экономность, уровень 2.	Level 2 in Trading and Thrift.
 Точек не найдено. Попробуйте уточнить запрос или ввести координаты.	No dots found. Try to specify the request or enter the coordinates.
 Точка заказа недоступна. Включите нужную карту. Заказ сохранён.	The order location is unavailable. Enable the appropriate map. Your order has been saved.
 Точка по координатам	Location by coordinates
-Травяная обочина	Grassy shoulder
+Травяная обочина	Grass shoulder
 Трамваи	Trams
-Трамвай	Tramway
-трамвайная полоса	tramway
+Трамвай	Tram
+трамвайная полоса	tram lane
 Трамвайные остановки	Tram stops
-трамвайные пути	tramways
+трамвайные пути	tram tracks
 Трамвайные рельсы	Tram rails
-Требуется разрешение на проезд. Остановитесь и нажмите F11.	Permission required to enter. Stop and press F11.
+Требуется разрешение на проезд. Остановитесь и нажмите F11.	You need permission to enter. Stop and press F11.
 Тренировка круиза	Cruise control practice
 Тренировка круиза, старт	Cruise control practice, start
 Тренировка круиза, финиш	Cruise control practice, finish
@@ -1037,7 +1037,7 @@
 Турецкий	Turkish
 Туризм	Tourism
 Туристические места	Tourist places
-У воды	By the water
+У воды	Waterfront
 У ориентира нет тегов OSM.	The point of interest has no OSM tags.
 У персонажа уже есть этот или более высокий статус.	The character already has this or higher status.
 У релиза нет архива Windows x64 с контрольной суммой.	This release has no Windows x64 archive with a checksum.
@@ -1056,7 +1056,7 @@
 Улукбек Петров	Ulukbek Petrov
 Улукбек Петров - признанный гений во взаимодействии с государственными структурами. Его книга позволит вам сделать первый шаг на пути познания бюрократии. Поход в МФЦ перестанет быть для вас чем-то непонятным, а законы и другие официальные бумаги раскроются с новой стороны.	Ulukbek Petrov has a knack for dealing with government offices. His guide to bureaucracy will help you make sense of laws and official documents and know what to expect at a public service center.
 Употребить	Use
-Управление автомобилем	Driving a car
+Управление автомобилем	Driving controls
 Уровень и репутация	Level and reputation
 Установите детское кресло из инвентаря перед посадкой пассажира.	Install the child seat from your inventory before picking up the passenger.
 Установить в автомобиль	Install in the car
@@ -1064,13 +1064,13 @@
 Установленные карты (	Installed maps (
 Установленные карты и список подключённых карт	Installed and linked maps
 Установленные приложения. Приложений из магазина пока нет.	Installed apps. You haven't installed any apps from the store yet.
-Установленных карт нет.	No maps installed.
+Установленных карт нет.	No maps are installed.
 Уступите дорогу	Give way
 Уход за автомобилем	Car care
-Участие автопилота	Autopilot involvement
+Участие автопилота	Autopilot assistance
 Участок с запретом обгона	No-passing zone
 Участок со сниженным лимитом	Reduced speed limit zone
-Учебная заправка	Training gas station
+Учебная заправка	Training fuel station
 Учебная карта	Training map
 Учебное заведение	Educational institution
 Учебные курсы	Training courses
@@ -1096,23 +1096,23 @@
 Центральная улица	Central Street
 Центральная улица 10, Учебный район	10 Central Street, Training District
 Частоты и мультиплексы	Frequencies and multiplexes
-часть стоимости неизвестна	Part of the cost is unknown
+часть стоимости неизвестна	part of the cost is unknown
 Часы работы не определены.	Opening hours unknown.
 Четырёхполосный участок	Four-lane section
-числами	by numbers
+числами	numeric
 Число попутных полос не указано.	The map does not specify how many lanes run in your direction.
 Читаю подготовленные данные карт…	Reading the prepared map data...
 Чтобы воспользоваться базой, остановитесь рядом.	To use the base, stop nearby.
 Шведский исследователь человеческой работоспособности рассказывает о грамотном распределении сил в течение дня. Вы научитесь сохранять концентрацию и бодрость даже во время продолжительных поездок.	A Swedish researcher of human performance explains how to manage your energy throughout the day. Learn to maintain focus and stay alert on long journeys.
 Широта и долгота	Latitude and longitude
-Широта и долгота через пробел, например 55,75 37,60.	Latitude and longitude through space, e.g. 55.75 37.60.
-Широта и долгота через пробел. Пусто — старт в центре карты.	Latitude and longitude through the gap. Empty is the start in the center of the map.
-Шлагбаум открыт.	The gate is open.
+Широта и долгота через пробел, например 55,75 37,60.	Separate latitude and longitude with a space, for example 55.75 37.60.
+Широта и долгота через пробел. Пусто — старт в центре карты.	Separate latitude and longitude with a space. Leave blank to start in the center of the map.
+Шлагбаум открыт.	The barrier is open.
 Шумовая полоса	Rumble strip
 Эвакуатор	Tow truck
 Экзамен на гражданство	Citizenship exam
 Экзамен не завершён или его данные повреждены.	The exam is incomplete or its data is damaged.
-Экзамен не сдан. Для получения гражданства нужна новая попытка.	The exam hasn't passed. Citizenship requires a new attempt.
+Экзамен не сдан. Для получения гражданства нужна новая попытка.	You didn't pass. You can retake the citizenship exam.
 Экзамен приостановлен. Вы можете продолжить его в государственном учреждении этой страны.	Your exam is paused. You can resume it at a government office in this country.
 Экономические коэффициенты не соответствуют списку стран.	Economic adjustment factors do not match the country list.
 Экономичное вождение	Fuel-efficient driving
@@ -1129,8 +1129,8 @@
 юго-восток	southeast
 юго-запад	southwest
 Южная объездная	South Bypass
-Язык игры, английский, местный	Game language, then English, then local names
-Язык игры. Русский	Game language: Russian
+Язык игры, английский, местный	English, then local names
+Язык игры. Русский	Game language. English
 Язык названий остановок	Stop name language
 Японский путешественник делится опытом многочисленных экспедиций и рассказывает, как адаптироваться к дороге, изменчивому распорядку дня и ограниченным бытовым удобствам.	Drawing on his expeditions, a Japanese traveler explains how to adapt to life on the road, an unpredictable schedule and few creature comforts.
 Ячейка пуста.	This slot is empty.
@@ -1146,7 +1146,7 @@
 Столовая	Canteen
 Управление	Controls
 слева	on the left
-АЗС	Gas station
+АЗС	Fuel station
 Автолюбитель	Car enthusiast
 Библиотеки	Libraries
 Главное меню	Main menu
@@ -1165,10 +1165,10 @@
 Школа	School
 Школы	Schools
 AM радио	AM radio
-FM Япония	FM Japan
+FM Япония	Japan FM
 FM радио	FM radio
 Geofabrik не предоставляет карту для этой точки.	Geofabrik has no map for this location.
-SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.	SAPI could not play speech. Check that a SAPI voice is installed in Windows.
+SAPI не удалось воспроизвести речь. Проверьте, что в Windows установлен голос SAPI.	SAPI could not speak. Check that a SAPI voice is installed in Windows.
 Авиация	Aviation
 Английский	English
 Арабский	Arabic
@@ -1253,39 +1253,39 @@ SAPI не удалось воспроизвести речь. Проверьте
 , финиш	, finish
 . F1 — управление.	. F1 for controls.
 . Бесплатно.	. Free of charge.
-. Вы можете остановиться и отдохнуть.	. You can stop and rest.
+. Вы можете остановиться и отдохнуть.	. You can stop here to rest.
 . Выбрано	. Selected
 . Готовы начать регистрацию?	. Ready to register?
-. Данные будут удалены без возможности восстановления.	. The data will be permanently deleted.
+. Данные будут удалены без возможности восстановления.	. This permanently deletes the selected data.
 . Двери и объявления вручную	. Manual doors and announcements
 . Для регистрации посетите ближайший филиал. За доставки начисляется репутация этой сети.	. To register, visit the nearest branch. Completing deliveries earns reputation with this chain.
-. Для этой клавиши нет отдельной команды игры.	. This key has no separate game command.
+. Для этой клавиши нет отдельной команды игры.	. No action is assigned to this key.
 . До ранга «	. Until the rank “
 . Забирайте готовые заказы в заведениях и отвозите их по адресам. Репутация в этой службе открывает новые категории.	. Collect prepared orders from venues and deliver them to their addresses. Reputation with this service unlocks new categories.
 . Заказ	. Order
 . Заказ в машине	. Order on board
-. Заказ ожидает получения	. Order awaiting pickup
+. Заказ ожидает получения	. Awaiting pickup
 . Закрыто	. Closed
-. Карта доступна в меню «Начать поездку».	. The map is available from the Start driving menu.
-. Карта отключена. Её можно включить в меню «Установленные карты».	. The map is disabled. Enable it in Installed maps.
+. Карта доступна в меню «Начать поездку».	. The map is available under Start driving.
+. Карта отключена. Её можно включить в меню «Установленные карты».	. The map is disabled. Enable it under Installed maps.
 . Конечная остановка:	. Final stop:
 . Начните с продуктовых магазинов. За доставки вы получите репутацию и доступ к новым заказам.	. Start with grocery stores. Completing deliveries earns reputation and unlocks new orders.
 . Не выбрано	. Not selected
 . Недостаточно средств. F11 повторяет оплату.	. Insufficient funds. Press F11 to retry payment.
 . Объявления вручную	. Manual announcements
-. Оставайтесь в попутном ряду.	. Stay in a lane traveling in your direction.
+. Оставайтесь в попутном ряду.	. Stay in a lane for your direction of travel.
 . Остановки, двери и объявления вручную	. Manual stops, doors and announcements
 . Откроется «	. Unlocks “
 . Открылся тариф «	. Fare unlocked: “
 . Открыто в вашем направлении.	. Open in your direction.
-. Открыто только для встречного направления.	. Open only in the opposite direction.
+. Открыто только для встречного направления.	. Open to oncoming traffic only.
 . Открыты все категории.	. All categories unlocked.
-. Папка пуста.	. The folder is empty.
+. Папка пуста.	. This folder is empty.
 . Пассажир	. Passenger
 . Пассажир в машине	. Passenger on board
 . По требованию	. On request
 . Подача	. Pickup
-. Подача автомобиля	. Vehicle pickup
+. Подача автомобиля	. On the way to pick up the passenger
 . Подключаюсь к источнику.	. Connecting to the source.
 . Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.	. View your personal profile, government reputation and complete community service jobs. Registration is free within the country.
 . После подтверждения взнос спишется, и вы сможете принимать заказы. Готовы начать регистрацию?	. The fee will be deducted after confirmation, and you will be able to accept orders. Ready to register?
@@ -1293,12 +1293,12 @@ SAPI не удалось воспроизвести речь. Проверьте
 . Пробел — ход загрузки.	. Press Space for loading progress.
 . Пройдено	. Completed
 . Прочитана	. Read
-. Разрешения оформляются в учреждениях во время поездки.	. Apply for permits at government offices while traveling.
+. Разрешения оформляются в учреждениях во время поездки.	. Visit a government office during a drive to apply for a permit.
 . Слабый сигнал	. Weak signal
 . Слева.	. On the left.
 . Справа.	. On the right.
-. Стоимость 100 опыта, 5 часов.	. Costs 100 experience and takes 5 hours.
-. Только высадка	. Alighting only
+. Стоимость 100 опыта, 5 часов.	. Cost: 100 XP, 5 hours.
+. Только высадка	. Exit only
 . Только посадка	. Boarding only
 ? Его прогресс, имущество и заказы будут удалены.	? Their progress, possessions and orders will be deleted.
 A. Одно нажатие перестраивает в соседнюю левую полосу. Из крайней левой полосы можно съехать на доступную обочину до 20 километров в час.	A. Press once to move into the adjacent left lane. From the leftmost lane, you can pull onto an available shoulder at up to 20 km per hour.
@@ -1306,25 +1306,25 @@ B. Пристёгивает или отстёгивает ремень. Чтоб
 C. Сообщает все денежные средства персонажа.	C. Reports all of your character's funds.
 Control плюс F1. Открывает полную справку в поездке.	Ctrl+F1. Opens full help while driving.
 Ctrl плюс M. Открывает ориентиры, поиск, категории, просмотр тегов и построение маршрута.	Ctrl+M. Opens points of interest, search, categories, tags and route planning.
-Ctrl плюс N. Открывает навигатор.	Ctrl+N. Opens the navigator.
+Ctrl плюс N. Открывает навигатор.	Ctrl+N. Opens Navigation.
 Ctrl плюс T. Открывает телефон с приложениями.	Ctrl+T. Opens the phone and its apps.
 Ctrl плюс U. Открывает аксессуары автомобиля.	Ctrl+U. Opens vehicle accessories.
 Ctrl+R открывает приёмник. Ctrl+Page Up и Ctrl+Page Down переключают частоту, Ctrl+Shift+R включает или выключает радио. Ctrl+H сообщает, какие дороги и рельсы находятся выше или ниже. Для слушания станции нужен интернет.	Ctrl+R opens the radio. Ctrl+Page Up and Ctrl+Page Down tune to another frequency. Ctrl+Shift+R switches the radio on or off. Ctrl+H reports roads and tracks above or below you. Radio stations require an internet connection.
 D. Одно нажатие перестраивает в соседнюю правую полосу. Из крайней правой полосы можно съехать на доступную обочину до 20 километров в час.	D. Press once to move into the adjacent right lane. From the rightmost lane, you can pull onto an available shoulder at up to 20 km per hour.
 E. Запускает или глушит двигатель на остановленном автомобиле.	E. Starts or stops the engine while the vehicle is stationary.
-F. Сообщает остаток топлива.	F. Reports remaining fuel.
+F. Сообщает остаток топлива и примерный запас хода.	F. Reports remaining fuel and estimated range.
 F1. В поездке озвучивает сводку горячих клавиш.	F1. Reads the keyboard shortcut summary while driving.
 F10. Перестраивает маршрут к текущему пункту назначения.	F10. Recalculates the route to the current destination.
-F11. Взаимодействие с точкой в пределах 50 метров. На заправке можно заправить бак.	F11. Interacts with a location within 50 meters. You can refuel at a gas station.
+F11. Взаимодействие с точкой в пределах 50 метров. На заправке можно заправить бак.	F11. Interacts with a location within 50 meters. You can refuel at a fuel station.
 F2. Сообщает текущую скорость и ограничение.	F2. Reports current speed and the speed limit.
-F3. Описывает ближайшую развилку и варианты поворота.	F3. Describes the next junction and available turns.
+F3. Описывает ближайшую развилку и варианты поворота.	F3. Describes the next fork and available turns.
 F4. Сообщает состояние дороги, количество полос и положение автомобиля.	F4. Reports road conditions, number of lanes and vehicle position.
 F5. Озвучивает краткую сводку по ближайшим ориентирам.	F5. Summarizes nearby points of interest.
 F6. Сообщает состояние автомобиля.	F6. Reports vehicle status.
 F7. Повторяет последнее голосовое сообщение.	F7. Repeats the last spoken message.
 F8. Повторяет указание навигатора.	F8. Repeats navigation guidance.
 F9. Описывает ближайший светофор, переход, знак или переезд и дорожную обстановку.	F9. Describes upcoming traffic lights, pedestrian crossings, signs, level crossings or other road conditions.
-Geofabrik предоставляет эту территорию в составе карты «	Geofabrik provides this area as part of the map “
+Geofabrik предоставляет эту территорию в составе карты «	Geofabrik includes this area in the map “
 Geofabrik. Работает в России без VPN, но требует загрузки карт федеральных округов РФ	Geofabrik. Works in Russia without a VPN but requires downloading maps of Russian federal districts.
 H. Клаксон.	H. Sounds the horn.
 I. Открывает инвентарь персонажа.	I. Opens your character's inventory.
@@ -1345,7 +1345,7 @@ W. Газ. Удерживайте для разгона.	W. Accelerates. Hold to
 АИ-92	AI-92
 АИ-95	AI-95
 АИ-98	AI-98
-словами	in words
+словами	written
 Андский миграционный статут	Andean Migration Statute
 Безвизовый режим АСЕАН	ASEAN visa-free travel
 Договор Индии и Непала	India–Nepal Treaty

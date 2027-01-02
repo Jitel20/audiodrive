@@ -166,7 +166,7 @@ namespace AudioDrive {
                 from.To.Gate==EntranceGate.Timed && RoadLinks.GateAffects(from,next) && GateWait>0;
         }
         string GateDescription(Road road,bool closed) {
-            if(road==requestedFrom) return GameLanguage.Text("Требуется разрешение на проезд. Остановитесь и нажмите F11.","Access permission required. Stop and press F11.");
+            if(road==requestedFrom) return GameLanguage.Text("Требуется разрешение на проезд. Остановитесь и нажмите F11.","You need permission to enter. Stop and press F11.");
             if(road.To.Gate==EntranceGate.Closure || road.To.Gate==EntranceGate.Closed) return GameLanguage.Text("Проезд закрыт для автомобиля.","Closed to motor vehicles.");
             return closed ? GameLanguage.Text("Ворота закрыты. Открытие примерно через ","Gate closed. It opens in about ")+Math.Ceiling(GateWait)+GameLanguage.Text(" секунд."," seconds.") :
                 GameLanguage.Text("Ворота открыты. Проезд разрешён.","Gate open. You may proceed.");

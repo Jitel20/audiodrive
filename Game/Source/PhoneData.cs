@@ -91,9 +91,11 @@ namespace AudioDrive {
             account.OfferPools[category]=pool;
             try { save(); } catch { account.OfferPools=previous; throw; }
         }
-        internal static string Next(DateTimeOffset now) {
-            var next=now.AddTicks(TimeSpan.FromMinutes(5).Ticks-now.Ticks%TimeSpan.FromMinutes(5).Ticks);
-            return GameLanguage.Text("Следующие новые заказы в ","New offers at ")+next.ToString("HH:mm")+".";
+        internal static string Next(DateTimeOffset now,bool twelveHour=false,bool seconds=false) {
+            // Only the time of day is announced. Wrap at midnight without overflowing a saved date.
+            int minutes=((now.Hour*60+now.Minute)/5+1)*5%1440;
+            var next=DateTimeOffset.UnixEpoch.AddMinutes(minutes);
+            return GameLanguage.Text("Следующие новые заказы в ","New offers at ")+GameLanguage.ClockTime(next,twelveHour,seconds)+".";
         }
     }
     sealed class PhoneLetter {

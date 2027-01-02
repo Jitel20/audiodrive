@@ -446,7 +446,7 @@ namespace AudioDrive {
         }
         internal string Guidance(out int index,double range) {
             index=-1;
-            if(Route==null) return GameLanguage.Text("Маршрут не задан. Откройте «Навигатор» в меню поездки.","No route set. Open Navigation from the drive menu.");
+            if(Route==null) return GameLanguage.Text("Маршрут не задан. Откройте «Навигатор» в меню поездки.","No route set. Open Navigation from the Drive menu.");
             if(Arrived) return Route.ApproachNote=="" ? GameLanguage.Text("Вы прибыли.","You have arrived.") :
                 GameLanguage.Text("Вы прибыли к месту остановки. ","You have reached the stopping point. ")+Route.ApproachNote;
             if(OffRoute) return GameLanguage.Text("Вы отклонились от маршрута. F10 перестроит маршрут.","You are off route. Press F10 to recalculate.");
@@ -879,6 +879,7 @@ namespace AudioDrive {
             double consumed=Math.Min(FuelLiters,liters*Skills.Factor(SkillDriver,SkillKind.Fuel,3));
             fuelLiters-=consumed;
             FuelUsed+=consumed;
+            RecordFuelSample(distance,consumed);
             if(OutOfFuel) StopEngine();
         }
         internal int DirectionLaneNumber {
@@ -1001,7 +1002,8 @@ namespace AudioDrive {
             if(WaitingForTurn) {
                 double creep=Math.Max(0,stopLine-Offset);
                 Offset+=creep; RecordMovement(creep); Speed=0; Blocked=false; CancelCruise(); return;
-            }            if(Edge && Speed>8) Speed=Math.Max(8,Speed-3*dt);
+            }
+            if(Edge && Speed>8) Speed=Math.Max(8,Speed-3*dt);
             heading=Angle(heading+Angle(Lane.Angle+wheel*0.15-heading)*Math.Min(1,dt*(3+Speed/5)));
             double remaining=Speed*dt;
             bool stopForSpecial=false;
@@ -1044,7 +1046,6 @@ namespace AudioDrive {
                     }
                 }
                 double moved=Math.Min(room,remaining);
-                if(TollJourney!=null && Lane.Toll!=null) TollJourney.Meters+=moved;
                 Offset+=Reverse ? -moved : moved;
                 remaining-=moved;
                 RecordMovement(moved);

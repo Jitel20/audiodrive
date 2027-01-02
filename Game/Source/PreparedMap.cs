@@ -315,14 +315,20 @@ namespace AudioDrive {
             if(id>=0 || original==region) return id;
             return checked(id+((long)original-region)*100000000000L);
         }
+        readonly record struct LayerBatch(Way[] Ways,int Percent);
+        int layerNumber,layerRead=-1;
         IEnumerable<Way> LayerWays(string path,int region) {
+            layerNumber=region+1;
             // Decoding works on private batches. Graph mutation and the order of
             // cross-region references stay on the import thread.
             if(Environment.ProcessorCount<2 || new FileInfo(path).Length<1048576) {
-                foreach(var batch in LayerBatches(path,region)) foreach(var way in batch) yield return way;
+                foreach(var batch in LayerBatches(path,region)) {
+                    layerRead=batch.Percent;
+                    foreach(var way in batch.Ways) yield return way;
+                }
                 yield break;
             }
-            using var queue=new BlockingCollection<Way[]>(2);
+            using var queue=new BlockingCollection<LayerBatch>(2);
             using var stop=new CancellationTokenSource();
             var reader=Task.Run(()=>{
                 try {
@@ -331,13 +337,16 @@ namespace AudioDrive {
                 finally { queue.CompleteAdding(); }
             });
             try {
-                foreach(var batch in queue.GetConsumingEnumerable()) foreach(var way in batch) yield return way;
+                foreach(var batch in queue.GetConsumingEnumerable()) {
+                    layerRead=batch.Percent;
+                    foreach(var way in batch.Ways) yield return way;
+                }
             } finally {
                 stop.Cancel();
                 reader.GetAwaiter().GetResult();
             }
         }
-        IEnumerable<Way[]> LayerBatches(string path,int region) {
+        IEnumerable<LayerBatch> LayerBatches(string path,int region) {
             bool invalid=false;
             try {
                 Stream stream;
@@ -380,7 +389,11 @@ namespace AudioDrive {
                             invalid=true;
                             throw new PreparedMapException(error);
                         }
-                        yield return batch;
+                        // Report bytes for this batch, not the producer's position
+                        // after read-ahead. Older gzip layers have no logical length.
+                        var source=input.BaseStream;
+                        int percent=source.CanSeek && source.Length>0 ? (int)(source.Position*100L/source.Length) : -1;
+                        yield return new LayerBatch(batch,percent);
                     }
                 }
             } finally { if(invalid) TryDeleteIndex(path); }
@@ -523,8 +536,9 @@ namespace AudioDrive {
                 }
             }
         }
-        bool ReadRegion(string path,bool clipped,TransportProjection projection=null) {
+        bool ReadRegion(string path,bool clipped,TransportProjection projection=null,Action<long> report=null) {
             if(!File.Exists(path)) return false;
+            bool reporting=false;
             try {
                 using(var compressed=PackedCache.OpenRegion(path)) {
                     if(Environment.ProcessorCount<2 || new FileInfo(path).Length<1048576) return Replay(compressed);
@@ -553,9 +567,18 @@ namespace AudioDrive {
                     int version=reader.ReadInt32();
                     if(version is not (0x41524432 or 0x41524433) || reader.ReadBoolean()!=clipped) throw new InvalidDataException("Region cache version");
                     long lastId=0;
-                    int processed=0;
+                    long processed=0;
                     while(true) {
-                        if(projection!=null && (++processed & 65535)==0) MapPreparation.Current?.Check();
+                        if((processed & 65535)==0) {
+                            if(projection!=null) MapPreparation.Current?.Check();
+                            if(report!=null && processed>0 && (processed & 1048575)==0) {
+                                // A closed progress pipe is not evidence of a corrupt region.
+                                reporting=true;
+                                report(processed);
+                                reporting=false;
+                            }
+                        }
+                        processed++;
                         var kind=(Record)reader.ReadByte();
                         if(kind==Record.End) {
                             if(reader.BaseStream.ReadByte()!=-1) throw new InvalidDataException("Region cache length");
@@ -584,8 +607,8 @@ namespace AudioDrive {
                         } else throw new InvalidDataException("Region cache record");
                     }
                 }
-            } catch(IOException error) when(CacheBusyException.Locked(error)) { throw new CacheBusyException(error); }
-              catch(Exception error) when(error is FormatException or InvalidDataException or IOException or ArgumentException) {
+            } catch(IOException error) when(!reporting && CacheBusyException.Locked(error)) { throw new CacheBusyException(error); }
+              catch(Exception error) when(!reporting && error is (FormatException or InvalidDataException or IOException or ArgumentException)) {
                 TryDeleteIndex(path);
                 throw new PreparedMapException(error);
             }
@@ -593,7 +616,13 @@ namespace AudioDrive {
         void ImportRegion(string file,int pass,bool clipped,Action parse,Action<string> progress) {
             if(regionFolder==null) { parse(); return; }
             string path=RegionPath(file,pass);
-            if(ReadRegion(path,clipped)) { progress("Использую кеш региона: "+Path.GetFileName(file)); return; }
+            string name=Path.GetFileName(file);
+            if(ReadRegion(path,clipped,report:n=>progress(GameLanguage.Text(
+                $"Читаю кеш региона {name}. Обработано записей: {n}.",
+                $"Reading cached data for {name}. {n} records processed.")))) {
+                progress("Использую кеш региона: "+name);
+                return;
+            }
             string temporary=GameData.CacheTemporary(path);
             try {
                 using(var stream=PackedCache.CreateRegion(temporary))

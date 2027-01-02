@@ -132,7 +132,7 @@ namespace AudioDrive {
             return street;
         }
         internal string Describe() {
-            return street==null?GameLanguage.Text("Рельсовый путь. Улица не определена.","Rail track. Street unknown."):GameLanguage.Text("Рельсовый путь. Улица — ","Rail track. Street: ")+street+".";
+            return street==null?GameLanguage.Text("Рельсовый путь. Улица не определена.","On the tracks. Street name unavailable."):GameLanguage.Text("Рельсовый путь. Улица — ","Rail track. Street: ")+street+".";
         }
         static double Cross(double ax,double ay,double bx,double by) { return ax*by-ay*bx; }
         internal string Junction(double meters) {
@@ -161,8 +161,8 @@ namespace AudioDrive {
                 if(name!=null) break;
                 start=stop;
             }
-            return name==null?GameLanguage.Text("В ближайшем километре пересечение с именованной улицей не найдено.","No junction with a named street found within the next kilometre."):
-                GameLanguage.Text("Через ","In ")+GameLanguage.Meters(nearest,shortRussian:true)+GameLanguage.Text(" пересечение. Улица — ",", junction with ")+name+".";
+            return name==null?GameLanguage.Text("В ближайшем километре пересечение с именованной улицей не найдено.","No intersection with a named street in the next kilometer."):
+                GameLanguage.Text("Через ","In ")+GameLanguage.Meters(nearest,shortRussian:true)+GameLanguage.Text(" пересечение. Улица — ",", intersection with ")+name+".";
         }
     }
     sealed class TransitPath {
@@ -558,12 +558,21 @@ namespace AudioDrive {
         }
     }
 
+    // Keep the original award even if the language or reward settings change
+    // between saving the completed service and reopening its report.
+    sealed class TransitReceipt {
+        public bool Completed,First;
+        public int Experience,Reputation;
+        public string Currency,MinorUnits;
+    }
+
     sealed class TransitRun : RewardedWork {
         public bool RoadSaved,RoadDetour;
         public double RoadLat,RoadLon,RoadAngle;
         public long RoadWay;
         public long Line;
-        public string Country,Home,Stage,Report;
+        public string Country,Home,Stage,Report; // Report is the legacy preformatted text.
+        public TransitReceipt Receipt;
         public double Lat,Lon,Distance,Speed,Wait;
         public int Lane=1;
         public int Index,Served,Perfect,Missed,Boarded,Spoken,Required,Waiting,Seed,Capacity;
@@ -596,13 +605,55 @@ namespace AudioDrive {
             return false;
         }
         public int Onboard {get{return Exits==null?0:Exits.Sum();}}
+        internal bool ValidProgress(int stops) =>
+            Stage is "out" or "drive" or "return" or "home" &&
+            stops>=2 && Exits?.Length==stops && Index>=0 && Index<stops &&
+            Capacity>0 && Exits.All(count=>count>=0) && Exits.Sum(count=>(long)count)<=Capacity &&
+            (!TaxiInProgress || Stage is "out" or "return");
         internal static TransitRun Start(TransitLine l,TransitSpec s,TransitPath p,string country,int seed) {
             double length=p.At.Last()-p.At[0];
             return new TransitRun {Line=l.Id,Country=country,Stage="out",Seed=seed,Distance=p.At[0],
                 TripLength=length,Capacity=s.Mode=="bus"&&length>=50000?50:s.Capacity,Exits=new int[l.Calls.Length]};
         }
         internal bool Last {get{return Index==Exits.Length-1;}}
-        internal bool Success {get{return Served>0 && Served*5>=(Served+Missed)*4 && Onboard==0 && Last && Ready;}}
+        internal static int MinimumServed(int counted) => counted-counted/5;
+        internal bool Success => Served>0 && Served>=MinimumServed(Served+Missed) && Onboard==0 && Last && Ready;
+        static bool Optional(TransitLine line,TransitSpec spec,int index) =>
+            index>0 && index<line.Calls.Length-1 && spec.Mode!="subway" && line.Calls[index].OnRequest;
+        internal static string StopRule(TransitLine line,TransitSpec spec) {
+            int mandatory=0;
+            for(int i=0;i<line.Calls.Length;i++) if(!Optional(line,spec,i)) mandatory++;
+            var rule=GameLanguage.Text(" Обслужите не менее 80% остановок, включая первую и последнюю.",
+                " Serve at least 80% of stops, including the first and last.");
+            int minimum=MinimumServed(mandatory);
+            if(mandatory==line.Calls.Length)
+                return rule+GameLanguage.Text($" Минимум — {minimum} из {mandatory}.",$" Minimum: {minimum} out of {mandatory}.");
+            return rule+GameLanguage.Text(
+                $" Если вызовов нет, минимум — {minimum} из {mandatory}. Остановки по требованию учитываются, когда кто-то садится или выходит.",
+                $" Without any requests, the minimum is {minimum} out of {mandatory}. Request stops count only when someone needs to get on or off.");
+        }
+        internal string MissWarning(TransitLine line,TransitSpec spec) {
+            // Already counted stops include a stop whose doors are still open.
+            int remaining=0,optional=0;
+            for(int i=Index+(Doors || Ready || Passing ? 1 : 0);i<line.Calls.Length;i++) {
+                remaining++;
+                if(Optional(line,spec,i) && Exits[i]==0 && !(i==Index && Notified)) optional++;
+            }
+            int max=Served+Missed+remaining;
+            if(Missed>max/5) return GameLanguage.Text(" Уже пропущено слишком много остановок для успешного рейса.",
+                " You’ve already missed too many stops to complete this service successfully.");
+            if(remaining==0) return "";
+            if(Missed==max/5) return GameLanguage.Text(" Ещё один пропуск сорвёт рейс."," Miss one more stop and you’ll fail this service.");
+            if(Missed>=(max-optional)/5) return GameLanguage.Text(" Ещё один пропуск может сорвать рейс. Это зависит от остановок по требованию.",
+                " One more missed stop could cost you the service, depending on how many request stops count.");
+            return "";
+        }
+        internal string FailureReason() {
+            if(Served==0 || Index==0) return GameLanguage.Text(" Не обслужена начальная остановка."," You didn’t serve the first stop.");
+            if(!Last || !Ready || Onboard>0) return GameLanguage.Text(" Высадка на конечной не завершена."," Passengers didn’t finish getting off at the last stop.");
+            return GameLanguage.Text($" Обслужено остановок: {Served} из {Served+Missed}. Требовалось минимум {MinimumServed(Served+Missed)}.",
+                $" Stops served: {Served} out of {Served+Missed}. You needed at least {MinimumServed(Served+Missed)}.");
+        }
         internal int Demand(DateTimeOffset now,TransitCall c) {
             if(Last||c.ExitOnly)return 0;
             int h=now.Hour;
@@ -612,8 +663,15 @@ namespace AudioDrive {
         }
         internal void Approach(TransitLine l,TransitSpec s,DateTimeOffset now) {
             var c=l.Calls[Index];
+            // After a missed stop, passengers must wait for a stop that allows alighting.
+            if(c.EntryOnly && !Last && Exits[Index]>0) {
+                int next=Index+1;
+                while(next<Exits.Length-1 && l.Calls[next].EntryOnly) next++;
+                Exits[next]+=Exits[Index];
+                Exits[Index]=0;
+            }
             Waiting=Demand(now,c);
-            Passing=Index>0&&!Last&&s.Mode!="subway"&&(c.Stop.Request||c.Platform!=null&&c.Platform.Request)&&Exits[Index]==0&&Waiting==0;
+            Passing=Optional(l,s,Index)&&Exits[Index]==0&&Waiting==0;
             Notified=true;Announced=false;
             if(!Passing)Required++;
         }

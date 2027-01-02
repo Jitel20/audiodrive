@@ -37,11 +37,16 @@ namespace AudioDrive {
             if(Choice==null) {
                 value=File.ReadAllText(legacy).Trim();
                 if(value is Russian or English) {
+                    Choice=value;
                     if(migrate) Save(root,value);
-                    else Choice=value;
                 }
             }
             if(migrate && Choice!=null) File.Delete(legacy);
+        }
+
+        internal static void UseForSession(string code) {
+            if(code is not (Russian or English)) throw new ArgumentOutOfRangeException(nameof(code));
+            Choice=code;
         }
 
         internal static void Save(string root,string code) {
@@ -76,6 +81,14 @@ namespace AudioDrive {
             return rows;
         }
 
+        internal static string ClockTime(DateTimeOffset time,bool twelveHour,bool seconds=false,bool hourOnly=false) {
+            string format=twelveHour ? "h" : "HH";
+            if(!hourOnly) format+=seconds ? ":mm:ss" : ":mm";
+            if(!twelveHour) return time.ToString(format,Culture);
+            if(Code==English) return time.ToString(format+" tt",Culture);
+            return time.ToString(format,Culture)+(time.Hour<12 ? " до полудня" : " после полудня");
+        }
+
         internal static string Meters(double distance, int decimals=0, bool shortRussian=false) {
             double value=Math.Round(distance,decimals);
             double n=Math.Abs(value);
@@ -88,6 +101,16 @@ namespace AudioDrive {
             return value.ToString(Culture)+" "+unit;
         }
 
+        // The local-name preference applies to place names, not explanatory prose.
+        internal static string PointDescription(Dictionary<string,string> tags) {
+            if(tags==null) return "";
+            string description=MapTranslation(tags,"description");
+            if(string.IsNullOrWhiteSpace(description) && Code!=English)
+                description=MapLocation.Tag(tags,"description:en");
+            if(string.IsNullOrWhiteSpace(description)) description=MapLocation.Tag(tags,"description");
+            return string.IsNullOrWhiteSpace(description) && Code==English ? MapLocation.Tag(tags,"description:ru") : description;
+        }
+
         internal static bool Matches(string language) =>
             string.Equals(language,Code,StringComparison.OrdinalIgnoreCase) ||
             string.Equals(language,Culture.Name,StringComparison.OrdinalIgnoreCase);
@@ -96,7 +119,7 @@ namespace AudioDrive {
         static readonly Dictionary<string,(string Ru,string RegionalRu,string En,string RegionalEn)> MapKeys=MakeKeys();
         static Dictionary<string,(string,string,string,string)> MakeKeys() {
             var result=new Dictionary<string,(string,string,string,string)>(StringComparer.Ordinal);
-            foreach(string key in new[]{"name","addr:street","addr:place","addr:city","addr:town","addr:village","addr:hamlet"})
+            foreach(string key in new[]{"name","description","addr:street","addr:place","addr:city","addr:town","addr:village","addr:hamlet"})
                 result.Add(key,(key+":"+Russian,key+":"+RussianCulture.Name,key+":"+English,key+":"+EnglishCulture.Name));
             return result;
         }

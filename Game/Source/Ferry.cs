@@ -41,15 +41,19 @@ namespace AudioDrive {
             return true;
         }
         internal static double Duration(string value) {
+            if(string.IsNullOrWhiteSpace(value)) return 0;
+            value=value.Trim();
+            static double Valid(double seconds) => seconds>0 && seconds<=TimeSpan.MaxValue.TotalSeconds ? seconds : 0;
             double minutes;
-            if(double.TryParse(value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out minutes) && minutes>0) return minutes*60;
+            if(double.TryParse(value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out minutes)) return Valid(minutes*60);
             var parts=value.Split(':');
             double hours,remainder,seconds=0;
             if((parts.Length==2 || parts.Length==3) && double.TryParse(parts[0],NumberStyles.None,CultureInfo.InvariantCulture,out hours) &&
                 double.TryParse(parts[1],NumberStyles.None,CultureInfo.InvariantCulture,out remainder) && remainder<60 &&
                 (parts.Length==2 || double.TryParse(parts[2],NumberStyles.None,CultureInfo.InvariantCulture,out seconds) && seconds<60))
-                return hours*3600+remainder*60+seconds;
-            if(value.StartsWith("P",StringComparison.Ordinal)) try { return System.Xml.XmlConvert.ToTimeSpan(value).TotalSeconds; } catch(FormatException) {}
+                return Valid(hours*3600+remainder*60+seconds);
+            if(value.StartsWith("P",StringComparison.Ordinal)) try { return Valid(XmlConvert.ToTimeSpan(value).TotalSeconds); }
+                catch(Exception error) when(error is FormatException or OverflowException) {}
             return 0;
         }
     }
@@ -81,7 +85,8 @@ namespace AudioDrive {
             if(Get(tags,"route")!="ferry" && (relation==null || Get(tags,"highway")!="")) return false;
             RecordWay(id,refs,tags);
             var merged=relation==null ? new Dictionary<string,string>() : new Dictionary<string,string>(relation.Tags);
-            foreach(var tag in tags) merged[tag.Key]=tag.Value;
+            // PBF omits the tag dictionary for ways described solely by a relation.
+            if(tags!=null) foreach(var tag in tags) merged[tag.Key]=tag.Value;
             if(!CarFerry(merged) || refs.Length<2) return true;
             foreach(long reference in refs) nodes[reference]=RoadPending;
             ferryParts.Add(new FerryPart {Id=id,Group=relation==null ? id : -relation.Id,File=fileIndex,Nodes=refs,Tags=merged,Source=mapNames[fileIndex]});
@@ -90,7 +95,8 @@ namespace AudioDrive {
         static readonly HttpClient ferryApi=new() {Timeout=TimeSpan.FromSeconds(6),MaxResponseContentBufferSize=2_000_000};
         void CompleteClippedFerries() {
             if(regionFolder==null) return;
-            foreach(var group in ferryParts.Where(p=>p.Group>0 &&
+            // A clipped way can also belong to a route relation (negative group id).
+            foreach(var group in ferryParts.Where(p=>
                 long.TryParse(Get(p.Tags,"ref:osm"),out long id) && id>0)
                 .GroupBy(p=>long.Parse(Get(p.Tags,"ref:osm"),CultureInfo.InvariantCulture))) {
                 var parts=group.ToArray();
@@ -123,15 +129,24 @@ namespace AudioDrive {
                     var ids=way.Elements("nd").Select(n=>(long)n.Attribute("ref")).ToArray();
                     if(ids.Length<2 || !docks.TryGetValue(ids[0],out var a) || !docks.TryGetValue(ids[^1],out var b)) continue;
                     if(!parts.Any(p=>p.Nodes.Contains(ids[0])) || !parts.Any(p=>p.Nodes.Contains(ids[^1]))) continue;
-                    var points=osm.Elements("node").ToDictionary(n=>(long)n.Attribute("id"),
-                        n=>world.Location.Point((double)n.Attribute("lat"),(double)n.Attribute("lon")));
+                    var points=osm.Elements("node").ToDictionary(n=>(long)n.Attribute("id"),n=>{
+                        double lat=(double)n.Attribute("lat"), lon=(double)n.Attribute("lon");
+                        if(!(Math.Abs(lat)<=90 && Math.Abs(lon)<=180)) throw new FormatException();
+                        return world.Location.Point(lat,lon);
+                    });
                     if(ids.Any(id=>!points.ContainsKey(id)) || MapLocation.Distance(a,points[ids[0]].X,points[ids[0]].Y)>30 ||
                         MapLocation.Distance(b,points[ids[^1]].X,points[ids[^1]].Y)>30) continue;
                     var geometry=ids.Select(id=>points[id]).ToArray();
                     geometry[0]=a; geometry[^1]=b;
                     string direction=Get(tags,"oneway");
                     if(!AddFerry(geometry,group.Key,tags,parts[0].Source,direction=="-1"?-1:direction is "yes" or "1" or "true"?1:0)) continue;
-                    if(!cached) File.WriteAllText(path,xml);
+                    if(!cached) {
+                        var temporary=GameData.CacheTemporary(path);
+                        try {
+                            File.WriteAllText(temporary,xml);
+                            File.Move(temporary,path,false);
+                        } finally { File.Delete(temporary); }
+                    }
                 } catch(Exception error) when(error is IOException or UnauthorizedAccessException or HttpRequestException or
                     OperationCanceledException or XmlException or FormatException or InvalidOperationException or ArgumentException or OverflowException) {}
             }
@@ -177,6 +192,15 @@ namespace AudioDrive {
             CompleteClippedFerries();
             ferryParts.Clear(); ferryRelations.Clear();
         }
+        internal static bool FreeCarFerry(Dictionary<string,string> tags) {
+            var fee=Get(tags,"fee:motorcar");
+            if(fee is "yes" or "no") return fee=="no";
+            var toll=Get(tags,"toll:motorcar");
+            if(toll is "yes" or "no") return toll=="no";
+            if(!string.IsNullOrWhiteSpace(Get(tags,"charge:motorcar"))) return false;
+            return Get(tags,"fee")=="no" || Get(tags,"toll")=="no";
+        }
+
         bool AddFerry(Spot[] points,long way,Dictionary<string,string> tags,string source,int direction) {
             var a=points[0]; var b=points[^1];
             if(a==b || !a.Roads.Any(r=>r.Ferry==null && (r.Allowed || r.Back.Allowed)) ||
@@ -184,14 +208,14 @@ namespace AudioDrive {
             var distances=new double[points.Length];
             for(int i=1;i<points.Length;i++) distances[i]=distances[i-1]+MapLocation.Distance(points[i],points[i-1].X,points[i-1].Y);
             double meters=distances[^1];
-            if(meters<1) return false;
+            if(!double.IsFinite(meters) || meters<1) return false;
             double seconds=FerryInfo.Duration(Get(tags,"duration"));
             if(seconds<=0) seconds=Math.Max(60,meters/(25.0/3.6));
             string charge=Get(tags,"charge:motorcar");
             if(charge=="") charge=Get(tags,"charge");
             var info=new FerryInfo {Meters=meters,Seconds=seconds,Path=points.Select(p=>new GeoPoint {X=p.X,Y=p.Y}).ToArray(),
                 Distances=distances,Charge=charge,Source=source,Country=Get(tags,"addr:country"),Hours=Get(tags,"opening_hours"),
-                Free=Get(tags,"fee:motorcar")=="no" || Get(tags,"fee")=="no" || Get(tags,"toll")=="no" || Get(tags,"toll:motorcar")=="no"};
+                Free=FreeCarFerry(tags)};
             string name=MapNames.First(tags);
             int count=a.Roads.Count;
             Connect(a,b,name==""?"Паромная переправа":name,"",direction,way:way);
@@ -235,10 +259,50 @@ namespace AudioDrive {
             if(announcedFerry!=next) SpecialMessage("Впереди паромная переправа. Остановитесь и нажмите F11 для посадки.");
             announcedFerry=next;
         }
-        internal bool BeginFerry(Road ferry,double remaining=0) {
+        bool ReserveFerry(Road ferry,double remaining) {
             if(!FerryOptions().Contains(ferry)) return false;
             RidingFerry=ferry; FerryRemaining=remaining>0 ? Math.Min(remaining,ferry.Ferry.Seconds) : ferry.Ferry.Seconds;
-            StopEngine(); Speed=0; Reverse=false;
+            return true;
+        }
+        void ParkOnFerry() {
+            StopEngine(); cranking=0; Speed=0; Reverse=false;
+        }
+        internal bool BeginFerry(Road ferry,double remaining=0) {
+            if(!ReserveFerry(ferry,remaining)) return false;
+            ParkOnFerry();
+            return true;
+        }
+        internal bool PayAndBoardFerry(Road ferry,GameCurrencies money,DriverProfile driver,string currency,BigInteger fare,Action save) =>
+            PayAndBoardFerry(ferry,money,driver,currency,fare,save,out _);
+        internal bool PayAndBoardFerry(Road ferry,GameCurrencies money,DriverProfile driver,string currency,BigInteger fare,Action save,out string receipt) {
+            receipt="";
+            // Boarding bypasses the normal road junction. Settle the road and the ticket in one save.
+            var journey=TollJourney;
+            var due=journey?.Balance??BigInteger.Zero;
+            var key=PaidTollKey;
+            var wallet=driver?.Wallet;
+            if(!ReserveFerry(ferry,0)) return false;
+            bool saved=false;
+            try {
+                if(!fare.IsZero || !due.IsZero) {
+                    if(driver==null) return false;
+                    driver.Wallet=wallet==null ? new() : new(wallet,wallet.Comparer);
+                    if(!fare.IsZero && !money.Debit(driver,currency,fare)) return false;
+                    if(!due.IsZero && !money.PayRoadFee(driver,journey.Currency,due,out receipt)) return false;
+                }
+                TollJourney=null;
+                PaidTollKey=null;
+                save();
+                saved=true;
+            } finally {
+                if(!saved) {
+                    AbortFerry();
+                    if(driver!=null) driver.Wallet=wallet;
+                    TollJourney=journey;
+                    PaidTollKey=key;
+                }
+            }
+            ParkOnFerry();
             return true;
         }
         internal void AbortFerry() { RidingFerry=null; FerryRemaining=0; }
@@ -313,23 +377,25 @@ namespace AudioDrive {
                 }
                 BigInteger price; string code,country;
                 if(!TryFerryPrice(ferry,out country,out code,out price)) { ShowResult("Не удалось определить цену переправы."); return true; }
-                string cost=price.IsZero ? "Бесплатно" : money.DescribeAmount(code,price);
+                string cost=price.IsZero ? GameLanguage.Text("Бесплатно","Free of charge") : money.DescribeAmount(code,price);
+                bool owesToll=car.TollJourney!=null && car.TollJourney.Balance>0;
+                if(owesToll) cost+=GameLanguage.Text(". Остаток за платную дорогу: ",". Outstanding road toll: ")+
+                    money.DescribeAmount(car.TollJourney.Currency,car.TollJourney.Balance);
                 bool international=driver!=null && arrival!=null && country!=null && CountryAccess.Normalize(country)!=arrival;
                 string borderText=international ? GameLanguage.Text(" Перед посадкой будет пограничный контроль, от "," Border control before boarding will take ")+Skills.BorderMinutes(driver,30)+GameLanguage.Text(" до "," to ")+Skills.BorderMinutes(driver,120)+GameLanguage.Text(" минут игрового времени."," minutes of game time.") : "";
-                if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Переправа. ","Ferry crossing. ")+cost+GameLanguage.Text(". Длительность ",". Duration: ")+Math.Ceiling(data.Seconds/60)+GameLanguage.Text(" минут."," minutes.")+borderText,
+                if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Переправа. ","Ferry crossing. ")+cost+GameLanguage.Text(". Длительность ",". Duration: ")+TravelMinutes(data.Seconds)+"."+borderText,
                     "Начать переправу","Назад")!=0) return true;
-                var wallet=driver??(price.IsZero ? null : PointWallet(country));
-                if(!price.IsZero && !money.Debit(wallet,code,price)) { ShowResult("Недостаточно денег."); return true; }
-                if(!car.BeginFerry(ferry)) { if(!price.IsZero) money.Credit(wallet,code,price); return true; }
-                tripTime.SetRate(0);
+                var wallet=driver??(price.IsZero && !owesToll ? null : PointWallet(country));
                 int borderMinutes=international ? Skills.BorderMinutes(driver,new Random().Next(30,121)) : 0;
-                try { CommitParkedTime(tripTime.Now.AddMinutes(borderMinutes),car); }
-                catch { car.AbortFerry(); if(!price.IsZero) money.Credit(wallet,code,price); throw; }
+                if(!car.PayAndBoardFerry(ferry,money,wallet,code,price,()=>CommitParkedTime(tripTime.Now.AddMinutes(borderMinutes),car),out var receipt)) {
+                    ShowResult("Недостаточно денег."); return true;
+                }
+                tripTime.SetRate(0);
                 if(borderMinutes>0) car.AdvanceParkedTime(borderMinutes*60);
                 if(borderMinutes>0) sound.Play(Cue.Stamp);
-                if(!price.IsZero) sound.Play(Cue.Cash,delayMs:borderMinutes>0 ? 650 : 0);
+                if(!price.IsZero || owesToll) sound.Play(Cue.Cash,delayMs:borderMinutes>0 ? 650 : 0);
                 sound.Wipers=false;
-                ShowResult((borderMinutes>0 ? GameLanguage.Text("Пограничный контроль завершён. Прошло ","Border control complete. Time elapsed: ")+borderMinutes+GameLanguage.Text(" минут. "," minutes. ") : "")+GameLanguage.Text("Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.","The crossing has started. Engine off. Press F11 for the remaining time."));
+                ShowResult((borderMinutes>0 ? GameLanguage.Text("Пограничный контроль завершён. Прошло ","Border control complete. Time elapsed: ")+borderMinutes+GameLanguage.Text(" минут. "," minutes. ") : "")+GameLanguage.Text("Переправа началась. Двигатель заглушён. F11 сообщает оставшееся время.","The crossing has started. Engine off. Press F11 for the remaining time.")+receipt);
                 return true;
             } catch(Exception error) { ShowResult(GameLanguage.Text("Не удалось начать переправу. ","Could not start the ferry crossing. ")+error.Message); return true; }
             finally { if(!nested && trip==screen) screen.SetMenu(false); }

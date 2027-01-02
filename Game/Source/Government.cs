@@ -150,10 +150,11 @@ namespace AudioDrive {
                             pickupRoutes[pickup]=first;
                         }
                         if(first==null) continue;
-                        if(Tasks(pickup).Length>0 && !FoodService.OpenThroughPickup(pickup,now,first.EstimatedSeconds)) continue;
+                        if(Tasks(pickup).Length>0 && !FoodService.OpenThroughPickup(pickup,now,first.EstimatedSeconds,requiresKitchen:false)) continue;
                         var route=routes.Delivery(first,drop,50000,country);
                         if(route==null || route.Meters<400) continue;
-                        if(Tasks(drop).Length>0 && !FoodService.OpenThroughPickup(drop,now.AddSeconds(first.EstimatedSeconds+route.EstimatedSeconds),0)) continue;
+                        if(Tasks(drop).Length>0 && (!FoodService.TryArrival(now,first.EstimatedSeconds+route.EstimatedSeconds,out var arrival) ||
+                            !FoodService.OpenThroughPickup(drop,arrival,0,requiresKitchen:false))) continue;
                         int meters=(int)Math.Round(route.Meters);
                         offers.Add(new FoodOrder {GovernmentTask=task,GovernmentPassenger=passenger,Country=country,Currency=money.CurrencyFor(country),
                             Pickup=TaxiPoint.From(world,pickup),Dropoff=TaxiPoint.From(world,drop),PickupMeters=(int)Math.Round(first.Meters),PickupTravelSeconds=first.EstimatedSeconds,DeliveryTravelSeconds=route.EstimatedSeconds,DeliveryMeters=meters,
@@ -167,12 +168,14 @@ namespace AudioDrive {
             return offers.ToArray();
         }
         internal static bool CanOffer(World world,FoodOrder order,DateTimeOffset now) {
+            if(order?.Pickup==null || order.Dropoff==null) return false;
             var pickup=order.Pickup.Resolve(world); var drop=order.Dropoff.Resolve(world);
             if(pickup==null || drop==null) return false;
             double first=order.PickupTravelSeconds??Math.Max(0,order.PickupMeters)*0.12;
             double second=order.DeliveryTravelSeconds??Math.Max(0,order.DeliveryMeters)*0.12;
-            return (Tasks(pickup).Length==0 || FoodService.OpenThroughPickup(pickup,now,first)) &&
-                (Tasks(drop).Length==0 || FoodService.OpenThroughPickup(drop,now.AddSeconds(first+second),0));
+            return first>=0 && second>=0 && FoodService.TryArrival(now,first+second,out var arrival) &&
+                (Tasks(pickup).Length==0 || FoodService.OpenThroughPickup(pickup,now,first,requiresKitchen:false)) &&
+                (Tasks(drop).Length==0 || FoodService.OpenThroughPickup(drop,arrival,0,requiresKitchen:false));
         }
     }
 }

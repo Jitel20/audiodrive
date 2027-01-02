@@ -3361,7 +3361,7 @@ GB	GF-cumbria	Cumbria	GF-cumbria	Cumbria	https://download.geofabrik.de/europe/un
 GB	GF-derbyshire	Derbyshire	GF-derbyshire	Derbyshire	https://download.geofabrik.de/europe/united-kingdom/england/derbyshire/derbyshire-latest.osm.pbf	GB
 DE	GF-detmold-regbez	Regierungsbezirk Detmold	GF-detmold-regbez	Regierungsbezirk Detmold	https://download.geofabrik.de/europe/germany/nordrhein-westfalen/detmold-regbez/detmold-regbez-latest.osm.pbf	DE
 GB	GF-devon	Devon	GF-devon	Devon	https://download.geofabrik.de/europe/united-kingdom/england/devon/devon-latest.osm.pbf	GB
-PL	GF-dolnoslaskie	Województwo dolnośląskie<br />(Lower Silesian Voivodeship)	GF-dolnoslaskie	Województwo dolnośląskie<br />(Lower Silesian Voivodeship)	https://download.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf	PL
+PL	GF-dolnoslaskie	Нижнесилезское воеводство	GF-dolnoslaskie	Нижнесилезское воеводство	https://download.geofabrik.de/europe/poland/dolnoslaskie/dolnoslaskie-latest.osm.pbf	PL
 GB	GF-dorset	Dorset	GF-dorset	Dorset	https://download.geofabrik.de/europe/united-kingdom/england/dorset/dorset-latest.osm.pbf	GB
 NL	GF-drenthe	Drenthe	GF-drenthe	Drenthe	https://download.geofabrik.de/europe/netherlands/drenthe/drenthe-latest.osm.pbf	NL
 DE	GF-duesseldorf-regbez	Regierungsbezirk Düsseldorf	GF-duesseldorf-regbez	Regierungsbezirk Düsseldorf	https://download.geofabrik.de/europe/germany/nordrhein-westfalen/duesseldorf-regbez/duesseldorf-regbez-latest.osm.pbf	DE
@@ -3430,7 +3430,7 @@ CA	GF-kivalliq	Kivalliq Region	GF-kivalliq	Kivalliq Region	https://download.geof
 DE	GF-koeln-regbez	Regierungsbezirk Köln	GF-koeln-regbez	Regierungsbezirk Köln	https://download.geofabrik.de/europe/germany/nordrhein-westfalen/koeln-regbez/koeln-regbez-latest.osm.pbf	DE
 CA	GF-kootenay-admreg	Kootenay Administrative Region	GF-kootenay-admreg	Kootenay Administrative Region	https://download.geofabrik.de/north-america/canada/british-columbia/kootenay-admreg/kootenay-admreg-latest.osm.pbf	CA
 CZ	GF-kralovehradecky	Královéhradecký kraj	GF-kralovehradecky	Královéhradecký kraj	https://download.geofabrik.de/europe/czech-republic/kralovehradecky/kralovehradecky-latest.osm.pbf	CZ
-PL	GF-kujawsko-pomorskie	Województwo kujawsko-pomorskie<br />(Kuyavian-Pomeranian Voivodeship)	GF-kujawsko-pomorskie	Województwo kujawsko-pomorskie<br />(Kuyavian-Pomeranian Voivodeship)	https://download.geofabrik.de/europe/poland/kujawsko-pomorskie/kujawsko-pomorskie-latest.osm.pbf	PL
+PL	GF-kujawsko-pomorskie	Куявско-Поморское воеводство	GF-kujawsko-pomorskie	Куявско-Поморское воеводство	https://download.geofabrik.de/europe/poland/kujawsko-pomorskie/kujawsko-pomorskie-latest.osm.pbf	PL
 JP	GF-kyushu	Kyūshū	GF-kyushu	Kyūshū	https://download.geofabrik.de/asia/japan/kyushu/kyushu-latest.osm.pbf	JP
 ES	GF-la-rioja	La Rioja	GF-la-rioja	La Rioja	https://download.geofabrik.de/europe/spain/la-rioja/la-rioja-latest.osm.pbf	ES
 GB	GF-lancashire	Lancashire	GF-lancashire	Lancashire	https://download.geofabrik.de/europe/united-kingdom/england/lancashire/lancashire-latest.osm.pbf	GB
@@ -3441,17 +3441,17 @@ CZ	GF-liberecky	Liberecký kraj	GF-liberecky	Liberecký kraj	https://download.ge
 NL	GF-limburg	Limburg	GF-limburg	Limburg	https://download.geofabrik.de/europe/netherlands/limburg/limburg-latest.osm.pbf	NL
 FR	GF-limousin	Limousin	GF-limousin	Limousin	https://download.geofabrik.de/europe/france/limousin/limousin-latest.osm.pbf	FR
 GB	GF-lincolnshire	Lincolnshire	GF-lincolnshire	Lincolnshire	https://download.geofabrik.de/europe/united-kingdom/england/lincolnshire/lincolnshire-latest.osm.pbf	GB
-PL	GF-lodzkie	Województwo łódzkie<br />(Łódź Voivodeship)	GF-lodzkie	Województwo łódzkie<br />(Łódź Voivodeship)	https://download.geofabrik.de/europe/poland/lodzkie/lodzkie-latest.osm.pbf	PL
+PL	GF-lodzkie	Лодзинское воеводство	GF-lodzkie	Лодзинское воеводство	https://download.geofabrik.de/europe/poland/lodzkie/lodzkie-latest.osm.pbf	PL
 FR	GF-lorraine	Lorraine	GF-lorraine	Lorraine	https://download.geofabrik.de/europe/france/lorraine/lorraine-latest.osm.pbf	FR
-PL	GF-lubelskie	Województwo lubelskie<br />(Lublin Voivodeship)	GF-lubelskie	Województwo lubelskie<br />(Lublin Voivodeship)	https://download.geofabrik.de/europe/poland/lubelskie/lubelskie-latest.osm.pbf	PL
-PL	GF-lubuskie	Województwo lubuskie<br />(Lubusz Voivodeship)	GF-lubuskie	Województwo lubuskie<br />(Lubusz Voivodeship)	https://download.geofabrik.de/europe/poland/lubuskie/lubuskie-latest.osm.pbf	PL
+PL	GF-lubelskie	Люблинское воеводство	GF-lubelskie	Люблинское воеводство	https://download.geofabrik.de/europe/poland/lubelskie/lubelskie-latest.osm.pbf	PL
+PL	GF-lubuskie	Любушское воеводство	GF-lubuskie	Любушское воеводство	https://download.geofabrik.de/europe/poland/lubuskie/lubuskie-latest.osm.pbf	PL
 CN	GF-macau	Macau	GF-macau	Macau	https://download.geofabrik.de/asia/china/macau/macau-latest.osm.pbf	CN
 ES	GF-madrid	Madrid	GF-madrid	Madrid	https://download.geofabrik.de/europe/spain/madrid/madrid-latest.osm.pbf	ES
-PL	GF-malopolskie	Województwo małopolskie<br />(Lesser Poland Voivodeship)	GF-malopolskie	Województwo małopolskie<br />(Lesser Poland Voivodeship)	https://download.geofabrik.de/europe/poland/malopolskie/malopolskie-latest.osm.pbf	PL
+PL	GF-malopolskie	Малопольское воеводство	GF-malopolskie	Малопольское воеводство	https://download.geofabrik.de/europe/poland/malopolskie/malopolskie-latest.osm.pbf	PL
 ID	GF-maluku	Maluku	GF-maluku	Maluku	https://download.geofabrik.de/asia/indonesia/maluku/maluku-latest.osm.pbf	ID
 FR	GF-martinique	Martinique	GF-martinique	Martinique	https://download.geofabrik.de/europe/france/martinique/martinique-latest.osm.pbf	FR
 FR	GF-mayotte	Mayotte	GF-mayotte	Mayotte	https://download.geofabrik.de/europe/france/mayotte/mayotte-latest.osm.pbf	FR
-PL	GF-mazowieckie	Województwo mazowieckie<br />(Mazovian Voivodeship)	GF-mazowieckie	Województwo mazowieckie<br />(Mazovian Voivodeship)	https://download.geofabrik.de/europe/poland/mazowieckie/mazowieckie-latest.osm.pbf	PL
+PL	GF-mazowieckie	Мазовецкое воеводство	GF-mazowieckie	Мазовецкое воеводство	https://download.geofabrik.de/europe/poland/mazowieckie/mazowieckie-latest.osm.pbf	PL
 DE	GF-mecklenburg-vorpommern	Mecklenburg-Vorpommern	GF-mecklenburg-vorpommern	Mecklenburg-Vorpommern	https://download.geofabrik.de/europe/germany/mecklenburg-vorpommern/mecklenburg-vorpommern-latest.osm.pbf	DE
 ES	GF-melilla	Melilla	GF-melilla	Melilla	https://download.geofabrik.de/europe/spain/melilla/melilla-latest.osm.pbf	ES
 GB	GF-merseyside	Merseyside	GF-merseyside	Merseyside	https://download.geofabrik.de/europe/united-kingdom/england/merseyside/merseyside-latest.osm.pbf	GB
@@ -3469,7 +3469,7 @@ NL	GF-noord-brabant	Noord-Brabant	GF-noord-brabant	Noord-Brabant	https://downloa
 NL	GF-noord-holland	Noord-Holland	GF-noord-holland	Noord-Holland	https://download.geofabrik.de/europe/netherlands/noord-holland/noord-holland-latest.osm.pbf	NL
 US	GF-norcal	Northern California	GF-norcal	Northern California	https://download.geofabrik.de/north-america/us/california/norcal/norcal-latest.osm.pbf	US
 IT	GF-nord-est	Nord-Est	GF-nord-est	Nord-Est	https://download.geofabrik.de/europe/italy/nord-est/nord-est-latest.osm.pbf	IT
-NO	GF-nord-norge	Nord-Norge<br />(Northern Norway)	GF-nord-norge	Nord-Norge<br />(Northern Norway)	https://download.geofabrik.de/europe/norway/nord-norge/nord-norge-latest.osm.pbf	NO
+NO	GF-nord-norge	Северная Норвегия	GF-nord-norge	Северная Норвегия	https://download.geofabrik.de/europe/norway/nord-norge/nord-norge-latest.osm.pbf	NO
 IT	GF-nord-ovest	Nord-Ovest	GF-nord-ovest	Nord-Ovest	https://download.geofabrik.de/europe/italy/nord-ovest/nord-ovest-latest.osm.pbf	IT
 FR	GF-nord-pas-de-calais	Nord-Pas-de-Calais	GF-nord-pas-de-calais	Nord-Pas-de-Calais	https://download.geofabrik.de/europe/france/nord-pas-de-calais/nord-pas-de-calais-latest.osm.pbf	FR
 BR	GF-nordeste	Nordeste	GF-nordeste	Nordeste	https://download.geofabrik.de/south-america/brazil/nordeste/nordeste-latest.osm.pbf	BR
@@ -3493,8 +3493,8 @@ DE	GF-oberfranken	Oberfranken	GF-oberfranken	Oberfranken	https://download.geofab
 DE	GF-oberpfalz	Oberpfalz	GF-oberpfalz	Oberpfalz	https://download.geofabrik.de/europe/germany/bayern/oberpfalz/oberpfalz-latest.osm.pbf	DE
 CA	GF-okanagan-admreg	Okanagan Administrative Region	GF-okanagan-admreg	Okanagan Administrative Region	https://download.geofabrik.de/north-america/canada/british-columbia/okanagan-admreg/okanagan-admreg-latest.osm.pbf	CA
 CZ	GF-olomoucky	Olomoucký kraj	GF-olomoucky	Olomoucký kraj	https://download.geofabrik.de/europe/czech-republic/olomoucky/olomoucky-latest.osm.pbf	CZ
-PL	GF-opolskie	Województwo opolskie<br />(Opole Voivodeship)	GF-opolskie	Województwo opolskie<br />(Opole Voivodeship)	https://download.geofabrik.de/europe/poland/opolskie/opolskie-latest.osm.pbf	PL
-NO	GF-ostlandet	Østlandet<br />(Eastern Norway)	GF-ostlandet	Østlandet<br />(Eastern Norway)	https://download.geofabrik.de/europe/norway/ostlandet/ostlandet-latest.osm.pbf	NO
+PL	GF-opolskie	Опольское воеводство	GF-opolskie	Опольское воеводство	https://download.geofabrik.de/europe/poland/opolskie/opolskie-latest.osm.pbf	PL
+NO	GF-ostlandet	Восточная Норвегия	GF-ostlandet	Восточная Норвегия	https://download.geofabrik.de/europe/norway/ostlandet/ostlandet-latest.osm.pbf	NO
 NL	GF-overijssel	Overijssel	GF-overijssel	Overijssel	https://download.geofabrik.de/europe/netherlands/overijssel/overijssel-latest.osm.pbf	NL
 GB	GF-oxfordshire	Oxfordshire	GF-oxfordshire	Oxfordshire	https://download.geofabrik.de/europe/united-kingdom/england/oxfordshire/oxfordshire-latest.osm.pbf	GB
 ES	GF-pais-vasco	País Vasco	GF-pais-vasco	País Vasco	https://download.geofabrik.de/europe/spain/pais-vasco/pais-vasco-latest.osm.pbf	ES
@@ -3503,10 +3503,10 @@ CZ	GF-pardubicky	Pardubický kraj	GF-pardubicky	Pardubický kraj	https://downloa
 FR	GF-pays-de-la-loire	Pays de la Loire	GF-pays-de-la-loire	Pays de la Loire	https://download.geofabrik.de/europe/france/pays-de-la-loire/pays-de-la-loire-latest.osm.pbf	FR
 FR	GF-picardie	Picardie	GF-picardie	Picardie	https://download.geofabrik.de/europe/france/picardie/picardie-latest.osm.pbf	FR
 CZ	GF-plzensky	Plzeňský kraj	GF-plzensky	Plzeňský kraj	https://download.geofabrik.de/europe/czech-republic/plzensky/plzensky-latest.osm.pbf	CZ
-PL	GF-podkarpackie	Województwo podkarpackie<br />(Subcarpathian Voivodeship)	GF-podkarpackie	Województwo podkarpackie<br />(Subcarpathian Voivodeship)	https://download.geofabrik.de/europe/poland/podkarpackie/podkarpackie-latest.osm.pbf	PL
-PL	GF-podlaskie	Województwo podlaskie<br />(Podlaskie Voivodeship)	GF-podlaskie	Województwo podlaskie<br />(Podlaskie Voivodeship)	https://download.geofabrik.de/europe/poland/podlaskie/podlaskie-latest.osm.pbf	PL
+PL	GF-podkarpackie	Подкарпатское воеводство	GF-podkarpackie	Подкарпатское воеводство	https://download.geofabrik.de/europe/poland/podkarpackie/podkarpackie-latest.osm.pbf	PL
+PL	GF-podlaskie	Подляское воеводство	GF-podlaskie	Подляское воеводство	https://download.geofabrik.de/europe/poland/podlaskie/podlaskie-latest.osm.pbf	PL
 FR	GF-poitou-charentes	Poitou-Charentes	GF-poitou-charentes	Poitou-Charentes	https://download.geofabrik.de/europe/france/poitou-charentes/poitou-charentes-latest.osm.pbf	FR
-PL	GF-pomorskie	Województwo pomorskie<br />(Pomeranian Voivodeship)	GF-pomorskie	Województwo pomorskie<br />(Pomeranian Voivodeship)	https://download.geofabrik.de/europe/poland/pomorskie/pomorskie-latest.osm.pbf	PL
+PL	GF-pomorskie	Поморское воеводство	GF-pomorskie	Поморское воеводство	https://download.geofabrik.de/europe/poland/pomorskie/pomorskie-latest.osm.pbf	PL
 CZ	GF-praha	Praha	GF-praha	Praha	https://download.geofabrik.de/europe/czech-republic/praha/praha-latest.osm.pbf	CZ
 FR	GF-provence-alpes-cote-d-azur	Provence Alpes-Cote-d'Azur	GF-provence-alpes-cote-d-azur	Provence Alpes-Cote-d'Azur	https://download.geofabrik.de/europe/france/provence-alpes-cote-d-azur/provence-alpes-cote-d-azur-latest.osm.pbf	FR
 CA	GF-qikiqtaaluk	Qikiqtaaluk Region	GF-qikiqtaaluk	Qikiqtaaluk Region	https://download.geofabrik.de/north-america/canada/nunavut/qikiqtaaluk/qikiqtaaluk-latest.osm.pbf	CA
@@ -3530,10 +3530,10 @@ JP	GF-shikoku	Shikoku	GF-shikoku	Shikoku	https://download.geofabrik.de/asia/japa
 GB	GF-shropshire	Shropshire	GF-shropshire	Shropshire	https://download.geofabrik.de/europe/united-kingdom/england/shropshire/shropshire-latest.osm.pbf	GB
 RU	GF-siberian-fed-district	Сибирский федеральный округ	GF-siberian-fed-district	Сибирский федеральный округ	https://download.geofabrik.de/russia/siberian-fed-district/siberian-fed-district-latest.osm.pbf	RU
 CN	GF-sichuan	Sichuan	GF-sichuan	Sichuan	https://download.geofabrik.de/asia/china/sichuan/sichuan-latest.osm.pbf	CN
-PL	GF-slaskie	Województwo śląskie<br />(Silesian Voivodeship)	GF-slaskie	Województwo śląskie<br />(Silesian Voivodeship)	https://download.geofabrik.de/europe/poland/slaskie/slaskie-latest.osm.pbf	PL
+PL	GF-slaskie	Силезское воеводство	GF-slaskie	Силезское воеводство	https://download.geofabrik.de/europe/poland/slaskie/slaskie-latest.osm.pbf	PL
 US	GF-socal	Southern California	GF-socal	Southern California	https://download.geofabrik.de/north-america/us/california/socal/socal-latest.osm.pbf	US
 GB	GF-somerset	Somerset	GF-somerset	Somerset	https://download.geofabrik.de/europe/united-kingdom/england/somerset/somerset-latest.osm.pbf	GB
-NO	GF-sorlandet	Sørlandet<br />(Southern Norway)	GF-sorlandet	Sørlandet<br />(Southern Norway)	https://download.geofabrik.de/europe/norway/sorlandet/sorlandet-latest.osm.pbf	NO
+NO	GF-sorlandet	Южная Норвегия	GF-sorlandet	Южная Норвегия	https://download.geofabrik.de/europe/norway/sorlandet/sorlandet-latest.osm.pbf	NO
 AU	GF-south-australia	South Australia	GF-south-australia	South Australia	https://download.geofabrik.de/australia-oceania/australia/south-australia/south-australia-latest.osm.pbf	AU
 RU	GF-south-fed-district	Южный федеральный округ	GF-south-fed-district	Южный федеральный округ	https://download.geofabrik.de/russia/south-fed-district/south-fed-district-latest.osm.pbf	RU
 GB	GF-south-yorkshire	South Yorkshire	GF-south-yorkshire	South Yorkshire	https://download.geofabrik.de/europe/united-kingdom/england/south-yorkshire/south-yorkshire-latest.osm.pbf	GB
@@ -3550,14 +3550,14 @@ ID	GF-sulawesi	Sulawesi	GF-sulawesi	Sulawesi	https://download.geofabrik.de/asia/
 ID	GF-sumatra	Sumatra	GF-sumatra	Sumatra	https://download.geofabrik.de/asia/indonesia/sumatra/sumatra-latest.osm.pbf	ID
 GB	GF-surrey	Surrey	GF-surrey	Surrey	https://download.geofabrik.de/europe/united-kingdom/england/surrey/surrey-latest.osm.pbf	GB
 NO	GF-svalbard-janmayen	Svalbard and Jan Mayen	GF-svalbard-janmayen	Svalbard and Jan Mayen	https://download.geofabrik.de/europe/norway/svalbard-janmayen/svalbard-janmayen-latest.osm.pbf	NO
-PL	GF-swietokrzyskie	Województwo świętokrzyskie<br />(Świętokrzyskie Voivodeship)	GF-swietokrzyskie	Województwo świętokrzyskie<br />(Świętokrzyskie Voivodeship)	https://download.geofabrik.de/europe/poland/swietokrzyskie/swietokrzyskie-latest.osm.pbf	PL
+PL	GF-swietokrzyskie	Свентокшиское воеводство	GF-swietokrzyskie	Свентокшиское воеводство	https://download.geofabrik.de/europe/poland/swietokrzyskie/swietokrzyskie-latest.osm.pbf	PL
 TW	GF-taiwan	Taiwan	GF-taiwan	Taiwan	https://download.geofabrik.de/asia/taiwan/taiwan-latest.osm.pbf	TW
 AU	GF-tasmania	Tasmania	GF-tasmania	Tasmania	https://download.geofabrik.de/australia-oceania/australia/tasmania/tasmania-latest.osm.pbf	AU
 DE	GF-thueringen	Thüringen	GF-thueringen	Thüringen	https://download.geofabrik.de/europe/germany/thueringen/thueringen-latest.osm.pbf	DE
 CN	GF-tianjin	Tianjin	GF-tianjin	Tianjin	https://download.geofabrik.de/asia/china/tianjin/tianjin-latest.osm.pbf	CN
 CN	GF-tibet	Tibet	GF-tibet	Tibet	https://download.geofabrik.de/asia/china/tibet/tibet-latest.osm.pbf	CN
 JP	GF-tohoku	Tōhoku region	GF-tohoku	Tōhoku region	https://download.geofabrik.de/asia/japan/tohoku/tohoku-latest.osm.pbf	JP
-NO	GF-trondelag	Trøndelag<br />(Central Norway)	GF-trondelag	Trøndelag<br />(Central Norway)	https://download.geofabrik.de/europe/norway/trondelag/trondelag-latest.osm.pbf	NO
+NO	GF-trondelag	Центральная Норвегия (Трёнделаг)	GF-trondelag	Центральная Норвегия (Трёнделаг)	https://download.geofabrik.de/europe/norway/trondelag/trondelag-latest.osm.pbf	NO
 DE	GF-tuebingen-regbez	Regierungsbezirk Tübingen	GF-tuebingen-regbez	Regierungsbezirk Tübingen	https://download.geofabrik.de/europe/germany/baden-wuerttemberg/tuebingen-regbez/tuebingen-regbez-latest.osm.pbf	DE
 GB	GF-tyne-and-wear	Tyne and Wear	GF-tyne-and-wear	Tyne and Wear	https://download.geofabrik.de/europe/united-kingdom/england/tyne-and-wear/tyne-and-wear-latest.osm.pbf	GB
 DE	GF-unterfranken	Unterfranken	GF-unterfranken	Unterfranken	https://download.geofabrik.de/europe/germany/bayern/unterfranken/unterfranken-latest.osm.pbf	DE
@@ -3570,24 +3570,24 @@ US	GF-us-west	US West	GF-us-west	US West	https://download.geofabrik.de/north-ame
 CZ	GF-ustecky	Ústecký kraj	GF-ustecky	Ústecký kraj	https://download.geofabrik.de/europe/czech-republic/ustecky/ustecky-latest.osm.pbf	CZ
 NL	GF-utrecht	Utrecht	GF-utrecht	Utrecht	https://download.geofabrik.de/europe/netherlands/utrecht/utrecht-latest.osm.pbf	NL
 ES	GF-valencia	Valencia	GF-valencia	Valencia	https://download.geofabrik.de/europe/spain/valencia/valencia-latest.osm.pbf	ES
-NO	GF-vestlandet	Vestlandet<br />(Western Norway)	GF-vestlandet	Vestlandet<br />(Western Norway)	https://download.geofabrik.de/europe/norway/vestlandet/vestlandet-latest.osm.pbf	NO
+NO	GF-vestlandet	Западная Норвегия	GF-vestlandet	Западная Норвегия	https://download.geofabrik.de/europe/norway/vestlandet/vestlandet-latest.osm.pbf	NO
 AU	GF-victoria	Victoria	GF-victoria	Victoria	https://download.geofabrik.de/australia-oceania/australia/victoria/victoria-latest.osm.pbf	AU
 RU	GF-volga-fed-district	Приволжский федеральный округ	GF-volga-fed-district	Приволжский федеральный округ	https://download.geofabrik.de/russia/volga-fed-district/volga-fed-district-latest.osm.pbf	RU
 CZ	GF-vysocina	Kraj Vysočina	GF-vysocina	Kraj Vysočina	https://download.geofabrik.de/europe/czech-republic/vysocina/vysocina-latest.osm.pbf	CZ
 GB	GF-wales	Wales	GF-wales	Wales	https://download.geofabrik.de/europe/united-kingdom/wales/wales-latest.osm.pbf	GB
-PL	GF-warminsko-mazurskie	Województwo warmińsko-mazurskie<br />(Warmian-Masurian Voivodeship)	GF-warminsko-mazurskie	Województwo warmińsko-mazurskie<br />(Warmian-Masurian Voivodeship)	https://download.geofabrik.de/europe/poland/warminsko-mazurskie/warminsko-mazurskie-latest.osm.pbf	PL
+PL	GF-warminsko-mazurskie	Варминско-Мазурское воеводство	GF-warminsko-mazurskie	Варминско-Мазурское воеводство	https://download.geofabrik.de/europe/poland/warminsko-mazurskie/warminsko-mazurskie-latest.osm.pbf	PL
 GB	GF-warwickshire	Warwickshire	GF-warwickshire	Warwickshire	https://download.geofabrik.de/europe/united-kingdom/england/warwickshire/warwickshire-latest.osm.pbf	GB
 GB	GF-west-midlands	West Midlands	GF-west-midlands	West Midlands	https://download.geofabrik.de/europe/united-kingdom/england/west-midlands/west-midlands-latest.osm.pbf	GB
 GB	GF-west-sussex	West Sussex	GF-west-sussex	West Sussex	https://download.geofabrik.de/europe/united-kingdom/england/west-sussex/west-sussex-latest.osm.pbf	GB
 GB	GF-west-yorkshire	West Yorkshire	GF-west-yorkshire	West Yorkshire	https://download.geofabrik.de/europe/united-kingdom/england/west-yorkshire/west-yorkshire-latest.osm.pbf	GB
 AU	GF-western-australia	Western Australia	GF-western-australia	Western Australia	https://download.geofabrik.de/australia-oceania/australia/western-australia/western-australia-latest.osm.pbf	AU
 IN	GF-western-zone	Western Zone	GF-western-zone	Western Zone	https://download.geofabrik.de/asia/india/western-zone/western-zone-latest.osm.pbf	IN
-PL	GF-wielkopolskie	Województwo wielkopolskie<br />(Greater Poland Voivodeship)	GF-wielkopolskie	Województwo wielkopolskie<br />(Greater Poland Voivodeship)	https://download.geofabrik.de/europe/poland/wielkopolskie/wielkopolskie-latest.osm.pbf	PL
+PL	GF-wielkopolskie	Великопольское воеводство	GF-wielkopolskie	Великопольское воеводство	https://download.geofabrik.de/europe/poland/wielkopolskie/wielkopolskie-latest.osm.pbf	PL
 GB	GF-wiltshire	Wiltshire	GF-wiltshire	Wiltshire	https://download.geofabrik.de/europe/united-kingdom/england/wiltshire/wiltshire-latest.osm.pbf	GB
 GB	GF-worcestershire	Worcestershire	GF-worcestershire	Worcestershire	https://download.geofabrik.de/europe/united-kingdom/england/worcestershire/worcestershire-latest.osm.pbf	GB
 CN	GF-xinjiang	Xinjiang	GF-xinjiang	Xinjiang	https://download.geofabrik.de/asia/china/xinjiang/xinjiang-latest.osm.pbf	CN
 CN	GF-yunnan	Yunnan	GF-yunnan	Yunnan	https://download.geofabrik.de/asia/china/yunnan/yunnan-latest.osm.pbf	CN
-PL	GF-zachodniopomorskie	Województwo zachodniopomorskie<br />(West Pomeranian Voivodeship)	GF-zachodniopomorskie	Województwo zachodniopomorskie<br />(West Pomeranian Voivodeship)	https://download.geofabrik.de/europe/poland/zachodniopomorskie/zachodniopomorskie-latest.osm.pbf	PL
+PL	GF-zachodniopomorskie	Западно-Поморское воеводство	GF-zachodniopomorskie	Западно-Поморское воеводство	https://download.geofabrik.de/europe/poland/zachodniopomorskie/zachodniopomorskie-latest.osm.pbf	PL
 NL	GF-zeeland	Zeeland	GF-zeeland	Zeeland	https://download.geofabrik.de/europe/netherlands/zeeland/zeeland-latest.osm.pbf	NL
 CN	GF-zhejiang	Zhejiang	GF-zhejiang	Zhejiang	https://download.geofabrik.de/asia/china/zhejiang/zhejiang-latest.osm.pbf	CN
 CZ	GF-zlinsky	Zlínský kraj	GF-zlinsky	Zlínský kraj	https://download.geofabrik.de/europe/czech-republic/zlinsky/zlinsky-latest.osm.pbf	CZ

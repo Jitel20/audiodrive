@@ -178,7 +178,7 @@ namespace AudioDrive {
             output.Write(hashes);
             output.BaseStream.Position=end;
         }
-        internal RouteBounds(string path,BinaryReader input,CancellationToken cancel,int pageLimit=2048,RegionalMap region=null) {
+        internal RouteBounds(string path,BinaryReader input,CancellationToken cancel,int? pageLimit=null,RegionalMap region=null) {
             this.region=region;
             cancel.ThrowIfCancellationRequested();
             this.path=path;
@@ -199,7 +199,13 @@ namespace AudioDrive {
             checks=new byte[(offsets.Length-1)*32];
             input.BaseStream.ReadExactly(checks);
             blocks=new Block[offsets.Length-1];
-            limit=Math.Max(1,pageLimit);
+            void UpdateLimit() {
+                if(pageLimit.HasValue) { limit=Math.Max(1,pageLimit.Value); return; }
+                ulong free=MapMemory.AvailableMiB();
+                limit=free<512 ? 256 : free<2048 ? 1024 : free<4096 ? 2048 : 4096;
+            }
+            UpdateLimit();
+            MapMemory.Track(recent,()=>{ UpdateLimit(); Trim(); });
         }
         sealed class Block {
             internal Segment[] Roads;
@@ -209,7 +215,7 @@ namespace AudioDrive {
         }
         readonly Block[] blocks;
         readonly LinkedList<int> recent=new LinkedList<int>();
-        readonly int limit;
+        int limit;
         internal int Resident { get { lock(recent) return recent.Count; } }
         // A search owns its cursor. A warm search needs no file handle.
         sealed class Cursor(RouteBounds index,CancellationToken cancel) : IDisposable {
@@ -321,8 +327,11 @@ namespace AudioDrive {
             block.Roads[length].Start=pos;
             block.Node=recent.AddFirst(id);
             blocks[id]=block;
-            if(recent.Count>limit) { blocks[recent.Last.Value]=null; recent.RemoveLast(); }
+            if(MapMemory.Enabled) Trim();
             return block;
+        }
+        void Trim() {
+            while(recent.Count>limit) { blocks[recent.Last.Value]=null; recent.RemoveLast(); }
         }
         // Allocate labels only for touched tiles, without a graph-sized array.
         internal sealed class Estimate {
@@ -358,18 +367,6 @@ namespace AudioDrive {
                 return Math.Max(0,total-(float)(weight*0.9999999));
             }
         }
-        sealed class Positions {
-            readonly int[][] pages;
-            internal Positions(int count) { pages=new int[BlockCount(count)][]; }
-            internal int this[int id] {
-                get { var page=pages[(id-1)>>Shift]; return page==null ? 0 : page[(id-1)&Mask]; }
-                set {
-                    int key=(id-1)>>Shift;
-                    var page=pages[key]??(pages[key]=new int[Width]);
-                    page[(id-1)&Mask]=value;
-                }
-            }
-        }
         internal Estimate Calculate(Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
             CancellationToken cancel,int start=0,int reverse=0) {
             cancel.ThrowIfCancellationRequested();
@@ -378,34 +375,25 @@ namespace AudioDrive {
         }
         Estimate Search(Cursor input,Dictionary<int,double> goals,bool fastest,bool avoidTolls,bool avoidFerries,
             CancellationToken cancel,int start,int reverse) {
-            int n=count+2;
             var cost=new Estimate(count,fastest);
-            var heap=new int[Math.Min(n,Math.Max(4096,goals.Count+1))];
-            var position=new Positions(count); int size=0;
+            // Keep priorities beside their IDs in the frontier. Moving heap items
+            // no longer touches a second random-access table for the whole graph.
+            var queue=new PriorityQueue<int,double>(Math.Min(count,Math.Max(4096,goals.Count)));
             foreach(var goal in goals) {
-                int k=++size;
                 cost[goal.Key]=goal.Value;
-                while(k>1 && cost[heap[k/2]]>goal.Value) {
-                    heap[k]=heap[k/2]; position[heap[k]]=k; k/=2;
-                }
-                heap[k]=goal.Key; position[goal.Key]=k;
+                queue.Enqueue(goal.Key,goal.Value);
             }
-            int visits=0,exclude=(avoidTolls?Toll:0)|(avoidFerries?Ferry:0);
-            while(size>0) {
-                if((++visits&1023)==0) cancel.ThrowIfCancellationRequested();
-                int v=heap[1];
+            int visits=0,pops=0,exclude=(avoidTolls?Toll:0)|(avoidFerries?Ferry:0);
+            while(queue.TryDequeue(out int v,out double distance)) {
+                if((++pops&1023)==0) cancel.ThrowIfCancellationRequested();
+                // Decreasing a cost queues a fresh item. Discard superseded
+                // entries before checking early termination or touching the disk.
+                if(distance!=cost[v]) continue;
+                visits++;
                 if(v==start || v==reverse) {
-                    cost.Frontier=cost[v];
+                    cost.Frontier=distance;
                     break;
                 }
-                int last=heap[size--],k=1;
-                while(k*2<=size) {
-                    int child=k*2;
-                    if(child<size && cost[heap[child+1]]<cost[heap[child]]) child++;
-                    if(cost[last]<=cost[heap[child]]) break;
-                    heap[k]=heap[child]; position[heap[k]]=k; k=child;
-                }
-                heap[k]=last; position[last]=k; position[v]=0;
                 int page=(v-1)>>Shift,local=(v-1)&Mask;
                 var block=input.Get(page);
                 int[] links=null;
@@ -418,18 +406,10 @@ namespace AudioDrive {
                     if((flags&exclude)!=0) continue;
                     int u=links==null ? block.Incoming[j] : links[j],other=(u-1)>>Shift;
                     var road=(other==page ? block : input.Get(other)).Roads[(u-1)&Mask];
-                    double next=cost[v]+(fastest?road.Seconds+(flags&63):road.Meters);
+                    double next=distance+(fastest?road.Seconds+(flags&63):road.Meters);
                     if(next>=cost[u]) continue;
                     cost[u]=next;
-                    k=position[u];
-                    if(k==0) {
-                        k=++size;
-                        if(k==heap.Length) Array.Resize(ref heap,Math.Min(n,heap.Length*2));
-                    }
-                    while(k>1 && cost[heap[k/2]]>next) {
-                        heap[k]=heap[k/2]; position[heap[k]]=k; k/=2;
-                    }
-                    heap[k]=u; position[u]=k;
+                    queue.Enqueue(u,next);
                 }
             }
             cost.Visits=visits;

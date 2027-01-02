@@ -75,6 +75,9 @@ namespace AudioDrive {
         public string Rate {get;set;}
         public double Meters {get;set;}
         public string SettledBalance {get;set;}
+        // Persist the pending exit with its balance. A Road object is valid only on the current map.
+        public bool ExitPending {get;set;}
+        public string ExitKey {get;set;}
         internal BigInteger PerKilometer { get { return BigInteger.Parse(Rate,System.Globalization.CultureInfo.InvariantCulture); } }
         internal BigInteger BalanceAt(double meters) {
             long extraMillimeters=(long)Math.Round(Math.Max(0,meters-1000)*1000);
@@ -88,7 +91,9 @@ namespace AudioDrive {
             BigInteger.TryParse(SettledBalance,out settled);
             SettledBalance=(settled+Balance).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
-        internal TollJourney Copy() { return new TollJourney {Currency=Currency,Rate=Rate,Meters=Meters,SettledBalance=SettledBalance}; }
+        internal void LeaveExit() { ExitPending=false; ExitKey=null; }
+        internal TollJourney Copy() { return new TollJourney {Currency=Currency,Rate=Rate,Meters=Meters,SettledBalance=SettledBalance,
+            ExitPending=ExitPending,ExitKey=ExitKey}; }
     }
 
     sealed partial class Drive {
@@ -99,15 +104,19 @@ namespace AudioDrive {
         internal string PaidTollKey { get; set; }
         internal TollJourney TollJourney { get; set; }
         internal Func<TollJourney,bool> SettleToll { get; set; }
-        internal bool TollExitPending { get; private set; }
-        Road tollExit;
+        internal bool TollExitPending => TollJourney?.ExitPending==true;
         bool tollStartsSection;
         string announcedToll;
         double tollDistance;
         internal bool AtToll { get { return UpcomingToll!=null && PaidTollKey!=UpcomingTollKey &&
             TollApproach==Lane && !Reverse && tollDistance<=4 && Speed<=0.1; } }
-        internal bool PayToll(DriverProfile driver,GameCurrencies money,string currency,BigInteger amount,Action save) {
-            if(!AtToll || !money.Debit(driver,currency,amount)) return false;
+        internal bool PayToll(DriverProfile driver,GameCurrencies money,string currency,BigInteger amount,Action save) =>
+            PayToll(driver,money,currency,amount,save,out _);
+        internal bool PayToll(DriverProfile driver,GameCurrencies money,string currency,BigInteger amount,Action save,out string receipt) {
+            receipt="";
+            if(!AtToll || driver==null) return false;
+            var wallet=driver.Wallet;
+            if(!money.PayRoadFee(driver,currency,amount,out receipt)) return false;
             string previous=PaidTollKey;
             var previousJourney=TollJourney;
             AcceptToll(currency,amount);
@@ -115,7 +124,7 @@ namespace AudioDrive {
             catch {
                 PaidTollKey=previous;
                 TollJourney=previousJourney;
-                money.Credit(driver,currency,amount);
+                driver.Wallet=wallet;
                 throw;
             }
             return true;
@@ -128,20 +137,23 @@ namespace AudioDrive {
         internal bool FinishToll(Road next=null) {
             if(TollJourney==null) return true;
             var trip=TollJourney;
-            tollExit=next??tollExit;
-            var point=RoadToll.At(Lane,tollExit);
+            if(next!=null) trip.ExitKey=next==Lane.Back ? null : RoadToll.At(Lane,next)?.Key(Lane,next);
             string previousKey=PaidTollKey;
-            if(point!=null) PaidTollKey=point.Key(Lane,tollExit);
+            if(trip.ExitKey!=null) PaidTollKey=trip.ExitKey;
+            // The callback saves the vehicle together with the debit. Snapshot only
+            // the paid state, and restore both the meter and booth key on failure.
             TollJourney=null;
-            if(trip.Balance>0 && (SettleToll==null || !SettleToll(trip))) {
-                TollJourney=trip;
-                PaidTollKey=previousKey;
-                TollExitPending=true;
-                return false;
+            bool paid=false;
+            try {
+                paid=trip.Balance<=0 || SettleToll?.Invoke(trip)==true;
+                return paid;
+            } finally {
+                if(!paid) {
+                    trip.ExitPending=true;
+                    TollJourney=trip;
+                    PaidTollKey=previousKey;
+                }
             }
-            TollExitPending=false;
-            tollExit=null;
-            return true;
         }
         void ObserveTolls() {
             if(!hasTolls || Service!=null) return;

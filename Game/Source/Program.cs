@@ -12,6 +12,7 @@ using System.Windows.Forms;
 namespace AudioDrive {
     static class Program {
         internal const string GameName=nameof(AudioDrive);
+        internal static bool RestartRequested;
         [STAThread] static void Main(string[] args) {
             if(args.Length==1 && args[0]=="--prepare-maps") {
                 Environment.ExitCode=MapPreparation.Worker();
@@ -44,6 +45,14 @@ namespace AudioDrive {
                 Environment.ExitCode=1;
                 MessageBox.Show(GameLanguage.Text("Произошла ошибка. Игра будет закрыта. При повторном запуске доступно последнее успешное сохранение.","An error occurred and the game will close. Your last successful save will be available when you restart."),Program.GameName);
             } finally { instance.ReleaseMutex(); }
+            // Start the replacement only when the old instance no longer owns the lock.
+            if(RestartRequested && Environment.ExitCode==0) {
+                try { Application.Restart(); }
+                catch(Exception error) when(error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException) {
+                    Diagnostics.Record(root,"application.restart",error);
+                    MessageBox.Show(GameLanguage.Text("Не удалось перезапустить игру. Запустите её вручную.","Could not restart the game. Please start it manually."),GameName);
+                }
+            }
         }
         internal static Mutex InstanceLock(string root) {
             string location=Path.GetFullPath(root).ToUpperInvariant();
@@ -55,13 +64,23 @@ namespace AudioDrive {
             try { return instance.WaitOne(0); }
             catch(AbandonedMutexException) { return true; }
         }
+        internal static void PrepareSettings(string root) {
+            void Optional(string step,Action action) {
+                try { action(); }
+                catch(Exception error) when(error is IOException or UnauthorizedAccessException) {
+                    Diagnostics.Record(root,step,error);
+                }
+            }
+            Optional("cleanup.legacy",()=>Updates.CleanLegacyFiles(root));
+            Optional("cleanup.audio",()=>AudioArchive.CleanLegacy(root));
+            Optional("language.migrate",()=>GameLanguage.Load(root));
+        }
         static void RunGame() {
-            Updates.CleanLegacyFiles(AppDomain.CurrentDomain.BaseDirectory);
-            AudioArchive.CleanLegacy(AppDomain.CurrentDomain.BaseDirectory);
-            GameLanguage.Load(AppContext.BaseDirectory);
+            PrepareSettings(AppContext.BaseDirectory);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new GameWindow());
+            using var window=new GameWindow();
+            Application.Run(window);
         }
     }
 
@@ -70,15 +89,13 @@ namespace AudioDrive {
         bool administratorMode { get { return accessKey.Enabled; } }
         const string HelpText="В меню используйте стрелки вверх и вниз, Enter для выбора и Escape для возврата. F1 озвучивает сводку горячих клавиш в поездке. Ctrl+F1 открывает полную справку. Tab открывает меню поездки. E запускает или глушит двигатель после остановки. J включает и выключает стеклоочистители. Shift+W открывает и закрывает окна. В поездке W — газ, S — тормоз, A — влево, D — вправо. Пробел — ручной тормоз. Одно нажатие A или D перестраивает в соседнюю полосу. При перестроении звучит сигнал и озвучивается номер полосы, считая слева. Стрелки влево и вправо выбирают съезд из подходящей полосы. Из крайней полосы A или D позволяет съехать на доступную обочину при скорости до 20 км/ч. Короткий сигнал со стороны манёвра предупреждает о крае дороги или встречной полосе. Перестроение доступно только в полосы по вашему направлению. На заднем ходу можно сместиться на доступную попутную полосу, если она указана на карте. F3 назовёт выбранную ветку. Нисходящий тон в сторону изгиба предупреждает о слишком высокой скорости. R меняет передачу после остановки, Shift+U разворачивает. F2 — скорость и ограничение, F3 — развилка, Shift+F3 — перекрёсток с именованной дорогой, F4 — состояние дороги и полосы, F5 — ориентиры, F6 — статус автомобиля, F — уровень топлива, Q — голод, жажда и бодрость, C — денежные средства, F11 — взаимодействовать с точкой в радиусе 50 метров, B — ремень безопасности, H — клаксон, F7 — повтор. F8 — подсказка маршрута, K — включить или выключить круиз, Page Up и Page Down — изменить его скорость на 5 километров в час, F9 — ближайший светофор, знак или переезд по ходу движения, F10 — перестроить маршрут, L — местоположение без координат, Shift+L — полный отчёт по карте. T — игровое время и дата. Знак равенства ускоряет время, минус замедляет, 0 возвращает обычную скорость. Ctrl+M открывает ориентиры, Ctrl+N — навигатор, Ctrl+T — телефон. Ctrl+Shift+T — теги текущей дороги. I — инвентарь, U — статус аксессуаров, Ctrl+U — аксессуары. Тормоз отключает круиз. P включает или выключает автопилот при построенном маршруте. Нажатие клавиши вождения возвращает ручное управление. Меню поездки и переход в другое окно ставят движение на паузу.";
         readonly DriveField driving=new DriveField { AccessibleName="Поездка",Dock=DockStyle.Fill };
-        readonly CheckBox guides=new CheckBox { Text="Автоматические подсказки",Checked=true,AutoSize=true };
-        readonly CheckBox audio=new CheckBox { Text="Звуковые эффекты",Checked=true,AutoSize=true };
         readonly System.Windows.Forms.Timer audioMonitor=new System.Windows.Forms.Timer {Interval=500};
         int deviceMisses;
         void MonitorSound() {
             if(sound.DeviceReady) {
                 if(deviceMisses>=4) SpeakStatus("Звук восстановлен.",SpeechGroup.Requested);
                 deviceMisses=0;
-            } else if(++deviceMisses==4 && audio.Checked)
+            } else if(++deviceMisses==4 && speechSettings.EffectsEnabled)
                 SpeakStatus("Звуковое устройство недоступно. Важные предупреждения будут передаваться речью.",SpeechGroup.Requested);
             if(paused && trip!=null) {
                 string notice=sound.Radio.TakeNotice();
@@ -99,7 +116,6 @@ namespace AudioDrive {
         readonly DrivingSound sound=new DrivingSound();
         EnvironmentDirector environment=new EnvironmentDirector();
         SpeedWarnings speedWarnings=new SpeedWarnings();
-        bool environmentEnabled=true;
         double environmentClock;
         double acousticTravel;
         Road acousticRoad;
@@ -143,8 +159,10 @@ namespace AudioDrive {
             landmarkSettings=LandmarkSettings.Load(landmarkPath);
             speechSettingsPath=Path.Combine(root,"SpeechSettings.ini");
             speechSettings=SpeechSettings.Load(speechSettingsPath);
+            MapMemory.Enabled=speechSettings.ProtectMemory;
             Realism.IgnoreClosures=speechSettings.IgnoreClosures;
             MapNames.LocalNames=speechSettings.LocalMapNames;
+            sound.Muted=!speechSettings.EffectsEnabled;
             sound.MusicVolume=speechSettings.MenuMusicVolume/100f;
             sound.Radio.Volume=speechSettings.RadioVolume/100f;
             sound.Radio.HideWeakStations=speechSettings.HideWeakRadioStations;
@@ -197,7 +215,6 @@ namespace AudioDrive {
             };
             audioMonitor.Tick+=(s,e)=>MonitorSound(); audioMonitor.Start();
             FormClosed+=(s,e)=>{ Application.RemoveMessageFilter(this); timer.Stop(); audioMonitor.Dispose(); sapiInterruption.Dispose(); sound.Dispose(); speech.Dispose(); driving.Dispose(); };
-            audio.CheckedChanged+=(s,e)=>sound.Muted=!audio.Checked;
         }
         const string LanguagePrompt="Выберите язык. Choose a language.";
 
@@ -227,12 +244,14 @@ namespace AudioDrive {
             string code=selected==0?GameLanguage.Russian:GameLanguage.English;
             if(code==GameLanguage.Choice) return false;
             try { GameLanguage.Save(root,code); }
-            catch(IOException error) {
-                ShowResult(GameLanguage.Text("Не удалось сохранить язык игры. ","Could not save the game language. ")+error.Message);
-                return false;
-            } catch(UnauthorizedAccessException error) {
-                ShowResult(GameLanguage.Text("Не удалось сохранить язык игры. ","Could not save the game language. ")+error.Message);
-                return false;
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException) {
+                Diagnostics.Record(root,"language.save",error);
+                if(GameLanguage.Choice!=null) {
+                    ShowResult(GameLanguage.Text("Не удалось сохранить язык игры. ","Could not save the game language. ")+error.Message);
+                    return false;
+                }
+                GameLanguage.UseForSession(code);
+                ShowResult(GameLanguage.Text("Не удалось сохранить язык. Выбранный язык будет действовать до закрытия игры.","Could not save your language preference. The selected language will be used until you close the game."));
             }
             speech.Quiet();
             speech.QuietNvda();
@@ -245,8 +264,6 @@ namespace AudioDrive {
         void UpdateHomeLanguage() {
             home.AccessibleName=GameLanguage.Text("Главное меню","Main menu");
             driving.AccessibleName=GameLanguage.Text("Поездка","Drive");
-            guides.Text=GameLanguage.Text("Автоматические подсказки","Automatic hints");
-            audio.Text=GameLanguage.Text("Звуковые эффекты","Sound effects");
         }
         public void MenuMoved() { sound.Play(Cue.MenuMove); }
         public void AnnounceValue(string text) => speech.SayNvda(text,true);
@@ -499,8 +516,7 @@ namespace AudioDrive {
                         World loaded=null;
                         installedWorld=null; ReleaseTripReferences();
                         loaded=await LoadWithStatus("Загрузка карт. Файлов: "+stamps.Count+". Пробел — ход загрузки.",progress=>Task.Run(()=>{
-                            if(GC.GetTotalMemory(false)>128*MapMemory.MiB)
-                                GC.Collect(GC.MaxGeneration,GCCollectionMode.Aggressive,true,true);
+                            MapMemory.CollectBeforeLoad();
                             var preparation=new MapPreparation();
                             var readable=files.Where(stamps.ContainsKey).ToList();
                             while(readable.Count>0) {
@@ -543,7 +559,7 @@ namespace AudioDrive {
             string locality;
             using(var dialog=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,StartPosition=FormStartPosition.CenterParent,Width=500,Height=140})
             using(var input=new TextBox {Dock=DockStyle.Top,AccessibleName=GameLanguage.Text(
-                "Населённый пункт. Оставьте пустым для выбора по всей стране.","Locality. Leave blank to search the entire country.")}) {
+                "Населённый пункт. Оставьте пустым для выбора по всей стране.","City, town, or village. Leave blank to search the entire country.")}) {
                 var ok=MapManager.ButtonFor("Предложить адрес");
                 var cancel=MapManager.ButtonFor("Назад");
                 ok.DialogResult=DialogResult.OK; cancel.DialogResult=DialogResult.Cancel;
@@ -792,12 +808,17 @@ namespace AudioDrive {
             string hints=GameLanguage.Text("Автоматические подсказки: ","Automatic hints: ");
             bool checkUpdates=false;
             bool changedLanguage=false;
-            var mapManager=new MapManager(root);
+            string SourceCaption() {
+                try { return "Источник карт. "+new MapManager.SourcePreference(root).Label; }
+                catch(Exception error) when(error is IOException or UnauthorizedAccessException) {
+                    return GameLanguage.Text("Источник карт. Настройка недоступна","Map provider. Setting unavailable");
+                }
+            }
 
             ChoiceScreen.Interact(ActiveScreen,"Настройки",new object[]{
                 GameLanguage.Text("Язык игры. Русский","Game language. English"),
-                hints+Toggle(guides.Checked),"Настройки громкости","Озвучивание","Ориентиры",
-                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте","Источник карт. "+mapManager.SourceLabel,"Общественный транспорт","Настройки реализма","Назад"
+                hints+Toggle(speechSettings.AutomaticHints),"Настройки громкости","Озвучивание","Ориентиры",
+                "Дорожные предупреждения","Проверить обновления","Игровое время","Очистить данные игры","Язык названий на карте",SourceCaption(),"Общественный транспорт","Настройки реализма",PerformanceTitle,"Назад"
             },(screen,selected)=>{
                 if(selected==0) {
                     if(trip!=null) {
@@ -809,7 +830,11 @@ namespace AudioDrive {
                 }
                 selected--;
                 switch(selected) {
-                    case 0: guides.Checked=!guides.Checked; screen.UpdateItem(1,hints+Toggle(guides.Checked)); break;
+                    case 0:
+                        speechSettings.AutomaticHints=!speechSettings.AutomaticHints;
+                        screen.UpdateItem(1,hints+Toggle(speechSettings.AutomaticHints));
+                        SaveSpeechSettings();
+                        break;
                     case 1: ShowVolumeSettings(screen); break;
                     case 2: ShowSpeechSettings(screen); break;
                     case 3: ShowLandmarkSettings(screen); break;
@@ -820,7 +845,14 @@ namespace AudioDrive {
                     case 8: ShowMapNameSettings(screen); break;
                     case 10: TransitSettings(screen); break;
                     case 11: ShowRealismSettings(screen); break;
-                    case 9: mapManager.SelectSource(screen); screen.UpdateItem(10,"Источник карт. "+mapManager.SourceLabel); break;
+                    case 12: ShowPerformanceSettings(screen); break;
+                    case 9:
+                        try { new MapManager.SourcePreference(root).Select(screen); }
+                        catch(Exception error) when(error is IOException or UnauthorizedAccessException) {
+                            ShowResult(GameLanguage.Text("Не удалось изменить источник карт. ","Could not change the map provider. ")+error.Message);
+                        }
+                        screen.UpdateItem(10,SourceCaption());
+                        break;
                     default: return false;
                 }
                 return true;
@@ -830,6 +862,28 @@ namespace AudioDrive {
                 UpdateHome();
             }
             if(checkUpdates) CheckUpdatesFromSettings();
+        }
+        internal static string PerformanceTitle => GameLanguage.Text("Настройки производительности","Performance settings");
+        internal static string MemoryOption => GameLanguage.Text("Предотвращать чрезмерное использование оперативной памяти. ",
+            "Prevent excessive memory usage. ");
+        internal static string MemoryWarning => GameLanguage.Text(
+            "Вы отключаете контроль за использованием оперативной памяти. При загрузке больших карт и во время поездки игра может занять всю доступную память. Это может привести к росту файла подкачки, зависанию компьютера или аварийному завершению игры. Отключить защиту?",
+            "You’re about to turn off memory limits. Loading large maps or driving may use all available memory. The Windows paging file may grow, your computer may freeze, or the game may crash. Turn off memory protection?");
+        internal static object[] MemoryActions() => new object[] {GameLanguage.Text("Отмена","Cancel"),
+            GameLanguage.Text("Отключить защиту","Turn off protection")};
+        void ShowPerformanceSettings(IWin32Window owner) {
+            string Caption() => MemoryOption+Toggle(speechSettings.ProtectMemory);
+            ChoiceScreen.Interact(owner,PerformanceTitle,new object[]{Caption(),"Назад"},(screen,index)=>{
+                if(index!=0) return false;
+                try {
+                    bool saved=speechSettings.ToggleMemoryProtection(speechSettingsPath,()=>
+                        ChoiceScreen.Choose(screen,MemoryWarning,MemoryActions())==1);
+                    if(saved) screen.UpdateItem(0,Caption());
+                } catch(Exception error) when(error is IOException or UnauthorizedAccessException) {
+                    ShowResult(GameLanguage.Text("Настройка не сохранена. ","Couldn’t save this setting. ")+error.Message);
+                }
+                return true;
+            });
         }
         void ShowRealismSettings(IWin32Window owner) {
             string label=GameLanguage.Text("Игнорировать закрытие дорог. ","Ignore road closures. ");
@@ -855,10 +909,10 @@ namespace AudioDrive {
             int choice=ChoiceScreen.ChooseAt(owner,GameLanguage.Text("Язык названий на карте. Сейчас: ","Map names. Current preference: ")+
                 (MapNames.LocalNames ? GameLanguage.Text("местные названия.","local names.") : preference+"."),
                 MapNames.LocalNames ? 1 : 0,preference,"Местные названия","Назад");
-            if(choice<0 || choice>1) return;
+            if(choice<0 || choice>1 || MapNames.LocalNames==(choice==1)) return;
             speechSettings.LocalMapNames=MapNames.LocalNames=choice==1;
-            speechSettings.Save(speechSettingsPath);
-            installedWorld=null; installedVersions=new string[0]; world=null;
+            installedWorld=null; installedVersions=Array.Empty<string>(); world=null;
+            SaveSpeechSettings();
         }
         bool ShowDataCleanup(IWin32Window owner) {
             const string title="Очистить данные игры";
@@ -899,7 +953,10 @@ namespace AudioDrive {
                 restarting=true;
                 return false;
             });
-            if(restarting) Application.Restart();
+            if(restarting) {
+                Program.RestartRequested=true;
+                BeginInvoke(new Action(Close));
+            }
             return restarting;
         }
         void ShowTimeSettings(IWin32Window owner) {
@@ -932,22 +989,26 @@ namespace AudioDrive {
                 });
                 screen.AddVolume("Громкость радио",speechSettings.RadioVolume,5,value=>{ speechSettings.RadioVolume=value; sound.Radio.Volume=value/100f; });
                 screen.AddVolume("Громкость речи SAPI",speechSettings.Volume,1,value=>speechSettings.Volume=value);
-                screen.AddToggle("Звуковые эффекты",audio.Checked,value=>audio.Checked=value);
-                screen.AddToggle("Звуки окружения",environmentEnabled,value=>{
-                    environmentEnabled=value;
+                screen.AddToggle("Звуковые эффекты",speechSettings.EffectsEnabled,value=>{
+                    speechSettings.EffectsEnabled=value;
+                    sound.Muted=!value;
+                });
+                screen.AddToggle("Звуки окружения",speechSettings.EnvironmentEnabled,value=>{
+                    speechSettings.EnvironmentEnabled=value;
                     if(!value) sound.Environment=null;
                 });
                 screen.AddBack();
-                var before=new[]{speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,speechSettings.RadioVolume,speechSettings.Volume};
+                var before=Values();
                 screen.ShowDialog(owner);
-                if(!before.SequenceEqual(new[]{speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,speechSettings.RadioVolume,speechSettings.Volume}))
-                    SaveSpeechSettings();
+                if(before!=Values()) SaveSpeechSettings();
+                (int,int,int,int,bool,bool) Values() => (speechSettings.EffectsVolume,speechSettings.MenuMusicVolume,
+                    speechSettings.RadioVolume,speechSettings.Volume,speechSettings.EffectsEnabled,speechSettings.EnvironmentEnabled);
             }
         }
         async void CheckUpdatesFromSettings() { await CheckUpdates(true); }
         static readonly string[] warningLabels={"Светофоры","Пешеходные переходы","Превышение скорости","Смена лимита скорости","Перекрёстки","Сужение дороги","Расширение дороги"};
         static readonly string[] warningModes={"Сигнал","Голос","Сигнал и голос","Выключено"};
-        bool WarningAudioAvailable { get { return sound.DeviceReady && audio.Checked && speechSettings.EffectsVolume>0; } }
+        bool WarningAudioAvailable { get { return sound.DeviceReady && speechSettings.EffectsEnabled && speechSettings.EffectsVolume>0; } }
         void ShowWarningSettings(IWin32Window owner) {
             Func<object[]> rows=()=>warningLabels.Select((label,i)=>(object)(label+": "+warningModes[(int)speechSettings.Warning((WarningKind)i)]))
                     .Concat(new object[] {"Безымянные дороги в автоматических объявлениях: "+
@@ -1048,6 +1109,7 @@ namespace AudioDrive {
                 DetailScreen.Show(ActiveScreen,"Help",new[]{
                     "Getting started",
                     "Download a region in Manage maps. Under Characters, create a driver and choose a permanent home base in their country of primary citizenship. A new character starts inside their home base. In Free drive, choose any available address or place. The training map is under Help and training.",
+                    "Under Settings, open Performance settings to manage memory protection. It’s on by default. Changing it won’t rebuild your map cache.",
                     "", "Driving and keyboard shortcuts", EnglishHotkeys,
                     "Press A or D once to change lanes. A sound confirms the maneuver and the game announces your new lane, counted from the left. Use the Left and Right arrow keys to choose an exit from a suitable lane. From the outer lane, press A or D to pull onto an available shoulder at up to 20 km/h. A short sound on the attempted side warns of the road edge or oncoming traffic. Lane changes stay within your direction of travel. In reverse you can move to an available lane in your direction if the map has one. A falling tone on the side of a bend warns that you are approaching it too fast.",
                     "Brake to cancel cruise control. Press a driving key to take over from autopilot. The drive menu and other windows pause your drive.",
@@ -1058,7 +1120,7 @@ namespace AudioDrive {
                     EnglishTransitHelp,
                     "Open the doors at the first stop. Brake until the platform sound is directly beside you. The sound changes if you pass the stop. After boarding, announce departure and close the doors. To qualify for payment, serve both termini and at least 80 percent of required stops.",
                     "", "Character and phone",
-                    "Use phone apps to take jobs and earn money, experience and reputation. Hunger, thirst and energy change with game time. At your home base you can sleep, manage storage and service the car. You can plan a route home and drive there yourself. Returning home from the drive menu uses time and fuel, and charges any applicable tolls. Open Settings to configure speech, sound and alerts.",
+                    "Use phone apps to take jobs and earn money, experience and reputation. Hunger, thirst and energy change with game time. At your home base you can sleep, manage storage and service the car. You can plan a route home and drive there yourself. Returning home from the drive menu uses time and fuel, and charges any applicable tolls. If you’re short of local currency for a toll, the game automatically exchanges other currencies in your wallet. A 20% fee applies only to the shortfall. Press F to hear your estimated range. Low fuel alerts sound at 10% and 3%. Open Settings to configure speech, sound and alerts.",
                     "", "Radio",
                     "Ctrl+R opens the receiver. Ctrl+Page Up and Ctrl+Page Down tune to the next and previous frequencies. Ctrl+Shift+R turns the radio on or off. Ctrl+H checks for roads and tracks above and below. Streaming requires an internet connection."
                 });
@@ -1067,6 +1129,7 @@ namespace AudioDrive {
             DetailScreen.Show(ActiveScreen,"Справка",new[]{
                 "Начало поездки",
                 "Скачайте нужный регион в разделе «Управление картами». В разделе «Персонажи» можно создать водителя и выбрать адрес постоянной базы в стране первичного гражданства. Игра за нового персонажа начинается на базе. В свободной поездке выберите любой доступный адрес или место. Учебная карта доступна в разделе «Справка и обучение».",
+                "В меню «Настройки» откройте «Настройки производительности», чтобы изменить режим контроля памяти. По умолчанию защита включена. При смене режима кеш карт не пересоздаётся.",
                 "", "Управление", HelpText.Replace(" Tab открывает","\r\n\r\nTab открывает")
                     .Replace(" F2 —","\r\n\r\nF2 —").Replace(" T — игровое","\r\n\r\nT — игровое"),
                 "", "Ориентиры, маршрут и взаимодействие",
@@ -1076,7 +1139,7 @@ namespace AudioDrive {
                 TransitHelp,
                 "Откройте двери на первой остановке. Сигнал звучит со стороны платформы. Тормозите так, чтобы он оказался точно сбоку. После проезда остановки меняется тембр сигнала. После посадки объявите отправление и закройте двери. Для оплаты обслужите обе конечные и минимум 80 процентов обязательных остановок.",
                 "", "Персонаж и телефон",
-                "В приложениях телефона можно принимать заказы, зарабатывать деньги, опыт и репутацию. Голод, жажда и бодрость меняются с игровым временем. На базе можно спать, пользоваться хранилищем и обслуживать автомобиль. В навигаторе можно построить маршрут домой и самостоятельно доехать до выбранной базы. Возврат на базу через меню поездки расходует время, топливо и при необходимости оплачивает платный проезд. Настройки речи, звука и предупреждений доступны из меню.",
+                "В приложениях телефона можно принимать заказы, зарабатывать деньги, опыт и репутацию. Голод, жажда и бодрость меняются с игровым временем. На базе можно спать, пользоваться хранилищем и обслуживать автомобиль. В навигаторе можно построить маршрут домой и самостоятельно доехать до выбранной базы. Возврат на базу через меню поездки расходует время, топливо и при необходимости оплачивает платный проезд. Если местной валюты не хватает для оплаты дороги, игра автоматически обменивает другие валюты из кошелька. Надбавка 20% действует только на недостающую сумму. По клавише F можно узнать примерный запас хода. Игра предупреждает об остатке топлива при 10% и 3%. Настройки речи, звука и предупреждений доступны из меню.",
                 "", "Радио", "Ctrl+R открывает приёмник. Ctrl+Page Up и Ctrl+Page Down переключают частоту, Ctrl+Shift+R включает или выключает радио. Ctrl+H сообщает, какие дороги и рельсы находятся выше или ниже. Для слушания станции нужен интернет."
             });
         }
@@ -1215,7 +1278,12 @@ namespace AudioDrive {
         }
         void AdvanceTraining() {
             string instruction=trainingJourney.Advance(car);
-            if(instruction==null && !trainingJourney.TakePrompt(driving.Focused && tripActive,Environment.TickCount64)) return;
+            if(instruction==null && !trainingJourney.TakePrompt(driving.Focused && tripActive,Environment.TickCount64)) {
+                if(trainingJourney.IdleReminder(driving.Focused && tripActive && car.Speed<=0.15,Environment.TickCount64))
+                    Say(GameLanguage.Text("Чтобы повторить задание, откройте навигатор по Ctrl+N. Если сбились с маршрута, нажмите F10.",
+                        "Press Ctrl+N to repeat the assignment in the navigator. If you’re off route, press F10 to recalculate."),false,SpeechGroup.Requested);
+                return;
+            }
             trainingJourney.CancelPrompt();
             routeNotice=false; lastGuidedTurn=-1; pendingExitNotice=null;
             ClearHints();
@@ -1256,8 +1324,10 @@ namespace AudioDrive {
         string RouteSummary(RoutePlan route) {
             if(GameLanguage.Code==GameLanguage.English) {
                 string label=route.Mode==RouteMode.Fastest ? "Fastest route" : "Shortest route";
+                double minutes=Math.Max(1,Math.Round(route.EstimatedSeconds/60));
+                string duration=minutes==1 ? "About 1 minute." : $"About {minutes} minutes.";
                 return $"{label}. {(route.Meters/1000).ToString("0.##",GameLanguage.Culture)} km. "+
-                    $"About {Math.Max(1,Math.Round(route.EstimatedSeconds/60))} minutes."+RouteFees(route)+FerrySummary(route);
+                    duration+RouteFees(route)+FerrySummary(route);
             }
             string name=route.Mode==RouteMode.Fastest ? "Быстрый маршрут" : "Короткий маршрут";
             return name+". "+(route.Meters/1000).ToString("0.##")+" км. Примерно "+
@@ -1330,9 +1400,7 @@ namespace AudioDrive {
         }
         string FormatTime(DateTimeOffset time) {
             if(GameLanguage.Code==GameLanguage.English) {
-                string format=(speechSettings.TwelveHourClock?"h:mm":"HH:mm")+
-                    (speechSettings.ClockSeconds?":ss":"")+(speechSettings.TwelveHourClock?" tt":"");
-                return time.ToString(format,GameLanguage.Culture)+". "+
+                return GameLanguage.ClockTime(time,speechSettings.TwelveHourClock,speechSettings.ClockSeconds)+". "+
                     time.ToString(speechSettings.NumericDate?"dd.MM.yyyy":"d MMMM yyyy",GameLanguage.Culture)+".";
             }
             return new GameClock(time).Describe(speechSettings.TwelveHourClock,speechSettings.ClockSeconds,speechSettings.NumericDate);
@@ -1527,7 +1595,7 @@ namespace AudioDrive {
             return !road.NameIsReference && !string.IsNullOrWhiteSpace(road.Name) && road.Name!="Безымянная дорога";
         }
         bool NotifyJunction(Tuple<Road,double> next) {
-            if(!guides.Checked || MapVehicle.Reverse || next.Item2>45 || next.Item1==lastNotice) return false;
+            if(!speechSettings.AutomaticHints || MapVehicle.Reverse || next.Item2>45 || next.Item1==lastNotice) return false;
             var mode=speechSettings.Warning(WarningKind.Junctions);
             if(mode==WarningMode.Off) return false;
             var left=MapVehicle.JunctionExits(next.Item1,-1).ToArray();
@@ -1569,8 +1637,8 @@ namespace AudioDrive {
                 InterfaceText.Translate(group.Key<0 ? "Налево" : group.Key>0 ? "Направо" : "Прямо")+" — "+string.Join(", ",group.Select(r=>
                     MapVehicle.MedianFor(next.Item1,r)!=null ? GameLanguage.Text("разворот через разделительный проезд","U-turn through the median opening") : InterfaceText.Translate(r.Name)).Distinct()));
             var intended=MapVehicle.IntendedBranch(next.Item1);
-            return special+GameLanguage.Text("Развилка через ","Junction in ")+GameLanguage.Meters(next.Item2)+". "+(restricted ? GameLanguage.Text("Разрешённые манёвры. ","Permitted maneuvers. ") : "")+string.Join(". ",options)+". "+
-                (intended==null ? GameLanguage.Text("Выберите нужный поворот из крайней полосы стрелкой влево или вправо.","Move to the appropriate outer lane, then press Left or Right to select a turn.") : GameLanguage.Text("Выбранное направление: ","Selected direction: ")+InterfaceText.Translate(intended.Name)+".");
+            return special+GameLanguage.Text("Развилка через ","Fork in ")+GameLanguage.Meters(next.Item2)+". "+(restricted ? GameLanguage.Text("Разрешённые манёвры. ","Permitted maneuvers. ") : "")+string.Join(". ",options)+". "+
+                (intended==null ? GameLanguage.Text("Выберите нужный поворот из крайней полосы стрелкой влево или вправо.","Move to the outer lane on the side you want to turn toward, then press the Left or Right arrow key.") : GameLanguage.Text("Выбранное направление: ","Selected direction: ")+InterfaceText.Translate(intended.Name)+".");
         }
         void ShowLandmarkSettings(IWin32Window owner) {
             Func<string[]> items=()=>new[]{
@@ -1790,6 +1858,7 @@ namespace AudioDrive {
             string radioNotice=sound.Radio.TakeNotice();
             if(trip!=null && radioNotice!=null) Say(radioNotice,false,SpeechGroup.Requested);
             if(paused || tripTime==null) return;
+            double exterior=car.Appearance;
             var duration=session.Advance(real);
             if(duration<=TimeSpan.Zero) return;
             if(tripProfiles!=null) {
@@ -1797,11 +1866,14 @@ namespace AudioDrive {
                 var previous=driver.CurrentNeeds;
                 driver.Needs=previous.After(duration,driver.Gender,NeedsActivity.Awake,driver);
                 PruneDiscountVisits(driver);
-                string warning=driver.Needs.WarningsSince(previous);
+                string warning=driver.Needs.WarningsSince(previous)+TripWarnings.ExpiredStorage(driver,tripTime.Now-duration,tripTime.Now);
                 PlayNeedsChange(previous,driver.Needs);
                 if(warning!="") Say(warning.TrimEnd(),false,SpeechGroup.Warning);
             }
             if(trainingJourney!=null) AdvanceTraining();
+            // All accelerated physics steps and urgent road cues for this frame have run.
+            string vehicleWarning=car.TakeFuelWarning()+TaxiRank.LostTariffs(TaxiDriver,exterior,car.Appearance);
+            if(vehicleWarning!="") Say(vehicleWarning.TrimStart(),false,SpeechGroup.Warning);
             DrainHints();
             RadioPosition();
             CheckAlarm();
@@ -1931,7 +2003,7 @@ namespace AudioDrive {
             specialStopNotice=car.SpecialStop;
             foreach(var contact in car.Contacts) sound.Play(contact);
             environmentClock+=dt;
-            if(environmentEnabled && environmentClock>=0.16) {
+            if(speechSettings.EnvironmentEnabled && environmentClock>=0.16) {
                 sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,environmentClock,
                     control==ControlKind.Railway && roadControl.Distance<120,car.PhysicalLane,car.ShoulderMix);
                 environmentClock=0;
@@ -1993,7 +2065,7 @@ namespace AudioDrive {
                 sceneClock = 0;
                 bool junctionAlert=NotifyJunction(car.NextJunction());
                 int maneuver=-1;
-                string guidance=guides.Checked ? car.Guidance(out maneuver,Math.Min(180,Math.Max(42,car.Speed*7))) : "";
+                string guidance=speechSettings.AutomaticHints ? car.Guidance(out maneuver,Math.Min(180,Math.Max(42,car.Speed*7))) : "";
                 if(maneuver>=0 && maneuver!=lastGuidedTurn) {
                     lastGuidedTurn=maneuver;
                     if(!junctionAlert) sound.Play(Cue.Junction);
@@ -2037,7 +2109,7 @@ namespace AudioDrive {
                 flow.Controls.Add(new Label {Text=tile ? GameLanguage.Text(
                     "Широта и долгота через пробел, например 55,75 37,60.","Separate latitude and longitude with a space, for example 55.75 37.60.") :
                     GameLanguage.Text("Широта и долгота через пробел. Пусто — старт в центре карты.",
-                        "Separate latitude and longitude with a space. Leave blank to start in the centre of the map."),AutoSize=true});
+                        "Separate latitude and longitude with a space. Leave blank to start in the center of the map."),AutoSize=true});
                 flow.Controls.Add(field); flow.Controls.Add(ok); flow.Controls.Add(cancel);
                 window.AcceptButton=ok; window.CancelButton=cancel;
                 double a=0,b=0;
@@ -2090,7 +2162,17 @@ namespace AudioDrive {
         long? focusedSince;
         internal void RequestPrompt() { promptPending=true; focusedSince=null; }
         internal void CancelPrompt() { promptPending=false; focusedSince=null; }
-        internal void ResetFocus() => focusedSince=null;
+        internal void ResetFocus() { focusedSince=null; idleSince=null; }
+        long? idleSince;
+        int remindedStage=-1,idleStage=-1;
+        internal bool IdleReminder(bool stopped,long now) {
+            if(stage!=idleStage || !stopped) { idleStage=stage; idleSince=null; }
+            if(!stopped || !HasDestination || remindedStage==stage) return false;
+            idleSince??=now;
+            if(now-idleSince.Value<90000) return false;
+            remindedStage=stage;
+            return true;
+        }
         internal bool TakePrompt(bool focused,long now) {
             if(!promptPending) return false;
             if(!focused) { ResetFocus(); return false; }

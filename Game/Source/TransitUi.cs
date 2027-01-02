@@ -19,10 +19,10 @@ namespace AudioDrive {
             var settings=speechSettings;
             using(var screen=new VolumeScreen(owner as IMenuSound,value=>speech.SayNvda(value,true))) {
                 screen.AccessibleName=GameLanguage.Text("Объявления и остановки","Announcements and stops");
-                screen.AddToggle(GameLanguage.Text("Звуковой сигнал остановочной зоны","Stop zone sound"),settings.TransitBeacon,v=>settings.TransitBeacon=v);
+                screen.AddToggle(GameLanguage.Text("Звуковой сигнал остановочной зоны","Stop zone beacon"),settings.TransitBeacon,v=>settings.TransitBeacon=v);
                 screen.AddToggle(GameLanguage.Text("Сообщать расстояние до остановки","Announce the distance to the stop"),settings.TransitApproach,v=>settings.TransitApproach=v);
                 screen.AddToggle(GameLanguage.Text("Сообщать о завершении посадки","Announce when boarding is complete"),settings.TransitReady,v=>settings.TransitReady=v);
-                screen.AddToggle(GameLanguage.Text("Сообщать количество вошедших и вышедших","Announce passenger counts"),settings.TransitCounts,v=>settings.TransitCounts=v);
+                screen.AddToggle(GameLanguage.Text("Сообщать количество вошедших и вышедших","Announce how many passengers boarded and got off"),settings.TransitCounts,v=>settings.TransitCounts=v);
                 screen.AddToggle(GameLanguage.Text("Подсказывать момент объявления","Prompt for passenger announcements"),settings.TransitPrompt,v=>settings.TransitPrompt=v);
                 screen.AddAction(GameLanguage.Text("Язык названий остановок","Stop name language"),()=>{
                     int i=ChoiceScreen.ChooseAt(screen,GameLanguage.Text("Язык названий остановок","Stop name language"),Array.IndexOf(TransitInformer.Languages,settings.TransitLanguage),
@@ -87,7 +87,11 @@ namespace AudioDrive {
             return string.IsNullOrWhiteSpace(l.Network)?string.IsNullOrWhiteSpace(l.Operator)?GameLanguage.Text("Прочие маршруты","Other routes"):l.Operator:
                 l.Network+(string.IsNullOrWhiteSpace(l.Operator)||l.Network==l.Operator?"":". "+l.Operator);
         }
-        static string Km(double m) {return m<1000?GameLanguage.Meters(m,shortRussian:true):(m/1000).ToString("0.0")+GameLanguage.Text(" км"," km");}
+        internal static string TravelMinutes(double seconds) {
+            double minutes=Math.Ceiling(seconds/60);
+            return minutes+GameLanguage.Text(" мин",minutes==1 ? " minute" : " minutes");
+        }
+        static string Km(double m) {return m<1000?GameLanguage.Meters(m,shortRussian:true):(m/1000).ToString("0.0",GameLanguage.Culture)+GameLanguage.Text(" км"," km");}
         void TransitMenu(RentalBase rental) {
             var d=tripProfiles.Active;
             if(d.TransitJob!=null){ResumeTransit();return;}
@@ -138,10 +142,18 @@ namespace AudioDrive {
                             var job=TransitRun.Start(line,spec,path,country,Guid.NewGuid().GetHashCode());
                             job.Shortest=strategy==1;job.Lat=home.Lat;job.Lon=home.Lon;job.Home=rental==null?null:rental.Start;
                             var start=line.Calls[0].Stop;
-                            var fee=money.Price(country,code,EconomyCategory.Taxi,(int)Math.Round((300+.06*job.TripLength+35*line.Calls.Length)*spec.Factor/100));
+                            var fee=Realism.Payment(money.Price(country,code,EconomyCategory.Taxi,(int)Math.Round((300+.06*job.TripLength+35*line.Calls.Length)*spec.Factor/100)));
+                            var last=line.Calls.Last().Stop;
+                            double outbound=TransitRun.EstimateTransferSeconds(home,start),inbound=TransitRun.EstimateTransferSeconds(last,home);
+                            double runTime=job.TripLength/(spec.Limit/6.0)+spec.Dwell*line.Calls.Length;
                             string info=LineName(line)+". "+Network(line)+". "+Km(job.TripLength)+GameLanguage.Text(". Остановок ",". Stops: ")+line.Calls.Length+
                                 GameLanguage.Text(". До начала ",". Distance to start: ")+Km(home.Distance(start.Lat,start.Lon))+GameLanguage.Text(". Ориентировочно ",". Estimated time: ")+
-                                Math.Ceiling((job.TripLength/(spec.Limit/6.0)+spec.Dwell*line.Calls.Length)/60)+GameLanguage.Text(" мин. Базовая оплата "," minutes. Base pay: ")+money.DescribeAmount(code,fee)+".";
+                                TravelMinutes(runTime)+GameLanguage.Text(". Базовая оплата ",". Base pay: ")+money.DescribeAmount(code,fee)+"."+
+                                TransitRun.StopRule(line,spec)+GameLanguage.Text(
+                                    $" Примерное время в пути до начала рейса: {TravelMinutes(outbound)}, обратно: {TravelMinutes(inbound)}.",
+                                    $" Estimated travel time to the first stop: {TravelMinutes(outbound)}. Return trip: {TravelMinutes(inbound)}.")+
+                                (rental!=null && rental.Expires<=tripTime.Now.AddSeconds(outbound+runTime+inbound) ?
+                                    GameLanguage.Text(" К возвращению аренда может закончиться."," Your rental may expire before you get back.") : "");
                             while(true) {
                                 int action=ChoiceScreen.Choose(ActiveScreen,info,GameLanguage.Text("Принять поручение","Accept assignment"),GameLanguage.Text("Просмотреть остановки","View stops"),GameLanguage.Text("Информация о маршруте","Route information"),GameLanguage.Text("Назад","Back"));
                                 if(action==1) {ShowCalls(line,path);continue;}
@@ -152,7 +164,7 @@ namespace AudioDrive {
                                 if(action!=0)break;
                                 if(CountryAccess.Effective(d,country).Status<CountryStatus.Work){ShowResult(GameLanguage.Text("Для работы в стране отправления нужно разрешение.","You need permission to work in the departure country."));break;}
                                 if(path.Points.Any(p=>{string c=TransitCountry(p,false);return c!=null&&c!=country&&CountryAccess.Effective(d,c).Status==CountryStatus.None;})){
-                                    ShowResult(GameLanguage.Text("Для проезда через другую страну нужен статус гостя.","You need visitor status to travel through another country."));break;
+                                    ShowResult(GameLanguage.Text("Для проезда через другую страну нужен статус гостя.","You need guest status to travel through another country."));break;
                                 }
                                 job.Attraction=line.Calls.Select(c=>DemandFactor(c)).ToArray();
                                 d.TransitJob=job;
@@ -186,7 +198,7 @@ namespace AudioDrive {
         }
         TransitPath PrepareTransit(Func<TransitPath> build) {
             try {
-                return LoadWithStatus(GameLanguage.Text("Расчёт пути общественного транспорта.","Calculating the public transit route."),_=>Task.Run(build)).GetAwaiter().GetResult();
+                return LoadWithStatus(GameLanguage.Text("Расчёт пути общественного транспорта.","Calculating the public transport route."),_=>Task.Run(build)).GetAwaiter().GetResult();
             } catch(Exception error) {
                 ShowResult(GameLanguage.Text("Не удалось рассчитать путь. ","Could not calculate the route. ")+error.Message);
                 return null;
@@ -247,17 +259,20 @@ namespace AudioDrive {
         void ShowCalls(TransitLine l,TransitPath path) {
             var transfers=Transfers(l);
             ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Остановки","Stops"),l.Calls.Select((c,i)=>(i+1)+". "+StopName(l,i)+". "+Km(path.At[i]-path.At[0])+transfers[i]+
-                (c.Stop.Request||c.Platform!=null&&c.Platform.Request?GameLanguage.Text(". По требованию",". On request"):"")+
+                (c.OnRequest?GameLanguage.Text(". По требованию",". On request"):"")+
                 (c.EntryOnly?GameLanguage.Text(". Только посадка",". Boarding only"):c.ExitOnly?GameLanguage.Text(". Только высадка",". Exit only"):"")).Concat(new[]{GameLanguage.Text("Назад","Back")}).ToArray());
         }
         void ResumeTransit() {
             var d=tripProfiles.Active;var job=d.TransitJob;
+            // The passenger service and the ride back have already ended. The line may
+            // have disappeared in a map update and isn't needed to finish at the base.
+            if(job.Stage=="home") { TransitSequence(job,null,null,null); return; }
             var line=world.Transit.Lines.FirstOrDefault(l=>l.Id==job.Line);
             var spec=line==null?null:TransitSpec.All.FirstOrDefault(s=>s.Mode==line.Mode);
             var path=spec==null?null:PrepareTransit(()=>TransitPath.Build(world,line,spec,job.Shortest));
-            if(path==null||job.Exits==null||job.Exits.Length!=line.Calls.Length||job.Index<0||job.Index>=job.Exits.Length||
+            if(path==null||!job.ValidProgress(line.Calls.Length)||
                 Math.Abs(job.TripLength-path.At.Last()+path.At[0])>10) {
-                if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Карта рейса недоступна или изменилась.","The map for this service is unavailable or has changed."),GameLanguage.Text("Вернуться в главное меню","Return to main menu"),GameLanguage.Text("Отменить поручение","Cancel assignment"))==1) {
+                if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Карта рейса недоступна или изменилась.","The map for this service is unavailable or has changed."),GameLanguage.Text("Вернуться в главное меню","Return to the main menu"),GameLanguage.Text("Отменить поручение","Cancel assignment"))==1) {
                     d.TransitJob=null;SaveTripTime();
                 } else trip.Close();
                 return;
@@ -276,11 +291,12 @@ namespace AudioDrive {
                 }
                 if(job.Stage=="drive") {
                     if(!TransitScreen(job,l,path,s,false))return;
-                    FinishTransit(job,s,d);
+                    if(SettleTransit(job,s,d,money,SaveTripTime)) sound.Play(Cue.OrderComplete);
                 }
                 if(job.Stage=="return") {
-                    if(!job.ReportRead&&!string.IsNullOrEmpty(job.Report)) {
-                        ShowTransitDetails(GameLanguage.Text("Итоги рейса","Service report"),job.Report.Split('\n'),GameLanguage.Text("Закрыть отчёт","Close report"));
+                    string report=job.ReportRead ? null : TransitReport(job,money);
+                    if(!string.IsNullOrEmpty(report)) {
+                        ShowTransitDetails(GameLanguage.Text("Итоги рейса","Service report"),report.Split('\n'),GameLanguage.Text("Закрыть отчёт","Close report"));
                         job.ReportRead=true;
                         SaveTripTime();
                     }
@@ -290,17 +306,27 @@ namespace AudioDrive {
                 }
                 if(job.Home!=null&&!d.Rentals.Any(r=>r.Start==job.Home&&r.Active(tripTime.Now)&&
                     home.Distance(r.Location.Latitude,r.Location.Longitude)<1)) {
-                    ShowResult(GameLanguage.Text("Аренда завершилась. Служба доставит вас и автомобиль на постоянную базу.","Your rental has ended. A service will take you and your vehicle to your permanent base."));
+                    var storageReminder=TripWarnings.LeftBehind(d.Rentals.FirstOrDefault(r=>r.Start==job.Home &&
+                        home.Distance(r.Location.Latitude,r.Location.Longitude)<1));
                     var address=HomeAddress(world,d,null);
                     var target=address==null?null:RoutePlan.StartAt(world,address);
-                    if(target==null){ShowResult(GameLanguage.Text("Включите карту постоянной базы.","Enable the map for your permanent base."));trip.Close();return;}
-                    var leg=PrepareTransit(()=>TransitPath.RoadTrip(world,home,new TransitStop{Lat=d.Base.Latitude,Lon=d.Base.Longitude}));
-                    if(leg==null){ShowResult(GameLanguage.Text("Нет автомобильного пути до постоянной базы.","No driving route to your permanent base."));trip.Close();return;}
-                    car.SetStart(target.Item1,target.Item2);
-                    AdvanceAtBase(TimeSpan.FromSeconds(leg.Seconds));
+                    var leg=target==null ? null : PrepareTransit(()=>TransitPath.RoadTrip(world,home,new TransitStop{Lat=d.Base.Latitude,Lon=d.Base.Longitude}));
+                    if(leg!=null) {
+                        ShowResult(GameLanguage.Text("Аренда завершилась. Служба доставит вас и автомобиль на постоянную базу.","Your rental has ended. You and your vehicle will be taken back to your permanent base.")+storageReminder);
+                        var arrival=car.TransportTo(world,target.Item1,target.Item2);
+                        arrival.AdvanceParkedTime(leg.Seconds);
+                        EndTransit(job,d,()=>CommitParkedTime(tripTime.Now.AddSeconds(leg.Seconds),arrival));
+                        ArriveAfterTransfer(arrival);
+                        return;
+                    }
+                    // The car is still parked at the former rental. Don't force a retry on every load.
+                    if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text(
+                        "Аренда завершилась. На включённых картах нет пути до постоянной базы.",
+                        "Your rental has ended. There’s no route to your permanent base on the enabled maps.")+storageReminder,
+                        GameLanguage.Text("Остаться с автомобилем у прежнего жилья","Stay with your car at the former rental"),
+                        GameLanguage.Text("Вернуться в главное меню","Return to the main menu"))!=0) return;
                 }
-                d.TransitJob=null;
-                SaveTripTime();
+                EndTransit(job,d,SaveTripTime);
             } finally {
                 transitBusy=wasBusy;
                 if(trip!=null) {
@@ -308,6 +334,12 @@ namespace AudioDrive {
                     if(d.TransitJob!=null)trip.Close();
                 }
             }
+        }
+        internal static void EndTransit(TransitRun job,DriverProfile driver,Action save) {
+            if(driver.TransitJob!=job || job.Stage!="home") return;
+            driver.TransitJob=null;
+            try { save(); }
+            catch { driver.TransitJob=job; throw; }
         }
         void CompleteInstantTransfer(TransitRun job,double seconds) {
             string previousStage=job.Stage;
@@ -325,12 +357,15 @@ namespace AudioDrive {
         }
         bool TransitTaxi(TransitRun job,TransitStop start,TransitStop finish,TransitLine l,TransitSpec spec) {
             if(!job.TaxiInProgress&&job.TaxiMeters<=0&&start.Distance(finish.Lat,finish.Lon)<30)return true;
+            var estimate=TransitRun.EstimateTransferSeconds(start,finish);
             int pick=job.TaxiInProgress||job.TaxiMeters>0 ? 1 :
-                ChoiceScreen.Choose(ActiveScreen,job.Stage=="out"?GameLanguage.Text("Поездка к началу маршрута","Travel to the start of the route"):GameLanguage.Text("Возвращение на базу","Return to base"),
-                    GameLanguage.Text("Мгновенная поездка","Instant travel"),GameLanguage.Text("Поехать на такси","Take a taxi"),GameLanguage.Text("Сохранить и выйти в главное меню","Save and return to main menu"));
+                ChoiceScreen.Choose(ActiveScreen,(job.Stage=="out"?GameLanguage.Text("Поездка к началу маршрута","Travel to the start of the route"):GameLanguage.Text("Возвращение на базу","Return to base"))+
+                    GameLanguage.Text(". Примерное время в пути: ",". Estimated travel time: ")+TravelMinutes(estimate)+"."+
+                    TripWarnings.Deadlines(tripProfiles.Active,tripTime.Now,tripTime.Now.AddSeconds(estimate)),
+                    GameLanguage.Text("Мгновенная поездка","Instant travel"),GameLanguage.Text("Поехать на такси","Take a taxi"),GameLanguage.Text("Сохранить и выйти в главное меню","Save and return to the main menu"));
             if(pick<0||pick>1)return false;
             if(pick==0) {
-                CompleteInstantTransfer(job,TransitRun.EstimateTransferSeconds(start,finish));
+                CompleteInstantTransfer(job,estimate);
                 return true;
             }
             var path=PrepareTransit(()=>TransitPath.RoadTrip(world,start,finish));
@@ -349,13 +384,37 @@ namespace AudioDrive {
             job.TaxiInProgress=false;job.TaxiLength=job.TaxiMeters=0;
             return true;
         }
-        void FinishTransit(TransitRun j,TransitSpec s,DriverProfile d) {
-            if(j.Stage!="drive")return;
-            j.Stage="return";
-            j.Report=GameLanguage.Text("Рейс не завершён. Вознаграждение не начислено.","Run incomplete. You did not earn a reward.");
-            if(j.Success) {
-                if(d.FinishedLines==null)d.FinishedLines=new List<long>();
-                bool first=!d.FinishedLines.Contains(j.Line);
+        internal static string TransitReport(TransitRun j,GameCurrencies money) {
+            var receipt=j.Receipt;
+            if(receipt==null) return j.Report;
+            if(!receipt.Completed) return GameLanguage.Text("Рейс не завершён. Вознаграждение не начислено.","Service incomplete. No reward earned.")+j.FailureReason();
+            if(!money.TryCurrencyFor(j.Country,out var code) || receipt.Currency!=code ||
+                !System.Numerics.BigInteger.TryParse(receipt.MinorUnits,System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture,out var payment)) return j.Report;
+            bool first=receipt.First;
+            int xp=receipt.Experience,rep=receipt.Reputation;
+            return GameLanguage.Text("Рейс завершён.","Service completed.")+(first?GameLanguage.Text(" Пройден впервые."," First time completing this route."):"")+"\n"+Km(j.TripLength)+GameLanguage.Text(". Время в рейсе ",". Service duration: ")+TravelMinutes(j.Elapsed)+GameLanguage.Text(". Остановок обслужено ",". Stops served: ")+j.Served+
+                    GameLanguage.Text(", пропущено ",", missed: ")+j.Missed+GameLanguage.Text(", точно ",", stopped on target: ")+j.Perfect+GameLanguage.Text(".\nПеревезено пассажиров ",".\nPassengers transported: ")+j.Boarded+GameLanguage.Text(". Объявлений ",". Announcements: ")+j.Spoken+GameLanguage.Text(" из "," of ")+j.Required+
+                    GameLanguage.Text(".\nОплата ",".\nPay: ")+money.DescribeAmount(code,payment)+GameLanguage.Text(". Опыт ",". XP: ")+xp+GameLanguage.Text(". Репутация ",". Reputation: ")+rep+".";
+        }
+        internal static bool SettleTransit(TransitRun j,TransitSpec s,DriverProfile d,GameCurrencies money,Action save) {
+            if(j.Stage!="drive" || d.TransitJob!=j) return false;
+            var previousReceipt=j.Receipt;
+            var previousWallet=d.Wallet;
+            var previousNeeds=d.Needs;
+            var previousLines=d.FinishedLines;
+            var previousApps=d.GovApps;
+            var previousAccount=Government.Account(d,j.Country);
+            long previousRank=previousAccount?.Reputation??0;
+            var previousXp=(d.Experience,d.SkillExperienceRemainder);
+            try {
+                j.Stage="return";
+                if(!j.Success) {
+                    j.Receipt=new TransitReceipt();
+                    save();
+                    return false;
+                }
+                bool first=previousLines?.Contains(j.Line)!=true;
                 string code=money.CurrencyFor(j.Country);
                 var payment=Realism.Payment(money.Price(j.Country,code,EconomyCategory.Taxi,j.Cents(s)),j.UsedRelaxedDriving);
                 decimal rest;
@@ -364,19 +423,33 @@ namespace AudioDrive {
                 Government.Initialize(d);
                 var account=Government.Account(d,j.Country);
                 if(account==null)d.GovApps[j.Country]=account=new TaxiAccount();
-                account.Reputation+=rep;
+                account.Reputation=checked(account.Reputation+rep);
+                d.Wallet=previousWallet==null ? new() : new(previousWallet,previousWallet.Comparer);
                 money.Credit(d,code,payment);
-                d.Experience+=xp; d.SkillExperienceRemainder=rest;
-                if(first)d.FinishedLines.Add(j.Line);
-                d.CurrentNeeds.Hunger=d.CurrentNeeds.Thirst=0;
-                j.Report=GameLanguage.Text("Рейс завершён.","Service completed.")+(first?GameLanguage.Text(" Пройден впервые."," First completion."):"")+"\n"+Km(j.TripLength)+GameLanguage.Text(". Время в рейсе ",". Time in service: ")+Math.Ceiling(j.Elapsed/60)+GameLanguage.Text(" мин. Остановок обслужено "," minutes. Stops served: ")+j.Served+
-                    GameLanguage.Text(", пропущено ",", missed: ")+j.Missed+GameLanguage.Text(", точно ",", accurately aligned: ")+j.Perfect+GameLanguage.Text(".\nПеревезено пассажиров ",".\nPassengers carried: ")+j.Boarded+GameLanguage.Text(". Объявлений ",". Announcements: ")+j.Spoken+GameLanguage.Text(" из "," of ")+j.Required+
-                    GameLanguage.Text(".\nОплата ",".\nPay: ")+money.DescribeAmount(code,payment)+GameLanguage.Text(". Опыт ",". Experience: ")+xp+GameLanguage.Text(". Репутация ",". Reputation: ")+rep+".";
-                sound.Play(Cue.OrderComplete);
+                d.Experience=checked(d.Experience+xp); d.SkillExperienceRemainder=rest;
+                if(first) {
+                    d.FinishedLines=previousLines==null ? new() : new(previousLines);
+                    d.FinishedLines.Add(j.Line);
+                }
+                d.Needs=new DriverNeeds {Alertness=d.CurrentNeeds.Alertness};
+                j.Receipt=new TransitReceipt {Completed=true,First=first,Currency=code,
+                    MinorUnits=payment.ToString(System.Globalization.CultureInfo.InvariantCulture),Experience=xp,Reputation=rep};
+                save();
+                return true;
+            } catch {
+                j.Stage="drive";
+                j.Receipt=previousReceipt;
+                d.Wallet=previousWallet;
+                d.Needs=previousNeeds;
+                d.FinishedLines=previousLines;
+                d.GovApps=previousApps;
+                if(previousAccount!=null) previousAccount.Reputation=previousRank;
+                else previousApps?.Remove(j.Country);
+                (d.Experience,d.SkillExperienceRemainder)=previousXp;
+                throw;
             }
-            SaveTripTime();
         }
-        static string TransitHelp => GameLanguage.Text("E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. В трамвае Shift+F3 — ближайшее пересечение с улицей. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl+R — радиоприёмник. Ctrl+Shift+R — включить или выключить радио. Ctrl+H — пути выше и ниже. Ctrl T — телефон. T — время. Плюс и минус — скорость времени. Shift+W — окна наземного транспорта. Tab — меню.","E toggles power. W accelerates. S brakes. A and D change lanes. F4 reports the current segment. F5 reports nearby points of interest. Ctrl+M opens point of interest search. L reports your location. Shift+L gives details. Ctrl+Shift+T shows segment tags. In buses, minibuses and trolleybuses, the left and right arrows select turns. F3 reports a junction. On trams, Shift+F3 reports the next intersection with a street. F8 gives navigation guidance. Ctrl+N recalculates the route to the stop. Shift+U turns the vehicle around. For boarding, use the outermost available lane on the stop side. Alt+F4 saves the service and returns to the main menu. X operates the doors. V makes a passenger announcement. P toggles autopilot. F2 reports speed. F7 reports the next stop. F9 reports service progress. F10 reports passengers. Ctrl+R opens the radio. Ctrl+Shift+R toggles the radio. Ctrl+H reports routes above and below. Ctrl+T opens the phone. T reports the time. Plus and minus change time speed. Shift+W operates the windows in surface vehicles. Tab opens the menu.");
+        const string TransitHelp="E — питание. W — разгон. S — торможение. A и D — смена полосы на дороге. F4 — участок пути. F5 — ориентиры рядом. Ctrl M — поиск ориентиров. L — местоположение, Shift L — подробности. Ctrl Shift T — теги пути. В автобусе, маршрутке и троллейбусе стрелки влево и вправо выбирают поворот. F3 — развилка. В трамвае Shift+F3 — ближайшее пересечение с улицей. F8 — навигатор. Ctrl+N — перестроить маршрут к остановке. Shift+U — разворот на месте. Для посадки займите крайнюю доступную полосу со стороны остановки. Alt+F4 — сохранить рейс и выйти в главное меню. X — двери. V — объявление. P — автопилот. F2 — скорость. F7 — остановка. F9 — рейс. F10 — пассажиры. Ctrl+R — радиоприёмник. Ctrl+Shift+R — включить или выключить радио. Ctrl+H — пути выше и ниже. Ctrl T — телефон. T — время. Знак равенства и минус — скорость игрового времени. Shift+W — окна наземного транспорта. Tab — меню.";
         bool TransitScreen(TransitRun j,TransitLine line,TransitPath path,TransitSpec spec,bool taxi) {
             using var previousRadio=sound.Radio.LeaveVehicle();
             using(var f=new Form {Text=Program.GameName,AccessibleRole=AccessibleRole.Window,KeyPreview=true,StartPosition=FormStartPosition.CenterParent})
@@ -389,7 +462,7 @@ namespace AudioDrive {
                 var service=onRoad?new TransitRoad(world,j,path,spec,observer):null;
                 if(onRoad && !service.Available) {
                     if(ChoiceScreen.Choose(ActiveScreen,GameLanguage.Text("Рядом нет доступной дороги. Проверьте загруженные карты.","No drivable road nearby. Check the downloaded maps."),
-                        GameLanguage.Text("Сохранить рейс и выйти в главное меню","Save your run and return to the main menu"),GameLanguage.Text("Прекратить рейс без награды","End service without a reward"))==1) {
+                        GameLanguage.Text("Сохранить рейс и выйти в главное меню","Save this service and return to the main menu"),GameLanguage.Text("Прекратить рейс без награды","End service without a reward"))==1) {
                         tripProfiles.Active.TransitJob=null;
                         SaveTripTime();
                         trip.Close();
@@ -504,7 +577,7 @@ namespace AudioDrive {
                         stop(j.Index);
                         if(line.Mode=="subway"||transfers[j.Index].Length<120)phrase(transfers[j.Index]);
                         if(j.Last)phrase(GameLanguage.Text("Конечная. Просьба освободить салон.",
-                            "This is the final stop. Please leave the vehicle."));
+                            "This is the final stop. Please exit the vehicle."));
                     }
                     bool arrival=!j.Departure && j.Index>0;
                     if(!arrival)sound.Play(Cue.ItemMove);
@@ -556,7 +629,7 @@ namespace AudioDrive {
                         j.Approach(line,spec,tripTime.Now);
                         if(!j.Passing) {
                             if(j.Auto && level==0)tripTime.SetRate(0);
-                            if(j.Exits[j.Index]>0&&line.Calls[j.Index].Stop.Request)sound.Play(Cue.RailBell,0,true);
+                            if(j.Exits[j.Index]>0&&line.Calls[j.Index].OnRequest)sound.Play(Cue.RailBell,0,true);
                             else if(speechSettings.TransitPrompt)sound.Play(Cue.OrderFound);
                             if(speechSettings.TransitApproach&&(!j.Auto||level<3))say(j.Index==0?GameLanguage.Text("Начальная остановка. ","First stop. ")+next():next());
                         }
@@ -569,7 +642,7 @@ namespace AudioDrive {
                                 j.Ready=true;
                                 if(!j.Last){j.Departure=true;j.Announced=false;j.Required++;}
                                 if(speechSettings.TransitPrompt)sound.Play(Cue.ItemMove); j.Wait=1;
-                                if(!j.Auto||level<2){tripTime.SetRate(0);if(speechSettings.TransitReady)say(j.Last?GameLanguage.Text("Высадка завершена. Закройте двери.","All passengers have alighted. Close the doors."):GameLanguage.Text("Посадка завершена.","Boarding complete."));}
+                                if(!j.Auto||level<2){tripTime.SetRate(0);if(speechSettings.TransitReady)say(j.Last?GameLanguage.Text("Высадка завершена. Закройте двери.","All passengers have exited. Close the doors."):GameLanguage.Text("Посадка завершена.","Boarding complete."));}
                             }
                         } else if(j.Auto&&level>=2 && (j.Wait-=dt)<=0)door();
                         return;
@@ -661,7 +734,7 @@ namespace AudioDrive {
                         case Keys.Tab:case Keys.Escape:
                             bool browse=false;
                             menu(()=>{
-                                int m=ChoiceScreen.Choose(f,GameLanguage.Text("Меню рейса","Service menu"),GameLanguage.Text("Продолжить","Continue"),GameLanguage.Text("Радиоприёмник","Radio"),GameLanguage.Text("Настройки общественного транспорта","Public transport settings"),GameLanguage.Text("Список остановок","Stop list"),GameLanguage.Text("Управление","Controls"),GameLanguage.Text("Сохранить и выйти в главное меню","Save and return to main menu"),taxi?GameLanguage.Text("Завершить поездку на такси мгновенно","Finish taxi ride instantly"):GameLanguage.Text("Прекратить рейс","End service"),GameLanguage.Text("Ориентиры","Points of interest"),GameLanguage.Text("Местоположение","Location"),GameLanguage.Text("Теги участка пути","Segment tags"));
+                                int m=ChoiceScreen.Choose(f,GameLanguage.Text("Меню рейса","Service menu"),GameLanguage.Text("Продолжить","Continue"),GameLanguage.Text("Радиоприёмник","Radio"),GameLanguage.Text("Настройки общественного транспорта","Public transport settings"),GameLanguage.Text("Список остановок","Stop list"),GameLanguage.Text("Управление","Controls"),GameLanguage.Text("Сохранить и выйти в главное меню","Save and return to the main menu"),taxi?GameLanguage.Text("Завершить поездку на такси мгновенно","Finish taxi ride instantly"):GameLanguage.Text("Прекратить рейс","End service"),GameLanguage.Text("Ориентиры","Points of interest"),GameLanguage.Text("Местоположение","Location"),GameLanguage.Text("Теги участка пути","Route segment tags"));
                                 if(m==7)browse=true;
                                 if(m==8)ShowMapLocation();
                                 if(m==9)ShowCurrentRoadTags();
@@ -674,7 +747,7 @@ namespace AudioDrive {
                                 if(m==4)say(LocalizedTransitHelp);
                                 if(m==5)f.Close();
                                 if(m==6&&taxi){CompleteInstantTransfer(j,path.Seconds*(1-j.TaxiMeters/Math.Max(1,path.Length)));completed=true;f.Close();}
-                                else if(m==6 && ChoiceScreen.Choose(f,GameLanguage.Text("Прекратить рейс без награды?","End this run without a reward?"),GameLanguage.Text("Нет","No"),GameLanguage.Text("Да","Yes"))==1){aborted=true;j.Ready=false;f.Close();}
+                                else if(m==6 && ChoiceScreen.Choose(f,GameLanguage.Text("Прекратить рейс без награды?","End this service without a reward?"),GameLanguage.Text("Нет","No"),GameLanguage.Text("Да","Yes"))==1){aborted=true;j.Ready=false;f.Close();}
                             });
                             if(browse)await landmarks();
                             break;
@@ -691,7 +764,7 @@ namespace AudioDrive {
                             else say(string.Join(". ",MapLocation.Describe(world,observer,false))+
                                 (tramStreets==null?"":". "+tramStreets.Describe()));
                             break;
-                        case Keys.F9:say(LineName(line)+". "+(taxi?GameLanguage.Text("До прибытия ","Distance to arrival: ")+Km(path.Length-j.TaxiMeters):GameLanguage.Text("Обслужено ","Served: ")+j.Served+GameLanguage.Text(". Пропущено ",". Missed: ")+j.Missed+GameLanguage.Text(". Осталось ",". Remaining: ")+Km(path.At.Last()-j.Distance)));break;
+                        case Keys.F9:say(LineName(line)+". "+(taxi?GameLanguage.Text("До прибытия ", "Distance remaining: ")+Km(path.Length-j.TaxiMeters):GameLanguage.Text("Обслужено ","Served: ")+j.Served+GameLanguage.Text(". Пропущено ",". Missed: ")+j.Missed+GameLanguage.Text(". Осталось ",". Remaining: ")+Km(path.At.Last()-j.Distance)+"."+j.MissWarning(line,spec)));break;
                         default:
                             if(taxi)return;
                             switch(e.KeyCode) {
@@ -721,7 +794,7 @@ namespace AudioDrive {
                                 case Keys.F8:say(onRoad?guidance():next());break;
                                 case Keys.F7:say(next());break;
                                 case Keys.F6:say((j.Power?GameLanguage.Text("Питание включено. ","Power on. "):GameLanguage.Text("Питание отключено. ","Power off. "))+(j.Doors?j.Ready?GameLanguage.Text("Посадка завершена.","Boarding complete."):GameLanguage.Text("Идёт посадка.","Boarding in progress."):GameLanguage.Text("Двери закрыты.","Doors closed.")));break;
-                                case Keys.F10:say(GameLanguage.Text("В салоне ","On board: ")+j.Onboard+GameLanguage.Text(" из "," of ")+j.Capacity+GameLanguage.Text(". Свободно ",". Free spaces: ")+(j.Capacity-j.Onboard)+GameLanguage.Text(". На следующей остановке выходят ",". Alighting at the next stop: ")+(j.Doors&&!j.Last?j.Exits[j.Index+1]:j.Exits[j.Index])+GameLanguage.Text(". Всего перевезено ",". Passengers carried: ")+j.Boarded);break;
+                                case Keys.F10:say(GameLanguage.Text("В салоне ","On board: ")+j.Onboard+GameLanguage.Text(" из "," of ")+j.Capacity+GameLanguage.Text(". Свободно ",". Available spaces: ")+(j.Capacity-j.Onboard)+GameLanguage.Text(". На следующей остановке выходят ",". Getting off at the next stop: ")+(j.Doors&&!j.Last?j.Exits[j.Index+1]:j.Exits[j.Index])+GameLanguage.Text(". Всего перевезено ",". Passengers transported: ")+j.Boarded);break;
                                 case Keys.H:sound.Play(spec.HornSound,0,true);break;
                                 case Keys.P:if(onRoad && !j.Auto && service.Detached && !j.Doors){say(lost);break;}j.Auto=!j.Auto;if(j.Auto&&!j.Power){j.Power=true;sound.Play(spec.PowerSound(true));}say(j.Auto?GameLanguage.Text("Автопилот. ","Autopilot. ")+levels[speechSettings.TransitLevel]:GameLanguage.Text("Автопилот выключен.","Autopilot off."));break;
                                 case Keys.W:case Keys.S:
@@ -743,8 +816,10 @@ namespace AudioDrive {
                         var before=tripTime.Now;
                         double speedBeforeTick=j.Speed;
                         double previousDistance=j.Distance;
+                        double previousTravel=observer.Travel;
                         tripTime.Running=true;transitLoop.Advance(tripTime,real);
-                        if(!taxi && Realism.IgnoreClosures && j.Distance!=previousDistance) j.UsedRelaxedDriving=true;
+                        if(!taxi && Realism.IgnoreClosures && (j.Distance!=previousDistance || observer.Travel>previousTravel))
+                            j.UsedRelaxedDriving=true;
                         d.Needs=d.CurrentNeeds.After(tripTime.Now-before,d.Gender,NeedsActivity.Awake,d);
                         CheckAlarm();
                         var notice=sound.Radio.TakeNotice();
@@ -759,7 +834,7 @@ namespace AudioDrive {
                                 NotifyJunction(observer.NextJunction());
                                 int index;
                                 string prompt=observer.Guidance(out index,Math.Min(180,Math.Max(42,j.Speed*7)));
-                                if(guides.Checked && index>=0 && index!=maneuver)Say(prompt,false,SpeechGroup.Navigation);
+                                if(speechSettings.AutomaticHints && index>=0 && index!=maneuver)Say(prompt,false,SpeechGroup.Navigation);
                                 maneuver=index;
                             }
                         }
@@ -779,7 +854,14 @@ namespace AudioDrive {
                         observationTime+=elapsed;
                         reportTime+=real;
                         if(observationTime>=.22) {
-                            sound.Environment=environmentEnabled&&!tunnel?outdoors.Sample(world,observer.X,observer.Y,observer.Heading,observer.Lane,observationTime):null;
+                            // Use the occupied lane for passing traffic. A nearby level crossing
+                            // already supplies its own train sound.
+                            bool crossing=onRoad && observer.RoadControls.Approach?.Control?.Kind==ControlKind.Railway &&
+                                observer.RoadControls.Distance<120;
+                            sound.Environment=speechSettings.EnvironmentEnabled&&!tunnel
+                                ? outdoors.Sample(world,observer.X,observer.Y,observer.Heading,observer.Lane,observationTime,
+                                    crossing,onRoad?observer.PhysicalLane:0,onRoad?observer.ShoulderMix:0)
+                                : null;
                             observationTime=0;
                             string border=observations.TakeBoundary();
                             if(border!=null){Say(border,false,SpeechGroup.Administration);reportTime=0;}
@@ -825,11 +907,14 @@ namespace AudioDrive {
                     } catch(Exception err){ticker.Stop();ShowResult(GameLanguage.Text("Рейс приостановлен. ","Service paused. ")+err.Message);f.Close();}
                 };
                 f.Shown+=(o,e)=>{field.Focus();RadioPosition();say(taxi?GameLanguage.Text("Поездка на такси.","Taxi ride."):GameLanguage.Text("Рейс. ","Service. ")+LineName(line)+GameLanguage.Text(". F1 — управление.",". F1 for controls."));watch.Restart();ticker.Start();};
+                sound.PassengerTaxi=taxi;
                 try {f.ShowDialog(trip);}
                 finally {
                     ClearHints();ticker.Stop();sound.SetRoadWarning(null);lastNotice=null;transitObserver=null;sound.Environment=null;transitForm=null;transitPosition=null;tripTime.Running=false;
                     sound.Surface=AudioMix.Classify(car.Lane.Surface);sound.Train=0;sound.Roughness=(float)car.Roughness;
-                    sound.TransitVehicle=0;sound.TransitWindows=false;sound.WindowsOpen=car.WindowsOpen;sound.Beacon=0;tripTime.SetRate(0);
+                    sound.TransitVehicle=0;sound.PassengerTaxi=false;sound.TransitWindows=false;sound.WindowsOpen=car.WindowsOpen;sound.Beacon=0;tripTime.SetRate(0);
+                    // Discard delayed passenger sounds before the next vehicle or the results screen.
+                    sound.EndVehicleAudio();
                 }
                 return completed||aborted;
             }

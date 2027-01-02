@@ -138,7 +138,7 @@ namespace AudioDrive {
                 case LaneSignal.Leaving: return label+GameLanguage.Text(". Скоро закрытие. ",". Closing soon. ")+
                     (inside ? whole ? GameLanguage.Text("Завершите проезд.","Continue until you clear the section.") : GameLanguage.Text("Выйдите в попутную полосу.","Move into a lane in your direction.") : GameLanguage.Text("Въезд закрыт.","Entry closed."));
                 case LaneSignal.Opposing: return label+GameLanguage.Text(". Открыто только для встречного направления.",". Open to oncoming traffic only.");
-                default: return label+GameLanguage.Text(". Оба направления закрыты. ",". Closed in both directions. ")+(inside ? GameLanguage.Text("Освободите участок.","Clear the section.") : GameLanguage.Text("Дождитесь разрешающего сигнала.","Wait for the signal to allow entry."));
+                default: return label+GameLanguage.Text(". Оба направления закрыты. ",". Closed in both directions. ")+(inside ? GameLanguage.Text("Освободите участок.","Clear the section.") : GameLanguage.Text("Дождитесь разрешающего сигнала.","Wait for the signal to proceed."));
             }
         }
     }

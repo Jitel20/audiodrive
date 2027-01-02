@@ -180,7 +180,7 @@ namespace AudioDrive {
                 passageAnnounced=passage;
                 NarrowingNotice=GameLanguage.Text("Сужение через ","Road narrows in ")+GameLanguage.Meters(passage.Distance)+". "+
                     (passage.SignOnly ? "" : passage.Closed ? GameLanguage.Text("Проезд слишком узок для машины.","This section of the road is too narrow for your vehicle.") :
-                        passage.Single ? GameLanguage.Text("Проезд шириной в одну полосу.","The passage is one lane wide.") : GameLanguage.Text("Следите за краями полосы.","Watch the lane edges."));
+                        passage.Single ? GameLanguage.Text("Проезд шириной в одну полосу.","The road is only one lane wide.") : GameLanguage.Text("Следите за краями полосы.","Watch the lane edges."));
             }
             mappedPassage=passage.Geometry ? passage : null;
             if(passage.Closed && passage.Distance<gateDistance) { gateRoad=null; gateDistance=passage.Distance; }

@@ -79,7 +79,7 @@ namespace AudioDrive {
                 string reputation=IsGovernment ? "Government reputation" : "Reputation";
                 int experience=Collected ? PickupReward : Skills.ExperienceQuote(driver,needs,BaseExperience,RewardPenalty);
                 return $"{category}{pickup}: {Pickup.Label}. Destination: {Dropoff.Label}. "+
-                    $"Pickup distance: {PickupMeters/1000.0:0.#} km. Journey: {DeliveryMeters/1000.0:0.#} km. "+
+                    string.Create(GameLanguage.Culture,$"Pickup distance: {PickupMeters/1000.0:0.#} km. Trip distance: {DeliveryMeters/1000.0:0.#} km. ")+
                     $"{payment}: {money.DescribeAmount(Currency,Payment)}. XP: {experience}. "+
                     $"{reputation}: {ReputationQuote(driver,appearance,account).Points}.";
             }
@@ -98,9 +98,8 @@ namespace AudioDrive {
         };
         static string Tag(Spot point,string key) { return MapLocation.Tag(point.Tags,key); }
         internal static FoodCategory? Category(Spot point) {
-            string access=Tag(point,"access"),shop=Tag(point,"shop");
-            if(RoadAccess.Restricted(access) || access=="employees" || access=="members" ||
-                Tag(point,"disused")=="yes" || Tag(point,"abandoned")=="yes" || shop=="farm") return null;
+            string shop=Tag(point,"shop");
+            if(!PointInteraction.PublicService(point) || shop=="farm") return null;
             if(shop=="supermarket" || shop=="convenience" || shop=="food") return FoodCategory.Grocery;
             if(specialty.Contains(shop)) return FoodCategory.Specialty;
             if(Tag(point,"food")=="no" || Tag(point,"takeaway")=="no") return null;
@@ -114,21 +113,37 @@ namespace AudioDrive {
                 default: return null;
             }
         }
-        internal static bool IsOpen(Spot point,DateTimeOffset now) {
+        static bool RequiresKitchen(FoodCategory category) => category is FoodCategory.FastFood or FoodCategory.Cafe or FoodCategory.Restaurant;
+        internal static bool IsOpen(Spot point,DateTimeOffset now,bool requiresKitchen=true) {
             if(point==null) return false;
             if(OpeningHours.Evaluate(OpeningHours.Schedule(point),now)!=OpeningState.Open) return false;
+            if(!requiresKitchen) return true;
             string kitchen=Tag(point,"opening_hours:kitchen");
             return kitchen=="" || OpeningHours.Evaluate(kitchen,now)==OpeningState.Open;
         }
-        internal static bool OpenThroughPickup(Spot point,DateTimeOffset now,double travelSeconds) {
-            if(point==null || double.IsNaN(travelSeconds) || double.IsInfinity(travelSeconds) || travelSeconds<0) return false;
-            var until=now.AddSeconds(travelSeconds+15*60);
-            for(var time=now;time<until;time=time.AddMinutes(1)) if(!IsOpen(point,time)) return false;
-            return IsOpen(point,until);
+        internal static bool OpenThroughPickup(Spot point,DateTimeOffset now,double travelSeconds,bool requiresKitchen=true) {
+            if(point==null || !TryArrival(now,travelSeconds+15*60,out var until) || travelSeconds<0) return false;
+            var hours=OpeningHours.Schedule(point);
+            string kitchen=requiresKitchen ? Tag(point,"opening_hours:kitchen") : "";
+            if(hours=="24/7" && kitchen is "" or "24/7") return true;
+            bool Open(DateTimeOffset time) => OpeningHours.Evaluate(hours,time)==OpeningState.Open &&
+                (kitchen=="" || OpeningHours.Evaluate(kitchen,time)==OpeningState.Open);
+            for(var time=now;time<until;time=time.AddMinutes(1)) {
+                if(!Open(time)) return false;
+                if((until-time).TotalMinutes<=1) break;
+            }
+            return Open(until);
+        }
+        internal static bool TryArrival(DateTimeOffset now,double seconds,out DateTimeOffset arrival) {
+            arrival=default;
+            if(!double.IsFinite(seconds) || seconds<0) return false;
+            try { arrival=now.AddSeconds(seconds); return true; }
+            catch(ArgumentOutOfRangeException) { return false; }
         }
         internal static bool CanOffer(World world,FoodOrder order,DateTimeOffset now) {
             if(order==null || !OrderPool.PointsAvailable(world,order.Pickup,order.Dropoff)) return false;
-            return OpenThroughPickup(order.Pickup.Resolve(world),now,order.PickupTravelSeconds??Math.Max(0,order.PickupMeters)*0.12);
+            return OpenThroughPickup(order.Pickup.Resolve(world),now,order.PickupTravelSeconds??Math.Max(0,order.PickupMeters)*0.12,
+                string.IsNullOrEmpty(order.BrandAppKey) && RequiresKitchen(order.Category));
         }
         internal static BigInteger Quote(GameCurrencies money,FoodCategory category,int pickup,int delivery,string currency,string country="US") {
             var cents=Math.Max(400,300+(delivery*80+500)/1000)*FoodRank.For(category).Rate;
@@ -150,9 +165,10 @@ namespace AudioDrive {
             int deliveryLimit=brand==null ? 12000 : 20000;
             Func<Spot,bool> local=point=>string.Equals(TaxiService.Country(world,point,sourceCountry),country,StringComparison.OrdinalIgnoreCase);
             var candidates=brand==null ? world.PlacesFor(new[]{"food:"+category},car.X,car.Y,pickupLimit,cancel) : brand.Candidates(world,car.X,car.Y,pickupLimit,cancel);
+            bool requiresKitchen=brand==null && RequiresKitchen(category);
             var venues=candidates.Distinct()
                 .Where(point=>MapLocation.Distance(point,car.X,car.Y)<=pickupLimit &&
-                    (brand==null ? Category(point)==category : brand.Matches(point)) && IsOpen(point,now) && local(point))
+                    (brand==null ? Category(point)==category : brand.Matches(point)) && IsOpen(point,now,requiresKitchen) && local(point))
                 .OrderBy(point=>random.Next()).Take(96).ToArray();
             if(venues.Length==0) return new FoodOrder[0];
             using var routes=new RoutePlan.OrderRouting(world,car,cancel,avoidTolls,avoidFerries);
@@ -173,7 +189,7 @@ namespace AudioDrive {
                     toVenue=routes.Pickup(venue,pickupLimit,country);
                 }
                 if(toVenue==null || brand!=null && toVenue.Meters>pickupLimit) continue;
-                if(!OpenThroughPickup(venue,now,toVenue.EstimatedSeconds)) continue;
+                if(!OpenThroughPickup(venue,now,toVenue.EstimatedSeconds,requiresKitchen)) continue;
                 if(toVenue.Meters>standardPickup && offers.Any(order=>order.PickupMeters>standardPickup)) continue;
                 foreach(var destination in Addresses(world,venue,local,random,cancel,brand==null ? 6500 : deliveryLimit)) {
                     if(destinations.Any(point=>TaxiService.SameStop(point,destination))) continue;

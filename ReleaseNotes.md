@@ -1,13 +1,19 @@
 ## ru
-- Игра готовит карты в отдельном процессе и ограничивает расход памяти. Если памяти не хватает, можно включить меньше регионов и использовать уже подготовленные карты.
-- Новый кеш занимает меньше места на диске. Игра продолжит использовать готовый кеш версии 0.7.4. Сжатие применяется при создании и восстановлении файлов.
-- Ускорен поиск адресов и ориентиров при нескольких включённых картах. Улучшена обработка стыков карт и маршрутов общественного транспорта.
-- При ошибке чтения карты во время поездки игра возвращает вас в меню без перезаписи последнего сохранения. При следующем открытии игра попытается восстановить повреждённые данные.
-- Повышена стабильность озвучивания через SAPI. Если голос не смог произнести сообщение, игра попробует передать его в NVDA.
+- В «Настройках производительности» можно отключить защиту от чрезмерного использования оперативной памяти. По умолчанию защита включена. Смена режима не требует пересборки кеша карт.
+- Исправлены сбои при скачивании карт, в том числе часть случаев ошибки 0x2F8F. Если не удаётся проверить сертификат сервера, игра объяснит причину и подскажет, что проверить.
+- При подготовке карт игра подробнее сообщает о ходе чтения дорог и обработки адресов. Исправлены ошибки поиска, построения маршрутов между регионами и распознавания паромных переправ.
+- Если для оплаты дороги не хватает местной валюты, игра автоматически обменивает другие валюты из кошелька. Комиссия 20% применяется только к недостающей сумме.
+- По клавише F можно узнать примерный запас хода. При снижении уровня топлива до 10% и 3% звучат предупреждения. При вызове эвакуатора учитывается, какое топливо подходит машине.
+- Игра предупреждает об окончании аренды и вещах, оставленных в хранилище. Перед занятием можно узнать, как изменятся голод, жажда и бодрость.
+- На маршрутах общественного транспорта игра сообщает, сколько остановок нужно обслужить, и предупреждает, когда следующий пропуск может сорвать рейс.
+- Исправлены ошибки в заказах и звуковом сопровождении поездок. Улучшены восстановление сохранений, установка обновлений и английская локализация.
 
 ## en
-- AudioDrive now prepares maps in a separate process with a memory limit. If you run out of memory, you can enable fewer regions and reuse any maps you’ve already prepared.
-- New map caches take up less disk space. AudioDrive can still read your 0.7.4 cache and will compress files as it creates or repairs them.
-- Searching for addresses and landmarks is faster with multiple maps enabled. Improved how the game handles overlapping regions and public transit routes.
-- If a map read error interrupts your drive, AudioDrive returns to the menu and leaves your last save intact. It will try to repair the damaged data the next time you open the maps.
-- SAPI speech is more reliable. If a SAPI voice fails to read a message, AudioDrive will try to send it to NVDA.
+- You can now turn off memory protection in Performance settings. It’s on by default. Changing this setting won’t rebuild your map cache.
+- Fixed several map download failures, including some cases of error 0x2F8F. If AudioDrive can’t verify the server’s certificate, it now explains why and suggests what to check.
+- Map preparation now reports more detail as the game reads roads and processes addresses. Fixed issues with search, cross-region routing and ferry connections.
+- If you’re short of local currency at a toll, AudioDrive automatically converts other currencies in your wallet. The 20% fee applies only to the shortfall.
+- Press F to check your estimated driving range. You’ll hear low fuel warnings at 10% and 3%. The towing service now checks which stations sell fuel your car can use.
+- AudioDrive warns you about expiring rentals and items left in storage. Before you start studying, you can check how the session will affect your hunger, thirst and energy.
+- On public transport routes, you’ll hear how many stops you need to serve and when missing one more stop could cause you to fail the service.
+- Fixed issues with jobs and driving sounds. Improved save recovery, update installation and the English translation.

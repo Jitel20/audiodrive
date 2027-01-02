@@ -64,13 +64,21 @@ internal static class ProfileStore {
     static DriverProfiles Read(string path) {
         using var db=Open(path);
         using var versions=db.CreateCommand();
+        // Missing tables and columns both return generic SQLITE_ERROR. Check only on load
+        // so a recoverable schema defect uses the backup without slowing every checkpoint.
+        versions.CommandText="""
+            SELECT (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN ('profiles','revisions'))=2
+                AND (SELECT count(*) FROM pragma_table_info('profiles') WHERE name IN ('digest','payload'))=2
+                AND (SELECT count(*) FROM pragma_table_info('revisions') WHERE name IN ('id','manifest','digest'))=3
+            """;
+        if(versions.ExecuteScalar() is not 1L) throw new InvalidDataException("Неверный формат базы персонажей.");
         versions.CommandText="SELECT manifest,digest FROM revisions ORDER BY id DESC LIMIT 4";
         using var rows=versions.ExecuteReader();
         bool recovered=false;
         while(rows.Read()) {
             try {
-                var bytes=(byte[])rows[0];
-                if(Hash(bytes)!=rows.GetString(1)) throw new InvalidDataException();
+                if(rows[0] is not byte[] bytes) throw new InvalidDataException();
+                if(rows[1] is not string expected || Hash(bytes)!=expected) throw new InvalidDataException();
                 var manifest=JsonSerializer.Deserialize<Manifest>(bytes);
                 if(manifest?.Keys==null) throw new InvalidDataException();
                 var profiles=new DriverProfiles {ActiveId=manifest.ActiveId,Recovered=recovered};

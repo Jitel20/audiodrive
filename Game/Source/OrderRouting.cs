@@ -31,8 +31,8 @@ sealed partial class RoutePlan {
             if(approaches.TryGetValue(key,out var targets)) return targets;
             Lookups++;
             targets=Targets(world,spot,MaxApproachDistance,cancel:cancel);
-            if(approaches.Count>=256) approaches.Clear();
-            if(targets.Count<=64) approaches.Add(key,targets);
+            if(approaches.Count>=256 && MapMemory.Enabled) approaches.Clear();
+            if(targets.Count<=64 || !MapMemory.Enabled) approaches.Add(key,targets);
             return targets;
         }
         internal bool Reachable(Spot spot) => Approach(spot).Count!=0;

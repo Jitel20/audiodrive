@@ -56,7 +56,7 @@ namespace AudioDrive {
         readonly DrivingSound sound;
         readonly ListBox list=new MenuListBox {Dock=DockStyle.Fill,AccessibleName=GameLanguage.Text(
             "Звуковые подсказки водителю. Enter воспроизводит звук, Escape закрывает список",
-            "Driver sound cues. Press Enter to play a sound and Escape to close the list.")};
+            "Driver sound cues. Press Enter to play a sound or Escape to close the list.")};
         GameSoundLesson(DrivingSound sound,IMenuSound menuSound) {
             this.sound=sound;
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window; Size=new Size(690,440); StartPosition=FormStartPosition.CenterParent;
@@ -115,7 +115,7 @@ namespace AudioDrive {
             {Keys.Down,"Стрелка вниз. Следующий пункт меню."},
             {Keys.F1,"F1. В поездке озвучивает сводку горячих клавиш."},
             {Keys.Control|Keys.F1,"Control плюс F1. Открывает полную справку в поездке."},
-            {Keys.F,"F. Сообщает остаток топлива."},
+            {Keys.F,"F. Сообщает остаток топлива и примерный запас хода."},
             {Keys.B,"B. Пристёгивает или отстёгивает ремень. Чтобы взаимодействовать с точкой по F11, отстегните ремень."},
             {Keys.Q,"Q. Сообщает голод, жажду и бодрость персонажа."},
             {Keys.C,"C. Сообщает все денежные средства персонажа."},

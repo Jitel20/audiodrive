@@ -65,6 +65,7 @@ namespace AudioDrive {
 
         public AddressStore(string path,bool regional=false,bool readOnly=false) {
             this.path=path;
+            MapMemory.Track(recent,TrimRecent);
             if(File.Exists(path) && !CacheReadGuard.Invalid(path)) {
                 try {
                     using(var input=Open(path)) {
@@ -245,8 +246,10 @@ namespace AudioDrive {
         }
         // Only index builders may borrow this point. Neither the point nor
         // its tag dictionary may escape the synchronous callback.
-        internal void ScanForIndex(Action<long,Spot> append) {
+        internal void ScanForIndex(Action<long,Spot> append,Action<int> progress=null) {
             using var input=new IndexReader(path,end);
+            long step=Math.Max(1,(end-HeaderSize)/100),next=HeaderSize+step;
+            progress?.Invoke(0);
             var point=new Spot();
             var tags=new Dictionary<string,string>();
             while(input.Position<end) {
@@ -254,7 +257,12 @@ namespace AudioDrive {
                 input.ReadInt64();
                 Read(input,point,tags);
                 append(offset,point);
+                if(progress!=null && input.Position>=next && input.Position<end) {
+                    progress((int)((input.Position-HeaderSize)*100/(end-HeaderSize)));
+                    next=input.Position+step;
+                }
             }
+            progress?.Invoke(100);
         }
         internal IEnumerable<Spot> ReadAt(IEnumerable<long> offsets,bool preserveCount=false) {
             using(var input=Open(path)) {
@@ -388,6 +396,9 @@ namespace AudioDrive {
                 return Array.Empty<Spot>();
             }
         }
+        void TrimRecent() {
+            while(recent.Count>256) recent.Remove(recentOrder.Dequeue());
+        }
         List<Spot> ReadNearby(double x,double y,double radius) {
             Region?.Local(ref x,ref y,ref radius);
             lock(recent) {
@@ -401,8 +412,8 @@ namespace AudioDrive {
                             if(!cells.TryGetValue(key,out offset)) continue;
                             if(input==null) input=Open(path);
                             group=ReadCell(input,offset).ToArray();
-                            if(recent.Count>=256) recent.Remove(recentOrder.Dequeue());
                             recent.Add(key,group); recentOrder.Enqueue(key);
+                            if(MapMemory.Enabled) TrimRecent();
                         }
                         result.AddRange(group);
                     }

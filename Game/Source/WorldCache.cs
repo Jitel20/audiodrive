@@ -241,7 +241,13 @@ namespace AudioDrive {
                     return new BinaryReader(file).ReadInt32();
                 }
             }
+            void UpdateLimits() {
+                ulong free=AvailableMiB();
+                Limit=free<512 ? 12 : free<1024 ? 24 : 48;
+                SearchLimit=free<512 ? 48 : free<1024 ? 96 : free<2048 ? 160 : 320;
+            }
             void Trim() {
+                if(!MapMemory.Enabled) return;
                 while(recent.Count>(searches==0 ? Limit : SearchLimit)) {
                     resident.Remove(recent.Last.Value.Id);
                     recent.RemoveLast();
@@ -274,6 +280,7 @@ namespace AudioDrive {
             internal Pages(string path,IReadOnlyList<Spot> nodes,long[] offsets,byte[] checks) {
                 this.checks=checks;
                 this.path=path; Nodes=nodes; this.offsets=offsets;
+                MapMemory.Track(recent,()=>{ UpdateLimits(); Trim(); });
                 if(nodes is JunctionTable table) {
                     Extent=table.Extent;
                     table.Attach(this);
@@ -310,8 +317,7 @@ namespace AudioDrive {
                 using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,262144))
                 using(var input=new BinaryReader(stream)) {
                     stream.Position=44;
-                    ulong free=AvailableMiB();
-                    return new RouteBounds(path,input,cancel,free<512 ? 256 : free<2048 ? 1024 : free<4096 ? 2048 : 4096,Region);
+                    return new RouteBounds(path,input,cancel,region:Region);
                 }
             }
             internal Road Existing(int id) {
@@ -323,11 +329,7 @@ namespace AudioDrive {
                     LinkedListNode<Block> node;
                     if(resident.TryGetValue(point.Page,out node)) recent.Remove(node);
                     else {
-                        if((misses&63)==0) {
-                            ulong free=AvailableMiB();
-                            Limit=free<512 ? 12 : free<1024 ? 24 : 48;
-                            SearchLimit=free<512 ? 48 : free<1024 ? 96 : free<2048 ? 160 : 320;
-                        }
+                        if((misses&63)==0 && MapMemory.Enabled) UpdateLimits();
                         var data=LoadBlock(point.Page);
                         node=new LinkedListNode<Block>(data);
                         resident.Add(data.Id,node);
@@ -512,7 +514,7 @@ namespace AudioDrive {
                     for(int i=lane;i<batch.Count;i+=lanes) {
                         var encoder=encoders[lane]??=new TileEncoder();
                         encoder.Encode(batch[i],nodes,prior);
-                        if(encoder.TooLarge) encoders[lane]=null;
+                        if(encoder.TooLarge && MapMemory.Enabled) encoders[lane]=null;
                     }
                 } finally { Realism.Building=previous; }
             }
@@ -589,7 +591,11 @@ namespace AudioDrive {
             int serial=0;
             var cells=GroupCells(nodes);
             // Adjacent roads share routing pages even when OSM node ids are unrelated.
+            var assign=new NodeProgress(progress,nodes.Count,
+                GameLanguage.Text("Нумерую участки дорог","Assigning road segment IDs"));
+            int assigned=0;
             foreach(var cell in cells) foreach(int ordinal in cell) {
+                assign.Update(assigned++);
                 if(nodes[ordinal].Link is {} link) serial=link.Assign(serial);
                 else foreach(var edge in nodes[ordinal].Roads) edge.CacheId=checked(++serial);
             }

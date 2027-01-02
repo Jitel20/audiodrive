@@ -143,7 +143,11 @@ namespace AudioDrive {
                 if(driver.Inventory==null) driver.Inventory=new List<InventoryItem>();
                 if(driver.Storage==null) driver.Storage=new List<InventoryItem>();
                 if(driver.Rentals==null) driver.Rentals=new List<RentalBase>();
-                foreach(var rental in driver.Rentals) if(rental.Storage==null) rental.Storage=new List<InventoryItem>();
+                foreach(var rental in driver.Rentals) {
+                    if(rental?.Location==null || rental.Expires<=rental.Begins)
+                        throw new InvalidDataException("Не удалось прочитать сохранение персонажей.");
+                    if(rental.Storage==null) rental.Storage=new List<InventoryItem>();
+                }
                 PhoneData.Migrate(driver);
                 if(Government.Initialize(driver)) data.PrimaryMigrationPending=true;
                 if(string.IsNullOrEmpty(driver.PrimaryCitizenship)) { driver.PrimaryCitizenship=driver.Country; data.PrimaryMigrationPending=true; }

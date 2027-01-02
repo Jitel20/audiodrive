@@ -51,7 +51,7 @@ internal sealed class AudioRequests {
             while(cues.TryDequeue(out var cue))
                 if(!muted) mix.Play(cue.Cue,cue.Pan,cue.Preview,cue.Delay);
             while(contacts.TryDequeue(out var contact))
-                if(!muted && (driving || contact.Preview)) mix.Play(contact.Contact,contact.Preview);
+                if(!muted && (driving || mix.RoadService || contact.Preview)) mix.Play(contact.Contact,contact.Preview);
         }
     }
 }

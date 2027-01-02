@@ -11,6 +11,14 @@ namespace AudioDrive {
                 return $"Government app for {InterfaceText.Translate(country)}. View your profile, check your reputation with the government, and find public service jobs. You can register for free while you are in the country.";
             return "Государственное приложение страны "+country+". Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.";
         }
+        internal static string GovernmentPickupCost(FoodOrder order,GameCurrencies money,FuelPrices prices,VehicleProfile vehicle) {
+            if(order.PickupMeters<=0) return "";
+            double liters=order.PickupMeters*vehicle.CombinedConsumption/100000.0;
+            var cost=money.DescribeAmount(order.Currency,prices.Cost(money,order.Country,order.Currency,vehicle.RequiredFuel,liters));
+            return GameLanguage.Text(
+                $" Путь до места получения заказа не компенсируется. Примерный расход на этот участок: {liters:0.###} л, около {cost}.",
+                $" Fuel for the drive to the pickup isn’t reimbursed. Estimated fuel use for that leg: {liters:0.###} L, about {cost}.");
+        }
         async Task<bool> ShowGovernmentCard(DriverProfile driver,KeyValuePair<string,string> country) {
             string code=country.Key,name=Government.Name(code);
             while(true) {
@@ -40,7 +48,7 @@ namespace AudioDrive {
                     if(action!=0) return false;
                     if(!ConfirmRegistration(name,GameLanguage.Text(
                         "Регистрация бесплатна и доступна только на территории страны. Она позволит пользоваться государственным профилем и заказами. Зарегистрироваться?",
-                        "Registration is free and available while you are in the country. It gives you access to your government profile and assignments. Would you like to register?"),
+                        "Registration is free. You must be in the country to register. Once registered, you can view your government profile and take government jobs. Register now?"),
                         "Зарегистрироваться")) continue;
                     if(Government.Register(driver,code,CountryAccess.At(world,car.X,car.Y),tripTime.Now,SaveTripTime)) {
                         ShowResult("Регистрация завершена.",name); NotifyNewMail();
@@ -87,10 +95,11 @@ namespace AudioDrive {
                     catch(OperationCanceledException) { continue; }
                     offers=pool.Food;
                     offers=offers.Where(o=>Government.CanOffer(world,o,tripTime.Now)).ToArray();
-                    if(offers.Length==0) { ShowResult(GameLanguage.Text("Подходящих заказов нет. ","No suitable assignments. ")+OrderPool.Next(tripTime.Now),name); continue; }
+                    if(offers.Length==0) { ShowResult(GameLanguage.Text("Подходящих заказов нет. ","No suitable government jobs available. ")+NextOffers(),name); continue; }
                     sound.Play(Cue.OrderFound);
-                    int choice=PhoneChoose(GameLanguage.Text("Государственные заказы. ","Government assignments. ")+OrderPool.Next(tripTime.Now),offers.Select(o=>o.Describe(money,driver.CurrentNeeds,car.Appearance,driver)).Concat(new[]{"Назад"}).ToArray());
-                    if(choice<0 || choice>=offers.Length || PhoneChoose(offers[choice].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
+                    int choice=PhoneChoose(GameLanguage.Text("Государственные заказы. ","Government jobs. ")+NextOffers(),offers.Select(o=>o.Describe(money,driver.CurrentNeeds,car.Appearance,driver)).Concat(new[]{"Назад"}).ToArray());
+                    if(choice<0 || choice>=offers.Length || PhoneChoose(offers[choice].Describe(money,driver.CurrentNeeds,car.Appearance,driver)+
+                        GovernmentPickupCost(offers[choice],money,FuelMarket,car.Vehicle),"Принять заказ","Назад")!=0) continue;
                     if(!Government.CanOffer(world,offers[choice],tripTime.Now)) { ShowResult("Заведение закрыто или закроется до прибытия.",name); continue; }
                     if(!pool.Accept(driver,account,key,offers[choice],tripTime.Now,SaveTripTime)) {
                         ShowResult("Заказ уже недоступен. Обновите список заказов.",name);

@@ -23,7 +23,7 @@ namespace AudioDrive {
             unchecked {
                 uint hash=2166136261;
                 string id=point.OsmId!=0 ? point.OsmType+":"+point.OsmId.ToString(CultureInfo.InvariantCulture) : point.Name;
-                foreach(char ch in id) hash=(hash^ch)*16777619;
+                foreach(char ch in id??"") hash=(hash^ch)*16777619;
                 int start=8+(int)(hash%4);
                 return start.ToString("D2")+":00-"+(start+12)+":00";
             }
@@ -58,7 +58,7 @@ namespace AudioDrive {
                 var rule=Rule.Match(section);
                 if(!rule.Success) { state=OpeningState.Unknown; continue; }
                 string mode=rule.Groups["mode"].Value,hours=rule.Groups["hours"].Value;
-                if(mode=="" && hours=="") { state=OpeningState.Unknown; continue; }
+                // A weekday selector on its own covers the entire day.
                 bool today=OnDate(rule,now);
                 var status=mode=="unknown" ? OpeningState.Unknown : mode=="off" || mode=="closed" ? OpeningState.Closed : OpeningState.Open;
                 if(hours=="" || hours=="24/7") { if(today) state=status; continue; }
@@ -104,19 +104,24 @@ namespace AudioDrive {
             if(rest!="") types.Add(rest);
             return types.Count==0 ? GameLanguage.Text("Объект","Location") : string.Join(", ",types.Select(InterfaceText.Translate));
         }
-        internal static bool ExchangePoint(Spot point) { var amenity=MapLocation.Tag(point.Tags,"amenity"); return amenity=="bank" || amenity=="atm" || amenity=="bureau_de_change"; }
-        internal static bool Shop(Spot point) {
-            string shop=MapLocation.Tag(point.Tags,"shop"),access=MapLocation.Tag(point.Tags,"access");
-            return shop!="" && shop!="no" && shop!="vacant" && shop!="disused" && shop!="closed" &&
-                !RoadAccess.Restricted(access) && access!="employees" && access!="members" &&
+        internal static bool PublicService(Spot point) {
+            string access=MapLocation.Tag(point.Tags,"access");
+            // A customer can enter a business. Its driveway still has separate access rules.
+            return (access=="customers" || !RoadAccess.Restricted(access)) && access!="employees" && access!="members" &&
                 MapLocation.Tag(point.Tags,"disused")!="yes" && MapLocation.Tag(point.Tags,"abandoned")!="yes";
         }
-        internal static bool FuelStation(Spot point) { return MapLocation.Tag(point.Tags,"amenity")=="fuel"; }
+        internal static bool ExchangePoint(Spot point) {
+            var amenity=MapLocation.Tag(point.Tags,"amenity");
+            return (amenity=="bank" || amenity=="atm" || amenity=="bureau_de_change") && PublicService(point);
+        }
+        internal static bool Shop(Spot point) {
+            string shop=MapLocation.Tag(point.Tags,"shop");
+            return shop!="" && shop!="no" && shop!="vacant" && shop!="disused" && shop!="closed" && PublicService(point);
+        }
+        internal static bool FuelStation(Spot point) { return MapLocation.Tag(point.Tags,"amenity")=="fuel" && PublicService(point); }
         internal static bool AppearanceService(Spot point) {
             var tags=point.Tags;
-            string access=MapLocation.Tag(tags,"access");
-            if(RoadAccess.Restricted(access) || access=="employees" || access=="members" ||
-                MapLocation.Tag(tags,"disused")=="yes" || MapLocation.Tag(tags,"abandoned")=="yes") return false;
+            if(!PublicService(point)) return false;
             return MapLocation.Tag(tags,"amenity")=="car_wash" || new[]{"yes","self_service","automatic","automated","manual","hand"}.Contains(MapLocation.Tag(tags,"car_wash")) ||
                 MapLocation.Tag(tags,"service:vehicle:car_wash")=="yes" ||
                 MapLocation.Tag(tags,"service:vehicle:detailing")=="yes";
@@ -154,16 +159,21 @@ namespace AudioDrive {
                 MapLocation.Tag(tags,"canteen")=="yes") return 900;
             return 0;
         }
-        internal static OpeningState Availability(Spot point,DateTimeOffset now,out string hours) {
+        internal static bool CanEat(Spot point,DateTimeOffset now) =>
+            MealVenue(point) && Availability(point,now,out _,Meals)==OpeningState.Open;
+        internal static OpeningState Availability(Spot point,DateTimeOffset now,out string hours,Service service=null) {
             if((RoadRest.Label(point.Tags)!="" || Lodging.Matches(point)) && MapLocation.Tag(point.Tags,"opening_hours")=="") {
-                hours="круглосуточно";
-                return OpeningState.Open;
+                hours=GameLanguage.Text("круглосуточно","24 hours a day");
+            } else {
+                hours=OpeningHours.Schedule(point);
+                var state=OpeningHours.Evaluate(hours,now);
+                if(state!=OpeningState.Open) return state;
             }
-            hours=OpeningHours.Schedule(point);
-            var state=OpeningHours.Evaluate(hours,now);
-            if(state!=OpeningState.Open || !MealVenue(point)) return state;
             var kitchen=MapLocation.Tag(point.Tags,"opening_hours:kitchen");
-            if(string.IsNullOrWhiteSpace(kitchen)) return state;
+            if(string.IsNullOrWhiteSpace(kitchen)) return OpeningState.Open;
+            // Kitchen hours apply to meals, never to other services at the same location.
+            if(service==null ? !MealVenue(point) || Services.Any(item=>item!=Meals && item.Matches(point)) : service!=Meals)
+                return OpeningState.Open;
             hours=kitchen;
             return OpeningHours.Evaluate(kitchen,now);
         }
@@ -184,8 +194,9 @@ namespace AudioDrive {
             internal readonly Func<Spot,bool> Matches;
             internal Service(string label,Func<Spot,bool> matches) { Label=label; Matches=matches; }
         }
+        static readonly Service Meals=new Service("Где поесть",MealVenue);
         internal static readonly Service[] Services={
-            new Service("Где поесть",MealVenue),
+            Meals,
             new Service("Гостиницы и жильё",Lodging.Matches),
             new Service("Заправки",FuelStation),
             new Service("Паромные терминалы",point=>MapLocation.Tag(point.Tags,"amenity")=="ferry_terminal"),

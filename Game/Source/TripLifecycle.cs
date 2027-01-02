@@ -135,7 +135,7 @@ namespace AudioDrive {
             acousticRoad=car.Lane; acousticTravel=car.Travel;
             sound.Context=roadAcoustics.Sample(world,car.Lane,car.X,car.Y);
             sound.Grade=(float)car.Grade; sound.Roughness=(float)car.Roughness; sound.Train=(float)car.RoadControls.Train;
-            if(environmentEnabled) sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,0,false,car.PhysicalLane,car.ShoulderMix);
+            if(speechSettings.EnvironmentEnabled) sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,0,false,car.PhysicalLane,car.ShoulderMix);
             sound.Running = true;
             clock.Restart(); timer.Start();
             if(firstStart) {
@@ -167,10 +167,20 @@ namespace AudioDrive {
         void SaveTripTime() => SaveTripTime(false);
         void SaveTripTime(bool checkpoint) {
             if(tripProfiles==null || tripTime==null) return;
-            tripProfiles.Active.GameTime=GameClock.Stamp(tripTime.Now);
-            tripProfiles.Active.VehiclePosition=ParkedVehicle.Capture(world,car);
-            if(checkpoint) tripProfiles.Checkpoint(root);
-            else tripProfiles.Save(root);
+            var driver=tripProfiles.Active;
+            var previous=driver.VehiclePosition;
+            string oldTime=driver.GameTime;
+            try {
+                driver.VehiclePosition=ParkedVehicle.Capture(world,car);
+                driver.GameTime=GameClock.Stamp(tripTime.Now);
+                if(checkpoint) tripProfiles.Checkpoint(root);
+                else tripProfiles.Save(root);
+            } catch {
+                // A failed toll payment must not leave a paid booth in the next profile save.
+                driver.VehiclePosition=previous;
+                driver.GameTime=oldTime;
+                throw;
+            }
             simulation.ResetCheckpoint();
         }
         void CheckpointTime() {

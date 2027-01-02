@@ -20,6 +20,8 @@ static class UpdaterSmoke {
             var changes=Updates.PrepareInstall(app,stage);
             Check(changes.Length==12 && changes[^1].Name=="AudioDrive.exe","executable is last");
             for(int i=0;i<stop;i++) Updates.ApplyChange(app,stage,changes[i]);
+            // Lost staging files do not mean the last replacement succeeded.
+            if(stop==7) File.Delete(Path.Combine(stage,"payload","AudioDrive.exe"));
             if(stop==11) {
                 string backup=Path.Combine(stage,"backup","README.txt");
                 File.WriteAllText(backup,"broken");

@@ -31,7 +31,7 @@ namespace AudioDrive {
                 while(true) {
                     var visible=points.Skip(page*size).Take(size).ToArray();
                     var items=visible.Select(place=>place.DisplayName+". "+GameLanguage.Meters(MapLocation.Distance(place,car.X,car.Y),shortRussian:true)+GameLanguage.Text(" по прямой. "," in a straight line. ")+
-                        (PointInteraction.IsOpen(place,tripTime.Now) ? "Открыто." : "Сейчас недоступно.")).ToList();
+                        (PointInteraction.Availability(place,tripTime.Now,out _,services[category])==OpeningState.Open ? "Открыто." : "Сейчас недоступно.")).ToList();
                     int prev=-1,next=-1;
                     if(page>0) { prev=items.Count; items.Add("Предыдущая страница"); }
                     if((page+1)*size<points.Length) { next=items.Count; items.Add("Следующая страница"); }
@@ -42,7 +42,7 @@ namespace AudioDrive {
                     if(chosen==next) { page++; continue; }
                     var point=visible[chosen];
                     string hours;
-                    var state=PointInteraction.Availability(point,tripTime.Now,out hours);
+                    var state=PointInteraction.Availability(point,tripTime.Now,out hours,services[category]);
                     string address=MapLocation.PlaceAddress(world,point);
                     string summary=point.DisplayName+(address=="" ? "" : ", "+address)+". "+
                         InterfaceText.Translate(state==OpeningState.Open ? "Открыто." : state==OpeningState.Closed ? "Закрыто." : "Часы работы не определены.")+" "+InterfaceText.Translate(hours)+".";
@@ -125,18 +125,24 @@ namespace AudioDrive {
             if(money==null) money=GameCurrencies.Load(root);
             var wallet=tripProfiles==null ? sessionWallet : tripProfiles.Active;
             string price=money.DescribeAmount(journey.Currency,journey.Balance);
-            if(wallet==null || !money.Debit(wallet,journey.Currency,journey.Balance)) {
-                Say("Для съезда оплатите остаток "+price+". Недостаточно средств. F11 повторяет оплату.",true,SpeechGroup.Warning);
+            var previous=wallet?.Wallet;
+            if(wallet==null || !money.PayRoadFee(wallet,journey.Currency,journey.Balance,out var receipt)) {
+                Say(GameLanguage.Text(
+                    $"Для съезда нужно оплатить {price}. Недостаточно средств с учётом автообмена. F11 — повторить оплату.",
+                    $"You owe {price} to exit. Insufficient funds even with automatic exchange. Press F11 to retry."),true,SpeechGroup.Warning);
                 return false;
             }
             try { SaveTripTime(); }
             catch(Exception error) {
-                money.Credit(wallet,journey.Currency,journey.Balance);
+                wallet.Wallet=previous;
                 Say("Не удалось сохранить оплату. "+error.Message+" Нажмите F11.",true,SpeechGroup.Warning);
                 return false;
             }
-            Say("За оставшееся расстояние списано "+price+".",false,SpeechGroup.Requested);
-            sound.Play(Cue.Cash);
+            // A notification failure cannot undo an already saved debit.
+            try {
+                Say(GameLanguage.Text("За оставшееся расстояние списано ","Toll for the remaining distance: ")+price+"."+receipt,false,SpeechGroup.Requested);
+                sound.Play(Cue.Cash);
+            } catch(Exception error) { Diagnostics.Record(root,"toll.notification",error); }
             return true;
         }
         void PayRoadToll() {
@@ -150,9 +156,13 @@ namespace AudioDrive {
             var driver=PointWallet(TollCountry(toll,car.TollApproach.To)??"US");
             string price=money.DescribeAmount(currency,amount);
             if(ChoiceScreen.Choose(ActiveScreen,"Пункт оплаты. Тариф за первый километр "+price+".","Оплатить","Назад")!=0) return;
+            string receipt;
             try {
-                if(!car.PayToll(driver,money,currency,amount,SaveTripTime)) {
-                    ShowResult("Недостаточно средств или автомобиль уже не у пункта оплаты. Стоимость проезда "+price+".","Платная дорога");
+                if(!car.PayToll(driver,money,currency,amount,SaveTripTime,out receipt)) {
+                    ShowResult(car.AtToll ? GameLanguage.Text(
+                        $"Недостаточно средств с учётом автообмена. Стоимость проезда {price}.",
+                        $"Insufficient funds even with automatic exchange. Toll: {price}.") :
+                        GameLanguage.Text("Автомобиль уже не у пункта оплаты.","You’re no longer at the toll booth."),"Платная дорога");
                     return;
                 }
             }
@@ -162,7 +172,7 @@ namespace AudioDrive {
             }
             sound.Play(Cue.GateOpen);
             sound.Play(Cue.Cash,delayMs:600);
-            SpeakStatus("Проезд оплачен. "+price+".",SpeechGroup.Requested);
+            SpeakStatus(GameLanguage.Text("Проезд оплачен. ","Toll paid. ")+price+"."+receipt,SpeechGroup.Requested);
         }
     }
 }

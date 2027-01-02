@@ -105,7 +105,7 @@ namespace AudioDrive {
         }
         static bool Matches(Spot point,string[] words) {
             if(words.Length==0) return true;
-            var text=new List<string> {point.Name,point.Address,point.Street,point.MapSource??""};
+            var text=new List<string> {point.Name,point.Address,point.Street,MapManager.SourceCaption(point.MapSource)??""};
             if(point.Tags!=null) text.AddRange(point.Tags.Select(tag=>tag.Key+"="+tag.Value));
             foreach(var category in Categories(point)) {
                 text.Add(GroupLabel(category.Key)); text.Add(TypeLabel(category.Value));
@@ -115,8 +115,8 @@ namespace AudioDrive {
         }
         internal static string[] Tags(Spot point) {
             var rows=new List<string>();
-            if(point.OsmId!=0) rows.Add(GameLanguage.Text("Объект OSM. ","OSM object. ")+point.OsmType+" "+point.OsmId);
-            if(!string.IsNullOrEmpty(point.MapSource)) rows.Add(GameLanguage.Text("Карта. ","Map. ")+point.MapSource);
+            if(point.OsmId!=0) rows.Add(GameLanguage.Text("Объект OSM. ","OSM feature. ")+point.OsmType+" "+point.OsmId);
+            if(!string.IsNullOrEmpty(point.MapSource)) rows.Add(GameLanguage.Text("Карта. ","Map. ")+MapManager.SourceCaption(point.MapSource));
             if(point.Tags==null || point.Tags.Count==0) rows.Add("У ориентира нет тегов OSM.");
             else rows.AddRange(point.Tags.OrderBy(item=>item.Key,StringComparer.Ordinal).Select(item=>item.Key+" = "+item.Value));
             return rows.ToArray();

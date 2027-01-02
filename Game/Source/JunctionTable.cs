@@ -57,6 +57,7 @@ namespace AudioDrive {
             }
         }
         void Trim() {
+            if(!MapMemory.Enabled) return;
             while(recent.Count>(searching ? 96 : 32)) {
                 var old=recent.Last.Value;
                 recent.RemoveLast();
@@ -139,6 +140,7 @@ namespace AudioDrive {
             }
             if(offset!=end) throw new InvalidDataException("Junction extent");
             Extent=(x0,x1,y0,y1);
+            MapMemory.Track(recent,Trim);
         }
         internal void Pin(int ordinal,Spot point) {
             if(ordinal==-1) return;

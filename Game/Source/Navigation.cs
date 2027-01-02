@@ -96,7 +96,7 @@ namespace AudioDrive {
         }
         public string ApproachNote {
             get { return DestinationDistance>=1 ? GameLanguage.Text("От места остановки до выбранной точки примерно ","Straight-line distance from the stopping point to the destination: ")+
-                GameLanguage.Meters(DestinationDistance,shortRussian:true)+GameLanguage.Text(" по прямой."," in a straight line.") : ""; }
+                GameLanguage.Meters(DestinationDistance,shortRussian:true)+GameLanguage.Text(" по прямой.",".") : ""; }
         }
 
         public static IEnumerable<Spot> Search(World world,string query,double x,double y) {
@@ -226,7 +226,7 @@ namespace AudioDrive {
                     List<StreetNames> recorded;
                     aliases=world.StreetAliases.TryGetValue(StreetKey(point.Street),out recorded)
                         ? recorded.Where(a=>a.Names.Any(n=>words.Any(w=>ContainsWord(n,w)))).ToList() : null;
-                    if(streets.Count>=16384) streets.Clear();
+                    if(streets.Count>=16384 && MapMemory.Enabled) streets.Clear();
                     streets.Add(point.Street,aliases);
                 }
                 if(aliases==null) return 0;
@@ -305,9 +305,15 @@ namespace AudioDrive {
             };
         }
         public static Tuple<Road,double> StartAt(World world,Spot address,Func<double,double,bool> allowed=null,CancellationToken cancel=default) {
-            var target=Targets(world,address,50,true,allowed,cancel:cancel).FirstOrDefault()??
-                Targets(world,address,500,true,allowed,cancel:cancel).FirstOrDefault()??
-                Targets(world,address,double.PositiveInfinity,true,allowed,cancel:cancel).FirstOrDefault();
+            Target Nearest(double radius) {
+                cancel.ThrowIfCancellationRequested();
+                return Targets(world,address,radius,true,allowed,cancel:cancel).FirstOrDefault();
+            }
+            var target=Nearest(50)??Nearest(500);
+            // A rural address can lie well outside the first two radii. Try
+            // the spatial index before loading every road page in a large map.
+            if(target==null && world.Junctions.Count>10000) target=Nearest(2500)??Nearest(10000);
+            target??=Nearest(double.PositiveInfinity);
             if(target==null) return null;
             if(target.Offset>=target.Edge.Length-0.05 && target.Edge.Back.Allowed)
                 return Tuple.Create(target.Edge.Back,target.Edge.Length-target.Offset);
@@ -332,7 +338,7 @@ namespace AudioDrive {
             while(queue.Count>0) {
                 cancel.ThrowIfCancellationRequested();
                 var road=queue.Dequeue();
-                foreach(var point in new[] {road.To,road.Back.To}) foreach(var next in point.Roads) {
+                for(int side=0;side<2;side++) foreach(var next in (side==0 ? road.To : road.Back.To).Roads) {
                     if(Local(next) && edges.Add(next)) queue.Enqueue(next);
                 }
             }
@@ -363,7 +369,8 @@ namespace AudioDrive {
                 var plans=new List<RoutePlan>(2);
                 foreach(var mode in new[]{RouteMode.Fastest,RouteMode.Shortest}) {
                     if(progress!=null) progress(mode==RouteMode.Fastest ? "Ищу быстрый маршрут." : "Быстрый маршрут найден. Ищу короткий.");
-                    var plan=Prepared(world,current,offset,address,turns,lane,mode,maxSpeed,double.PositiveInfinity,cancel,avoidTolls,avoidFerries,targets,locked,country,true);
+                    var plan=Prepared(world,current,offset,address,turns,lane,mode,maxSpeed,double.PositiveInfinity,cancel,
+                        avoidTolls,avoidFerries,targets,locked,country,true,reachVerified:plans.Count!=0);
                     // With no cost ceiling both modes have identical reachability.
                     if(plan==null) break;
                     plans.Add(plan);
@@ -427,28 +434,32 @@ namespace AudioDrive {
             }
         }
         static RoutePlan Prepared(World world,Road current,double offset,Spot address,TurnState turnState,int startLane,RouteMode mode,
-            double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,List<Target> targets,HashSet<Road> lockedLanes,string country,bool compareAccess) {
+            double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,List<Target> targets,HashSet<Road> lockedLanes,string country,bool compareAccess,bool reachVerified=false) {
             cancel.ThrowIfCancellationRequested();
             if(targets.Count==0) return null;
             turnState=turnState??TurnState.Empty;
-            double nearest=Math.Sqrt(targets.Min(target=>target.DistanceSquared));
-            var preferred=compareAccess ? targets : targets.Where(target=>target.DistanceSquared<=(nearest+0.05)*(nearest+0.05)).ToList();
+            var preferred=targets;
+            if(!compareAccess && targets.Count>1) {
+                double threshold=Math.Sqrt(targets.Min(target=>target.DistanceSquared))+0.05;
+                preferred=targets.Where(target=>target.DistanceSquared<=threshold*threshold).ToList();
+            }
             Func<List<Target>,RoutePlan> search=goals=>{
-                var result=FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,null);
+                var result=FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,
+                    avoidTolls,avoidFerries,compareAccess,null,reachVerified:reachVerified);
                 if(result==null) return null;
                 if(country==null) {
                     if(mode==RouteMode.Fastest && compareAccess && world.Administration.Select(area=>area.CountryCode).Where(code=>code!="").Distinct().Take(2).Count()==2) {
                         var preference=new CheckpointPreference(world);
                         if(preference.HasUnmarkedCrossing(result,current,offset,cancel))
                             return FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,
-                                cancel,avoidTolls,avoidFerries,compareAccess,null,preference)??result;
+                                cancel,avoidTolls,avoidFerries,compareAccess,null,preference,reachVerified:true)??result;
                     }
                     return result;
                 }
                 if(TaxiService.StaysInCountry(world,result,country,current,offset)) return result;
                 // Only pay the per-edge boundary lookup cost after a cross-border result.
                 return FindRoute(current,offset,address,turnState,goals,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,
-                    (road,start,end)=>TaxiService.InCountry(world,road,country,start,end));
+                    (road,start,end)=>TaxiService.InCountry(world,road,country,start,end),reachVerified:true);
             };
             var plan=search(preferred)??(preferred.Count<targets.Count ? search(targets) : null);
             if(plan!=null) {
@@ -501,7 +512,10 @@ namespace AudioDrive {
             if(SpecialRoad.WholeReversible(to) && !SpecialRoad.SameCorridor(from,to)) delay+=8;
             return delay;
         }
-        static bool MayReach(Road current,bool reverse,List<Target> targets) {
+        static bool Excluded(Road previous,Road edge,bool avoidTolls,bool avoidFerries) =>
+            avoidFerries && edge.Ferry!=null ||
+            avoidTolls && (RoadToll.At(previous,edge)!=null || edge.Toll!=null && previous.Toll==null);
+        static bool MayReach(Road current,bool reverse,List<Target> targets,bool avoidTolls,bool avoidFerries,CancellationToken cancel) {
             // A small reverse search can rule out isolated roads before searching the whole network.
             const int probeLimit=4096;
             var seen=new HashSet<Road>();
@@ -511,28 +525,32 @@ namespace AudioDrive {
                 if(target.Edge.Back.Allowed && seen.Add(target.Edge.Back)) queue.Enqueue(target.Edge.Back);
             }
             while(queue.Count>0 && seen.Count<probeLimit) {
+                cancel.ThrowIfCancellationRequested();
                 var edge=queue.Dequeue();
                 if(edge==current || reverse && edge==current.Back) return true;
                 foreach(var link in edge.Back.To.Roads) {
                     var previous=link.Back;
-                    if(previous!=edge.Back && previous.Allowed && RoadLinks.Legal(previous,edge) && seen.Add(previous))
-                        queue.Enqueue(previous);
+                    if(previous==edge.Back || !previous.Allowed || seen.Contains(previous) ||
+                        !RoadLinks.Legal(previous,edge) || Excluded(previous,edge,avoidTolls,avoidFerries)) continue;
+                    if(previous==current || reverse && previous==current.Back) return true;
+                    seen.Add(previous);
+                    queue.Enqueue(previous);
                 }
             }
             return seen.Count>=probeLimit;
         }
         internal const int PermitWaitSeconds=180;
         static RoutePlan FindRoute(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
-            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted,CheckpointPreference checkpoint=null) {
+            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted,CheckpointPreference checkpoint=null,bool reachVerified=false) {
             var pages=current.To.Pages;
             using(pages==null ? null : pages.Search())
-                return Search(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,permitted,checkpoint);
+                return Search(current,offset,address,turnState,targets,lockedLanes,startLane,mode,maxSpeed,maxCost,cancel,avoidTolls,avoidFerries,compareAccess,permitted,checkpoint,reachVerified);
         }
         static bool UseBounds(Road current,Spot address) {
             return current.To.Pages!=null && Square(current.To,address.X,address.Y)>=25000.0*25000;
         }
         static RoutePlan Search(Road current,double offset,Spot address,TurnState turnState,List<Target> targets,
-            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted,CheckpointPreference checkpoint=null) {
+            HashSet<Road> lockedLanes,int startLane,RouteMode mode,double maxSpeed,double maxCost,CancellationToken cancel,bool avoidTolls,bool avoidFerries,bool compareAccess,Func<Road,double,double,bool> permitted,CheckpointPreference checkpoint,bool reachVerified) {
             bool reverse=Drive.CanTurnAround(current,offset,turnState);
             RouteBounds.Estimate bounds=null;
             var pages=current.To.Pages;
@@ -540,7 +558,9 @@ namespace AudioDrive {
             // even when the only way through is a distant ferry terminal.
             bool indexed=mode!=RouteMode.Existing && (UseBounds(current,address) ||
                 pages?.Region!=null && targets.All(t=>t.Edge.To.Pages!=pages && t.Edge.Back.To.Pages!=pages));
-            if(!indexed && !MayReach(current,reverse,targets)) return null;
+            // A previous successful search proves the reverse probe would
+            // pass. Always rerun the full restriction-aware forward search.
+            if(!indexed && !reachVerified && !MayReach(current,reverse,targets,avoidTolls,avoidFerries,cancel)) return null;
             var starts=new HashSet<Road>(); LocalGroup(current,starts,cancel);
             var destinations=new HashSet<Road>();
             var goalRoads=new Dictionary<Road,Target>();
@@ -552,12 +572,18 @@ namespace AudioDrive {
             double heuristicScale=mode==RouteMode.Fastest ? 3.6/Math.Max(1,maxSpeed) : 1;
             Func<Target,double> endpoint=t=>mode==RouteMode.Existing ? t.Penalty : compareAccess ? Math.Sqrt(t.DistanceSquared)*(mode==RouteMode.Fastest ? 0.8 : 5) : 0;
             Func<Road,double,double> weight=(edge,meters)=>mode==RouteMode.Fastest ? meters/TravelSpeed(edge,maxSpeed) : edge.Ferry==null ? meters : edge.Ferry.Meters*meters/edge.Length;
+            bool terminalPermit=false;
             if(indexed) {
                 var goals=new Dictionary<int,double>();
                 foreach(var pair in goalRoads) {
                     var r=pair.Key; var t=pair.Value;
                     double arrival=r==t.Edge?t.Offset:r.Length-t.Offset;
-                    goals[r.CacheId]=weight(r,arrival)+endpoint(t);
+                    // Every approach from a public road to a permit-only
+                    // destination needs at least one entry. The cached reverse
+                    // graph omits permit waits, so account for it once per goal.
+                    bool permit=mode==RouteMode.Fastest && r.Access?.Permit==true;
+                    terminalPermit|=permit;
+                    goals[r.CacheId]=weight(r,arrival)+endpoint(t)+(permit ? PermitWaitSeconds : 0);
                 }
                 bounds=pages.Bounds(cancel).Calculate(goals,mode==RouteMode.Fastest,avoidTolls,avoidFerries,cancel,current.CacheId,reverse ? current.Back.CacheId : 0);
             }
@@ -567,6 +593,9 @@ namespace AudioDrive {
             long order=0;
             Action<Spot,double,Road,TurnState,Entry,Target,double> visit=(p,cost,edge,turns,previous,target,arrival)=>{
                 double remaining=target!=null ? 0 : bounds!=null ? bounds.Remaining(edge) : Math.Max(0,Math.Sqrt(Square(p,address.X,address.Y))*heuristicScale+minimumPenalty);
+                // A vehicle already inside might reach the goal without paying
+                // again. The forward transition is still the only actual charge.
+                if(terminalPermit && edge.Access?.Permit==true) remaining=Math.Max(0,remaining-PermitWaitSeconds);
                 if(double.IsPositiveInfinity(remaining) || cost+remaining>maxCost+0.001) return;
                 if(checkpoint!=null) cost+=checkpoint.Penalty(edge,previous!=null ? 0 : edge==current ? offset : current.Length-offset,
                     target==null ? edge.Length : arrival);
@@ -606,8 +635,7 @@ namespace AudioDrive {
                 }
                 foreach(var edge in next.Edge.To.Roads) {
                     if(edge==next.Edge.Back || !RoadLinks.Legal(next.Edge,edge)) continue;
-                    if(avoidFerries && edge.Ferry!=null) continue;
-                    if(avoidTolls && (RoadToll.At(next.Edge,edge)!=null || edge.Toll!=null && next.Edge.Toll==null)) continue;
+                    if(Excluded(next.Edge,edge,avoidTolls,avoidFerries)) continue;
                     if(!ConnectedLanes(next.Edge,edge)) continue;
                     if(lockedLanes.Contains(next.Edge) && !Drive.LockedLaneCanFollow(next.Edge,edge,startLane)) continue;
                     if(Local(edge) && !starts.Contains(edge) && !destinations.Contains(edge)) continue;

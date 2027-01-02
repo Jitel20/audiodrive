@@ -58,12 +58,12 @@ namespace AudioDrive {
             }
             return keys;
         }
-        internal static TextSearchIndex Open(string path,AddressStore store,World world) =>
-            Open(path,store,world,store==world.DiskAddresses);
-        static TextSearchIndex Open(string path,AddressStore store,World world,bool addresses) {
+        internal static TextSearchIndex Open(string path,AddressStore store,World world,Action<int> progress=null) =>
+            Open(path,store,world,store==world.DiskAddresses,progress);
+        static TextSearchIndex Open(string path,AddressStore store,World world,bool addresses,Action<int> progress) {
             var result=new TextSearchIndex(path,store);
             if(store.Parts!=null) {
-                result.parts=store.Parts.Select(p=>Open(p.FilePath+(addresses ? Suffix : NameSuffix),p,world,addresses)).ToArray();
+                result.parts=store.IndexParts((p,report)=>Open(p.FilePath+(addresses ? Suffix : NameSuffix),p,world,addresses,report),progress);
                 return result;
             }
             if(!CacheReadGuard.Invalid(path)) try { result.ReadHeader(); return result; }
@@ -73,7 +73,7 @@ namespace AudioDrive {
             catch(ArgumentException) { result.groups.Clear(); }
             catch(FormatException) { result.groups.Clear(); }
             MapPreparation.Current?.MissingIndex(path);
-            result.Build(world,addresses);
+            result.Build(world,addresses,progress);
             result.ReadHeader();
             CacheReadGuard.Replaced(path);
             return result;
@@ -104,7 +104,7 @@ namespace AudioDrive {
                 if(cache==null || !cache.TryGetValue(code,out string prefix)) {
                     prefix=new string([a,b,c]);
                     if(cache!=null) {
-                        if(cache.Count>=16384) cache.Clear();
+                        if(cache.Count>=16384 && MapMemory.Enabled) cache.Clear();
                         cache.Add(code,prefix);
                     }
                 }
@@ -133,7 +133,7 @@ namespace AudioDrive {
                         tag.Value!=point.Name && tag.Value!=point.Address) AddWords(keys,tag.Value,prefixes);
                     if(addresses && IsLocality(tag.Key) && !string.IsNullOrWhiteSpace(tag.Value)) {
                         if(!localities.TryGetValue(tag.Value,out var locality)) {
-                            if(localities.Count>=1024) localities.Clear();
+                            if(localities.Count>=1024 && MapMemory.Enabled) localities.Clear();
                             localities.Add(tag.Value,locality=LocalityPrefix+tag.Value);
                         }
                         keys.Add(locality);
@@ -148,7 +148,7 @@ namespace AudioDrive {
                                 AddWords(translated,name,prefixes);
                             aliases=translated.ToArray();
                         }
-                        if(streets.Count>=16384) streets.Clear();
+                        if(streets.Count>=16384 && MapMemory.Enabled) streets.Clear();
                         streets.Add(point.Street,aliases);
                     }
                     foreach(string alias in aliases) keys.Add(alias);
@@ -158,9 +158,9 @@ namespace AudioDrive {
             internal void Save() => entries.Save(Magic,sizeof(long),PackedCache.Create);
             public void Dispose() => entries.Dispose();
         }
-        void Build(World world,bool addresses) {
+        void Build(World world,bool addresses,Action<int> progress) {
             using var builder=new Builder(path,world,addresses);
-            store.ScanForIndex(builder.Append);
+            store.ScanForIndex(builder.Append,progress);
             builder.Save();
         }
         internal IEnumerable<Spot> Candidates(string[] words) {

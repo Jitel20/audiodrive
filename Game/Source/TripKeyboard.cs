@@ -105,7 +105,7 @@ namespace AudioDrive {
                     return;
                 case Keys.F:
                     e.Handled=true;
-                    if(held.Add(Keys.F)) Say(FuelStatus(),true,SpeechGroup.Requested);
+                    if(held.Add(Keys.F)) Say(FuelStatus()+car.FuelRange(),true,SpeechGroup.Requested);
                     return;
                 case Keys.F11:
                     e.Handled=true;

@@ -47,6 +47,8 @@ namespace AudioDrive {
             }
         }
         const string AlarmDescription="Будильник срабатывает один раз в ближайшее указанное игровое время. Сигнал и настройка сохраняются у персонажа.";
+        string NextOffers() => OrderPool.Next(tripTime.Now,speechSettings.TwelveHourClock,speechSettings.ClockSeconds);
+
         void ShowAlarm(DriverProfile driver) {
             string intro=AppWelcome("Будильник");
             while(true) {
@@ -59,7 +61,7 @@ namespace AudioDrive {
                     active ? new object[]{"Установить время","Отключить будильник","О приложении","Назад"} :
                         new object[]{"Установить время","О приложении","Назад"});
                 if(choice==0) {
-                    int hour=PhoneChooseAt("Часы",tripTime.Now.Hour,Enumerable.Range(0,24).Select(h=>(object)h.ToString("00")).Concat(new object[]{"Назад"}).ToArray());
+                    int hour=PhoneChooseAt("Часы",tripTime.Now.Hour,Enumerable.Range(0,24).Select(h=>(object)GameLanguage.ClockTime(DateTimeOffset.UnixEpoch.AddHours(h),speechSettings.TwelveHourClock,hourOnly:true)).Concat(new object[]{"Назад"}).ToArray());
                     if(hour<0 || hour>=24) continue;
                     int minute=PhoneChooseAt("Минуты",tripTime.Now.Minute,Enumerable.Range(0,60).Select(m=>(object)m.ToString("00")).Concat(new object[]{"Назад"}).ToArray());
                     if(minute<0 || minute>=60) continue;
@@ -340,11 +342,11 @@ namespace AudioDrive {
                         car.Appearance>=item.Terms.MinimumAppearance && (item.Tariff!=TaxiTariff.Child || InventoryRules.HasChildSeat(driver,car)) &&
                         OrderPool.PointsAvailable(world,item.Pickup,item.Dropoff)).ToArray();
                     if(offered.Length==0) {
-                        ShowResult("На включённых картах нет подходящих заказов выбранного вида. "+OrderPool.Next(tripTime.Now),name);
+                        ShowResult("На включённых картах нет подходящих заказов выбранного вида. "+NextOffers(),name);
                         continue;
                     }
                     sound.Play(Cue.OrderFound);
-                    int selected=PhoneChoose("Заказы такси. "+OrderPool.Next(tripTime.Now),offered.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
+                    int selected=PhoneChoose("Заказы такси. "+NextOffers(),offered.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
                         .Concat(new[]{"Назад"}).ToArray());
                     if(selected<0 || selected==offered.Length) continue;
                     var proposal=offered[selected];
@@ -398,7 +400,8 @@ namespace AudioDrive {
                 GameLanguage.Text($". Откроется при {rank.Threshold} репутации.",$". Unlocks at {rank.Threshold} reputation."));
         }
         void ShowTaxiRank(string name,TaxiAccount account) {
-            DetailScreen.Show(ActiveScreen,"Ранг и репутация",new[]{Identity(TaxiDriver),TaxiRank.Progress(account.Reputation)});
+            var restrictions=TaxiRank.Restrictions(TaxiDriver,car,account,administratorMode);
+            DetailScreen.Show(ActiveScreen,"Ранг и репутация",new[]{Identity(TaxiDriver),TaxiRank.Progress(account.Reputation)+restrictions});
         }
         async Task<bool> RouteToTaxiPoint(TaxiOrder order) {
             return await RouteToWorkPoint(order.Current,order.Country,"Такси");

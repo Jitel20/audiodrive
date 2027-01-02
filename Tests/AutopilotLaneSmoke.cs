@@ -279,7 +279,14 @@ static class AutopilotLaneSmoke {
         }
         Check(addresses.ReadAt(offsets).Select(p=>p.OsmId).SequenceEqual(Enumerable.Range(10001,3200).Select(i=>(long)i)),
             "sequential offsets support random reads");
-        world.OpenSearchIndexes(path,true);
+        var updates=new List<string>();
+        world.OpenSearchIndexes(path,true,updates.Add);
+        Check(updates.Any(text=>text.Contains("Адреса — прочитано")) &&
+            updates.Any(text=>text.Contains("Объекты карты — прочитано")) &&
+            updates.Count<220,"bounded search progress from both parallel writers");
+        updates.Clear();
+        world.OpenSearchIndexes(path,true,updates.Add);
+        Check(updates.Count==0,"warm indexes skip build progress");
         string[] files={path+TextSearchIndex.Suffix,places.FilePath+TextSearchIndex.NameSuffix,places.FilePath+PlaceSearchIndex.Suffix};
         var expected=files.Select(File.ReadAllBytes).ToArray();
         foreach(string file in files) File.Delete(file);
@@ -419,6 +426,14 @@ static class AutopilotLaneSmoke {
             writer.Complete(0,0);
         }
         using var store=new AddressStore(path);
+        Spot initial=store.AroundCached(0,0,1).Single();
+        try {
+            MapMemory.Enabled=false;
+            for(int i=1;i<=300;i++) Check(store.AroundCached(300*i,0,1).Single().X==300*i,"read address cell");
+            Check(store.AroundCached(0,0,1).Single()==initial,"unrestricted address cache");
+        } finally { MapMemory.Enabled=true; }
+        var reread=store.AroundCached(0,0,1).Single();
+        Check(reread!=initial && reread.Address==initial.Address,"trim address cache without losing addresses");
         var map=new World {DiskAddresses=store};
         map.AddressSearch=TextSearchIndex.Open(path+TextSearchIndex.Suffix,store,map);
         foreach(var name in new[]{"Ивангород","город","Ivangorod","РОД","ГО"}) {
@@ -533,8 +548,20 @@ static class AutopilotLaneSmoke {
         if(args.Length==1 && args[0]=="--bases") { BenchmarkBases(); return; }
         if(args.Length is 1 or 2 && args[0]=="--disk") { BenchmarkDisk(args.ElementAtOrDefault(1)); return; }
         if(args.Length==1 && args[0]=="--benchmark") { BenchmarkNavigation(); CheckOrderRouting(true); BenchmarkDirectory(); return; }
+        MemoryProtectionSmoke.Run();
         CheckMapPreparation();
+        MapTransportSmoke.Run();
+        Console.WriteLine("PASS secure map downloads, certificate rejection, HTTPS redirects, stream truncation and cancellation.");
         UpdaterSmoke.Run(new[]{AppContext.BaseDirectory});
+        AuditLogicSmoke.Run();
+        Console.WriteLine("PASS missed stops, recovery from missing tables, kitchen schedules, rent and refunds.");
+        TripWarningSmoke.Run();
+        Console.WriteLine("PASS road toll exchange, reserve fuel, trip warnings, transit and study previews in both languages.");
+        AuditEdgeSmoke.Run();
+        Console.WriteLine("PASS tow to compatible pump, vehicle state, border clearance and profile switching.");
+        AuditScenarioSmoke.Run();
+        Console.WriteLine("PASS queue saturation, midnight, exchange precision, customer access, failed writes and weekly schedules.");
+        AuditGeoSmoke.Run();
         CheckOrderRouting();
         CheckSpillMerge();
         CheckIndexScan();
@@ -606,6 +633,26 @@ static class AutopilotLaneSmoke {
         File.Copy(Path.Combine(Path.GetDirectoryName(args[0]),"Regions.tsv"),Path.Combine(mapSourceTest,"Regions.tsv"),true);
         var sourceTest=new MapManager(mapSourceTest);
         sourceTest.SetSource(true);
+        var sourceFolder=Path.Combine(mapSourceTest,"Maps");
+        using(var registryLock=File.Create(Path.Combine(sourceFolder,"ExternalMaps.txt")))
+        using(var sourceLock=File.Open(Path.Combine(sourceFolder,"MapSource.txt"),FileMode.Open,FileAccess.Read,FileShare.Read)) {
+            var preference=new MapManager.SourcePreference(mapSourceTest);
+            bool denied=false;
+            try { preference.Set(false); }
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException) { denied=true; }
+            Check(denied && preference.Alternate && !Directory.EnumerateFiles(sourceFolder,"*.tmp").Any(),"failed preference write is atomic and independent of installed maps");
+        }
+        var languageRoot=Directory.CreateDirectory(Path.Combine(mapSourceTest,"migration")).FullName;
+        var legacy=Path.Combine(languageRoot,"Language.txt");
+        File.WriteAllText(legacy,"en");
+        File.SetAttributes(legacy,FileAttributes.ReadOnly);
+        try {
+            AudioDrive.Program.PrepareSettings(languageRoot);
+            Check(GameLanguage.Code=="en" && File.Exists(legacy),"read-only legacy preference does not prevent startup");
+        } finally {
+            File.SetAttributes(legacy,FileAttributes.Normal);
+            GameLanguage.ReadPreference(AppContext.BaseDirectory);
+        }
         mapCatalog=new MapManager(mapSourceTest);
         Check(mapCatalog.SourceLabel=="Geofabrik","alternative choice persists");
         Check(mapCatalog.DownloadSource("BY","BY").Host=="download.geofabrik.de" &&
@@ -623,6 +670,7 @@ static class AutopilotLaneSmoke {
         CheckSpeechMenuSlider();
         CheckSearchScreens();
         AudioLifecycleSmoke.Run(Path.GetDirectoryName(args[0]));
+        AuditAudioSmoke.Run(Path.GetDirectoryName(args[0]));
         CheckRadioCoverage(Path.GetDirectoryName(args[0]));
         CheckRadioReceptionRules();
         CheckRadioModes();
@@ -837,6 +885,26 @@ static class AutopilotLaneSmoke {
             try { RoutePlan.Alternatives(cached,first,25,far,null,0,180,false,cancel:stop.Token,progress:_=>stop.Cancel()); }
             catch(OperationCanceledException) { cancelled=true; }
             Check(cancelled,"cancel long route while preparing the index");
+        }
+        foreach(bool inside in new[]{false,true}) {
+            var publicNode=new Spot();
+            var permitMap=new World { Start=publicNode, Location=new MapLocation(0,0,111195) };
+            var entrance=new Spot {X=500};
+            var middle=new Spot {X=27000};
+            var finish=new Spot {X=30000};
+            var approach=Edge(permitMap,publicNode,entrance,900,1);
+            var permit=new RoadAccess {Restriction=RoadRestriction.Permit};
+            if(inside) approach.Access=permit;
+            Edge(permitMap,entrance,middle,901,1).Access=permit;
+            Edge(permitMap,middle,finish,902,1).Access=permit;
+            permitMap.Index();
+            var before=RoutePlan.Alternatives(permitMap,approach,1,finish,null,0,150);
+            var permitFile=path+".permit-"+inside;
+            WorldCache.Save(permitFile,permitMap);
+            var loaded=WorldCache.Load(permitFile);
+            var after=RoutePlan.Alternatives(loaded,loaded.Start.Roads.First(),1,finish,null,0,150);
+            Check(before.Length==2 && after.Length==2 && before.Zip(after).All(p=>p.First.EstimatedSeconds==p.Second.EstimatedSeconds &&
+                p.First.Meters==p.Second.Meters && p.Second.Roads.Length==3),"indexed permit wait from public and private roads");
         }
     }
     static void CheckRoadExtras(string game) {
@@ -1708,6 +1776,20 @@ static class AutopilotLaneSmoke {
         Check(truncated,"truncated final map block");
         Console.WriteLine("PASS framing validation before installing a downloaded map.");
         CheckDensePbf(Path.Combine(folder,"dense.pbf"));
+        var percentages=new List<string>();
+        var tracker=new NodeProgress(percentages.Add,50007,"Roads");
+        for(int node=0;node<50007;node++) tracker.Update(node);
+        Check(percentages.SequenceEqual(Enumerable.Range(0,100).Select(n=>"Roads. "+n+"%.")),
+            "bounded, monotonic junction progress, including non-multiple totals");
+        var currentLanguage=GameLanguage.Code;
+        try {
+            GameLanguage.UseForSession("en");
+            string report=MapImport.LinkProgress(20000,2,3,51);
+            Check(report.Contains("51%") && report.Contains("Map 2 of 3") && report.All(c=>c<128) &&
+                !MapImport.LinkProgress(20000,2,3,-1).Contains("%"),"per-region layer progress and unknown gzip length");
+            GameLanguage.UseForSession("ru");
+            Check(MapImport.LinkProgress(10000,1,1,33).Contains("33% слоя дорог"),"Russian layer progress");
+        } finally { GameLanguage.UseForSession(currentLanguage); }
         CheckMapCompression();
     }
     static void CheckMapCompression() {
@@ -1773,8 +1855,12 @@ static class AutopilotLaneSmoke {
             // deltas, an unpacked value, and a tag split across two fields.
             Write(new byte[]{74,3,1,2,0,10,2,2,4,66,0,66,3,2,2,1,8,1,82,1,1,82,4,2,0,0,0},compressed);
             var seen=new List<(long,long,long,string)>();
+            var tracking=new Dictionary<long,int>();
             Pbf.Read(path,(id,y,x,tags)=>seen.Add((id,(long)Math.Round(y*1e7),(long)Math.Round(x*1e7),
-                tags?.GetValueOrDefault("k"))),null,reuseNodeTags:true);
+                tags?.GetValueOrDefault("k"))),null,index:tracking,reuseNodeTags:true);
+            var progress=new List<int>();
+            Pbf.Read(path,(_,_,_,_)=>{},null,index:tracking,percent:progress.Add);
+            Check(progress.SequenceEqual(new[]{0,50,100}),"PBF phase progress counts only requested blocks");
             Check(seen.SequenceEqual(new (long,long,long,string)[]{
                 (1,1,-1,"v"),(3,2,0,null),(2,1,0,null),(4,0,0,null)}),"streaming PBF columns and reused block boundaries");
         }
@@ -1824,11 +1910,20 @@ static class AutopilotLaneSmoke {
         Check(imported.Places.Any(p=>p.OsmId==11 && p.Tags["name"]=="A" && p.Tags["amenity"]=="cafe" &&
             !p.Tags.ContainsKey("highway")) && imported.RoadTags(12)["name"]=="B","way tags survive deferred feature creation");
         foreach(var broken in new[]{new byte[]{8,2,64,2},new byte[]{8,2,64,2,72,0,82,1,1},
-            new byte[]{8,2,64,2,72,0,82,3,1,7,0}}) {
+            new byte[]{8,2,64,2,72,0,82,3,1,7,0},new byte[]{8,2,64,2,72,0,82,2,1,2},
+            new byte[]{10,2,2,2,66,2,0,0,74,2,0,0,82,1,0}}) {
             Write(broken,true);
             bool failed=false;
             try { Pbf.Read(path,(_,_,_,_)=>{},null); } catch(InvalidDataException) { failed=true; }
             Check(failed,"reject incomplete coordinates and bad string indices");
+        }
+        foreach(byte[] entity in new[]{Field(10,8,2,64,0),Field(10,8,2,72,0),Field(10,64,0,72,0),
+            Field(26,66,1,2),Field(34,18,1,1,26,1,2)}) {
+            Write(null,false,names.Concat(Field(18,entity)).ToArray());
+            bool failed=false;
+            try { Pbf.Read(path,(_,_,_,_)=>{},(_,_,_)=>{},(_,_,_)=>{}); }
+            catch(InvalidDataException) { failed=true; }
+            Check(failed,"reject missing entity IDs and coordinates, preserve explicit zeroes");
         }
         Console.WriteLine("PASS raw and zlib PBF, split packed columns, tag reuse, shortened blocks and malformed coordinates.");
     }
@@ -1900,6 +1995,9 @@ static class AutopilotLaneSmoke {
         Segment(0,1);
         var pinned=Segment(2,0,RoadImpact.Railway);
         Segment(4,-1);
+        Check(nodes.Select(p=>p.Link.Value.HasExit).SequenceEqual(new[]{true,false,true,true,false,true}) &&
+            nodes.Select(p=>p.Link.Value.RequiresRules(new())).SequenceEqual(new[]{false,false,true,true,false,false}),
+            "per-junction flags distinguish exit direction and special rules");
         int serial=0;
         foreach(var p in nodes) serial=p.Link.Value.Assign(serial);
         var buffer=new ImportRoadStore.EdgeBuffer();
@@ -2224,11 +2322,21 @@ static class AutopilotLaneSmoke {
         RouteBounds index;
         using(var input=new BinaryReader(File.OpenRead(path))) index=new RouteBounds(path,input,CancellationToken.None,1);
         var goals=new Dictionary<int,double>{{chain.Last().CacheId,50}};
+        try {
+            MapMemory.Enabled=false;
+            var all=index.Calculate(goals,false,false,false,CancellationToken.None);
+            Check(all.Visits==3000 && index.Resident>1,"unrestricted reverse search crosses the normal page budget");
+        } finally { MapMemory.Enabled=true; }
+        Check(index.Resident==1,"restoring protection trims an existing reverse index");
         foreach(bool fastest in new[]{false,true}) {
             var partial=index.Calculate(goals,fastest,false,false,CancellationToken.None,chain[2500].CacheId);
             Check(index.Resident==1 && partial.Visits==500,"reverse search stops at the start road");
             var full=index.Calculate(goals,fastest,false,false,CancellationToken.None);
             Check(index.Resident==1 && full.Visits==3000,"reverse search crosses evicted tiles");
+            var multi=new Dictionary<int,double>(goals) {[chain[500].CacheId]=1e9};
+            var improved=index.Calculate(multi,fastest,false,false,CancellationToken.None);
+            Check(improved.Visits==full.Visits && improved.Remaining(chain[0])==full.Remaining(chain[0]),
+                "discard a superseded reverse priority before settling its road");
             foreach(var edge in chain) {
                 Check(partial.Remaining(edge)<=full.Remaining(edge),"unsettled bounds never overestimate detours");
                 if(edge.WayId>2500) Check(partial.Remaining(edge)==full.Remaining(edge),"settled bounds match full search");
@@ -2299,6 +2407,13 @@ static class AutopilotLaneSmoke {
             Check(table.Resident==36,"nested search keeps the active junction set: "+table.Resident);
         }
         Check(table.Resident<=32,"ending the last search shrinks the junction cache");
+        try {
+            MapMemory.Enabled=false;
+            // Scan the actual pages. Indexed lookups can bypass them via live Spot references.
+            Check(table.Scan(false,null).Count()==count && table.Resident>32,
+                "junction cache can grow beyond the normal driving limit");
+        } finally { MapMemory.Enabled=true; }
+        Check(table.Resident==32,"restoring protection trims live junctions");
         using(var unlocked=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None))
             Check(unlocked.Length>0,"junction reader released after the final scope");
         var held=At(37);
@@ -2378,6 +2493,14 @@ static class AutopilotLaneSmoke {
                 }
             });
             var first=World.GridKey(0,0);
+            Check(store.TryGet(first,out var cached),"prime spatial cache");
+            try {
+                MapMemory.Enabled=false;
+                for(int j=1;j<=80;j++) Check(store.TryGet(World.GridKey(j,-j),out _),"read spatial cells");
+                Check(store.TryGet(first,out var hit) && hit==cached,"unrestricted spatial cache");
+            } finally { MapMemory.Enabled=true; }
+            Check(store.TryGet(first,out var reloaded) && reloaded!=cached && reloaded.SequenceEqual(cached),
+                "restoring protection trims spatial cells and preserves their contents");
             Check(Open().TryGet(first,out var saved) && saved.SequenceEqual(cells[first]),"prime shared decoded block");
             using(var file=File.Open(path,FileMode.Open,FileAccess.ReadWrite)) {
                 file.Position=80;
@@ -2534,6 +2657,12 @@ static class AutopilotLaneSmoke {
         foreach(var node in ready.Junctions)
             foreach(var edge in node.Roads) Check(edge.To.Roads.Contains(edge.Back),"reciprocal roads across page boundaries");
         Check(pages.Resident<=48,"bounded road cache");
+        try {
+            MapMemory.Enabled=false;
+            foreach(var node in ready.Junctions) _=node.Roads.Count;
+            Check(pages.Resident>48,"unrestricted road cache");
+        } finally { MapMemory.Enabled=true; }
+        Check(pages.Resident<=48,"restoring protection trims live road pages");
         GC.Collect();
         Check(held==ready.Start.Roads.Single() && held.Back.Back==held &&
             held.Connections.ContainsKey(held.To.Roads.First(r=>r.Allowed)),"preserve live edges after eviction");
@@ -2661,6 +2790,9 @@ static class AutopilotLaneSmoke {
         OrderPool.Store(account,"taxi-0",pool,()=>{});
         Check(OrderPool.Find(account,"taxi-0",now)==pool && OrderPool.Find(account,"taxi-0",now.AddSeconds(1))==null,"orders change at five-minute boundary");
         Check(OrderPool.Next(now).Contains("12:05"),"next pool timestamp");
+        Check(OrderPool.Next(now,true,true).Contains("12:05:00 после полудня") &&
+            OrderPool.Next(DateTimeOffset.MaxValue,true).Contains("12:00 до полудня") &&
+            GameLanguage.ClockTime(now,false,hourOnly:true)=="12","order clock and alarm in Russian");
         var restored=JsonSerializer.Deserialize<TaxiAccount>(JsonSerializer.Serialize(account,DriverProfiles.SaveFormat),DriverProfiles.SaveFormat);
         Check(OrderPool.Find(restored,"taxi-0",now).Taxi.Length==1,"pool persists across restart");
         var driver=new DriverProfile {Country="UA"};
@@ -3059,6 +3191,9 @@ static class AutopilotLaneSmoke {
         const long m=MapMemory.MiB;
         foreach(long gb in new[]{8,16,32,64})
             Check(MapMemory.Budget(gb*1024*m,gb*900*m,gb*1600*m,100*m)==gb*384*m,"physical RAM limit");
+        Check(MapMemory.ManagedHeapLimit(256*m)==192*m && MapMemory.ManagedHeapLimit(4096*m)==3072*m &&
+            MapMemory.ManagedHeapLimit(12288*m)==11264*m && MapMemory.ManagedHeapLimit(32768*m)==30720*m,
+            "bounded native reserve inside the unchanged map worker job limit");
         Check(MapMemory.Budget(16000*m,1900*m,8000*m,100*m)==400*m &&
             MapMemory.Budget(16000*m,12000*m,1900*m,100*m)==400*m,"both RAM and commit headroom limit growth");
         string root=AppContext.BaseDirectory;
@@ -3123,6 +3258,16 @@ static class AutopilotLaneSmoke {
             File.Delete(search);
             Check(Open(run,a).AddressSearch!=null && File.Exists(search) && run.Builds==4 &&
                 File.GetLastWriteTimeUtc(Cache(a))==stamp,"only repair the missing text index in the worker");
+            File.Delete(Cache(b));
+            try {
+                MapMemory.Enabled=false;
+                var free=new MapPreparation(1);
+                free.Check(long.MaxValue);
+                Check(Open(free,a,b).Regions?.Length==2 && free.Builds==1 && File.Exists(Cache(b)) &&
+                    File.GetLastWriteTimeUtc(Cache(a))==stamp,"unrestricted worker prepares only the missing region");
+                Check(Open(free,b).Junctions.Count==2 && free.Builds==1,"reuse an unrestricted import");
+            } finally { MapMemory.Enabled=true; }
+            Check(Open(run,a,b).Regions?.Length==2 && run.Builds==4,"re-enabling protection reuses the same map files");
             Console.WriteLine("PASS map memory budget, isolated import, reuse, merge, interruption, low memory, locks and repair.");
         } finally { File.Delete(a); File.Delete(b); }
     }
@@ -3652,6 +3797,22 @@ static class AutopilotLaneSmoke {
                 if(first==null) first=output;
                 else Check(File.ReadAllBytes(first).SequenceEqual(File.ReadAllBytes(output)),"spill merge equals in-memory index");
             }
+        }
+        string split=Path.Combine(folder,"split-progress.bin");
+        using(var store=new AddressStore(split,regional:true)) {
+            var indexed=new World {DiskAddresses=store};
+            var scan=new List<int>();
+            foreach(int count in new[]{5,40,7}) {
+                for(int i=0;i<count;i++) store.Add(new Spot {Address="London Street "+count+" "+i});
+                store.EndRegion(0,0);
+            }
+            store.Complete(0,0,indexed);
+            TextSearchIndex.Open(split+TextSearchIndex.Suffix,store,indexed,scan.Add);
+            Check(store.Parts.Count==3 && scan.Count>3 && scan.First()==0 && scan.Last()==100 &&
+                scan.SequenceEqual(scan.Distinct().OrderBy(n=>n)),"single monotonic scan across three regional parts");
+            scan.Clear();
+            TextSearchIndex.Open(split+TextSearchIndex.Suffix,store,indexed,scan.Add);
+            Check(scan.Count==0,"warm regional search does not start a new scan");
         }
         string searchPath=Path.Combine(folder,"search-multiple.bin");
         using(var store=new AddressStore(searchPath)) {
@@ -4507,6 +4668,7 @@ static class AutopilotLaneSmoke {
         driver.BrandApps.Add(chain.Key,new TaxiAccount());
         driver.BrandApps.Add(other.Key,new TaxiAccount());
         venues[0].Tags["brand:wikidata"]=chain.Id;
+        venues[0].Tags["opening_hours:kitchen"]="off";
         var stationShop=new Spot {Y=170,Name="Магазин при АЗС",Tags=new Dictionary<string,string>{
             {"shop","convenience"},{"brand:wikidata",chain.Id},{"opening_hours","24/7"}
         }};
@@ -4819,6 +4981,17 @@ static class AutopilotLaneSmoke {
         Check(!SpeechSettings.Load(settings).HideWeakRadioStations,"old settings show weak radio stations by default");
         speech.HideWeakRadioStations=true; speech.Save(settings);
         Check(SpeechSettings.Load(settings).HideWeakRadioStations,"radio signal filter persists");
+        Check(speech.AutomaticHints && speech.EffectsEnabled && speech.EnvironmentEnabled,"legacy sound and hint defaults");
+        for(int mask=0;mask<8;mask++) {
+            speech.AutomaticHints=(mask&1)!=0;
+            speech.EffectsEnabled=(mask&2)!=0;
+            speech.EnvironmentEnabled=(mask&4)!=0;
+            speech.Save(settings);
+            var saved=SpeechSettings.Load(settings);
+            Check(saved.AutomaticHints==speech.AutomaticHints && saved.EffectsEnabled==speech.EffectsEnabled &&
+                saved.EnvironmentEnabled==speech.EnvironmentEnabled && saved.RatePercent==600 && saved.HideWeakRadioStations,
+                "independent hints, effects and ambient sound choices persist");
+        }
         // This exercises the fallback dispatcher without playing audio or calling NVDA.
         var context=SynchronizationContext.Current;
         try {
@@ -4887,13 +5060,16 @@ static class AutopilotLaneSmoke {
             Check(restoredLetter.DisplaySubject=="Registration complete" && restoredLetter.DisplayBody=="Your profile is active.",
                 "saved bilingual mail switches to English without changing the saved message");
             Check(LaneSignals.Describe(LaneSignal.Open,false,false)=="Reversible lane. Open in your direction." &&
-                new RoadControl {Kind=ControlKind.Railway,Barrier=true}.Label=="Gated railway crossing" &&
+                new RoadControl {Kind=ControlKind.Railway,Barrier=true}.Label=="Gated railroad crossing" &&
                 EnvironmentTags.Label(Surrounding.Motorway)=="Motorway",
                 "English road reports use translated lane, crossing and surroundings labels");
             names["name:ru"]="Минск";
             var englishBank=CitizenshipBank.Load(game);
             var international=PhoneData.Countries(game);
             bool ContainsRussianText(string value) => System.Text.RegularExpressions.Regex.IsMatch(value,@"[А-Яа-яЁё]");
+            Check(OrderPool.Next(DateTimeOffset.UnixEpoch.AddHours(23).AddMinutes(59),true,true)=="New offers at 12:00:00 AM." &&
+                GameLanguage.ClockTime(DateTimeOffset.UnixEpoch.AddHours(13),true,hourOnly:true)=="1 PM" &&
+                OrderPool.Next(DateTimeOffset.UnixEpoch.AddHours(12),true)=="New offers at 12:05 PM.","English midnight, noon and alarm selector");
             LocalizationSmoke.Run(game);
             var englishMoney=GameCurrencies.Load(game);
             foreach(var region in MapManager.CatalogLines(game,"Regions.tsv").Select(line=>line.Split('\t')))
@@ -5221,6 +5397,10 @@ static class AutopilotLaneSmoke {
         var money=GameCurrencies.Load(game);
         string currency; System.Numerics.BigInteger price;
         Check(ferry.Ferry.Price(money,"US","USD",out currency,out price) && price==400,"mapped ferry charge");
+        Check(!MapImport.FreeCarFerry(new(){{"fee","no"},{"charge:motorcar","4 USD"}}) &&
+            !MapImport.FreeCarFerry(new(){{"fee","no"},{"toll:motorcar","yes"}}) &&
+            MapImport.FreeCarFerry(new(){{"fee","yes"},{"fee:motorcar","no"}}) &&
+            MapImport.FreeCarFerry(new(){{"toll","no"}}),"specific vehicle charges override general ferry fares");
         Check(new FerryInfo {Meters=10000,Charge="",Seconds=100}.Price(money,"US","USD",out currency,out price) && price==450,"fallback ferry fare");
         var route=RoutePlan.Build(map,approach,0,destination,mode:RouteMode.Fastest);
         Check(route!=null && route.Roads.Contains(ferry) && route.EstimatedSeconds>=120,"route includes ferry duration");

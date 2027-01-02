@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 
 namespace AudioDrive {
     static partial class Updates {
-        public const string VersionText="0.7.5";
+        public const string VersionText="0.7.6";
         internal const string ArchiveName="AudioDrive-Windows-x64.zip";
         const string RepositoryFile="UpdateRepository.txt";
         const string DefaultRepository="Jitel20/audiodrive";
@@ -296,7 +296,7 @@ namespace AudioDrive {
             this.announce=announce;
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
             progress.AccessibleName=GameLanguage.Text("Скачивание обновления. Пробел сообщает прогресс",
-                "Downloading update. Press Space for progress");
+                "Downloading the update. Press Space to check progress.");
             Size=new Size(560,130); StartPosition=FormStartPosition.CenterParent;
             Controls.Add(progress);
             progress.Click+=(s,e)=>ReportProgress();

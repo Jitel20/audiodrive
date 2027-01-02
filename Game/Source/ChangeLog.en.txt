@@ -1,3 +1,13 @@
+Version 0.7.6
+- You can now turn off memory protection in Performance settings. It’s on by default. Changing this setting won’t rebuild your map cache.
+- Fixed several map download failures, including some cases of error 0x2F8F. If AudioDrive can’t verify the server’s certificate, it now explains why and suggests what to check.
+- Map preparation now reports more detail as the game reads roads and processes addresses. Fixed issues with search, cross-region routing and ferry connections.
+- If you’re short of local currency at a toll, AudioDrive automatically converts other currencies in your wallet. The 20% fee applies only to the shortfall.
+- Press F to check your estimated driving range. You’ll hear low fuel warnings at 10% and 3%. The towing service now checks which stations sell fuel your car can use.
+- AudioDrive warns you about expiring rentals and items left in storage. Before you start studying, you can check how the session will affect your hunger, thirst and energy.
+- On public transport routes, you’ll hear how many stops you need to serve and when missing one more stop could cause you to fail the service.
+- Fixed issues with jobs and driving sounds. Improved save recovery, update installation and the English translation.
+
 Version 0.7.5
 - AudioDrive now prepares maps in a separate process with a memory limit. If you run out of memory, you can enable fewer regions and reuse any maps you’ve already prepared.
 - New map caches take up less disk space. AudioDrive can still read your 0.7.4 cache and will compress files as it creates or repairs them.

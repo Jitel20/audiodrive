@@ -30,7 +30,7 @@ namespace AudioDrive {
             foreach(var track in world.Tracks.LevelsNear(x,y,radius))
                 if(track.Level!=level)
                     found.Add((track.Level,track.Kind==TrackKind.Tram ?
-                        GameLanguage.Text("трамвайные пути","tram tracks") : GameLanguage.Text("железнодорожные пути","railway tracks")));
+                        GameLanguage.Text("трамвайные пути","tram tracks") : GameLanguage.Text("железнодорожные пути","railroad tracks")));
             if(found.Count==0) return "Рядом нет размеченных дорог или рельсовых путей на других уровнях.";
             string Side(bool above) => string.Join(", ",found
                 .Where(item=>(item.Level>level)==above)

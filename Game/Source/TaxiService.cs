@@ -40,6 +40,35 @@ namespace AudioDrive {
                 }
             }
         }
+        internal static string LostTariffs(DriverProfile driver,double before,double after) {
+            if(driver==null || before<=after) return "";
+            string warning="";
+            foreach(var rank in Ranks) {
+                int threshold=rank.MinimumAppearance;
+                if(before<threshold || after>=threshold ||
+                    !driver.TaxiApps.Values.Any(a=>a.Registered && rank.Available(a.Reputation,false))) continue;
+                warning+=rank.ConditionWarning(after);
+            }
+            return warning=="" ? "" : warning+GameLanguage.Text(
+                " Восстановите внешний вид на мойке или в гараже на базе.",
+                " Visit a car wash or your garage at home to restore the exterior.");
+        }
+        internal string ConditionWarning(double condition) {
+            return condition>=MinimumAppearance ? "" : GameLanguage.Text(
+                $" Тариф «{Label}» недоступен. Внешний вид {Math.Floor(condition)}%, нужно не менее {MinimumAppearance}%.",
+                $" {InterfaceText.English(Label)} is unavailable. Exterior condition is {Math.Floor(condition)}%. This fare requires at least {MinimumAppearance}%.");
+        }
+        internal static string Restrictions(DriverProfile driver,Drive car,TaxiAccount account,bool admin) {
+            string result="";
+            foreach(var rank in Progression) {
+                if(!rank.Available(account.Reputation,admin)) continue;
+                result+=rank.ConditionWarning(car.Appearance);
+                if(rank.Tariff==TaxiTariff.Child && !InventoryRules.HasChildSeat(driver,car))
+                    result+=GameLanguage.Text(" Для детского тарифа нужно детское кресло. Его можно купить в любом магазине.",
+                        " The Child Seat fare requires a child seat. You can buy one at any shop.");
+            }
+            return result;
+        }
         internal bool Available(long reputation,bool administratorMode) { return administratorMode || reputation>=Threshold; }
         internal static TaxiRank Current(long reputation) { return Progression.Last(rank=>reputation>=rank.Threshold || rank.Threshold==0); }
         internal static string Progress(long reputation) {
@@ -151,7 +180,7 @@ namespace AudioDrive {
                     money.DescribeAmount(Currency,Realism.Payment(BigInteger.Parse(PickupBonusMinor,CultureInfo.InvariantCulture),UsedRelaxedDriving))+".";
                 int reputation=ReputationQuote(driver,appearance,driver==null ? null : PhoneData.Account(driver,Country)).Points;
                 return $"{InterfaceText.Translate(Terms.Label)}. Pickup: {Pickup.Label}. Destination: {Dropoff.Label}. "+
-                    $"Pickup distance: {PickupMeters/1000.0:0.0} km. Passenger journey: {TripMeters/1000.0:0.0} km. "+
+                    string.Create(GameLanguage.Culture,$"Pickup distance: {PickupMeters/1000.0:0.0} km. Distance with passenger: {TripMeters/1000.0:0.0} km. ")+
                     $"Fare: {money.DescribeAmount(Currency,Payment)}.{bonus} {xp} Reputation: {reputation}.";
             }
             string experience="Опыт за заказ: "+ExperienceReward+".";
@@ -586,9 +615,11 @@ namespace AudioDrive {
                     return PhoneData.Send(driver,order.Country,"Новый ранг: "+after.Name,
                         "Поздравляем, "+driver.FullName+"! Вы заработали "+reputation+
                         " репутации в нашей службе. Теперь вам доступны заказы «"+after.Label+
-                        "». Ваша диспетчерская желает вам удачных поездок.",time??DateTimeOffset.Now,
+                        "»."+(after.Tariff==TaxiTariff.Child ? " Для этих поездок требуется детское кресло. Его можно купить в любом магазине." : "")+
+                        " Ваша диспетчерская желает вам удачных поездок.",time??DateTimeOffset.Now,
                         englishSubject:"New rank: "+InterfaceText.English(after.Name),
-                        englishBody:$"Congratulations, {driver.FullName}! Your reputation is now {reputation}. You can now accept {InterfaceText.English(after.Label)} rides. Drive safely!\r\nDispatch");
+                        englishBody:$"Congratulations, {driver.FullName}! Your reputation is now {reputation}. You can now accept {InterfaceText.English(after.Label)} rides."+
+                            (after.Tariff==TaxiTariff.Child ? " These rides require a child seat. You can buy one at any shop." : "")+" Drive safely!\r\nDispatch");
                 },save);
             }
             return true;

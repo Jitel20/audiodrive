@@ -59,11 +59,16 @@ namespace AudioDrive {
         internal SpatialCellStore(string path,Func<BinaryReader,T> read,bool optional=false) {
             if(CacheReadGuard.Invalid(path)) throw new InvalidDataException("Invalid spatial cache");
             this.path=path; this.read=read;
+            MapMemory.Track(recent,TrimRecent);
             try { OpenDirectory(); }
             catch(IOException error) when(CacheBusyException.Locked(error)) {
                 if(!optional) throw new CacheBusyException(error);
                 guard.Failed(path,error);
             }
+        }
+        void TrimRecent() {
+            while(recentObjects.Count>512) recentObjects.Remove(objectOrder.Dequeue());
+            while(recent.Count>64) recent.Remove(order.Dequeue());
         }
         void OpenDirectory() {
             offsets.Clear();
@@ -131,15 +136,15 @@ namespace AudioDrive {
                             T item;
                             if(!recentObjects.TryGetValue(reference,out item)) {
                                 input.BaseStream.Position=reference; item=read(input);
-                                if(recentObjects.Count>=512) recentObjects.Remove(objectOrder.Dequeue());
+                                if(MapMemory.Enabled && recentObjects.Count>=512) recentObjects.Remove(objectOrder.Dequeue());
                                 recentObjects.Add(reference,item); objectOrder.Enqueue(reference);
                             }
                             group.Add(item);
                         }
                     }
                 }
-                if(recent.Count>=64) recent.Remove(order.Dequeue());
                 recent.Add(key,group); order.Enqueue(key);
+                if(MapMemory.Enabled) TrimRecent();
                 return true;
             }
         }

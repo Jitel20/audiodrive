@@ -21,10 +21,10 @@ namespace AudioDrive {
         internal static PlaceSearchIndex Join(RegionalMap[] regions) =>
             regions.Any(r=>r.Map.PlaceSearch==null) ? null :
             new PlaceSearchIndex(null,null) {parts=regions.SelectMany(r=>r.Map.PlaceSearch.parts).ToArray()};
-        internal static PlaceSearchIndex Open(string path,AddressStore places,World world=null) {
+        internal static PlaceSearchIndex Open(string path,AddressStore places,World world=null,Action<int> progress=null) {
             var result=new PlaceSearchIndex(path,places);
             if(places.Parts!=null) {
-                result.parts=places.Parts.Select(p=>Open(p.FilePath+Suffix,p,world)).ToArray();
+                result.parts=places.IndexParts((p,report)=>Open(p.FilePath+Suffix,p,world,report),progress);
                 return result;
             }
             if(!CacheReadGuard.Invalid(path)) try { result.ReadHeader(); return result; }
@@ -34,7 +34,7 @@ namespace AudioDrive {
             catch(ArgumentException) { result.groups.Clear(); }
             catch(FormatException) { result.groups.Clear(); }
             MapPreparation.Current?.MissingIndex(path);
-            result.Build(world);
+            result.Build(world,progress);
             result.ReadHeader();
             CacheReadGuard.Replaced(path);
             return result;
@@ -70,7 +70,7 @@ namespace AudioDrive {
             if(rail=="station" || rail=="subway_entrance" || MapLocation.Tag(point.Tags,"station")=="subway" ||
                 MapLocation.Tag(point.Tags,"public_transport")=="station") yield return "metro";
         }
-        void Build(World world) {
+        void Build(World world,Action<int> progress) {
             // Share the scan only for missing indexes. Repairing a category
             // file must never replace a valid text index, or vice versa.
             string textPath=places.FilePath+TextSearchIndex.NameSuffix;
@@ -86,7 +86,7 @@ namespace AudioDrive {
                     foreach(string key in Keys(point)) if(seen.Add(key))
                         entries.Add(key,new Entry {X=point.X,Y=point.Y,Offset=offset});
                     names?.Append(offset,point);
-                });
+                },progress);
                 entries.Save(Magic,EntrySize,PackedCache.Create);
                 names?.Save();
             }

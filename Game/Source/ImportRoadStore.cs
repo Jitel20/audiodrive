@@ -57,11 +57,13 @@ namespace AudioDrive {
         struct Junction {
             internal Spot Point;
             internal int First,Last;
-            internal bool HasExit,NeedsRules;
         }
-        readonly List<Junction[]> points=new();
+        // Two bools in Junction would pad each entry from 16 to 24 bytes on x64.
+        const byte HasExitFlag=1,RulesFlag=2;
+        readonly List<(Junction[] Nodes,byte[] Flags)> points=new();
+        ref byte Flags(int index) => ref points[index>>PointShift].Flags[index&PointMask];
         int pointCount;
-        ref Junction AtIndex(int index) => ref points[index>>PointShift][index&PointMask];
+        ref Junction AtIndex(int index) => ref points[index>>PointShift].Nodes[index&PointMask];
         readonly List<Road> pinned=new();
         int count;
         internal int Count => count;
@@ -113,7 +115,7 @@ namespace AudioDrive {
             readonly ImportRoadStore Store;
             internal readonly int Point;
             internal int First => Store.AtIndex(Point).First;
-            internal bool HasExit => Store.AtIndex(Point).HasExit;
+            internal bool HasExit => (Store.Flags(Point)&HasExitFlag)!=0;
             internal Links(ImportRoadStore store,int point) { Store=store; Point=point; }
             internal bool Contains(Spot end,long way) {
                 for(int arc=First;arc!=0;) {
@@ -124,7 +126,7 @@ namespace AudioDrive {
                 return false;
             }
             internal bool RequiresRules(HashSet<long> via) {
-                if(Store.AtIndex(Point).NeedsRules) return true;
+                if((Store.Flags(Point)&RulesFlag)!=0) return true;
                 if(via.Count!=0) for(int arc=First;arc!=0;) {
                     var item=Store.Read(arc);
                     if(via.Contains(Store.WayId(item))) return true;
@@ -181,7 +183,7 @@ namespace AudioDrive {
             if(p.Link is {} existing) return existing;
             if(p.HasRoads) throw new InvalidOperationException("Unexpected materialized junction during import");
             int index=pointCount++;
-            if((index&PointMask)==0) points.Add(new Junction[PointMask+1]);
+            if((index&PointMask)==0) points.Add((new Junction[PointMask+1],new byte[PointMask+1]));
             AtIndex(index).Point=p;
             p.Compact(this,index);
             return new Links(this,index);
@@ -195,8 +197,9 @@ namespace AudioDrive {
                 Write(list.Last,previous);
             }
             list.Last=arc;
-            list.HasExit|=allowed;
-            list.NeedsRules|=special;
+            ref byte flags=ref Flags(links.Point);
+            if(allowed) flags|=HasExitFlag;
+            if(special) flags|=RulesFlag;
         }
         internal void Add(Road edge,MapImport.Way way,ref int style) {
             bool special=!edge.PlainSegment || !edge.Back.PlainSegment;

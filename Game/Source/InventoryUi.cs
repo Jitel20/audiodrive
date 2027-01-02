@@ -61,7 +61,7 @@ namespace AudioDrive {
                 ChoiceScreen screen=null;
                 using(screen=new ChoiceScreen(title,rows,selected,ActiveScreen as IMenuSound,shortcut:(index,key)=>{
                     if(key==Keys.D) {
-                        if(index<items.Count) ItemSpeech(items[index].Label+". "+InventoryRules.Description(items[index].Kind));
+                        if(index<items.Count) ItemSpeech(items[index].Label+". "+InventoryRules.Description(items[index].Kind)+TripWarnings.CanInfo(items[index],car));
                         else if(index<capacity) ItemSpeech("Ячейка пуста.");
                         return true;
                     }
@@ -77,7 +77,12 @@ namespace AudioDrive {
                 if(selected<0 || selected>=capacity) return;
                 if(selected>=items.Count) continue;
                 var item=items[selected];
-                if(quick) { UseInventoryItem(driver,items,item,storage); continue; }
+                if(quick) {
+                    string warning=TripWarnings.SmallSnack(driver.CurrentNeeds,item.Kind);
+                    if(warning=="" || ChoiceScreen.Choose(ActiveScreen,warning,"Назад",GameLanguage.Text("Всё равно использовать","Use anyway"))==1)
+                        UseInventoryItem(driver,items,item,storage);
+                    continue;
+                }
                 var actions=new List<string>();
                 bool canUse=item.Kind==ItemKind.HotDog || item.Kind==ItemKind.Coffee ||
                     !storage && (InventoryRules.Accessory(item.Kind) || item.Kind==ItemKind.FuelCan);
@@ -86,7 +91,7 @@ namespace AudioDrive {
                 bool canMove=storage || !reclaimRental && BaseNearby() && car.Speed<=0.1;
                 if(canMove) actions.Add(storage ? "Забрать в инвентарь" : "Переложить в хранилище");
                 actions.Add("Назад");
-                int choice=ChoiceScreen.Choose(ActiveScreen,item.Label+". "+InventoryRules.Description(item.Kind),actions.ToArray());
+                int choice=ChoiceScreen.Choose(ActiveScreen,item.Label+". "+InventoryRules.Description(item.Kind)+TripWarnings.CanInfo(item,car),actions.ToArray());
                 if(choice<0 || choice==actions.Count-1) continue;
                 if(canUse && choice==0) { UseInventoryItem(driver,items,item,storage); continue; }
                 var destination=storage ? driver.Inventory : localStorage;
@@ -211,7 +216,7 @@ namespace AudioDrive {
                 add("Заполнить канистру",()=>FillCanisterAt(point),IndoorSound.None);
             }
             if(PointInteraction.AppearanceService(point)) add("Привести автомобиль в порядок",()=>RestoreAppearanceAt(point),IndoorSound.None);
-            if(PointInteraction.MealVenue(point)) add("Поесть",()=>EatAt(point),IndoorSound.Cafe);
+            if(PointInteraction.CanEat(point,tripTime.Now)) add("Поесть",()=>EatAt(point),IndoorSound.Cafe);
             if(PermitPlaces.Government(point)) {
                 add("Получить разрешение на работу",()=>PermitAt(point,CountryStatus.Work),IndoorSound.Bank);
                 add("Получить вид на жительство",()=>PermitAt(point,CountryStatus.Residence),IndoorSound.Bank);

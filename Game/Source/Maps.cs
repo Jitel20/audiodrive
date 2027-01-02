@@ -14,6 +14,24 @@ namespace AudioDrive {
         public double X,Y;
         public bool LoweredKerb;
     }
+    // Report only whole percentage changes on long passes. No division,
+    // formatting or IPC per junction and no progress during normal driving.
+    struct NodeProgress {
+        readonly Action<string> report;
+        readonly int total;
+        readonly string label;
+        int next;
+        internal NodeProgress(Action<string> report,int total,string label) {
+            this.report=report; this.total=total; this.label=label;
+            next=report==null || total<50000 ? int.MaxValue : 0;
+        }
+        internal void Update(int processed) {
+            if(processed<next) return;
+            int percent=(int)(processed*100L/total);
+            next=(int)(((percent+1L)*total+99)/100);
+            report(label+". "+percent+"%.");
+        }
+    }
     sealed class Spot : GeoPoint {
         sealed class PlaceData {
             public string Name,Address,Street,MapSource,OsmType;
@@ -213,6 +231,15 @@ namespace AudioDrive {
         }
     }
     sealed class World {
+        public World() {}
+        // The worker never drives on its temporary graph. Share only what
+        // the text and place builders read, without cloning alias lists.
+        World(World source) {
+            DiskAddresses=source.DiskAddresses;
+            DiskPlaces=source.DiskPlaces;
+            StreetAliases=source.StreetAliases;
+        }
+        internal World SearchView() => new World(this);
         [NonSerialized] internal RegionalMap[] Regions;
         [NonSerialized] internal byte[] LinkData;
         [NonSerialized] internal Stream LinkStream;
@@ -249,6 +276,7 @@ namespace AudioDrive {
         readonly List<Spot> longRoadNodes=new List<Spot>();
         readonly Dictionary<long,List<AdministrativeArea>> areaCells=new Dictionary<long,List<AdministrativeArea>>(GridComparer);
         readonly List<AdministrativeArea> largeAreas=new List<AdministrativeArea>();
+        [NonSerialized] Dictionary<AdministrativeArea,int> areaOrder;
         int indexedAreas=-1;
         bool roadsIndexed;
         readonly Dictionary<long,List<Spot>> addressCells=new Dictionary<long,List<Spot>>(GridComparer);
@@ -270,22 +298,42 @@ namespace AudioDrive {
         internal AddressStore DiskAddresses,DiskPlaces;
         internal PlaceSearchIndex PlaceSearch;
         internal TextSearchIndex AddressSearch,NameSearch;
-        internal void OpenSearchIndexes(string path,bool parallel=false) {
+        internal void OpenSearchIndexes(string path,bool parallel=false,Action<string> progress=null) {
             if(DiskAddresses==null || DiskPlaces==null) return;
+            // Both builders can report from their own threads. Keep a single
+            // coherent status for Space, and serialize writes to the worker pipe.
+            var status=new string[2];
+            Action<int> Track(int index,string label) {
+                if(progress==null) return null;
+                return percent=>{
+                    lock(status) {
+                        status[index]=label+(percent==100 ? GameLanguage.Text(" — запись индекса"," — writing index")
+                            : GameLanguage.Text($" — прочитано {percent}%",$" — {percent}% read"));
+                        progress(string.Join(". ",status.Where(s=>s!=null))+".");
+                    }
+                };
+            }
+            void Finished(int index) { lock(status) status[index]=null; }
             void Addresses() {
-                try { AddressSearch=TextSearchIndex.Open(path+TextSearchIndex.Suffix,DiskAddresses,this); }
+                try { AddressSearch=TextSearchIndex.Open(path+TextSearchIndex.Suffix,DiskAddresses,this,
+                    Track(0,GameLanguage.Text("Адреса","Addresses"))); }
                 catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
+                finally { Finished(0); }
             }
             // Only independent files may be built concurrently. PlaceSearch
             // also writes names on a cold scan, so open that directory last.
             // Cache-miss tracking in the parent belongs to the calling thread.
             var task=parallel && MapPreparation.Current==null ? System.Threading.Tasks.Task.Run(Addresses) : null;
             try {
-                try { PlaceSearch=PlaceSearchIndex.Open(path+".places-v1.bin"+PlaceSearchIndex.Suffix,DiskPlaces,this); }
+                try { PlaceSearch=PlaceSearchIndex.Open(path+".places-v1.bin"+PlaceSearchIndex.Suffix,DiskPlaces,this,
+                    Track(1,GameLanguage.Text("Объекты карты","Map features"))); }
                 catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
+                finally { Finished(1); }
                 if(task==null) Addresses();
-                try { NameSearch=TextSearchIndex.Open(path+".places-v1.bin"+TextSearchIndex.NameSuffix,DiskPlaces,this); }
+                try { NameSearch=TextSearchIndex.Open(path+".places-v1.bin"+TextSearchIndex.NameSuffix,DiskPlaces,this,
+                    Track(1,GameLanguage.Text("Названия","Place names"))); }
                 catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InvalidDataException) {}
+                finally { Finished(1); }
             } finally { task?.GetAwaiter().GetResult(); }
         }
         internal IEnumerable<Spot> PlacesFor(IEnumerable<string> keys,double x,double y,double radius,System.Threading.CancellationToken cancel=default) {
@@ -327,7 +375,8 @@ namespace AudioDrive {
                     if(localityCells.TryGetValue(GridKey(i,j),out points)) foreach(var point in points) yield return point;
                 }
         }
-        public void Index() {
+        public void Index() => Index(null);
+        internal void Index(Action<string> progress) {
             cells.Clear();
             addressCells.Clear();
             foreach(var spot in Places) AddTo(cells,spot);
@@ -338,11 +387,12 @@ namespace AudioDrive {
                 List<Spot> points; if(!localityCells.TryGetValue(key,out points)) localityCells.Add(key,points=new List<Spot>());
                 points.Add(point);
             }
-            if(Regions==null) IndexRoads();
+            if(Regions==null) IndexRoads(progress);
             IndexAreas();
         }
         static int AreaCell(double coordinate) { return (int)Math.Floor(coordinate/20000); }
         void IndexAreas() {
+            areaOrder=null;
             areaCells.Clear(); largeAreas.Clear();
             foreach(var area in Administration) {
                 int left=AreaCell(area.Left),right=AreaCell(area.Right),bottom=AreaCell(area.Bottom),top=AreaCell(area.Top);
@@ -356,16 +406,28 @@ namespace AudioDrive {
             }
             indexedAreas=Administration.Count;
         }
-        internal IEnumerable<AdministrativeArea> AreasAt(double x,double y) {
-            if(indexedAreas!=Administration.Count) return Administration.Where(area=>area.Contains(x,y));
-            List<AdministrativeArea> nearby;
-            areaCells.TryGetValue(GridKey(AreaCell(x),AreaCell(y)),out nearby);
-            return largeAreas.Concat(nearby??Enumerable.Empty<AdministrativeArea>()).Where(area=>area.Contains(x,y)).OrderBy(area=>Administration.IndexOf(area));
+        Dictionary<AdministrativeArea,int> AreaOrder() {
+            var order=new Dictionary<AdministrativeArea,int>(Administration.Count);
+            for(int i=0;i<Administration.Count;i++) order.TryAdd(Administration[i],i);
+            return order;
         }
-        void IndexRoads() {
+        internal IEnumerable<AdministrativeArea> AreasAt(double x,double y,bool countriesOnly=false) {
+            bool Matches(AdministrativeArea area) => (!countriesOnly || area.CountryCode!="") && area.Contains(x,y);
+            if(indexedAreas!=Administration.Count) return Administration.Where(Matches);
+            if(!areaCells.TryGetValue(GridKey(AreaCell(x),AreaCell(y)),out var nearby)) return largeAreas.Where(Matches);
+            if(largeAreas.Count==0) return nearby.Where(Matches);
+            // Both inputs are in source order. Restore that order on overlaps
+            // without a linear search through every district for each match.
+            var order=System.Threading.LazyInitializer.EnsureInitialized(ref areaOrder,AreaOrder);
+            return largeAreas.Concat(nearby).Where(Matches).OrderBy(area=>order[area]);
+        }
+        void IndexRoads(Action<string> progress=null) {
             roadCells.Clear(); longRoadNodes.Clear();
             var visited=new HashSet<long>();
+            var report=new NodeProgress(progress,Junctions.Count,
+                GameLanguage.Text("Индексирую дороги для поиска поблизости","Indexing nearby roads"));
             for(int ordinal=0;ordinal<Junctions.Count;ordinal++) {
+                report.Update(ordinal);
                 var node=Junctions[ordinal];
                 visited.Clear();
                 var link=node.Link;
@@ -417,7 +479,7 @@ namespace AudioDrive {
             }
             return found;
         }
-        internal void UseSpatialDisk(string path,bool build,bool repair=false) {
+        internal void UseSpatialDisk(string path,bool build,bool repair=false,Action<string> progress=null) {
             string roadsPath=path+".roads-v1.bin";
             if(build) SpatialCellStore<int>.Save(roadsPath,roadCells,(writer,ordinal)=>writer.Write(ordinal));
             try { diskRoadCells=new SpatialCellStore<int>(roadsPath,reader=>reader.ReadInt32(),optional:true); }
@@ -433,13 +495,17 @@ namespace AudioDrive {
             void SaveBarriers() => OpenLayer(Barriers.UseDisk,path+".barriers-v1.bin");
             void SaveAcoustics() => OpenLayer(Acoustics.UseDisk,path+".acoustic-v1.bin");
             if(build && Environment.ProcessorCount>=4 && WorldCache.CanBuildLayersInParallel()) {
+                progress?.Invoke(GameLanguage.Text("Сохраняю препятствия и звуковые зоны.","Saving barriers and ambient sound zones."));
                 var acoustic=System.Threading.Tasks.Task.Run(SaveAcoustics);
                 try { SaveBarriers(); }
                 finally { acoustic.GetAwaiter().GetResult(); }
             } else {
+                if(build) progress?.Invoke(GameLanguage.Text("Сохраняю препятствия.","Saving barriers."));
                 SaveBarriers();
+                if(build) progress?.Invoke(GameLanguage.Text("Сохраняю звуковые зоны.","Saving ambient sound zones."));
                 SaveAcoustics();
             }
+            if(build) progress?.Invoke(GameLanguage.Text("Сохраняю рельсовые пути.","Saving rail and tram tracks."));
             OpenLayer(Tracks.UseDisk,path+".tracks-v2.bin");
             void OpenLayer(Action<string,bool> open,string layer) {
                 try { open(layer,build); }
@@ -694,6 +760,7 @@ namespace AudioDrive {
                 frozen=new NodeShard[buckets.Length];
                 var unique=new Dictionary<long,GeoPoint>();
                 var records=new byte[ReferenceSize*8192];
+                int completed=0,total=references.Count(r=>r!=null);
                 for(int i=0;i<references.Length;i++) {
                     if(references[i]==null) continue;
                     using var output=references[i];
@@ -715,6 +782,10 @@ namespace AudioDrive {
                     }
                     frozen[i]=new NodeShard(file,unique,ref count);
                     references[i]=null;
+                    completed++;
+                    if(total>=8) progress?.Invoke(GameLanguage.Text(
+                        $"Подготовка индекса координат. Обработано блоков: {completed} из {total}.",
+                        $"Building the coordinate index. {completed} of {total} blocks processed."));
                 }
                 references=null;
                 if(count==0) return;
@@ -891,7 +962,7 @@ namespace AudioDrive {
             return LoadFlat(files,lat,lon,progress,drivingSides,labels,addressIndex,spoolThreshold);
         }
         internal static World LoadFlat(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
-            Dictionary<string,string> labels,string addressIndex,long spoolThreshold,bool skipTransport=false) {
+            Dictionary<string,string> labels,string addressIndex,long spoolThreshold,bool skipTransport=false,bool prepareOnly=false) {
             string preparedPath=addressIndex==null ? null : addressIndex+PreparedMapSuffix;
             if(MapPreparation.Current is MapPreparation preparation) {
                 try { return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,skipTransport); }
@@ -904,23 +975,23 @@ namespace AudioDrive {
                 }
             }
             if(preparedPath!=null) try {
-                return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,skipTransport);
+                return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,skipTransport,prepareOnly:prepareOnly);
             } catch(PreparedMapException) {
                 if(files.Length>1 || AddressStore.IsManaged(addressIndex)) {
                     // Discard partially replayed objects. Completed passes remain reusable.
                     progress("Восстанавливаю индекс карты…");
                     // A temporary volume can fill up during tile encoding. Never
                     // require the optional staging file on the recovery pass.
-                    try { return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,skipTransport,stageTiles:false); }
+                    try { return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,skipTransport,stageTiles:false,prepareOnly:prepareOnly); }
                     catch(PreparedMapException) {}
                 }
-                if(MapMemory.WorkerLimit>0) throw;
+                if(MapMemory.IsWorker) throw;
                 progress("Индекс карты недоступен. Читаю исходный файл OSM…");
             }
             return LoadCore(files,lat,lon,progress,drivingSides,labels,addressIndex,null,spoolThreshold,skipTransport);
         }
         static World LoadCore(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
-            Dictionary<string,string> labels,string addressIndex,string preparedPath,long spoolThreshold,bool skipTransport,bool stageTiles=true) {
+            Dictionary<string,string> labels,string addressIndex,string preparedPath,long spoolThreshold,bool skipTransport,bool stageTiles=true,bool prepareOnly=false) {
             files=files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             bool regional=AddressStore.IsManaged(addressIndex);
             using(var store=addressIndex==null ? null : new AddressStore(addressIndex,regional))
@@ -942,9 +1013,16 @@ namespace AudioDrive {
                 }
                 if(MapPreparation.Current!=null) throw new MapPreparation.CacheMiss();
                 var result=ImportSources(files,lat,lon,progress,drivingSides,labels,addressIndex,preparedPath,spoolThreshold,
-                    snapshot,store,places,roadTags,repairSpatial,stageTiles);
-                // Release the temporary import graph before reopening the paged world.
-                return repairSpatial ? OpenSnapshot() : result;
+                    snapshot,store,places,roadTags,repairSpatial,stageTiles,prepareOnly);
+                if(repairSpatial) return OpenSnapshot();
+                // ImportSources has returned, so the reader, temporary graph,
+                // tile buffers and mapping handles need not overlap index builds.
+                if(places!=null) {
+                    progress("Создаю индекс поиска адресов и названий…");
+                    result.OpenSearchIndexes(addressIndex,MapMemory.IsWorker &&
+                        Environment.ProcessorCount>=4 && MapMemory.AvailableMiB()>=1024,progress);
+                }
+                return prepareOnly ? null : result;
 
                 World OpenSnapshot() {
                     var ready=WorldCache.Load(snapshot,skipTransport);
@@ -962,11 +1040,11 @@ namespace AudioDrive {
 
         static World ImportSources(string[] files,double lat,double lon,Action<string> progress,Dictionary<string,string> drivingSides,
             Dictionary<string,string> labels,string addressIndex,string preparedPath,long spoolThreshold,
-            string snapshot,AddressStore store,AddressStore places,RoadTagStore roadTags,bool repairSpatial,bool stageTiles) {
+            string snapshot,AddressStore store,AddressStore places,RoadTagStore roadTags,bool repairSpatial,bool stageTiles,bool prepareOnly) {
             bool spill=files.Where(File.Exists).Sum(file=>new FileInfo(file).Length)>=spoolThreshold;
             using var coordinates=new ImportNodes(spill);
             var map=new MapImport {nodes=new ImportNodes(spill),transit=new TransitBuilder(coordinates)};
-            using(var links=MapMemory.WorkerLimit>0 && files.Length==1 && snapshot!=null && AddressStore.IsManaged(addressIndex)
+            using(var links=MapMemory.IsWorker && files.Length==1 && snapshot!=null && AddressStore.IsManaged(addressIndex)
                 ? OpenWaySpool() : null)
             using(var roadStore=spill && snapshot!=null ? new ImportRoadStore() : null)
             using(var originalNodes=map.nodes)
@@ -988,6 +1066,12 @@ namespace AudioDrive {
                 if(files.Length==1 && snapshot!=null && AddressStore.IsManaged(addressIndex))
                     map.linkRecords=links==null ? new BinaryWriter(new MemoryStream()) : new BinaryWriter(links,Encoding.UTF8,true);
                 map.Import(files,drivingSides,progress,preparedPath);
+                // Only Node consumes these sets. A plain Clear would retain
+                // all their buckets throughout transit, linking and encoding.
+                map.extraNodes.Clear();
+                map.extraNodes.TrimExcess();
+                map.privateAccessNodes.Clear();
+                map.privateAccessNodes.TrimExcess();
                 map.nodes.Freeze(progress);
                 map.EndRegion();
                 map.world.Transit=map.transit.Finish();
@@ -1014,19 +1098,14 @@ namespace AudioDrive {
                 if(snapshot!=null) {
                     if(!repairSpatial) progress("Сохраняю готовую дорожную сеть…");
                     try {
-                        result.UseSpatialDisk(addressIndex,!repairSpatial,repairSpatial);
+                        result.UseSpatialDisk(addressIndex,!repairSpatial,repairSpatial,progress);
                         if(repairSpatial) return null;
                         WorldCache.Save(snapshot,result,progress,links:links,roadStore:roadStore,stageTiles:stageTiles);
                     } catch(InvalidDataException error) { throw new PreparedMapException(error); }
                       catch(IOException error) { throw new PreparedMapException(error); }
                       catch(UnauthorizedAccessException error) { throw new PreparedMapException(error); }
                 }
-                if(places!=null) {
-                    progress("Создаю индекс поиска адресов и названий…");
-                    result.OpenSearchIndexes(addressIndex,MapMemory.WorkerLimit>0 &&
-                        Environment.ProcessorCount>=4 && MapMemory.AvailableMiB()>=1024);
-                }
-                return result;
+                return prepareOnly ? result.SearchView() : result;
             }
         }
         void ReadSources(string[] files,Dictionary<string,string> drivingSides,Action<string> progress) {
@@ -1040,7 +1119,7 @@ namespace AudioDrive {
                 string file=files[i];
                 string stage=ReadStage(pass,i+1,files.Length,Path.GetFileName(file));
                 progress(stage);
-                void Percent(int percent) => progress(stage+GameLanguage.Text($" Прочитано {percent}% файла.",$" {percent}% of the file read."));
+                void Percent(int percent) => progress(stage+GameLanguage.Text($" Выполнено {percent}% этапа чтения.",$" {percent}% of this reading step complete."));
                 SelectFile(files,i,drivingSides);
                 try {
                     if(pass==0 && layers!=null) {
@@ -1384,6 +1463,17 @@ namespace AudioDrive {
             else if(layerOutput!=null) StoreLayerWay(imported);
             else ways.Add(imported);
         }
+        // The regional reader shares immutable lane rules within each batch.
+        // Share common pairs across batches too, but never pool per-lane arrays.
+        readonly Dictionary<(LaneRule,LaneRule),WayTraffic> commonTraffic=new();
+        WayTraffic CommonRules(WayTraffic value) {
+            if(value?.Forward==null || value.Backward==null ||
+                value.Forward.HasLaneLimits || value.Backward.HasLaneLimits) return value;
+            var key=(value.Forward,value.Backward);
+            if(commonTraffic.TryGetValue(key,out var existing)) return existing;
+            if(commonTraffic.Count<16384) commonTraffic.Add(key,value);
+            return value;
+        }
         readonly Dictionary<LaneRule,LaneRule> laneRules=new Dictionary<LaneRule,LaneRule>();
         LaneRule ReuseRule(LaneRule rule) {
             if(rule.HasLaneLimits) return rule;
@@ -1506,6 +1596,15 @@ namespace AudioDrive {
             }
             PublishPoint(way,point);
         }
+        internal static string LinkProgress(long processed,int region,int total,int percent) {
+            string message=GameLanguage.Text(
+                $"Соединяю дорожную сеть и адреса. Обработано объектов: {processed}.",
+                $"Linking roads and addresses. {processed} map features processed.");
+            if(percent<0 || total==0) return message;
+            return message+GameLanguage.Text(
+                $" Прочитано {percent}% слоя дорог. Карта {region} из {total}.",
+                $" {percent}% of the road layer read. Map {region} of {total}.");
+        }
         World Build(bool auto,ImportRoadStore roadStore,Action<string> progress,bool spatial) {
             JoinClippedEnds();
             var namedWays=new HashSet<long>();
@@ -1513,9 +1612,7 @@ namespace AudioDrive {
             var scratch=new (double X,double Y)[128];
             long processed=0;
             foreach(var way in ReadWays(true)) {
-                if(++processed%10000==0) progress(GameLanguage.Text(
-                    $"Соединяю дорожную сеть и адреса. Обработано объектов: {processed}.",
-                    $"Linking roads and addresses. {processed} map features processed."));
+                if(++processed%10000==0) progress(LinkProgress(processed,layerNumber,layers?.Length??0,layerRead));
                 bool area=way.Zone.HasValue && !areas.Contains(way.Id);
                 bool describe=(way.Place!="" || way.SearchName!="" || way.Address!="") && !namedWays.Contains(way.Id);
                 if(describe && way.Address!="" && way.Place=="" && way.SearchName=="" && world.DiskAddresses!=null &&
@@ -1526,6 +1623,9 @@ namespace AudioDrive {
                     Outline(way,area,describe,areas,namedWays,scratch);
                     continue;
                 }
+                // Normalize before splitting into pinned and disk-backed edges.
+                // Both encoders must see the same rule identities.
+                if(way.Drive) way.Traffic=CommonRules(way.Traffic);
                 bool placement=way.Drive && (HasPlacement(way.Forward) || HasPlacement(way.Backward));
                 bool voice=describe && way.Voice!=PlaceVoice.None && way.Nodes.Length>=4;
                 var vertices=area || placement || voice ? way.Nodes.Select(n=>nodes[n]).ToArray() : null;
@@ -1598,12 +1698,16 @@ namespace AudioDrive {
             progress(GameLanguage.Text("Обрабатываю паромные переправы и границы.","Processing ferry crossings and boundaries."));
             SaveLinkData();
             BuildFerries();
-            ways.Clear();
+            ways.Clear(); ways.TrimExcess();
             BuildGeography();
-            geometry.Clear(); geography.Clear(); extraNodes.Clear();
-            trackNodes.Clear(); tramSegments.Clear(); privateAccessNodes.Clear(); laneRules.Clear();
+            geometry.Clear(); geometry.TrimExcess();
+            geography.Clear(); geography.TrimExcess();
+            trackNodes.Clear(); trackNodes.TrimExcess();
+            tramSegments.Clear(); tramSegments.TrimExcess();
+            laneRules.Clear(); laneRules.TrimExcess();
+            commonTraffic.Clear(); commonTraffic.TrimExcess();
             var retained=RelationNodes();
-            progress(GameLanguage.Text("Проверяю перекрёстки и ограничения поворотов.","Checking junctions and turn restrictions."));
+            progress(GameLanguage.Text("Проверяю перекрёстки и ограничения поворотов.","Checking intersections and turn restrictions."));
             // A clipped junction can have several ids. Ordinal is unused before paging.
             // Mark it in place instead of allocating a HashSet for every junction.
             foreach(var value in nodes.Drain()) {
@@ -1611,13 +1715,16 @@ namespace AudioDrive {
                 if(junction==null || !junction.HasRoads || junction.Ordinal==-1) continue;
                 junction.Ordinal=-1;
                 world.JunctionData.Add(junction);
+                int count=world.JunctionData.Count;
+                if((count&524287)==0) progress(GameLanguage.Text(
+                    $"Собираю дорожную сеть. Узлов: {count}.",$"Building the road network. {count} nodes processed."));
             }
             nodes.Dispose();
             nodes=retained;
             foreach(var junction in world.Junctions) junction.Ordinal=0;
             foreach(var area in railStopAreas.Where(area=>area.Any(world.LongDistanceStops.Contains)).ToArray())
                 world.LongDistanceStops.UnionWith(area);
-            railStopAreas.Clear();
+            railStopAreas.Clear(); railStopAreas.TrimExcess();
             var restrictedPoints=new HashSet<Spot>();
             var viaWays=new HashSet<long>();
             foreach(var group in restrictions.Values) foreach(var rule in group) {
@@ -1628,7 +1735,11 @@ namespace AudioDrive {
                         restrictedPoints.Add((Spot)via);
                 }
             }
+            var turns=new NodeProgress(progress,world.Junctions.Count,
+                GameLanguage.Text("Проверяю ограничения поворотов","Checking turn restrictions"));
+            int checkedNodes=0;
             foreach(var point in world.Junctions) {
+                turns.Update(checkedNodes++);
                 if(point.Link is {} list && !list.RequiresRules(viaWays)) continue;
                 foreach(var road in point.Roads) {
                     if(viaWays.Count!=0 && viaWays.Contains(road.WayId)) restrictedPoints.Add(point);
@@ -1638,7 +1749,7 @@ namespace AudioDrive {
             SpecialRoad.GroupReversibleRoads(world);
             ConnectRestrictions(restrictedPoints);
             ConnectLaneRelations();
-            restrictions.Clear();
+            restrictions.Clear(); restrictions.TrimExcess();
             if(world.Junctions.Count==0) throw new InvalidDataException("В сборке карт нет автомобильных дорог.");
             double cx=0,cy=0;
             if(auto) {
@@ -1653,7 +1764,7 @@ namespace AudioDrive {
             }
             world.Start=world.Junctions.Where(p=>p.Link?.HasExit ?? p.Roads.Any(r=>r.Allowed && r.Ferry==null))
                 .Aggregate((Spot)null,(best,p)=>best==null || Square(p,cx,cy)<Square(best,cx,cy) ? p : best);
-            world.Index();
+            world.Index(progress);
             AttachCameras(); nodes=null;
             return world;
         }
@@ -1833,6 +1944,7 @@ namespace AudioDrive {
                 ulong value = 0;
                 for (int shift = 0; shift < 64 && More; shift += 7) {
                     byte b = data[offset++];
+                    if(shift==63 && b>1) throw new InvalidDataException("Повреждённое число PBF.");
                     value |= ((ulong)b & 127) << shift;
                     if (b < 128) return unchecked((long)value);
                 }
@@ -1882,6 +1994,7 @@ namespace AudioDrive {
         static long Signed(long n) { return (long)((ulong)n >> 1) ^ -(n & 1); }
         static void Packed(ref Wire source, int type, List<long> target) {
             if (type == 0) { target.Add(source.Var()); return; }
+            if(type!=2) throw new InvalidDataException("Повреждённое поле PBF.");
             var vals = source.Child();
             while (vals.More) target.Add(vals.Var());
         }
@@ -1944,8 +2057,12 @@ namespace AudioDrive {
                 int reported=-1;
                 byte[] payload=null,decoded=null;
                 long total=input.BaseStream.Length;
+                // Later passes skip entire runs of other block types. Count only
+                // blocks this pass will decode, so roads don't start at e.g. 60%.
+                int relevant=percent!=null && index!=null ? index.Values.Count(mask=>(mask&wanted)!=0) : 0;
+                int completed=0;
                 while (input.BaseStream.Position < input.BaseStream.Length) {
-                    int current=(int)(input.BaseStream.Position*100L/total);
+                    int current=relevant>0 ? Math.Min(99,(int)(completed*100L/relevant)) : (int)(input.BaseStream.Position*100L/total);
                     if(current!=reported) { reported=current; percent?.Invoke(current); }
                     int size = System.Net.IPAddress.NetworkToHostOrder(input.ReadInt32());
                     var info = new Wire(Exact(input, size, 65536));
@@ -1971,6 +2088,7 @@ namespace AudioDrive {
                     if(kind=="OSMData") {
                         flags=Block(Unpack(blob,ref decoded),node,way,relation,wanted,reuseNodeTags,wayBuffer);
                         if(index!=null) index[offset]=flags;
+                        if(relevant>0 && (flags&wanted)!=0) completed++;
                     }
                 }
             }
@@ -2001,8 +2119,8 @@ namespace AudioDrive {
                 throw new InvalidDataException("Поддерживаются блоки PBF без сжатия или со сжатием zlib.");
             using (var input = compressed.Stream()) {
                 if (input.Length < 6) throw new InvalidDataException("Неполный блок zlib.");
-                input.Position = 2;
-                using(var decoder=new DeflateStream(input,CompressionMode.Decompress)) {
+                // Reading raw deflate would skip validation of the zlib header and checksum.
+                using(var decoder=new ZLibStream(input,CompressionMode.Decompress)) {
                     var result=Wire.Read(decoder,size,ref buffer);
                     if(decoder.ReadByte()!=-1) throw new InvalidDataException("Неверный размер блока zlib.");
                     return result;
@@ -2060,10 +2178,13 @@ namespace AudioDrive {
             var keys=new List<long>(); var values=new List<long>();
             var roles=new List<long>(); var ids=new List<long>(); var types=new List<long>();
             long id=0;
+            bool hasId=false;
             while(row.More) {
                 int tag=(int)row.Var();
                 switch(tag>>3) {
-                    case 1: id=row.Var(); break;
+                    case 1:
+                        if(tag!=8) throw new InvalidDataException("Повреждённое поле PBF.");
+                        id=row.Var(); hasId=true; break;
                     case 2: Packed(ref row,tag&7,keys); break;
                     case 3: Packed(ref row,tag&7,values); break;
                     case 8: Packed(ref row,tag&7,roles); break;
@@ -2072,14 +2193,17 @@ namespace AudioDrive {
                     default: row.Skip(tag&7); break;
                 }
             }
-            if(keys.Count!=values.Count || ids.Count!=types.Count || ids.Count!=roles.Count) return;
+            if(!hasId || keys.Count!=values.Count || ids.Count!=types.Count || ids.Count!=roles.Count)
+                throw new InvalidDataException("Повреждённое поле PBF.");
             bool relevant=false;
             for(int i=0;i<keys.Count;i++) {
+                if((ulong)keys[i]>=(ulong)strings.Count || (ulong)values[i]>=(ulong)strings.Count)
+                    throw new InvalidDataException("Некорректные теги PBF.");
                 string key=strings[(int)keys[i]], value=strings[(int)values[i]];
-                if(key=="type" && (value=="restriction" || value=="boundary" || value=="multipolygon" || value=="connectivity") ||
+                if(key=="type" && value is "restriction" or "boundary" or "multipolygon" or "connectivity" or "enforcement" ||
+                    key=="route" && value=="ferry" ||
                     (key=="route" || key=="route_master") && (value=="train" || TransitBuilder.Mode(value)!="") || key=="public_transport" && (value=="stop_area" || value=="stop_area_group")) {
                     relevant=true;
-                    break;
                 }
             }
             if(!relevant) return;
@@ -2088,6 +2212,8 @@ namespace AudioDrive {
             long member=0;
             var members=new OsmMember[ids.Count];
             for(int i=0;i<ids.Count;i++) {
+                if((ulong)roles[i]>=(ulong)strings.Count || (ulong)types[i]>2)
+                    throw new InvalidDataException("Повреждённое поле PBF.");
                 member+=Signed(ids[i]);
                 members[i]=new OsmMember {Id=member,Role=strings[(int)roles[i]],Type=(int)types[i]};
             }
@@ -2098,16 +2224,19 @@ namespace AudioDrive {
             List<long> keys,List<long> vals,List<long> ids,Dictionary<string,string> wayBuffer) {
             keys.Clear(); vals.Clear(); ids.Clear();
             long id = 0, lat = 0, lon = 0;
+            bool hasId=false,hasLat=false,hasLon=false;
             while (row.More) {
                 int tag = (int)row.Var(), field = tag >> 3;
                 if (field == 2) Packed(ref row,tag & 7,keys);
                 else if (field == 3) Packed(ref row,tag & 7,vals);
                 else if (way != null && field == 8) Packed(ref row,tag & 7,ids);
-                else if (tag == 8) id = way!=null ? row.Var() : Signed(row.Var());
-                else if (node != null && tag == 64) lat = Signed(row.Var());
-                else if (node != null && tag == 72) lon = Signed(row.Var());
+                else if (tag == 8) { id = way!=null ? row.Var() : Signed(row.Var()); hasId=true; }
+                else if (node != null && tag == 64) { lat = Signed(row.Var()); hasLat=true; }
+                else if (node != null && tag == 72) { lon = Signed(row.Var()); hasLon=true; }
                 else row.Skip(tag & 7);
             }
+            // Missing coordinates are not the same as a node on the equator or prime meridian.
+            if(!hasId || node!=null && !(hasLat && hasLon)) throw new InvalidDataException("Повреждённое поле PBF.");
             if(keys.Count!=vals.Count) throw new InvalidDataException("Некорректные теги PBF.");
             Dictionary<string,string> tags=null;
             if(keys.Count!=0) {
@@ -2154,19 +2283,26 @@ namespace AudioDrive {
             var pairs=new Column(row,10);
             long id=0,lat=0,lon=0;
             Dictionary<string,string> scratch=null;
+            bool hasTagColumn=false;
             while(ids.Next(out long delta)) {
                 if(!lats.Next(out long dy) || !lons.Next(out long dx))
                     throw new InvalidDataException("Повреждённое поле PBF.");
                 id+=Signed(delta); lat+=Signed(dy); lon+=Signed(dx);
                 Dictionary<string,string> tags=null;
-                if(pairs.Next(out long key) && key!=0) {
+                // An entirely tagless block may omit keys_vals. Once present,
+                // each node, even one with no tags, needs its own zero terminator.
+                bool hasPair=pairs.Next(out long key);
+                if(!hasPair && hasTagColumn) throw new InvalidDataException("Повреждённое поле PBF.");
+                hasTagColumn=hasPair;
+                if(hasPair && key!=0) {
                     tags=reuseTags ? scratch??=new() : new();
                     if(reuseTags) tags.Clear();
                     do {
                         if(!pairs.Next(out long value) || (ulong)key>=(ulong)strings.Count || (ulong)value>=(ulong)strings.Count)
                             throw new InvalidDataException("Повреждённое поле PBF.");
                         tags[strings[(int)key]]=strings[(int)value];
-                    } while(pairs.Next(out key) && key!=0);
+                        if(!pairs.Next(out key)) throw new InvalidDataException("Повреждённое поле PBF.");
+                    } while(key!=0);
                 }
                 node(id,(lat0+scale*lat)*1e-9,(lon0+scale*lon)*1e-9,tags);
             }

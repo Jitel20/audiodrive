@@ -127,7 +127,12 @@ static partial class Updates {
         ValidateFiles(names);
         if(!changes[^1].Name.Equals(Executable,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Неверный порядок установки.");
-        bool committed=!File.Exists(Path.Combine(stage,"payload",Executable));
+        // The payload can disappear during an interrupted download/installation.
+        // Confirm the installed executable before treating the transaction as complete.
+        string executable=Path.Combine(root,Executable);
+        CheckPath(executable);
+        bool committed=!File.Exists(Path.Combine(stage,"payload",Executable)) &&
+            File.Exists(executable) && Digest(executable)==changes[^1].Next;
         foreach(var item in changes.AsEnumerable().Reverse()) {
             var target=Path.Combine(root,item.Name);
             var backup=Path.Combine(stage,"backup",item.Name);

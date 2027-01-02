@@ -1,6 +1,6 @@
 . Основание: 	. Basis: 
 Требуется государственная репутация уровня 	Requires government reputation level 
-Требуется гостевой статус для въезда: 	Visitor status is required to enter: 
+Требуется гостевой статус для въезда: 	Guest status is required to enter: 
 . Карта: 	. Map: 
 . Координаты: 	. Coordinates: 
 Не удалось выполнить поиск. 	Could not complete the search. 
@@ -18,25 +18,25 @@
  из 10 вопросов. Продолжение бесплатно.	 out of 10 questions. Resuming is free.
 Стоимость повторной попытки: 	Retake fee: 
 Для въезда в 	To enter 
- требуется гостевой статус.	, you need visitor status.
+ требуется гостевой статус.	, you need guest status.
 Пограничный контроль. 	Border control. 
 . Формальности займут от 	. Formalities will take from 
  минут игрового времени.	 minutes of game time.
-Пограничный контроль завершён. Прошло 	Border control completed. 
+Пограничный контроль завершён. Прошло 	Border control complete. Time elapsed: 
  минут. Можно продолжать поездку.	 minutes have passed. You can continue driving.
 Вы поспали 8 часов. 	You slept for 8 hours. 
 Гараж. 	Garage. 
-Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. 	Inspection completed. The car is in good condition. 15 minutes have passed. 
+Осмотр завершён. С автомобилем всё в порядке. Прошло 15 минут. 	Inspection complete. The car is in good condition. 15 minutes have passed. 
 Постоянная база. 	Permanent base. 
 Не удалось найти базу. 	Could not find the base. 
-Не удалось рассчитать поездку. 	Could not calculate the trip. 
+Не удалось рассчитать поездку. 	Could not calculate the journey. 
 Недостаточно средств для оплаты проезда. 	Insufficient funds to pay the toll. 
 Плата за проезд: 	Toll: 
 Не удалось сохранить возврат на базу. 	Could not save your return to base. 
 Вы вернулись на базу. Расстояние 	You have returned to base. Distance: 
  м. Прошло 	 m. Time elapsed: 
 Не удалось выполнить действие на базе. 	Could not complete the action at the base. 
-Не удалось завершить поездку до базы. 	Could not complete the trip to base. 
+Не удалось завершить поездку до базы. 	Could not complete the journey to base. 
 Автопилот остановился. 	Autopilot stopped. 
 Государственное приложение страны 	Government app for 
 . Позволяет просмотреть личный профиль, государственную репутацию и выполнять общественно полезные заказы. Регистрация бесплатна на территории страны.	. View your personal profile, government reputation and complete community service jobs. Registration is free within the country.
@@ -57,7 +57,7 @@
 . Следующий ранг: 	. Next rank: 
  Скидка в магазинах сети: 	 Store discount: 
 , включено 	, enabled: 
-Geofabrik предоставляет эту территорию в составе карты «	Geofabrik provides this area as part of the map “
+Geofabrik предоставляет эту территорию в составе карты «	Geofabrik includes this area in the map “
 Скачать карту 	Download the map of 
 Регион: 	Region: 
 Участок 	Area 
@@ -65,9 +65,9 @@ Geofabrik предоставляет эту территорию в состав
 Сервер карты вернул код 	The map server returned status code 
 Загружено 	Downloaded 
  процентов.	 percent.
-Выберите топливо. Для автомобиля требуется 	Select fuel. This vehicle requires 
+Выберите топливо. Для автомобиля требуется 	Select fuel. Your vehicle requires 
 Свободный объём 	Available capacity: 
-. Начислено опыта: 	. Experience earned: 
+. Начислено опыта: 	. XP earned: 
 . Репутация: плюс 	. Reputation: plus 
 Временное хранение геометрии на диске. Точек: 	Temporarily storing geometry on disk. Points: 
 Читаю границы и ориентиры: 	Reading boundaries and points of interest: 
@@ -78,16 +78,16 @@ Geofabrik предоставляет эту территорию в состав
 Здравствуйте, 	Hello, 
 ! Профиль курьера активирован. Вступительный взнос: 	! Your courier profile is active. Registration fee: 
 ! Ваш профиль водителя активирован. Вступительный взнос: 	! Your driver profile is active. Registration fee: 
-рядом с адресом 	near the address 
+рядом с адресом 	near address 
 Координаты WGS 84, широта и долгота: 	WGS 84 coordinates, latitude and longitude: 
-На пароме: 	On the ferry: 
+На пароме: 	On ferry: 
 . До прибытия 	. Time to arrival: 
 Текущая дорога: 	Current road: 
-Уровень дороги по карте: 	Road level on the map: 
+Уровень дороги по карте: 	Mapped road level: 
 Ближайший адрес: 	Nearest address: 
 , примерно 	, approximately 
  ближайшего адреса: 	 from the nearest address: 
-Ближайшая отметка населённого пункта или района: 	Nearest settlement or district marker: 
+Ближайшая отметка населённого пункта или района: 	Nearest mapped locality or district: 
 Уровень 	Level 
 . Открыты все категории.	. All categories unlocked.
 . Следующая категория: 	. Next category: 
@@ -97,7 +97,7 @@ Geofabrik предоставляет эту территорию в состав
 . До точки 	. Distance to pickup: 
  км. Маршрут 	 km. Route distance: 
  км. Компенсация топлива: 	 km. Fuel reimbursement: 
-. Опыт: 	. Experience: 
+. Опыт: 	. XP: 
 . Государственная репутация: 	. Government reputation: 
 Забрать: 	Pick up: 
 . До заведения 	. Distance to the venue: 
@@ -112,7 +112,7 @@ Geofabrik предоставляет эту территорию в состав
 Не удалось декодировать звуки: 	Could not decode sounds: 
 Игровая служба доставки еды и продуктов. Страна: 	In-game food and grocery delivery service. Country: 
 Следующее действие. 	Next action. 
-Сначала завершите или отмените заказ в приложении 	First complete or cancel your order in the app 
+Сначала завершите или отмените заказ в приложении 	First complete or cancel your order in 
 . Откроется при 	. Unlocks at 
 Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. 	No nearby open businesses have orders with a pickup you can drive to and a delivery address. 
 Заказы на доставку. 	Delivery orders. 
@@ -120,13 +120,13 @@ Geofabrik предоставляет эту территорию в состав
 Объект OSM. 	OSM feature. 
 Карта. 	Map. 
  Стартовые преимущества. 	 Starting benefits. 
-На пароме. До прибытия 	On the ferry. Time to arrival: 
+На пароме. До прибытия 	On board the ferry. Time to arrival: 
 Паромная переправа. 	Ferry crossing. 
 Паром сейчас не работает. Часы работы: 	The ferry is currently out of service. Operating hours: 
  Перед посадкой будет пограничный контроль, от 	 Before boarding, border control will take from 
-Переправа. 	Crossing. 
+Переправа. 	Ferry crossing. 
 . Длительность 	. Duration: 
-Не удалось начать переправу. 	Could not start the crossing. 
+Не удалось начать переправу. 	Could not start the ferry crossing. 
 . Бесплатно.	. Free of charge.
 . Стоимость 	. Cost: 
 Почта. Непрочитанных: 	Mail. Unread: 
@@ -143,13 +143,13 @@ Geofabrik предоставляет эту территорию в состав
 Сначала завершите или отмените доставку в приложении 	First complete or cancel your delivery in the app 
 Эта служба принимает заказы только в своей стране. 	This service only accepts orders in its own country. 
 На включённых картах нет подходящих заказов выбранного вида. 	No matching orders of this type are available on the enabled maps. 
-Заказы такси. 	Taxi orders. 
-» нужен внешний вид от 	” requires vehicle appearance of at least 
+Заказы такси. 	Taxi jobs. 
+» нужен внешний вид от 	” requires exterior condition of at least 
  Регистрация нужна для получения заказов сети. Она доступна в стране приложения при наличии права на работу. Игра найдёт ближайший филиал в пределах 50 км и предложит маршрут. 	 Registration is required to receive orders from the chain. You can register in the app's country if you are authorized to work. The game will locate the nearest branch within 50 km and offer to plan a route. 
 Когда приедете в открытый магазин, нажмите F11, выберите продолжение регистрации и внесите взнос 	Once you arrive at an open store, press F11, choose to continue registration and pay the fee of 
-Магазин закрыт. Часы работы: 	The store is closed. Opening hours: 
-Не удалось завершить регистрацию. Проверьте баланс. Взнос: 	Could not complete registration. Check your balance. Registration fee: 
-Регистрация завершена. 	Registration completed. 
+Магазин закрыт. Часы работы: 	Store closed. Opening hours: 
+Не удалось завершить регистрацию. Проверьте баланс. Взнос: 	Could not complete registration. Check your balance. Fee: 
+Регистрация завершена. 	Registration complete. 
 . С 	. From 
 Через 	In 
 Избегать платных дорог. 	Avoid toll roads. 
@@ -167,8 +167,8 @@ Geofabrik предоставляет эту территорию в состав
 Не удалось сохранить оплату. 	Could not save the payment. 
  Нажмите F11.	 Press F11.
 За оставшееся расстояние списано 	Charged for the remaining distance: 
-Пункт оплаты. Тариф за первый километр 	Toll station. First kilometer rate: 
-Недостаточно средств или автомобиль уже не у пункта оплаты. Стоимость проезда 	Insufficient funds or the car is no longer at the toll station. Toll: 
+Пункт оплаты. Тариф за первый километр 	Toll booth. First kilometer rate: 
+Недостаточно средств или автомобиль уже не у пункта оплаты. Стоимость проезда 	Insufficient funds or the car is no longer at the toll booth. Toll: 
 Проезд оплачен. 	Toll paid. 
 Не удалось записать данные персонажей. Код SQLite 	Could not save character data. SQLite code 
 Вы находитесь на 	You are on 
@@ -184,31 +184,31 @@ Geofabrik предоставляет эту территорию в состав
 ? Его прогресс, имущество и заказы будут удалены.	? Their progress, possessions and orders will be deleted.
 Персонаж 	Character 
  удалён.	 deleted.
- Активный персонаж — 	 Active character: 
+ Активный персонаж — 	 Active character — 
 Постоянная база: 	Permanent base: 
 Игровое время. 	Game time. 
-Опыт: 	Experience: 
+Опыт: 	XP: 
 Не удалось открыть или сохранить персонажей. 	Could not open or save characters. 
 Страны и разрешения. 	Countries and permits. 
 Загрузка карт. Файлов: 	Loading maps. Files: 
 . Пробел — ход загрузки.	. Press Space for loading progress.
-Не удалось открыть загруженные карты. 	Could not open the downloaded maps. 
+Не удалось открыть загруженные карты. 	Could not open the installed maps. 
 Предлагаемый адрес базы: 	Suggested base address: 
-База персонажа 	Character base for 
+База персонажа 	Character base: 
 Источник карт. 	Map provider. 
 Настройка не сохранена. 	Setting not saved. 
-. Данные будут удалены без возможности восстановления.	. The data will be permanently deleted.
-Формат часов. 	Time format. 
+. Данные будут удалены без возможности восстановления.	. This permanently deletes the selected data.
+Формат часов. 	Clock format. 
 Секунды: 	Seconds: 
 Формат даты. 	Date format. 
-Возврат к обычной скорости перед остановкой и развилкой: 	Return to normal speed before stops and junctions: 
+Возврат к обычной скорости перед остановкой и развилкой: 	Return to normal speed before stops and forks: 
 Безымянные дороги в автоматических объявлениях: 	Unnamed roads in automatic announcements: 
 Голос SAPI: 	SAPI voice: 
  Прошло секунд: 	 Seconds elapsed: 
 Не удалось открыть каталог карт. 	Could not open the map catalog. 
 Нет доступа к каталогу карт. 	Cannot access the map catalog. 
  км. Примерно 	 km. Approximately 
-Скорость игрового времени. 	Game time speed. 
+Скорость игрового времени. 	Game speed: 
  Средний расход за поездку: 	 Average fuel consumption for this trip: 
  л на 100 км.	 L per 100 km.
  Передача: 	 Gear: 
@@ -217,10 +217,10 @@ Geofabrik предоставляет эту территорию в состав
 . Остаток топлива: 	. Fuel remaining: 
  л из 	 L out of 
  л, 	 L, 
-Автомобиль: 	Car: 
+Автомобиль: 	Vehicle: 
 Передача: 	Gear: 
 Текущая скорость: 	Current speed: 
-Максимальная скорость автомобиля: 	Vehicle top speed: 
+Максимальная скорость автомобиля: 	Top speed: 
 Объём бака: 	Fuel tank capacity: 
 Пробег за поездку: 	Trip distance: 
 Двигатель: 	Engine: 
@@ -229,11 +229,11 @@ Geofabrik предоставляет эту территорию в состав
 Паспортный расход в смешанном цикле: 	Manufacturer's combined fuel consumption: 
 Средний расход за поездку: 	Average fuel consumption this trip: 
 Больше установить нельзя. 	Cannot increase the setting further. 
-Перекрёсток через 	Junction in 
+Перекрёсток через 	Intersection in 
  м. 	 m. 
-Задний ход. До начала участка 	Reversing. Distance to start of segment: 
+Задний ход. До начала участка 	Reversing. Distance to the start of this section: 
  метров.	 meters.
-До перекрёстка 	Distance to junction: 
+До перекрёстка 	Distance to the intersection: 
 Развилка через 	Fork in 
  метров. 	 meters. 
 Разрешённые манёвры. 	Permitted maneuvers. 
@@ -254,21 +254,21 @@ Geofabrik предоставляет эту территорию в состав
 Дополнительная полоса 	Additional lane 
 Круиз снижен до 	Cruise control reduced to 
 Предмет употреблён. 	Item consumed. 
-Долито 	Fuel added: 
-Покупки. Свободно 	Shopping. Free inventory space: 
+Долито 	Added 
+Покупки. Свободно 	Purchases. Available slots: 
  ячеек.	 slots.
 Количество. 	Quantity. 
 Купить 	Buy 
 Залить 	Fill with 
-Канистра заполнена. 	Gas can filled. 
+Канистра заполнена. 	Fuel can filled. 
 Камера скорости через 	Speed camera in 
 Лимит камеры: 	Camera speed limit: 
 Лимит дороги: 	Road speed limit: 
 Займите полосу 	Move into lane 
- по ходу, счёт слева	 in your direction of travel, counting from the left
-, направление 	, direction 
+ по ходу, счёт слева	 in your direction, counting from the left
+, направление 	, toward 
 Не удалось прочитать теги дороги. 	Could not read the road tags. 
-Пункт оплаты через 	Toll station in 
+Пункт оплаты через 	Toll booth in 
  метров. Автомобиль остановится. Для оплаты нажмите F11.	 meters. The car will stop. Press F11 to pay.
  км. Стоимость 	 km. Cost: 
 . Ожидаемое время 	. Estimated time: 
@@ -276,12 +276,12 @@ Geofabrik предоставляет эту территорию в состав
 Доставка 20 л 	Delivery of 20 L of 
 . В бак поместится 	. Your tank can take 
 Расход топлива: минус 	Fuel consumption: minus 
-Скорость ухудшения внешнего вида: минус 	Appearance deterioration rate: minus 
+Скорость ухудшения внешнего вида: минус 	Exterior condition loss reduced by 
 Скорость потери бодрости: минус 	Energy depletion rate: minus 
 Скорость роста голода и жажды: минус 	Hunger and thirst increase rate: minus 
 Репутация такси: плюс 	Taxi reputation: plus 
 Репутация доставки: плюс 	Delivery reputation: plus 
-Базовый опыт: плюс 	Base experience: plus 
+Базовый опыт: плюс 	Base XP: plus 
 Вероятность скидки 10%: 	Chance of a 10% discount: 
 %. Вероятность скидки 25%: 	%. Chance of a 25% discount: 
 Дополнительные ячейки инвентаря: 	Additional inventory slots: 
@@ -290,9 +290,9 @@ Geofabrik предоставляет эту территорию в состав
 . До ранга «	. Until the rank “
 » осталось 	” you need 
 . Откроется «	. Unlocks “
-Опыт за заказ: 	Experience per order: 
-Базовый опыт: 	Base experience: 
-. Будет начислено: 	. Experience to be earned: 
+Опыт за заказ: 	XP for this job: 
+Базовый опыт: 	Base XP: 
+. Будет начислено: 	. XP to be awarded: 
 По текущему состоянию: 	With your current condition: 
 С учётом навыков и состояния: 	Including skills and condition: 
 . Подача: 	. Pickup: 
@@ -306,7 +306,7 @@ Geofabrik предоставляет эту территорию в состав
 ! Вы заработали 	! You have earned 
  репутации в нашей службе. Теперь вам доступны заказы «	 reputation with our service. You can now accept “
 Скорость шага. Игровой лимит 	Walking pace. In-game speed limit: 
-Превышение скорости. 	Speeding. 
+Превышение скорости. 	Speed limit exceeded. 
  Круиз снижен до 	 Cruise control reduced to 
 Разворот. 	U-turn. 
 Не удалось пройти контроль. 	Could not complete the checks. 
@@ -318,22 +318,22 @@ Geofabrik предоставляет эту территорию в состав
 Пассажир высажен. Получено 	Passenger dropped off. Earned 
  Новый ранг: 	 New rank: 
 . Открылся тариф «	. Fare unlocked: “
-Пассажир в машине. Опыт за заказ: 	Passenger on board. Experience per order: 
+Пассажир в машине. Опыт за заказ: 	Passenger on board. XP for this job: 
 Не удалось выполнить действие. 	Could not complete the action. 
 Войти в 	Enter 
 . Закрыто	. Closed
-Просмотреть информацию о 	View information about 
-Точка сейчас недоступна. Часы работы: 	This location is currently unavailable. Opening hours: 
+Просмотреть информацию о 	About 
+Точка сейчас недоступна. Часы работы: 	This location is closed. Hours: 
 Часы работы: 	Opening hours: 
  Стоимость 	 Cost: 
- Восстановление до 100 процентов займёт 	 Restoring appearance to 100 percent will take 
+ Восстановление до 100 процентов займёт 	 Restoring exterior condition to 100 percent will take 
 Списать 	Pay 
 . Получить 	. Receive 
-Обмен выполнен. 	Exchange completed. 
+Обмен выполнен. 	Exchange complete. 
 Заправить 	Refuel with 
 Недостаточно средств в валюте 	Insufficient funds in currency 
 Заправлено 	Refueled 
- л. Списано 	 L. Charged 
+ л. Списано 	 liters. Charged 
 Поесть за 	Eat for 
 Приём пищи завершён. Списано 	Meal completed. Charged 
 . Прошло 	. Time elapsed: 

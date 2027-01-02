@@ -119,11 +119,12 @@ namespace AudioDrive {
                 remainder.ToString("D"+currency.Digits,Invariant);
             return formatted+" "+currency.Code;
         }
-        internal bool TryAmount(string code,string amount,out BigInteger value) {
+        internal bool TryAmount(string code,string amount,out BigInteger value,bool exact=false) {
             Currency currency;
             value=BigInteger.Zero;
-            if(code==null || !currencies.TryGetValue(code,out currency)) return false;
+            if(code==null || amount==null || !currencies.TryGetValue(code,out currency)) return false;
             var parts=amount.Replace(',','.').Split('.');
+            if(exact && parts.Length==2 && parts[1].TrimEnd('0').Length>currency.Digits) return false;
             BigInteger units;
             if(parts.Length>2 || !BigInteger.TryParse(string.Concat(parts),NumberStyles.None,Invariant,out units)) return false;
             value=units*currency.MinorScale/(parts.Length==2 ? BigInteger.Pow(10,parts[1].Length) : BigInteger.One);
@@ -134,6 +135,62 @@ namespace AudioDrive {
             var available=Balance(driver,code);
             if(available<amount) return false;
             SetBalance(driver,currencies[code].Code,available-amount);
+            return true;
+        }
+
+        internal bool PayRoadFee(DriverProfile driver,string code,BigInteger amount,out string receipt) =>
+            PayRoadFees(driver,new Dictionary<string,BigInteger>{{code,amount}},out receipt);
+
+        // Reserve all local amounts first. Keep the combined shortage as an exact USD
+        // fraction so several small balances can cover it without rounding each one.
+        internal bool PayRoadFees(DriverProfile driver,IReadOnlyDictionary<string,BigInteger> fees,out string receipt) {
+            receipt="";
+            if(fees.Count==0) return true;
+            var staged=new DriverProfile {Wallet=driver.Wallet==null ? new() : new(driver.Wallet,driver.Wallet.Comparer)};
+            BigInteger owed=0,den=1;
+            void AddCost(BigInteger amount,Currency c) {
+                var scale=c.Rate*c.MinorScale;
+                owed=owed*scale+amount*c.RateScale*den;
+                den*=scale;
+                var gcd=BigInteger.GreatestCommonDivisor(owed,den);
+                owed/=gcd;
+                den/=gcd;
+            }
+            var missing=new List<string>();
+            foreach(var fee in fees) {
+                var local=BigInteger.Min(fee.Value,Balance(staged,fee.Key));
+                Debit(staged,fee.Key,local);
+                var shortage=fee.Value-local;
+                if(shortage.IsZero) continue;
+                AddCost(shortage,currencies[fee.Key]);
+                missing.Add(DescribeAmount(fee.Key,shortage));
+            }
+            if(owed>0) {
+                owed*=6; den*=5; // 20% surcharge on the foreign exchange only.
+                var sources=staged.Wallet.Keys.Where(currencies.ContainsKey)
+                    .Select(k=>(Currency:currencies[k],Amount:Balance(staged,k))).Where(s=>s.Amount>0).ToList();
+                sources.Sort((a,b)=>{
+                    var cmp=(b.Amount*b.Currency.RateScale*a.Currency.Rate*a.Currency.MinorScale)
+                        .CompareTo(a.Amount*a.Currency.RateScale*b.Currency.Rate*b.Currency.MinorScale);
+                    return cmp!=0 ? cmp : string.CompareOrdinal(a.Currency.Code,b.Currency.Code);
+                });
+                var spent=new List<string>();
+                foreach(var source in sources) {
+                    var c=source.Currency;
+                    var divisor=den*c.RateScale;
+                    var needed=(owed*c.Rate*c.MinorScale+divisor-1)/divisor;
+                    var take=BigInteger.Min(needed,source.Amount);
+                    Debit(staged,c.Code,take);
+                    spent.Add(DescribeAmount(c.Code,take));
+                    AddCost(-take,c);
+                    if(owed<=0) break;
+                }
+                if(owed>0) return false;
+                receipt=GameLanguage.Text(" Автообмен для оплаты проезда. Не хватало "," Automatic toll payment. Shortfall: ")+
+                    string.Join(", ",missing)+GameLanguage.Text(". С учётом надбавки 20% списано ",". Charged, including a 20% exchange fee: ")+
+                    string.Join(", ",spent)+".";
+            }
+            driver.Wallet=staged.Wallet;
             return true;
         }
 

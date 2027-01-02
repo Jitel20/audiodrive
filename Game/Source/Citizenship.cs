@@ -253,7 +253,7 @@ namespace AudioDrive {
                 return true;
             });
             if(!result.HasValue) return GameLanguage.Text("Экзамен приостановлен. Вы можете продолжить его в государственном учреждении этой страны.",
-                "Exam paused. You can resume at a government office in this country.");
+                "Your exam is paused. You can resume it at a government office in this country.");
             string summary=GameLanguage.Text($"Результат экзамена: {result.Value} верных ответов из 10. ",
                 $"Exam result: {result.Value} correct answers out of 10. ");
             if(result.Value>=CitizenshipBank.PassMark) {
@@ -262,7 +262,7 @@ namespace AudioDrive {
                     InterfaceText.Translate(countryName)+".";
             }
             return summary+GameLanguage.Text("Экзамен не сдан. Для получения гражданства нужна новая попытка.",
-                "You did not pass. You can try again to obtain citizenship.");
+                "You didn't pass. You can retake the citizenship exam.");
         }
     }
 }

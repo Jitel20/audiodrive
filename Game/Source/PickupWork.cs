@@ -5,7 +5,9 @@ using System.Numerics;
 namespace AudioDrive {
     internal readonly record struct OrderReceipt(BigInteger Payment,int Experience,int Reputation,bool NewMail) {
         internal string Describe(GameCurrencies money,string currency) =>
-            money.DescribeAmount(currency,Payment)+". Начислено опыта: "+Experience+". Репутация: плюс "+Reputation+".";
+            money.DescribeAmount(currency,Payment)+GameLanguage.Text(
+                ". Начислено опыта: "+Experience+". Репутация: плюс "+Reputation+".",
+                $". XP earned: {Experience}. Reputation gained: {Reputation}.");
     }
 
     abstract class PickupWork : RewardedWork {

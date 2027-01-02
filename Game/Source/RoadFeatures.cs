@@ -17,8 +17,8 @@ namespace AudioDrive {
                     case ControlKind.Stop: return GameLanguage.Text("Знак СТОП","Stop sign");
                     case ControlKind.Yield: return GameLanguage.Text("Уступите дорогу","Give way");
                     case ControlKind.Pedestrian: return GameLanguage.Text("Пешеходный переход","Pedestrian crossing");
-                    default: return Barrier ? GameLanguage.Text("Железнодорожный переезд со шлагбаумом","Gated railway crossing") :
-                        GameLanguage.Text("Железнодорожный переезд","Railway crossing");
+                    default: return Barrier ? GameLanguage.Text("Железнодорожный переезд со шлагбаумом","Gated railroad crossing") :
+                        GameLanguage.Text("Железнодорожный переезд","Railroad crossing");
                 }
             }
         }
@@ -366,14 +366,14 @@ namespace AudioDrive {
         }
         string State(bool yellow) {
             switch(approach.Control.Kind) {
-                case ControlKind.Signal: return yellow ? GameLanguage.Text("Жёлтый.","Amber.") : Blocking ? GameLanguage.Text("Красный.","Red.") : GameLanguage.Text("Зелёный.","Green.");
+                case ControlKind.Signal: return yellow ? GameLanguage.Text("Жёлтый.","Yellow.") : Blocking ? GameLanguage.Text("Красный.","Red.") : GameLanguage.Text("Зелёный.","Green.");
                 case ControlKind.Stop: return Blocking ? GameLanguage.Text("Полностью остановитесь перед стоп-линией.","Come to a complete stop before the stop line.") : GameLanguage.Text("Остановка засчитана. Можно продолжить.","You have stopped. You may proceed.");
                 case ControlKind.Yield: return GameLanguage.Text("Снизьте скорость перед перекрёстком.","Slow down before the intersection.");
-                case ControlKind.Pedestrian: return Blocking ? GameLanguage.Text("Пропустите пешеходов.","Give way to pedestrians.") : GameLanguage.Text("Переход свободен.","The crossing is clear.");
+                case ControlKind.Pedestrian: return Blocking ? GameLanguage.Text("Пропустите пешеходов.","Yield to pedestrians.") : GameLanguage.Text("Переход свободен.","The pedestrian crossing is clear.");
                 default:
                     return Blocking ? (approach.Control.Barrier ? GameLanguage.Text("Шлагбаум закрыт. ","The barrier is down. ") : "")+
-                        (approach.Control.Lights ? GameLanguage.Text("Сигнал переезда включён. ","The crossing signal is active. ") : "")+GameLanguage.Text("Ждите открытия переезда.","Wait for the crossing to open.")
-                        : approach.Control.Barrier ? GameLanguage.Text("Шлагбаум открыт.","The barrier is open.") : GameLanguage.Text("Переезд свободен.","The railway crossing is clear.");
+                        (approach.Control.Lights ? GameLanguage.Text("Сигнал переезда включён. ","The crossing signal is active. ") : "")+GameLanguage.Text("Ждите открытия переезда.","Wait for the railroad crossing to reopen.")
+                        : approach.Control.Barrier ? GameLanguage.Text("Шлагбаум открыт.","The barrier is open.") : GameLanguage.Text("Переезд свободен.","The railroad crossing is clear.");
             }
         }
         public bool Blocks(Road road) { return approach==road && Blocking && !passed; }

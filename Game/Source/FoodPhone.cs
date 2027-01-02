@@ -100,11 +100,11 @@ namespace AudioDrive {
                 offers=pool.Food;
                 offers=offers.Where(item=>FoodService.CanOffer(world,item,tripTime.Now)).ToArray();
                 if(offers.Length==0) {
-                    ShowResult(GameLanguage.Text("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. ","No nearby businesses are open for pickup with a reachable delivery address. ")+OrderPool.Next(tripTime.Now),name);
+                    ShowResult(GameLanguage.Text("Среди открытых заведений поблизости нет заказов с доступным подъездом и адресом доставки. ","No nearby businesses are open for pickup with a reachable delivery address. ")+NextOffers(),name);
                     continue;
                 }
                 sound.Play(Cue.OrderFound);
-                int offer=PhoneChoose(GameLanguage.Text("Заказы на доставку. ","Delivery orders. ")+OrderPool.Next(tripTime.Now),offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
+                int offer=PhoneChoose(GameLanguage.Text("Заказы на доставку. ","Delivery orders. ")+NextOffers(),offers.Select(item=>item.Describe(money,driver.CurrentNeeds,car.Appearance,driver))
                     .Concat(new[]{"Назад"}).ToArray());
                 if(offer<0 || offer>=offers.Length ||
                     PhoneChoose(offers[offer].Describe(money,driver.CurrentNeeds,car.Appearance,driver),"Принять заказ","Назад")!=0) continue;
