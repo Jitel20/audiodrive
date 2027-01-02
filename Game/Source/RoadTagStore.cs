@@ -15,7 +15,7 @@ namespace AudioDrive {
         internal bool IsBuilding { get { return writer!=null; } }
         internal RoadTagStore(string path) {
             this.path=path;
-            if(File.Exists(path)) try {
+            if(File.Exists(path) && !CacheReadGuard.Invalid(path)) try {
                 using(var reader=Open()) {
                     if(reader.ReadInt32()!=Magic) throw new InvalidDataException();
                     indexStart=reader.ReadInt64(); count=reader.ReadInt32();
@@ -23,13 +23,14 @@ namespace AudioDrive {
                         throw new InvalidDataException();
                 }
                 return;
-            } catch(IOException) {} catch(InvalidDataException) {}
+            } catch(IOException error) when(CacheBusyException.Locked(error)) { throw new CacheBusyException(error); }
+              catch(IOException) {} catch(InvalidDataException) {}
             temporary=GameData.CacheTemporary(path);
-            writer=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536));
+            writer=new BinaryWriter(PackedCache.Create(temporary));
             writer.Write(Magic); writer.Write(0L); writer.Write(0);
         }
         BinaryReader Open() {
-            return new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete,65536));
+            return new BinaryReader(PackedCache.Open(path));
         }
         internal void Add(long id,Dictionary<string,string> tags) {
             if(writer==null || tags==null || offsets.ContainsKey(id)) return;
@@ -44,6 +45,7 @@ namespace AudioDrive {
             writer.BaseStream.Position=4; writer.Write(indexStart); writer.Write(count);
             writer.Dispose(); writer=null; offsets.Clear();
             if(File.Exists(path)) File.Replace(temporary,path,null); else File.Move(temporary,path);
+            CacheReadGuard.Replaced(path);
         }
         internal Dictionary<string,string> Read(long id) {
             using(var reader=Open()) {

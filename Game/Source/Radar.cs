@@ -14,7 +14,7 @@ namespace AudioDrive {
         void ReadCameraNode(long id,Dictionary<string,string> tags) {
             if(Get(tags,"highway")!="speed_camera" && Get(tags,"man_made")!="speed_camera") return;
             cameraNodes[id]=Tuple.Create(TrafficRules.ParseSpeed(Get(tags,"maxspeed")),Get(tags,"direction"));
-            if(!nodes.ContainsKey(id)) nodes.Add(id,null);
+            nodes.AddGeometry(id);
         }
         bool ReadCameraRelation(long id,OsmMember[] members,Dictionary<string,string> tags) {
             if(Get(tags,"type")!="enforcement" || Get(tags,"enforcement")!="maxspeed") return false;
@@ -24,7 +24,7 @@ namespace AudioDrive {
             foreach(var device in members.Where(m=>m.Type==0 && m.Role=="device"))
                 cameraRelations.Add(Tuple.Create(device.Id,from,to,TrafficRules.ParseSpeed(Get(tags,"maxspeed"))));
             foreach(var member in members.Where(m=>m.Type==0))
-                if(!nodes.ContainsKey(member.Id)) nodes.Add(member.Id,null);
+                nodes.AddGeometry(member.Id);
             return true;
         }
         void AttachCameras() {

@@ -28,10 +28,10 @@ namespace AudioDrive {
         SpatialCellStore<Segment> disk;
         internal void UseDisk(string path,bool build) {
             if(build) SpatialCellStore<Segment>.Save(path,cells,(w,s)=>{ w.Write(s.X); w.Write(s.Y); w.Write(s.DX); w.Write(s.DY); w.Write((int)s.Kind); w.Write(s.Level); w.Write(s.Silent); });
-            disk=new SpatialCellStore<Segment>(path,r=>new Segment {X=r.ReadSingle(),Y=r.ReadSingle(),DX=r.ReadSingle(),DY=r.ReadSingle(),Kind=(TrackKind)r.ReadInt32(),Level=r.ReadInt32(),Silent=r.ReadBoolean()});
+            disk=new SpatialCellStore<Segment>(path,r=>new Segment {X=r.ReadSingle(),Y=r.ReadSingle(),DX=r.ReadSingle(),DY=r.ReadSingle(),Kind=(TrackKind)r.ReadInt32(),Level=r.ReadInt32(),Silent=r.ReadBoolean()},optional:true);
             cells=new Dictionary<long,List<Segment>>(World.GridComparer);
         }
-        bool TryCell(long key,out List<Segment> list) { return disk==null ? cells.TryGetValue(key,out list) : disk.TryGet(key,out list); }
+        bool TryCell(long key,out List<Segment> list) { return disk==null ? cells.TryGetValue(key,out list) : disk.TryGet(key,out list,optional:true); }
         static int Cell(double value) { return (int)Math.Floor(value/CellSize); }
 
         public void Add(TrackKind kind,double x,double y,double toX,double toY,int level=0,bool silent=false) {

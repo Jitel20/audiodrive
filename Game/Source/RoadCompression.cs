@@ -24,8 +24,9 @@ namespace AudioDrive {
             }
             item.Dispose();
         }
+        internal static bool UsesZstd(long length) => length>=Threshold && length<=Maximum;
         internal static byte[] Pack(MemoryStream source) {
-            if(source.Length<Threshold || source.Length>Maximum) {
+            if(!UsesZstd(source.Length)) {
                 using var data=new MemoryStream();
                 using(var gzip=new GZipStream(data,CompressionLevel.Fastest,true)) source.WriteTo(gzip);
                 return data.ToArray();

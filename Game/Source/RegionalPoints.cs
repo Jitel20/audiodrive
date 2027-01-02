@@ -32,6 +32,13 @@ namespace AudioDrive {
             Region?.Local(ref x,ref y,ref radius);
             return Cell(x+radius)>=left && Cell(x-radius)<=right && Cell(y+radius)>=bottom && Cell(y-radius)<=top;
         }
+        internal bool Near(StreetNames street) {
+            if(cells.Count==0) return false;
+            double lo=Region.X(left*250.0),hi=Region.X((right+1.0)*250);
+            // Do not exclude a region straddling the date line.
+            return hi<lo || (right+1.0-left)*250*Region.Scale>=Region.WorldWidth ||
+                street.Near(lo,Region.Y(bottom*250.0),hi,Region.Y((top+1.0)*250));
+        }
         void Bounds() {
             foreach(long key in cells.Keys) {
                 int x=(int)(key>>32),y=unchecked((int)key);
@@ -39,11 +46,32 @@ namespace AudioDrive {
                 bottom=Math.Min(bottom,y); top=Math.Max(top,y);
             }
         }
+        internal static bool MayOverlap(AddressStore first,AddressStore second) {
+            foreach(var a in first.Parts) foreach(var b in second.Parts)
+                if(CellsMayOverlap(a,b)) return true;
+            return false;
+        }
+        // Enclose every cell centre and the full lookup radius used by Overlap.
+        // Compare longitudes modulo the world width, including at the date line.
+        static bool CellsMayOverlap(AddressStore a,AddressStore b) {
+            if(a.cells.Count==0 || b.cells.Count==0) return false;
+            var (small,big)=a.cells.Count<=b.cells.Count ? (a,b) : (b,a);
+            double radius=130*Math.Max(1,small.Region.Scale)/Math.Min(1,big.Region.Scale);
+            double y=small.Region.Y((small.bottom+0.5)*250);
+            if(y-radius>big.Region.Y((big.top+1.0)*250)+1 ||
+               small.Region.Y((small.top+0.5)*250)+radius<big.Region.Y(big.bottom*250.0)-1) return false;
+            double x1=small.Region.X((small.left+1.0+small.right)*125);
+            double x2=big.Region.X((big.left+1.0+big.right)*125);
+            double span=(small.right-(double)small.left)*125*small.Region.Scale+
+                ((big.right+1.0-big.left)*125+radius)*big.Region.Scale;
+            return small.Region.LongitudeDistance(x1,x2)<=span+1;
+        }
         // Probe only overlapping occupied cells, not every record in either
         // extract. Compare OSM identity, never names or rounded coordinates.
         internal static HashSet<(string,long)> Overlap(AddressStore first,AddressStore second) {
             var duplicates=new HashSet<(string,long)>();
             foreach(var a in first.Parts) foreach(var b in second.Parts) {
+                if(!CellsMayOverlap(a,b)) continue;
                 var (small,big)=a.cells.Count<=b.cells.Count ? (a,b) : (b,a);
                 var nearby=new HashSet<long>();
                 var selected=new List<long>();
@@ -183,6 +211,7 @@ namespace AudioDrive {
                 if(reuse) File.Delete(part.path);
                 else File.Move(part.path,target,true);
                 part.streets=null;
+                CacheReadGuard.Replaced(target);
                 part.path=target;
                 output.Write(key); output.Write(length);
             }

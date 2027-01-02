@@ -21,22 +21,25 @@ namespace AudioDrive {
         internal static PlaceSearchIndex Join(RegionalMap[] regions) =>
             regions.Any(r=>r.Map.PlaceSearch==null) ? null :
             new PlaceSearchIndex(null,null) {parts=regions.SelectMany(r=>r.Map.PlaceSearch.parts).ToArray()};
-        internal static PlaceSearchIndex Open(string path,AddressStore places) {
+        internal static PlaceSearchIndex Open(string path,AddressStore places,World world=null) {
             var result=new PlaceSearchIndex(path,places);
             if(places.Parts!=null) {
-                result.parts=places.Parts.Select(p=>Open(p.FilePath+Suffix,p)).ToArray();
+                result.parts=places.Parts.Select(p=>Open(p.FilePath+Suffix,p,world)).ToArray();
                 return result;
             }
-            try { result.ReadHeader(); return result; }
+            if(!CacheReadGuard.Invalid(path)) try { result.ReadHeader(); return result; }
             catch(InvalidDataException) { result.groups.Clear(); }
+            catch(IOException error) when(CacheBusyException.Locked(error)) { throw new CacheBusyException(error); }
             catch(IOException) { result.groups.Clear(); }
             catch(ArgumentException) { result.groups.Clear(); }
             catch(FormatException) { result.groups.Clear(); }
-            result.Build();
+            MapPreparation.Current?.MissingIndex(path);
+            result.Build(world);
             result.ReadHeader();
+            CacheReadGuard.Replaced(path);
             return result;
         }
-        void ReadHeader() => IndexDirectory.Read(path,Magic,EntrySize,groups);
+        void ReadHeader() => IndexDirectory.Read(path,Magic,EntrySize,groups,PackedCache.Open);
         static IEnumerable<string> Keys(Spot point) {
             if((point.IndexKinds&4)!=0) yield return "entrance";
             if((point.IndexKinds&3)!=0 && point.Name!="") {
@@ -67,17 +70,25 @@ namespace AudioDrive {
             if(rail=="station" || rail=="subway_entrance" || MapLocation.Tag(point.Tags,"station")=="subway" ||
                 MapLocation.Tag(point.Tags,"public_transport")=="station") yield return "metro";
         }
-        void Build() {
+        void Build(World world) {
+            // Share the scan only for missing indexes. Repairing a category
+            // file must never replace a valid text index, or vice versa.
+            string textPath=places.FilePath+TextSearchIndex.NameSuffix;
+            using var names=world!=null && !File.Exists(textPath)
+                ? new TextSearchIndex.Builder(textPath,world,false,393216) : null;
             using(var entries=new IndexBuilder<Entry>(path,StringComparer.Ordinal,
                 (writer,e)=>{ writer.Write(e.X); writer.Write(e.Y); writer.Write(e.Offset); },
                 reader=>new Entry {X=reader.ReadDouble(),Y=reader.ReadDouble(),Offset=reader.ReadInt64()},
-                (a,b)=>a.X!=b.X ? a.X.CompareTo(b.X) : a.Offset.CompareTo(b.Offset),524288)) {
-                foreach(var record in places.Records()) {
-                    var point=record.Point;
-                    foreach(string key in Keys(point).Distinct())
-                        entries.Add(key,new Entry {X=point.X,Y=point.Y,Offset=record.Offset});
-                }
-                entries.Save(Magic,EntrySize);
+                (a,b)=>a.X!=b.X ? a.X.CompareTo(b.X) : a.Offset.CompareTo(b.Offset),names==null ? 524288 : 393216)) {
+                var seen=new HashSet<string>(StringComparer.Ordinal);
+                places.ScanForIndex((offset,point)=>{
+                    seen.Clear();
+                    foreach(string key in Keys(point)) if(seen.Add(key))
+                        entries.Add(key,new Entry {X=point.X,Y=point.Y,Offset=offset});
+                    names?.Append(offset,point);
+                });
+                entries.Save(Magic,EntrySize,PackedCache.Create);
+                names?.Save();
             }
         }
         internal IEnumerable<KeyValuePair<string,string>> LandmarkCategories() {
@@ -104,7 +115,7 @@ namespace AudioDrive {
             double centerX=x,centerY=y,range=radius;
             places.Region?.Local(ref x,ref y,ref radius);
             var offsets=new HashSet<long>();
-            using(var input=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536))) {
+            using(var input=new BinaryReader(PackedCache.Open(path))) {
                 foreach(string key in keys.Distinct()) {
                     IndexRange group;
                     if(!groups.TryGetValue(key,out group)) continue;

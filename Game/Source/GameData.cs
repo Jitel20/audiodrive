@@ -10,10 +10,12 @@ namespace AudioDrive {
 
     static class GameData {
         static readonly Regex Temporary=new Regex(@"\.[a-f0-9]{32}\.(tmp|part)$",RegexOptions.IgnoreCase);
-        static readonly Regex CacheFile=new Regex(@"^(?:ferry-osm-[0-9]+\.xml|use-v1-[a-f0-9]{32}\.bin|points-v1-[a-f0-9]{64}\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|(?:ways|seams)-v[0-9]+-[a-f0-9]+\.bin\.gz|region-v[0-9]+-[a-f0-9]+-[0-2]\.bin(?:\.gz)?|addresses-v[0-9]+-[a-f0-9]+\.bin(?:\.map-v[0-9]+\.gz(?:\.world-v[0-9]+\.(?:bin|gz)(?:\.invalid)?)?|\.places-v[0-9]+\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|\.text-v[0-9]+\.bin|\.(?:barriers|tracks|acoustic|roads|road-tags|links|transit)-v[0-9]+\.bin)?)$",RegexOptions.IgnoreCase);
+        static readonly Regex CacheFile=new Regex(@"^(?:ferry-osm-[0-9]+\.xml|transport-v1-[a-f0-9]{32}-[12]\.bin|use-v1-[a-f0-9]{32}\.bin|points-v1-[a-f0-9]{64}\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?(?:\.invalid)?|(?:ways|seams)-v[0-9]+-[a-f0-9]+\.bin\.gz|region-v[0-9]+-[a-f0-9]+-[0-2]\.bin(?:\.gz)?|addresses-v[0-9]+-[a-f0-9]+\.bin(?:\.map-v[0-9]+\.gz(?:\.world-v[0-9]+\.(?:bin|gz)(?:\.invalid)?)?|\.places-v[0-9]+\.bin(?:\.(?:types|text)-v[0-9]+\.bin)?|\.text-v[0-9]+\.bin|\.(?:barriers|tracks|acoustic|roads|road-tags|links|transit)-v[0-9]+\.bin)?(?:\.invalid)?)$",RegexOptions.IgnoreCase);
 
         static readonly Regex CacheScratch=new Regex(@"^ad-cache-[a-f0-9]{32}\.tmp$",RegexOptions.IgnoreCase);
         internal static string CacheTemporary(string target) {
+            if(MapPreparation.ScratchPrefix is string token)
+                return Path.Combine(Path.GetDirectoryName(target),"ad-cache-"+token+Guid.NewGuid().ToString("N").Substring(16)+".tmp");
             return IndexDirectory.Temporary(target);
         }
         internal static string[] Clear(string root,DataCategory category) {

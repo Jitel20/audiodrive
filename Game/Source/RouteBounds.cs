@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Buffers;
 using System.Threading;
@@ -32,50 +33,142 @@ namespace AudioDrive {
         readonly byte[] checks;
         internal static long HeaderSize(int count) => 20L+40L*BlockCount(count);
         static int BlockCount(int n) { return n==0 ? 0 : ((n-1)>>Shift)+1; }
-        internal static void Write(BinaryWriter output,IEnumerable<Spot> nodes,int count) {
+        // Each worker reads the immutable import graph and writes a private
+        // buffer. Only the caller writes pages, in the original spatial order.
+        internal class TransitionData {
+            readonly BinaryWriter page;
+            internal readonly MemoryStream Data=new();
+            internal readonly List<int> Ends=new(1024);
+            internal int First;
+            readonly List<int> turns=new();
+            readonly List<byte> info=new();
+            internal TransitionData() { page=new BinaryWriter(Data); }
+            internal void Reset() {
+                Data.SetLength(0);
+                Ends.Clear();
+            }
+            internal void Add(List<Road> outgoing) {
+                foreach(var r in outgoing) {
+                    if(Ends.Count==0) First=r.CacheId;
+                    if(First+Ends.Count!=r.CacheId) throw new InvalidDataException("Routing id order");
+                    EncodeRoad(page,outgoing,r);
+                    Ends.Add(checked((int)Data.Length));
+                }
+            }
+            void EncodeRoad(BinaryWriter page,List<Road> outgoing,Road r) {
+                turns.Clear(); info.Clear();
+                if(r.Allowed) foreach(var link in outgoing) {
+                    var from=link.Back;
+                    if(from.Back==r || !RoadLinks.Legal(from,r) || !RoutePlan.ConnectedLanes(from,r)) continue;
+                    if(from.Turns!=null && from.Turns.TrueForAll(t=>t.Exits.Length==1) &&
+                        TurnState.Empty.Advance(from,r)==null) continue;
+                    int delay=(int)RoutePlan.TransitionSeconds(from,r);
+                    if(RoadToll.At(from,r)!=null || r.Toll!=null && from.Toll==null) delay|=Toll;
+                    if(r.Ferry!=null) delay|=Ferry;
+                    turns.Add(from.CacheId); info.Add((byte)delay);
+                }
+                double meters=r.Ferry==null?r.Length:r.Ferry.Meters;
+                double seconds=r.Allowed?r.Length/RoutePlan.TravelSpeed(r,double.MaxValue):0;
+                // Round down, preserving a lower bound after conversion to float.
+                page.Write((float)(meters*0.9999999));
+                page.Write((float)(seconds*0.9999999));
+                page.Write(turns.Count);
+                for(int i=0;i<turns.Count;i++) { page.Write(turns[i]); page.Write(info[i]); }
+            }
+        }
+        sealed class TransitionBatch : TransitionData {
+            internal readonly List<Spot> Nodes=new(1024);
+            readonly ImportRoadStore.EdgeBuffer edges=new();
+            readonly List<Road> scratch=new(4);
+            internal void Encode() {
+                bool previous=Realism.Building;
+                Realism.Building=true;
+                try {
+                    Reset();
+                    foreach(var p in Nodes) {
+                        if(edges.Pairs.Count>=1024) edges.Clear();
+                        Add(p.Link is {} links ? links.ReadEdges(edges,scratch) : p.Roads);
+                    }
+                } finally {
+                    Realism.Building=previous;
+                    edges.Clear();
+                    Nodes.Clear();
+                }
+            }
+        }
+        internal static void Write(BinaryWriter output,IEnumerable<Spot> nodes,int count,int workers=1) {
+            Write(output,count,append=>{
+                workers=Math.Clamp(workers,1,4);
+                var batches=new TransitionBatch[workers];
+                for(int i=0;i<workers;i++) batches[i]=new TransitionBatch();
+                using var iterator=nodes.GetEnumerator();
+                while(true) {
+                    int used=0;
+                    while(used<workers) {
+                        var batch=batches[used];
+                        while(batch.Nodes.Count<1024 && iterator.MoveNext()) batch.Nodes.Add(iterator.Current);
+                        if(batch.Nodes.Count==0) break;
+                        used++;
+                    }
+                    if(used==0) break;
+                    if(used==1) batches[0].Encode();
+                    else {
+                        try { System.Threading.Tasks.Parallel.For(0,used,i=>batches[i].Encode()); }
+                        catch(AggregateException error) {
+                            var causes=error.Flatten().InnerExceptions;
+                            if(causes.All(e=>e is InvalidDataException)) throw new InvalidDataException("Routing batch",error);
+                            throw;
+                        }
+                    }
+                    for(int i=0;i<used;i++) append(batches[i]);
+                }
+            });
+        }
+        // Old pages start with a finite distance in metres. A NaN bit pattern
+        // distinguishes packed pages without changing the enclosing directory.
+        const int PackedPage=-1;
+        static void SavePage(BinaryWriter output,MemoryStream raw,Span<byte> digest) {
+            ReadOnlySpan<byte> data=raw.GetBuffer().AsSpan(0,(int)raw.Length);
+            if(RoadCompression.UsesZstd(raw.Length)) {
+                byte[] packed=RoadCompression.Pack(raw);
+                if(packed.Length+4<data.Length) {
+                    var bytes=raw.GetBuffer().AsSpan(0,packed.Length+4);
+                    System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bytes,PackedPage);
+                    packed.CopyTo(bytes[4..]);
+                    data=bytes;
+                }
+            }
+            SHA256.HashData(data,digest);
+            output.Write(data);
+            raw.SetLength(0);
+        }
+        internal static void Write(BinaryWriter output,int count,Action<Action<TransitionData>> produce) {
             long header=output.BaseStream.Position;
             output.Write(0L); output.Write(count);
             var directory=new long[BlockCount(count)+1];
             foreach(long value in directory) output.Write(value);
             var hashes=new byte[32*(directory.Length-1)];
             output.Write(hashes);
-            using var data=new MemoryStream();
-            using var page=new BinaryWriter(data);
+            using var raw=new MemoryStream();
             int index=0;
-            void FlushPage() {
-                if(data.Length==0) return;
-                SHA256.HashData(data.GetBuffer().AsSpan(0,(int)data.Length),hashes.AsSpan(((index-1)>>Shift)*32,32));
-                data.WriteTo(output.BaseStream);
-                data.SetLength(0);
-            }
-            var turns=new List<int>();
-            var info=new List<byte>();
-            foreach(var p in nodes) {
-                var outgoing=p.ImportEdges(null);
-                foreach(var r in outgoing) {
-                    if((index&Mask)==0) { FlushPage(); directory[index>>Shift]=output.BaseStream.Position; }
-                    if(++index!=r.CacheId) throw new InvalidDataException("Routing id order");
-                    turns.Clear(); info.Clear();
-                    if(r.Allowed) foreach(var link in outgoing) {
-                        var from=link.Back;
-                        if(from.Back==r || !RoadLinks.Legal(from,r) || !RoutePlan.ConnectedLanes(from,r)) continue;
-                        if(from.Turns!=null && from.Turns.TrueForAll(t=>t.Exits.Length==1) &&
-                            TurnState.Empty.Advance(from,r)==null) continue;
-                        int delay=(int)RoutePlan.TransitionSeconds(from,r);
-                        if(RoadToll.At(from,r)!=null || r.Toll!=null && from.Toll==null) delay|=Toll;
-                        if(r.Ferry!=null) delay|=Ferry;
-                        turns.Add(from.CacheId); info.Add((byte)delay);
-                    }
-                    double meters=r.Ferry==null?r.Length:r.Ferry.Meters;
-                    double seconds=r.Allowed?r.Length/RoutePlan.TravelSpeed(r,double.MaxValue):0;
-                    // Round down, preserving a lower bound after conversion to float.
-                    page.Write((float)(meters*0.9999999));
-                    page.Write((float)(seconds*0.9999999));
-                    page.Write(turns.Count);
-                    for(int i=0;i<turns.Count;i++) { page.Write(turns[i]); page.Write(info[i]); }
+            void Append(TransitionData batch) {
+                if(batch.Ends.Count==0) return;
+                if(batch.First!=index+1 || batch.Ends.Count>count-index) throw new InvalidDataException("Routing id order");
+                int consumed=0,start=0;
+                while(consumed<batch.Ends.Count) {
+                    int block=index>>Shift;
+                    if((index&Mask)==0) directory[block]=output.BaseStream.Position;
+                    int take=Math.Min(Width-(index&Mask),batch.Ends.Count-consumed);
+                    consumed+=take;
+                    int end=batch.Ends[consumed-1];
+                    raw.Write(batch.Data.GetBuffer(),start,end-start);
+                    index+=take;
+                    start=end;
+                    if((index&Mask)==0 || index==count) SavePage(output,raw,hashes.AsSpan(block*32,32));
                 }
             }
-            FlushPage();
+            produce(Append);
+            if(index!=count) throw new InvalidDataException("Routing id count");
             long end=output.BaseStream.Position;
             output.BaseStream.Position=header;
             output.Write(end-header-8);
@@ -92,7 +185,7 @@ namespace AudioDrive {
             long size=input.ReadInt64(),start=input.BaseStream.Position;
             count=input.ReadInt32();
             if(count<0 || count>int.MaxValue-2 || size>input.BaseStream.Length-start ||
-                size<HeaderSize(count)-8+count*12L)
+                size<HeaderSize(count)-8+BlockCount(count)*12L)
                 throw new InvalidDataException("Routing index size");
             offsets=new long[BlockCount(count)+1];
             long expected=start-8+HeaderSize(count);
@@ -167,10 +260,11 @@ namespace AudioDrive {
                     return block;
                 }
                 int length=Math.Min(Width,count-(id<<Shift));
-                long bytes=offsets[id+1]-offsets[id]-length*12L;
-                if(bytes<0 || bytes%5!=0 || bytes>64L*1024*1024) throw new InvalidDataException("Routing page");
-                int size=(int)(offsets[id+1]-offsets[id]);
+                long extent=offsets[id+1]-offsets[id];
+                if(extent<12 || extent>64L*1024*1024+length*12L) throw WorldCache.DamagedPage(path);
+                int size=(int)extent;
                 var buffer=ArrayPool<byte>.Shared.Rent(size);
+                byte[] scratch=null;
                 try {
                     var file=cursor.Reader.BaseStream;
                     file.Position=offsets[id];
@@ -178,9 +272,17 @@ namespace AudioDrive {
                     Span<byte> hash=stackalloc byte[32];
                     SHA256.HashData(buffer.AsSpan(0,size),hash);
                     if(!hash.SequenceEqual(checks.AsSpan(id*32,32))) throw WorldCache.DamagedPage(path);
-                    using var input=new BinaryReader(new MemoryStream(buffer,0,size,false));
+                    bool packed=System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(buffer)==PackedPage;
+                    using var data=packed?RoadCompression.Open(buffer,4,size-4,out scratch):new MemoryStream(buffer,0,size,false);
+                    if(packed && scratch==null) throw WorldCache.DamagedPage(path);
+                    long bytes=data.Length-length*12L;
+                    if(bytes<0 || bytes%5!=0 || bytes>64L*1024*1024) throw WorldCache.DamagedPage(path);
+                    using var input=new BinaryReader(data);
                     return Decode(id,length,bytes,input);
-                } finally { ArrayPool<byte>.Shared.Return(buffer); }
+                } finally {
+                    if(scratch!=null) ArrayPool<byte>.Shared.Return(scratch);
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
             }
         }
         Block Decode(int id,int length,long bytes,BinaryReader input) {

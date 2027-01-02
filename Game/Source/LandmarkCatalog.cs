@@ -61,6 +61,11 @@ namespace AudioDrive {
             if(point.Tags==null) yield break;
             foreach(var tag in point.Tags) {
                 if(!Groups.ContainsKey(tag.Key)) continue;
+                if(!tag.Value.Contains(';')) {
+                    string value=tag.Value.Trim();
+                    if(value!="" && value!="no") yield return new KeyValuePair<string,string>(tag.Key,value);
+                    continue;
+                }
                 foreach(string type in tag.Value.Split(';').Select(s=>s.Trim()).Where(s=>s!="" && s!="no").Distinct())
                     yield return new KeyValuePair<string,string>(tag.Key,type);
             }

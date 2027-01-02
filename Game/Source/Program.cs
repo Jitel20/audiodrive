@@ -13,6 +13,10 @@ namespace AudioDrive {
     static class Program {
         internal const string GameName=nameof(AudioDrive);
         [STAThread] static void Main(string[] args) {
+            if(args.Length==1 && args[0]=="--prepare-maps") {
+                Environment.ExitCode=MapPreparation.Worker();
+                return;
+            }
             int parentId;
             if(args.Length==3 && args[0]=="--apply-update" && int.TryParse(args[1],out parentId)) {
                 Updates.Worker(parentId,args[2]);
@@ -116,6 +120,7 @@ namespace AudioDrive {
         string lastMessage="";
         string pendingExitNotice;
         World installedWorld;
+        int installedRevision;
         string[] installedVersions=new string[0];
 
         readonly MenuListBox home=new MenuListBox { Dock=DockStyle.Fill,AccessibleName="Главное меню" };
@@ -145,6 +150,11 @@ namespace AudioDrive {
             sound.Radio.HideWeakStations=speechSettings.HideWeakRadioStations;
             sound.Volume=speechSettings.EffectsVolume/100f;
             speech=new Speech(speechSettings);
+            speech.Unavailable=text=>{
+                if(IsDisposed || Disposing) return;
+                if(trip!=null) driving.Report(text,true);
+                else if(Visible) MessageBox.Show(ActiveScreen,text,Program.GameName);
+            };
             sapiInterruption=new SapiInterruption(StopSapi);
             Application.AddMessageFilter(this);
             Text=Program.GameName; AccessibleRole=AccessibleRole.Window;
@@ -181,11 +191,8 @@ namespace AudioDrive {
             simulation=new TripLoop(Step,SlowTimeIfNeeded);
             timer.Tick+=(s,e)=>{
                 try { Tick(); }
-                catch(InvalidDataException error) when(error.Data.Contains(typeof(WorldCache))) {
-                    var screen=trip;
-                    Pause(false);
-                    ShowResult(error.Message);
-                    if(screen!=null && screen==trip) screen.Close();
+                catch(Exception error) when(trip!=null && (error is IOException or InvalidDataException or UnauthorizedAccessException)) {
+                    FailTrip(error,"trip.tick");
                 }
             };
             audioMonitor.Tick+=(s,e)=>MonitorSound(); audioMonitor.Start();
@@ -488,27 +495,21 @@ namespace AudioDrive {
                         return result.ToArray();
                     });
                     if(IsDisposed) return;
-                    if(installedWorld==null || versions.Length==0 || !versions.SequenceEqual(installedVersions,StringComparer.OrdinalIgnoreCase)) {
+                    if(installedWorld==null || installedRevision!=CacheReadGuard.Revision || versions.Length==0 || !versions.SequenceEqual(installedVersions,StringComparer.OrdinalIgnoreCase)) {
                         World loaded=null;
-                        installedWorld=null; world=null; car=null;
+                        installedWorld=null; ReleaseTripReferences();
                         loaded=await LoadWithStatus("Загрузка карт. Файлов: "+stamps.Count+". Пробел — ход загрузки.",progress=>Task.Run(()=>{
+                            if(GC.GetTotalMemory(false)>128*MapMemory.MiB)
+                                GC.Collect(GC.MaxGeneration,GCCollectionMode.Aggressive,true,true);
+                            var preparation=new MapPreparation();
                             var readable=files.Where(stamps.ContainsKey).ToList();
                             while(readable.Count>0) {
                                 try {
                                     var source=readable.ToArray();
-                                    string index=null;
-                                    try { index=AddressStore.CachePath(root,source,labels,sides,stamps); }
-                                    catch(IOException) {}
-                                    catch(UnauthorizedAccessException) {}
-                                    if(index!=null) try {
-                                        var result=MapImport.Load(source,double.NaN,0,progress,sides,labels,index);
-                                        GameData.RetireIndexes(index);
-                                        return result;
-                                    } catch(AddressIndexException) {}
-                                      catch(MapFileException) { throw; }
-                                      catch(IOException) {}
-                                      catch(UnauthorizedAccessException) {}
-                                    return MapImport.Load(source,double.NaN,0,progress,sides,labels);
+                                    string index=AddressStore.CachePath(root,source,labels,sides,stamps);
+                                    var result=preparation.Open(source,progress,sides,labels,index);
+                                    GameData.RetireIndexes(index);
+                                    return result;
                                 }
                                 catch(MapFileException ex) {
                                     if(!readable.Remove(ex.FilePath)) throw;
@@ -523,6 +524,7 @@ namespace AudioDrive {
                             return;
                         }
                         installedWorld=loaded;
+                        installedRevision=CacheReadGuard.Revision;
                         // A temporarily unreadable region must be retried on the next launch.
                         installedVersions=skipped.Count==0 ? versions : new string[0];
                     }
@@ -531,7 +533,11 @@ namespace AudioDrive {
                 world=installedWorld;
                 if(profiles==null) OpenTrip(true);
                 else await OpenDriverTrip(profiles,setupOnly);
-            } catch(Exception ex) { ShowResult("Не удалось открыть загруженные карты. "+ex.Message); }
+            } catch(Exception ex) {
+                Diagnostics.Record(root,"maps.open",ex);
+                installedWorld=null;
+                if(!IsDisposed) ShowResult(GameLanguage.Text("Не удалось открыть загруженные карты. ","Could not open the installed maps. ")+InterfaceText.Translate(ex.Message));
+            }
         }
         async Task<Spot> RandomBaseAddress(DriverProfile driver) {
             string locality;
@@ -990,7 +996,7 @@ namespace AudioDrive {
                 voice=screen.AddAction(voiceLabel(),()=>{
                     if(voices.Length==0) { ReportNoSapi(); return; }
                     var labels=new[] {AutomaticVoice}.Concat(voices.Select(v=>v.Name+" — "+
-                        (GameLanguage.Code==GameLanguage.English ? v.Culture.EnglishName : v.Culture.DisplayName))).ToArray();
+                        (GameLanguage.Code==GameLanguage.English ? v.Culture?.EnglishName : v.Culture?.DisplayName))).ToArray();
                     int current=Array.FindIndex(voices,v=>v.Name==speechSettings.VoiceName)+1;
                     int choice=ChoiceScreen.ChooseAt(screen,"Голос SAPI",current,labels);
                     if(choice>=0) {
@@ -1002,7 +1008,7 @@ namespace AudioDrive {
                 int previousRate=speechSettings.RatePercent;
                 screen.AddSlider("Скорость SAPI",previousRate,25,600,5,value=>speechSettings.RatePercent=value);
                 screen.AddAction("Прослушать образец SAPI",()=>{
-                    if(!speech.SaySapi("Навигатор. Через двести метров поверните направо.",true)) ReportNoSapi();
+                    if(!speech.SaySapi("Навигатор. Через двести метров поверните направо.",true,ReportNoSapi)) ReportNoSapi();
                 });
                 screen.AddBack();
                 screen.ShowDialog(owner);
@@ -1190,7 +1196,16 @@ namespace AudioDrive {
         void ManageMaps() {
             if(busy) return;
             Pause();
-            try { new MapManager(root).Run(this,AnnounceStatus); }
+            try {
+                var manager=new MapManager(root);
+                var before=manager.Files;
+                manager.Run(this,AnnounceStatus);
+                if(trip==null && installedWorld!=null && !before.SequenceEqual(new MapManager(root).Files,StringComparer.OrdinalIgnoreCase)) {
+                    installedWorld=null;
+                    installedVersions=Array.Empty<string>();
+                    ReleaseTripReferences();
+                }
+            }
             catch(IOException ex) { SpeakStatus("Не удалось открыть каталог карт. "+ex.Message); }
             catch(UnauthorizedAccessException ex) { SpeakStatus("Нет доступа к каталогу карт. "+ex.Message); }
         }
@@ -2190,7 +2205,7 @@ namespace AudioDrive {
             var se=new Spot {X=east,Y=southY};
             var nw=new Spot {X=west,Y=northY};
             var ne=new Spot {X=east,Y=northY};
-            world.Junctions.AddRange(new[]{sw,se,nw,ne});
+            world.JunctionData.AddRange(new[]{sw,se,nw,ne});
             MapImport.Connect(sw,nw,"Западная объездная", "asphalt",0,3.25,9003,traffic:linkRules);
             MapImport.Connect(se,ne,"Восточная объездная", "asphalt",0,3.25,9004,traffic:linkRules);
             AddCollector(world,south,sw,se,"Южная объездная",9001,linkRules);
@@ -2201,7 +2216,7 @@ namespace AudioDrive {
             var previous=first;
             for(int i=0;i<anchors.Length;i++) {
                 var junction=new Spot {X=anchors[i].X,Y=first.Y};
-                world.Junctions.Add(junction);
+                world.JunctionData.Add(junction);
                 MapImport.Connect(previous,junction,name,"asphalt",0,3.25,id,traffic:rules);
                 MapImport.Connect(junction,anchors[i],"Связующий проезд","asphalt",0,3.25,id*10+i,traffic:rules);
                 previous=junction;
@@ -2237,7 +2252,7 @@ namespace AudioDrive {
             return world;
         }
         static Tuple<Spot,Spot> AddOpposingCourse(World world,Spot start) {
-            world.Junctions.Add(start);
+            world.JunctionData.Add(start);
             Spot last=start;
             Action<int,long,string,bool> section=(length,id,name,restricted)=>{
                 var tags=new Dictionary<string,string> {{"lanes","4"},{"lanes:forward","2"},{"lanes:backward","2"},
@@ -2250,7 +2265,7 @@ namespace AudioDrive {
                 var next=new Spot {X=last.X,Y=last.Y+length};
                 MapImport.Connect(last,next,name,"asphalt",0,6.5,id,traffic:TrafficRules.Read(tags,"secondary",0),
                     forwardFeatures:RoadFeatures.Read(tags,0,true),backwardFeatures:RoadFeatures.Read(tags,0,false));
-                world.Junctions.Add(next); last=next;
+                world.JunctionData.Add(next); last=next;
             };
             section(280,510,"Учебный проспект",false);
             section(270,510,"Учебный проспект",false);
@@ -2264,13 +2279,13 @@ namespace AudioDrive {
             return world;
         }
         static Tuple<Spot,Spot> AddCruiseCourse(World world,Spot start) {
-            world.Junctions.Add(start);
+            world.JunctionData.Add(start);
             Spot last=start;
             Action<int,string,string,string> section=(length,name,limit,lanes)=>{
                 var next=new Spot { X=last.X,Y=last.Y+length };
                 var traffic=TrafficRules.Read(new Dictionary<string,string> {{"maxspeed",limit},{"lanes",lanes}},"primary",1);
                 MapImport.Connect(last,next,name,"asphalt",1,traffic.Forward.Total*1.625,traffic:traffic);
-                world.Junctions.Add(next); last=next;
+                world.JunctionData.Add(next); last=next;
             };
             section(390,"Начало испытательной дороги","60","2");
             section(360,"Участок со сниженным лимитом","30","2");
@@ -2286,12 +2301,12 @@ namespace AudioDrive {
             return world;
         }
         static Tuple<Spot,Spot> AddSoundTour(World world,Spot start) {
-            world.Junctions.Add(start);
+            world.JunctionData.Add(start);
             var last=start;
             Action<double,string,bool> road=(distance,name,highway)=>{
                 var point=new Spot { X=last.X,Y=last.Y+distance };
                 MapImport.Connect(last,point,name,"asphalt",0,3.25,0,RoadContext.Open,null,null,highway);
-                world.Junctions.Add(point); last=point;
+                world.JunctionData.Add(point); last=point;
             };
             road(430,"Загородная дорога",false);
             road(390,"Поселковая улица",false);
@@ -2340,12 +2355,12 @@ namespace AudioDrive {
         }
         static Tuple<Spot,Spot> AddRoadSounds(World world,Spot start) {
             const string street="Испытательный проезд";
-            world.Junctions.Add(start);
+            world.JunctionData.Add(start);
             var last=start;
             Action<double,RoadContext,RoadImpact,string> section=(distance,context,impact,name)=>{
                 var point=new Spot { X=last.X,Y=last.Y+distance,Impact=impact,Name=name };
                 MapImport.Connect(last,point,street,"asphalt",0,3.25,0,context);
-                world.Junctions.Add(point);
+                world.JunctionData.Add(point);
                 if(name!=null) world.Places.Add(point);
                 last=point;
             };
@@ -2383,7 +2398,7 @@ namespace AudioDrive {
             var points = new Spot[3,3];
             for (int y=0;y<3;y++) for (int x=0;x<3;x++) {
                 var p = new Spot { X=xOffset+x*130, Y=y*145 };
-                points[x,y]=p; world.Junctions.Add(p);
+                points[x,y]=p; world.JunctionData.Add(p);
                 if (y>0) MapImport.Connect(points[x,y-1],p,new[] {"Садовая улица","Центральная улица","Вокзальная улица"}[x],x==2 ? "ground" : "asphalt",0);
                 if (x>0) MapImport.Connect(points[x-1,y],p,new[] {"Набережная","Парковый переулок","Площадь Маяка"}[y],y==1 ? "gravel" : y==2 ? "sett" : "asphalt",y==0 ? 1 : 0);
             }

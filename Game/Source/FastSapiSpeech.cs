@@ -10,8 +10,10 @@ using System.Threading;
 namespace AudioDrive {
     sealed class FastSapiSpeech : IDisposable {
         sealed class Request {
-            public string Text,Voice;
-            public int Volume,Generation;
+            public string Text,Voice,Language;
+            public Action Failed;
+            public SynchronizationContext Context;
+            public int Volume,Generation,Rate;
             public double Factor;
         }
         const int SampleRate=44100;
@@ -44,16 +46,20 @@ namespace AudioDrive {
         int generation;
 
         internal FastSapiSpeech() {
-            worker=new Thread(Run) {IsBackground=true,Name="Accelerated SAPI"};
+            worker=new Thread(Run) {IsBackground=true,Name="AudioDrive SAPI"};
             worker.SetApartmentState(ApartmentState.STA);
             worker.Start();
         }
-        internal void Say(string text,string voice,int volume,double factor,bool interrupt) {
+        internal void Say(string text,SpeechSettings settings,bool interrupt,Action failed) {
             lock(sync) {
                 if(disposed) return;
                 if(interrupt) { generation++; queue.Clear(); }
                 if(queue.Count>=24) queue.Dequeue();
-                queue.Enqueue(new Request {Text=text,Voice=voice,Volume=volume,Factor=factor,Generation=generation});
+                queue.Enqueue(new Request {
+                    Text=text, Voice=settings.VoiceName, Language=GameLanguage.Code, Volume=settings.Volume,
+                    Rate=settings.NativeRate, Factor=settings.ExtraRate, Generation=generation,
+                    Failed=failed, Context=SynchronizationContext.Current
+                });
                 signal.Set();
             }
         }
@@ -63,56 +69,113 @@ namespace AudioDrive {
         bool Current(Request request) {
             lock(sync) return !disposed && request.Generation==generation;
         }
+        SpeechSynthesizer native;
+        string preference;
+        void ResetNative() {
+            var old=native;
+            native=null;
+            try { old?.Dispose(); }
+            catch(Exception error) { Diagnostics.Record(AppContext.BaseDirectory,"speech.dispose",error); }
+        }
         void Run() {
             try { ProcessQueue(); }
-            finally { lock(sync) signal.Dispose(); }
+            finally {
+                ResetNative();
+                lock(sync) signal.Dispose();
+            }
         }
         void ProcessQueue() {
             while(!disposed) {
                 Request request=null;
                 lock(sync) if(queue.Count>0) request=queue.Dequeue();
                 if(request==null) { signal.WaitOne(); continue; }
-                try { Speak(request); }
-                catch(InvalidOperationException) {}
-                catch(ArgumentException) {}
-                catch(IOException) {}
-                catch(System.Runtime.InteropServices.COMException) {}
+                try {
+                    if(!Current(request)) continue;
+                    if(request.Factor>1.001) Accelerated(request);
+                    else Native(request);
+                } catch(Exception error) {
+                    ResetNative();
+                    if(!Current(request)) continue;
+                    Diagnostics.Record(AppContext.BaseDirectory,"speech.play",error);
+                    // The NVDA controller and controls belong to the UI thread.
+                    // Ctrl or a newer warning may have superseded the failed request.
+                    try {
+                        request.Context?.Post(_=>{
+                            if(Current(request)) request.Failed?.Invoke();
+                        },null);
+                    } catch(InvalidOperationException) {} // Window already closed.
+                }
             }
         }
-        void Speak(Request request) {
+        static void Select(SpeechSynthesizer synth,Request request) {
+            var voices=Speech.UsableVoices(synth);
+            var chosen=voices.FirstOrDefault(v=>v.Name==request.Voice)
+                ?? voices.FirstOrDefault(v=>v.Culture.TwoLetterISOLanguageName==request.Language)
+                ?? voices.FirstOrDefault();
+            if(chosen==null) throw new InvalidOperationException("No usable SAPI voice.");
+            synth.SelectVoice(chosen.Name);
+        }
+        // Both normal and accelerated speech stay off the UI thread. Cancelling
+        // a native prompt can block until the audio driver releases its buffers.
+        void Native(Request request) {
+            var key=request.Language+"|"+request.Voice;
+            if(native==null || key!=preference) {
+                ResetNative();
+                native=new SpeechSynthesizer();
+                Select(native,request);
+                preference=key;
+            }
+            native.Rate=request.Rate;
+            native.Volume=request.Volume;
+            Synthesize(native,request);
+        }
+        bool Synthesize(SpeechSynthesizer synth,Request request) {
+            if(!Current(request)) return false;
+            var completed=new System.Threading.Tasks.TaskCompletionSource<SpeakCompletedEventArgs>();
+            void Complete(object sender,SpeakCompletedEventArgs e) => completed.TrySetResult(e);
+            synth.SpeakCompleted+=Complete;
+            try {
+                synth.SpeakAsync(request.Text);
+                while(!completed.Task.Wait(20)) {
+                    if(Current(request)) continue;
+                    synth.SpeakAsyncCancelAll();
+                    if(!completed.Task.Wait(1000)) throw new TimeoutException("SAPI cancellation");
+                    return false;
+                }
+                if(!Current(request)) return false;
+                var result=completed.Task.Result;
+                if(result.Error!=null) throw result.Error;
+                if(result.Cancelled) throw new IOException("SAPI stopped unexpectedly.");
+                return true;
+            } finally { synth.SpeakCompleted-=Complete; }
+        }
+        void Accelerated(Request request) {
             short[] input;
             int sampleRate=SampleRate;
             using(var synth=new SpeechSynthesizer())
-            using(var pcm=new MemoryStream())
-            using(var done=new ManualResetEvent(false)) {
-                if(!string.IsNullOrEmpty(request.Voice)) synth.SelectVoice(request.Voice);
+            using(var pcm=new MemoryStream()) {
+                Select(synth,request);
                 synth.Rate=10; synth.Volume=request.Volume;
-                var native=synth.Voice.SupportedAudioFormats.Where(f=>f.EncodingFormat==EncodingFormat.Pcm &&
+                var format=synth.Voice?.SupportedAudioFormats?.Where(f=>f!=null && f.EncodingFormat==EncodingFormat.Pcm &&
                     f.BitsPerSample==16 && f.ChannelCount==1).OrderByDescending(f=>f.SamplesPerSecond).FirstOrDefault();
-                if(native!=null) sampleRate=native.SamplesPerSecond;
+                if(format!=null) sampleRate=format.SamplesPerSecond;
                 synth.SetOutputToAudioStream(pcm,new SpeechAudioFormatInfo(sampleRate,AudioBitsPerSample.Sixteen,AudioChannel.Mono));
-                synth.SpeakCompleted+=(s,e)=>{ try { done.Set(); } catch(ObjectDisposedException) {} };
-                synth.SpeakAsync(request.Text);
-                while(!done.WaitOne(20)) {
-                    if(Current(request)) continue;
-                    synth.SpeakAsyncCancelAll();
-                    done.WaitOne(1000);
-                    return;
-                }
+                if(!Synthesize(synth,request)) return;
                 synth.SetOutputToNull();
                 if(!Current(request)) return;
                 input=GC.AllocateUninitializedArray<short>(checked((int)pcm.Length/2));
                 Buffer.BlockCopy(pcm.GetBuffer(),0,input,0,input.Length*2);
             }
             var samples=Compress(input,request.Factor,sampleRate);
-            if(samples.Length==0 || !Current(request)) return;
+            if(!Current(request)) return;
+            if(samples.Length==0) throw new IOException("Empty SAPI output.");
             Play(samples,sampleRate,request);
         }
         void Play(short[] samples,int sampleRate,Request request) {
             using(var done=new AutoResetEvent(false)) {
                 var format=new WaveFormat {Format=1,Channels=1,Rate=(uint)sampleRate,BytesPerSecond=(uint)sampleRate*2,Block=2,Bits=16};
                 IntPtr device;
-                if(waveOutOpen(out device,uint.MaxValue,ref format,done.SafeWaitHandle.DangerousGetHandle(),IntPtr.Zero,0x50000)!=0) return;
+                if(waveOutOpen(out device,uint.MaxValue,ref format,done.SafeWaitHandle.DangerousGetHandle(),IntPtr.Zero,0x50000)!=0) throw new IOException("waveOutOpen");
                 int size=Marshal.SizeOf(typeof(WaveHeader));
                 int flagsOffset=(int)Marshal.OffsetOf(typeof(WaveHeader),"Flags");
                 var pinned=GCHandle.Alloc(samples,GCHandleType.Pinned);
@@ -120,9 +183,10 @@ namespace AudioDrive {
                 bool prepared=false;
                 try {
                     Marshal.StructureToPtr(new WaveHeader {Data=pinned.AddrOfPinnedObject(),Length=(uint)(samples.Length*2)},header,false);
-                    if(waveOutPrepareHeader(device,header,size)!=0) return;
+                    if(waveOutPrepareHeader(device,header,size)!=0) throw new IOException("waveOutPrepareHeader");
                     prepared=true;
-                    if(!Current(request) || waveOutWrite(device,header,size)!=0) return;
+                    if(!Current(request)) return;
+                    if(waveOutWrite(device,header,size)!=0) throw new IOException("waveOutWrite");
                     while(Current(request) && (Marshal.ReadInt32(header,flagsOffset)&1)==0) done.WaitOne(20);
                 } finally {
                     waveOutReset(device);

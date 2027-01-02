@@ -22,6 +22,7 @@ namespace AudioDrive {
             return PassengerToll(tags,true) && (Tag(tags,"barrier")=="toll_booth" || Tag(tags,"highway")=="toll_gantry");
         }
         internal static RoadToll ReadPoint(Spot point,bool forward) {
+            if(point.Tags==null) return null;
             string direction=Tag(point.Tags,"direction");
             string charge=Tag(point.Tags,"charge:motorcar");
             if(charge=="") charge=Tag(point.Tags,"charge");

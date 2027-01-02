@@ -115,6 +115,12 @@ namespace AudioDrive {
     sealed class AcousticMap {
         sealed class Area {
             public GeoPoint[] Points;
+            // Small polygons live in the spatial file, independently of
+            // the world snapshot. Only X and Y are used by that file.
+            [NonSerialized] internal (double X,double Y)[] Coordinates;
+            internal int Count => Coordinates?.Length??Points.Length;
+            internal (double X,double Y) Vertex(int i) =>
+                Coordinates!=null ? Coordinates[i] : (Points[i].X,Points[i].Y);
             public double Left,Right,Bottom,Top,Radius;
             public Surrounding Kind;
             public bool Linear;
@@ -133,10 +139,13 @@ namespace AudioDrive {
             }
             public bool Covers(double x,double y) {
                 if(x<Left || x>Right || y<Bottom || y>Top) return false;
-                if(Radius>0) return Square(x-Points[0].X,y-Points[0].Y)<Radius*Radius;
+                if(Count==0) return false;
+                var previous=Vertex(0);
+                if(Radius>0) return Square(x-previous.X,y-previous.Y)<Radius*Radius;
                 bool inside=false,water=Kind==Surrounding.Waterfront;
-                for(int i=1;i<Points.Length;i++) {
-                    var a=Points[i-1]; var b=Points[i];
+                for(int i=1;i<Count;i++) {
+                    var a=previous; var b=Vertex(i);
+                    previous=b;
                     if(!Linear && (a.Y>y)!=(b.Y>y) && x<(b.X-a.X)*(y-a.Y)/(b.Y-a.Y)+a.X) inside=!inside;
                     if(!water) continue;
                     double dx=b.X-a.X,dy=b.Y-a.Y,length=Square(dx,dy);
@@ -154,18 +163,21 @@ namespace AudioDrive {
         internal void UseDisk(string path,bool build) {
             if(build) SpatialCellStore<Area>.Save(path,cells,(w,a)=>{
                 w.Write(a.Left); w.Write(a.Right); w.Write(a.Bottom); w.Write(a.Top); w.Write(a.Radius);
-                w.Write((int)a.Kind); w.Write(a.Linear); w.Write(a.Points.Length);
-                foreach(var point in a.Points) { w.Write(point.X); w.Write(point.Y); }
+                w.Write((int)a.Kind); w.Write(a.Linear); w.Write(a.Count);
+                for(int i=0;i<a.Count;i++) {
+                    var point=a.Vertex(i);
+                    w.Write(point.X); w.Write(point.Y);
+                }
             });
             disk=new SpatialCellStore<Area>(path,r=>{
                 var area=new Area {Left=r.ReadDouble(),Right=r.ReadDouble(),Bottom=r.ReadDouble(),Top=r.ReadDouble(),
                     Radius=r.ReadDouble(),Kind=(Surrounding)r.ReadInt32(),Linear=r.ReadBoolean()};
                 int count=r.ReadInt32();
                 if(count<0 || count>10000000) throw new System.IO.InvalidDataException("Acoustic cache polygon");
-                area.Points=new GeoPoint[count];
-                for(int i=0;i<count;i++) area.Points[i]=new GeoPoint {X=r.ReadDouble(),Y=r.ReadDouble()};
+                area.Coordinates=new (double,double)[count];
+                for(int i=0;i<count;i++) area.Coordinates[i]=(r.ReadDouble(),r.ReadDouble());
                 return area;
-            });
+            },optional:true);
             cells=new Dictionary<long,List<Area>>(World.GridComparer);
         }
         static int Cell(double value) { return (int)Math.Floor(value/480); }
@@ -174,22 +186,40 @@ namespace AudioDrive {
             Add(new Area { Points=new[] {point},Radius=radius,Kind=kind,
                 Left=point.X-radius,Right=point.X+radius,Bottom=point.Y-radius,Top=point.Y+radius });
         }
-        public void AddArea(GeoPoint[] polygon,Surrounding kind,bool linear) {
-            if(polygon.Length<(linear ? 2 : 4)) return;
-            double margin=kind==Surrounding.Waterfront ? 45 : 0;
-            Add(new Area { Points=polygon,Kind=kind,Linear=linear,
-                Left=polygon.Min(p=>p.X)-margin,Right=polygon.Max(p=>p.X)+margin,
-                Bottom=polygon.Min(p=>p.Y)-margin,Top=polygon.Max(p=>p.Y)+margin });
+        public void AddArea(GeoPoint[] polygon,Surrounding kind,bool linear) =>
+            AddPolygon(new Area {Points=polygon,Kind=kind,Linear=linear});
+        internal bool TryAddSpatialArea((double X,double Y)[] coordinates,Surrounding kind,bool linear) =>
+            AddPolygon(new Area {Coordinates=coordinates,Kind=kind,Linear=linear});
+        bool AddPolygon(Area area) {
+            if(area.Count<(area.Linear ? 2 : 4)) return true;
+            double margin=area.Kind==Surrounding.Waterfront ? 45 : 0;
+            var first=area.Vertex(0);
+            double left=first.X,right=first.X,bottom=first.Y,top=first.Y;
+            for(int i=1;i<area.Count;i++) {
+                var point=area.Vertex(i);
+                left=Math.Min(left,point.X); right=Math.Max(right,point.X);
+                bottom=Math.Min(bottom,point.Y); top=Math.Max(top,point.Y);
+            }
+            area.Left=left-margin; area.Right=right+margin;
+            area.Bottom=bottom-margin; area.Top=top+margin;
+            return Add(area);
         }
-        void Add(Area area) {
+        bool Add(Area area) {
             int x0=Cell(area.Left),x1=Cell(area.Right),y0=Cell(area.Bottom),y1=Cell(area.Top);
-            if((long)(x1-x0+1)*(y1-y0+1)>100) { large.Add(area); return; }
+            if((long)(x1-x0+1)*(y1-y0+1)>100) {
+                // Large areas are serialized as part of the world itself.
+                // Ask the importer to retain their original point references.
+                if(area.Coordinates!=null) return false;
+                large.Add(area);
+                return true;
+            }
             for(int x=x0;x<=x1;x++) for(int y=y0;y<=y1;y++) {
                 var key=World.GridKey(x,y);
                 List<Area> group;
                 if(!cells.TryGetValue(key,out group)) cells.Add(key,group=new List<Area>());
                 group.Add(area);
             }
+            return true;
         }
         public Surrounding Here(double x,double y,bool motorway,bool residentialStreet=false) {
             if(motorway) return Surrounding.Motorway;
@@ -208,7 +238,7 @@ namespace AudioDrive {
         Surrounding Local(double x,double y,bool residentialStreet,out int rank) {
             List<Area> nearby;
             if(disk==null) cells.TryGetValue(World.GridKey(Cell(x),Cell(y)),out nearby);
-            else disk.TryGet(World.GridKey(Cell(x),Cell(y)),out nearby);
+            else disk.TryGet(World.GridKey(Cell(x),Cell(y)),out nearby,optional:true);
             Area best=null;
             foreach(var area in large) if((best==null || area.Rank>best.Rank) && area.Covers(x,y)) best=area;
             if(nearby!=null) foreach(var area in nearby)

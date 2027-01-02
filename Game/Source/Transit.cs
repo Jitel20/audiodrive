@@ -58,9 +58,12 @@ namespace AudioDrive {
         readonly Dictionary<long,Dictionary<string,string>> parents=new Dictionary<long,Dictionary<string,string>>();
         readonly Dictionary<long,TransitSection> sections=new Dictionary<long,TransitSection>();
         readonly Dictionary<long,long[]> ways=new Dictionary<long,long[]>();
-        readonly Dictionary<long,TransitStop> nodes=new Dictionary<long,TransitStop>();
+        readonly MapImport.ImportNodes nodes;
+        public TransitBuilder(MapImport.ImportNodes coordinates) {
+            nodes=coordinates;
+        }
         readonly Dictionary<long,TransitStop> platforms=new Dictionary<long,TransitStop>();
-        readonly HashSet<long> stops=new HashSet<long>();
+        readonly Dictionary<long,TransitStop> stops=new();
         static string Tag(Dictionary<string,string> tags,string key) {
             string s;
             return tags!=null && tags.TryGetValue(key,out s) ? s : "";
@@ -101,7 +104,7 @@ namespace AudioDrive {
             rows[id]=new Row {Members=members,Tags=tags,Source=source,LeftTraffic=left};
             foreach(var m in members) {
                 if(m.Type==1) ways[m.Id]=null;
-                if(m.Type==0 && Call(m)) { nodes[m.Id]=null; stops.Add(m.Id); }
+                if(m.Type==0 && Call(m)) { nodes.AddGeometry(m.Id); stops.TryAdd(m.Id,null); }
             }
             return true;
         }
@@ -120,7 +123,12 @@ namespace AudioDrive {
             return new TransitStop { Id=id,Name=name,Language=language,
                 Request=Tag(tags,"request_stop")=="yes"||Tag(tags,"on_demand")=="yes" };
         }
-        internal bool UsesNode(long id) => nodes.ContainsKey(id);
+        // All relations and ways have arrived by the first coordinate in
+        // both the source reader and the regional replay reader.
+        internal bool UsesNode(long id) {
+            nodes.Freeze(null);
+            return nodes.ContainsKey(id);
+        }
         internal bool HasGaps(TransitIndex index) => rows.Count!=index.Lines.Length ||
             index.Lines.Any(line=>line.MissingWays || line.MissingStops);
         internal bool UsesWay(long id) => ways.ContainsKey(id);
@@ -138,20 +146,24 @@ namespace AudioDrive {
                 Forward=speed(traffic.Forward),Backward=speed(traffic.Backward),
                 ForwardLanes=traffic.Forward==null?1:Math.Max(1,traffic.Forward.Toward),
                 BackwardLanes=traffic.Backward==null?1:Math.Max(1,traffic.Backward.Toward)};
-            foreach(long n in refs) nodes[n]=null;
+            foreach(long n in refs) nodes.AddGeometry(n);
             if(Tag(tags,"public_transport")=="platform"||Tag(tags,"highway")=="platform"||
                 Tag(tags,"railway")=="platform") platforms[id]=Point(id,tags);
             return true;
         }
         public bool Node(long id,double lat,double lon,Dictionary<string,string> tags) {
-            if(!nodes.ContainsKey(id)) return false;
-            var p=stops.Contains(id) ? Point(id,tags) : new TransitStop {Id=id};
-            p.Lat=lat; p.Lon=lon; nodes[id]=p;
+            nodes.Freeze(null);
+            if(!nodes.WriteCoordinate(id,lat,lon)) return false;
+            if(stops.ContainsKey(id)) {
+                var p=Point(id,tags);
+                p.Lat=lat; p.Lon=lon;
+                stops[id]=p;
+            }
             return true;
         }
         TransitStop Resolve(OsmMember m) {
             TransitStop p;
-            if(m.Type==0) return nodes.TryGetValue(m.Id,out p) ? p : null;
+            if(m.Type==0) return stops.GetValueOrDefault(m.Id);
             long[] refs;
             if(m.Type!=1||!ways.TryGetValue(m.Id,out refs)||refs==null||refs.Length==0) return null;
             if(!platforms.TryGetValue(m.Id,out p)) p=new TransitStop {Id=m.Id,Name=""};
@@ -159,9 +171,8 @@ namespace AudioDrive {
             double a=0,b=0;
             int count=refs.Length>1 && refs[0]==refs[refs.Length-1] ? refs.Length-1 : refs.Length;
             for(int i=0;i<count;i++) {
-                var n=nodes[refs[i]];
-                if(n==null) return null;
-                a+=n.Lat; b+=n.Lon;
+                if(!nodes.ReadCoordinate(refs[i],out double lat,out double lon)) return null;
+                a+=lat; b+=lon;
             }
             p.Lat=a/count; p.Lon=b/count;
             return p;
@@ -229,7 +240,7 @@ namespace AudioDrive {
                 // Regional extracts may carry thousands of relations wholly outside the loaded maps.
                 // Filter only after all files have contributed their ways and nodes.
                 if(!row.Members.Any(m=>m.Type==1 && ways[m.Id]!=null ||
-                    m.Type==0 && Call(m) && nodes[m.Id]!=null)) continue;
+                    m.Type==0 && Call(m) && stops[m.Id]!=null)) continue;
                 Dictionary<string,string> parent;
                 parents.TryGetValue(pair.Key,out parent);
                 Func<string,string> field=k=>Tag(row.Tags,k)!="" ? Tag(row.Tags,k) : Tag(parent,k);
@@ -263,13 +274,14 @@ namespace AudioDrive {
                         path.Add(m.Id); roles.Add(role);
                         if(index.Geometry.ContainsKey(m.Id)) continue;
                         var refs=ways[m.Id];
-                        if(refs==null||refs.Length<2||refs.Any(n=>nodes[n]==null)) { line.MissingWays=true; continue; }
-                        var xy=new int[refs.Length*2];
+                        if(refs==null||refs.Length<2) { line.MissingWays=true; continue; }
+                        var xy=new int[checked(refs.Length*2)];
                         for(int i=0;i<refs.Length;i++) {
-                            var p=nodes[refs[i]];
-                            xy[2*i]=(int)Math.Round(p.Lat*1e7);
-                            xy[2*i+1]=(int)Math.Round(p.Lon*1e7);
+                            if(!nodes.ReadCoordinate(refs[i],out double lat,out double lon)) { xy=null; break; }
+                            xy[2*i]=(int)Math.Round(lat*1e7);
+                            xy[2*i+1]=(int)Math.Round(lon*1e7);
                         }
+                        if(xy==null) { line.MissingWays=true; continue; }
                         index.Geometry.Add(m.Id,xy);
                         index.Sections[m.Id]=sections[m.Id];
                     }

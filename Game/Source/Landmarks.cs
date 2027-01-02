@@ -143,8 +143,9 @@ namespace AudioDrive {
                 default: return false;
             }
         }
+        static readonly string[] addressLocalityKeys={"addr:city","addr:town","addr:village","addr:hamlet"};
         internal static string TaggedLocality(Dictionary<string,string> tags) {
-            foreach(string key in new[]{"addr:city","addr:town","addr:village","addr:hamlet"}) {
+            foreach(string key in addressLocalityKeys) {
                 string name=MapNames.Preferred(tags,key);
                 if(name!="") return name;
             }
@@ -305,7 +306,7 @@ namespace AudioDrive {
             string type=Get(tags,"type");
             if(type!="boundary" && type!="multipolygon") return;
             int level=AdminLevel(tags);
-            if(level==0 && Place(tags,EnvironmentTags.Voice(tags))=="" && MapNames.First(tags)=="" &&
+            if(level==0 && MapNames.First(tags)=="" && Place(tags,EnvironmentTags.Voice(tags),"")=="" &&
                 Address(tags)=="" && LandmarkCatalog.Unnamed(tags)=="") return;
             var outer=members.Where(m=>m.Type==1 && (m.Role=="outer" || m.Role=="")).Select(m=>m.Id).ToArray();
             if(outer.Length==0) return;
@@ -318,10 +319,10 @@ namespace AudioDrive {
             var key=(fileIndex,id);
             int level=AdminLevel(tags);
             if(level>0 && refs.Length>=4 && refs[0]==refs[refs.Length-1])
-                geography.Add(new MapFeature { Id=id,File=fileIndex,Level=level,IsWay=true,Outer=new[] {id},Inner=new long[0],Tags=tags });
+                geography.Add(new MapFeature { Id=id,File=fileIndex,Level=level,IsWay=true,Outer=new[] {id},Inner=new long[0],Tags=RetainWayTags(tags) });
             else if(!geometry.ContainsKey(key)) return;
             geometry[key]=refs;
-            foreach(long node in refs) if(!nodes.ContainsKey(node)) nodes.Add(node,null);
+            foreach(long node in refs) nodes.AddGeometry(node);
         }
         GeoPoint[][] Rings(int file,long[] members) {
             var links=new Dictionary<long,List<int>>();
@@ -379,10 +380,11 @@ namespace AudioDrive {
                 }
                 var ring=outer.OrderByDescending(p=>p.Length).First();
                 var voice=EnvironmentTags.Voice(feature.Tags);
-                string place=Place(feature.Tags,voice),address=Address(feature.Tags),searchName=MapNames.First(feature.Tags);
+                string searchName=MapNames.First(feature.Tags);
+                string place=Place(feature.Tags,voice,searchName),address=Address(feature.Tags,out var street);
                 if(searchName=="" && place=="") searchName=LandmarkCatalog.Unnamed(feature.Tags);
                 var spot=new Spot { X=ring.Take(ring.Length-1).Average(p=>p.X),Y=ring.Take(ring.Length-1).Average(p=>p.Y),
-                    Name=searchName=="" ? place : searchName,Voice=voice,Address=address,Street=Street(feature.Tags),Tags=feature.Tags,
+                    Name=searchName=="" ? place : searchName,Voice=voice,Address=address,Street=street??Street(feature.Tags),Tags=feature.Tags,
                     OsmId=feature.Id,OsmType=type,MapSource=mapNames[feature.File],Level=RoadTags.Layer(feature.Tags),HasLevel=Get(feature.Tags,"layer")!="" };
                 world.ImportPlace(spot,place!="",searchName!="");
                 if(address!="") world.AddAddress(spot);

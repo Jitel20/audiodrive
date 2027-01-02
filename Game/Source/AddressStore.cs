@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Buffers.Binary;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -64,7 +65,7 @@ namespace AudioDrive {
 
         public AddressStore(string path,bool regional=false,bool readOnly=false) {
             this.path=path;
-            if(File.Exists(path)) {
+            if(File.Exists(path) && !CacheReadGuard.Invalid(path)) {
                 try {
                     using(var input=Open(path)) {
                         end=input.ReadInt64();
@@ -75,17 +76,18 @@ namespace AudioDrive {
                     }
                     return;
                 } catch(InvalidDataException) { cells.Clear(); }
+                  catch(IOException error) when(CacheBusyException.Locked(error)) { throw new CacheBusyException(error); }
                   catch(IOException) { cells.Clear(); }
             }
             if(readOnly) throw new InvalidDataException("Invalid regional point file");
             if(regional) Parts=new List<AddressStore>();
             temporary=GameData.CacheTemporary(path);
-            writer=new BinaryWriter(new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536));
+            writer=new BinaryWriter(regional ? new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None,65536) : PackedCache.Create(temporary));
             writer.Write(0L);
             writer.Write(0d); writer.Write(0d);
         }
         static BinaryReader Open(string path) {
-            return new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete,65536));
+            return new BinaryReader(PackedCache.Open(path));
         }
         public void Add(Spot spot) {
             if(writer==null) return;
@@ -133,17 +135,22 @@ namespace AudioDrive {
             }
             return view;
         }
-        Spot Read(BinaryReader input) {
-            var spot=new Spot {X=input.ReadDouble(),Y=input.ReadDouble(),Name=input.ReadString(),
-                Address=input.ReadString(),Street=input.ReadString(),Level=input.ReadInt32(),HasLevel=input.ReadBoolean(),
-                IndexKinds=input.ReadByte(),Voice=(PlaceVoice)input.ReadInt32(),VoiceRadius=input.ReadDouble(),Entrance=input.ReadBoolean(),
-                OsmId=input.ReadInt64(),OsmType=input.ReadString(),MapSource=input.ReadString()};
+        Spot Read(BinaryReader input,Spot reuse=null,Dictionary<string,string> tags=null) {
+            var spot=reuse??new Spot();
+            spot.X=input.ReadDouble(); spot.Y=input.ReadDouble();
+            spot.Name=input.ReadString(); spot.Address=input.ReadString(); spot.Street=input.ReadString();
+            spot.Level=input.ReadInt32(); spot.HasLevel=input.ReadBoolean();
+            spot.IndexKinds=input.ReadByte(); spot.Voice=(PlaceVoice)input.ReadInt32();
+            spot.VoiceRadius=input.ReadDouble(); spot.Entrance=input.ReadBoolean();
+            spot.OsmId=input.ReadInt64(); spot.OsmType=input.ReadString(); spot.MapSource=input.ReadString();
             int count=input.ReadInt32();
             if(count<0 || count>65536) throw new InvalidDataException("Map cache tag count");
             if(count>0) {
-                spot.Tags=new Dictionary<string,string>(count);
-                for(int i=0;i<count;i++) spot.Tags.Add(input.ReadString(),input.ReadString());
-            }
+                tags??=new Dictionary<string,string>(count);
+                tags.Clear();
+                for(int i=0;i<count;i++) tags.Add(input.ReadString(),input.ReadString());
+                spot.Tags=tags;
+            } else spot.Tags=null;
             if(Region!=null) {
                 Region.Project(spot);
                 spot.OsmId=Region.Scope(spot.OsmId);
@@ -165,15 +172,88 @@ namespace AudioDrive {
             writer.Dispose(); writer=null;
             try { File.Move(temporary,path); }
             catch(IOException) { if(!File.Exists(path)) throw; File.Replace(temporary,path,null); }
+            CacheReadGuard.Replaced(path);
         }
-        internal IEnumerable<(long Offset,Spot Point)> Records() {
-            using(var input=Open(path)) {
-                input.BaseStream.Position=HeaderSize;
-                while(input.BaseStream.Position<end) {
-                    long offset=input.BaseStream.Position;
-                    input.ReadInt64();
-                    yield return (offset,Read(input));
+        // A regional scan sees the same UTF-8 keys and values many times.
+        // Match the exact bytes before decoding. The fixed slots belong to
+        // this scan only and never grow with the number of unique addresses.
+        sealed class IndexReader : BinaryReader {
+            const int Slots=2048,Width=64;
+            readonly byte[] data=new byte[Slots*Width];
+            readonly byte[] lengths=new byte[Slots];
+            readonly string[] strings=new string[Slots];
+            readonly byte[] window=new byte[65536];
+            readonly long end;
+            int cursor,filled;
+            long start=HeaderSize;
+            internal long Position => start+cursor;
+            internal IndexReader(string path,long end) : base(PackedCache.Open(path)) {
+                this.end=end;
+                BaseStream.Position=HeaderSize;
+            }
+            // Keep the same record decoder as random reads. Only the sequential
+            // scan may look ahead, and never into the spatial cell directory.
+            void Refill(int size) {
+                start+=cursor;
+                filled-=cursor;
+                window.AsSpan(cursor,filled).CopyTo(window);
+                cursor=0;
+                int wanted=(int)Math.Min(window.Length,end-start);
+                if(size>wanted) throw new InvalidDataException("Map cache record size");
+                BaseStream.ReadExactly(window,filled,wanted-filled);
+                filled=wanted;
+            }
+            ReadOnlySpan<byte> Take(int size) {
+                if(size>filled-cursor) Refill(size);
+                int offset=cursor;
+                cursor+=size;
+                return window.AsSpan(offset,size);
+            }
+            public override long ReadInt64() => BinaryPrimitives.ReadInt64LittleEndian(Take(8));
+            public override int ReadInt32() => BinaryPrimitives.ReadInt32LittleEndian(Take(4));
+            public override double ReadDouble() => BinaryPrimitives.ReadDoubleLittleEndian(Take(8));
+            public override bool ReadBoolean() => ReadByte()!=0;
+            public override byte ReadByte() {
+                if(cursor==filled) Refill(1);
+                return window[cursor++];
+            }
+            public override string ReadString() {
+                long before=Position;
+                int size=Read7BitEncodedInt();
+                if(size==0) return "";
+                if(size<0 || size>end-Position) throw new InvalidDataException("Map cache string length");
+                if(size>window.Length) {
+                    // BinaryReader decodes exceptional strings incrementally.
+                    BaseStream.Position=before;
+                    using var large=new BinaryReader(BaseStream,Encoding.UTF8,true);
+                    string text=large.ReadString();
+                    start=BaseStream.Position;
+                    filled=cursor=0;
+                    return text;
                 }
+                var value=Take(size);
+                if(size>Width) return Encoding.UTF8.GetString(value);
+                var hash=new HashCode();
+                hash.AddBytes(value);
+                int slot=hash.ToHashCode()&(Slots-1);
+                var previous=data.AsSpan(slot*Width,size);
+                if(lengths[slot]==size && value.SequenceEqual(previous)) return strings[slot];
+                value.CopyTo(previous);
+                lengths[slot]=(byte)size;
+                return strings[slot]=Encoding.UTF8.GetString(value);
+            }
+        }
+        // Only index builders may borrow this point. Neither the point nor
+        // its tag dictionary may escape the synchronous callback.
+        internal void ScanForIndex(Action<long,Spot> append) {
+            using var input=new IndexReader(path,end);
+            var point=new Spot();
+            var tags=new Dictionary<string,string>();
+            while(input.Position<end) {
+                long offset=input.Position;
+                input.ReadInt64();
+                Read(input,point,tags);
+                append(offset,point);
             }
         }
         internal IEnumerable<Spot> ReadAt(IEnumerable<long> offsets,bool preserveCount=false) {
@@ -203,11 +283,17 @@ namespace AudioDrive {
         }
         IEnumerable<Spot> ReadCell(BinaryReader input,long offset,bool all=false) {
             while(offset!=0) {
-                input.BaseStream.Position=offset;
-                long previous=input.ReadInt64();
-                if(previous!=0 && (previous<HeaderSize || previous>=offset)) throw new InvalidDataException("Address cell chain");
-                offset=previous;
-                var p=Read(input);
+                Spot p;
+                try {
+                    input.BaseStream.Position=offset;
+                    long previous=input.ReadInt64();
+                    if(previous!=0 && (previous<HeaderSize || previous>=offset)) throw new InvalidDataException("Address cell chain");
+                    offset=previous;
+                    p=Read(input);
+                } catch(Exception error) when(CacheReadGuard.ReadError(error)) {
+                    guard.Failed(path,error);
+                    throw;
+                }
                 if(all || Visible(p)) yield return p;
             }
         }
@@ -279,8 +365,7 @@ namespace AudioDrive {
             }
             // The immutable directory already stores each cell head exactly once.
             // A country-wide suggestion needs only a small sample of these offsets.
-            using var directory=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,
-                FileShare.Read|FileShare.Delete,1,FileOptions.RandomAccess));
+            using var directory=new BinaryReader(PackedCache.Open(path));
             foreach(int index in RandomSequence.Indices(cells.Count,random)) {
                 directory.BaseStream.Position=end+16L*index+8;
                 long offset=directory.ReadInt64();
@@ -288,6 +373,7 @@ namespace AudioDrive {
                 yield return offset;
             }
         }
+        readonly CacheReadGuard guard=new();
         readonly Dictionary<long,Spot[]> recent=new Dictionary<long,Spot[]>(World.GridComparer);
         readonly Queue<long> recentOrder=new Queue<long>();
         internal IEnumerable<Spot> AroundCached(double x,double y,double radius) {
@@ -295,6 +381,14 @@ namespace AudioDrive {
             // Large order searches stream directly from disk and do not evict the driving neighbourhood.
             if(radius>1000) return Around(x,y,radius);
             if(Parts!=null) return Parts.Where(p=>p.Intersects(x,y,radius)).SelectMany(p=>p.AroundCached(x,y,radius));
+            if(guard.Unavailable) return Array.Empty<Spot>();
+            try { return ReadNearby(x,y,radius); }
+            catch(Exception error) when(CacheReadGuard.ReadError(error)) {
+                guard.Failed(path,error);
+                return Array.Empty<Spot>();
+            }
+        }
+        List<Spot> ReadNearby(double x,double y,double radius) {
             Region?.Local(ref x,ref y,ref radius);
             lock(recent) {
                 var result=new List<Spot>();

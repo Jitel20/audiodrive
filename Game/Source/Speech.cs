@@ -155,7 +155,7 @@ namespace AudioDrive {
         readonly SpeechSettings settings;
         SpeechSynthesizer voice;
         FastSapiSpeech fastSpeech;
-        string selectedVoice;
+        internal Action<string> Unavailable;
         bool missingLibrary;
         IntPtr nvdaLibrary;
 
@@ -200,51 +200,33 @@ namespace AudioDrive {
             if(voice==null) voice=new SpeechSynthesizer();
             return voice;
         }
+        internal static VoiceInfo[] UsableVoices(SpeechSynthesizer synth) =>
+            synth.GetInstalledVoices().Where(v=>v.Enabled).Select(v=>v.VoiceInfo)
+                .Where(v=>v?.Culture!=null && !string.IsNullOrWhiteSpace(v.Name))
+                .OrderBy(v=>v.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
         public VoiceInfo[] Voices() {
-            try {
-                return Synthesizer().GetInstalledVoices().Where(v=>v.Enabled).Select(v=>v.VoiceInfo)
-                    .OrderBy(v=>v.Name,StringComparer.CurrentCultureIgnoreCase).ToArray();
-            } catch(InvalidOperationException) { return new VoiceInfo[0]; }
-              catch(COMException) { return new VoiceInfo[0]; }
+            try { return UsableVoices(Synthesizer()); }
+            catch(Exception error) when(error is not OutOfMemoryException) {
+                Diagnostics.Record(AppContext.BaseDirectory,"speech.voices",error);
+                return Array.Empty<VoiceInfo>();
+            }
         }
-        public bool SaySapi(string text,bool interrupt) {
+        public bool SaySapi(string text,bool interrupt,Action previewFailed=null) {
             text=InterfaceText.Translate(text);
+            if(string.IsNullOrWhiteSpace(text)) return false;
             try {
-                var synth=Synthesizer();
-                if(interrupt) synth.SpeakAsyncCancelAll();
-                string voicePreference=string.IsNullOrEmpty(settings.VoiceName) ? GameLanguage.Code : settings.VoiceName;
-                if(selectedVoice!=voicePreference) {
-                    var voices=Voices();
-                    var selected=voices.FirstOrDefault(v=>v.Name==settings.VoiceName)
-                        ?? voices.FirstOrDefault(v=>v.Culture.TwoLetterISOLanguageName==GameLanguage.Code);
-                    if(selected==null && voices.Length==0) return false;
-                    if(selected==null && selectedVoice!=null) {
-                        ResetSapi();
-                        synth=Synthesizer();
-                    } else if(selected!=null) synth.SelectVoice(selected.Name);
-                    selectedVoice=voicePreference;
-                }
-                if(settings.ExtraRate>1.001) {
-                    synth.SpeakAsyncCancelAll();
-                    if(fastSpeech==null) fastSpeech=new FastSapiSpeech();
-                    fastSpeech.Say(text,synth.Voice.Name,settings.Volume,settings.ExtraRate,interrupt);
-                    return true;
-                }
-                if(fastSpeech!=null) fastSpeech.Quiet();
-                synth.Rate=settings.NativeRate;
-                synth.Volume=settings.Volume;
-                synth.SpeakAsync(text);
+                fastSpeech??=new FastSapiSpeech();
+                fastSpeech.Say(text,settings,interrupt,()=>{
+                    if(previewFailed!=null) previewFailed();
+                    else if(!SayNvda(text,false)) Unavailable?.Invoke(text);
+                });
                 return true;
-            } catch(InvalidOperationException) { return false; }
-              catch(ArgumentException) { return false; }
-              catch(COMException) { return false; }
+            } catch(Exception error) when(error is not OutOfMemoryException) {
+                Diagnostics.Record(AppContext.BaseDirectory,"speech.queue",error);
+                return false;
+            }
         }
-        public void Quiet() {
-            if(fastSpeech!=null) fastSpeech.Quiet();
-            if(voice==null) return;
-            try { voice.SpeakAsyncCancelAll(); }
-            catch(InvalidOperationException) {} catch(COMException) {}
-        }
+        public void Quiet() => fastSpeech?.Quiet();
         public void Dispose() {
             ResetSapi();
             if(nvdaLibrary!=IntPtr.Zero) {
@@ -256,7 +238,9 @@ namespace AudioDrive {
         void ResetSapi() {
             if(fastSpeech!=null) { fastSpeech.Dispose(); fastSpeech=null; }
             if(voice==null) return;
-            voice.Dispose(); voice=null; selectedVoice=null;
+            try { voice.Dispose(); }
+            catch(Exception error) { Diagnostics.Record(AppContext.BaseDirectory,"speech.dispose",error); }
+            voice=null;
         }
     }
 }

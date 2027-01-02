@@ -748,6 +748,7 @@
 Повреждён кеш карты.	The map cache is damaged.
 Повреждена резервная копия обновления.	The backup copy of the update is damaged.
 Повреждённое поле PBF.	Damaged PBF field.
+Некорректные теги PBF.	Invalid PBF tags.
 Повреждённое число PBF.	Damaged PBF number.
 Повреждено сохранение персонажей и нет исправной резервной копии.	The character save is corrupted, and there is no usable backup.
 Повторить сохранение	Try saving again

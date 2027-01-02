@@ -24,13 +24,14 @@ namespace AudioDrive {
 
         internal static string CacheKey { get { return LocalNames ? "local-5" : "game-"+GameLanguage.Culture.Name+"-6"; } }
         internal static string Preferred(Dictionary<string,string> tags,string key) {
+            if(tags==null || tags.Count==0) return "";
             string local=MapLocation.Tag(tags,key);
             if(!LocalNames) {
-                string translated=GameLanguage.MapTranslation(tags,key);
+                string translated=GameLanguage.MapTranslation(tags,key,out string englishKey);
                 if(!string.IsNullOrWhiteSpace(translated)) return translated;
                 if(!string.IsNullOrWhiteSpace(local) && ((GameLanguage.Code==GameLanguage.Russian && string.Equals(MapLocation.Tag(tags,"addr:country"),GameLanguage.Region,StringComparison.OrdinalIgnoreCase)) ||
                     GameLanguage.Matches(MapLocation.Tag(tags,"name:language")))) return local;
-                translated=MapLocation.Tag(tags,key+":en");
+                translated=MapLocation.Tag(tags,englishKey);
                 if(!string.IsNullOrWhiteSpace(translated)) return translated;
             }
             return local;
@@ -479,8 +480,11 @@ namespace AudioDrive {
             return Math.Max(1,speed)/3.6;
         }
         internal static bool ConnectedLanes(Road from,Road to) {
-            return LaneConnections.Between(from,to)==null || Enumerable.Range(0,Math.Max(0,from.Rules.Total)+1)
-                .Any(lane=>Drive.LockedLaneCanFollow(from,to,lane));
+            if(LaneConnections.Between(from,to)==null) return true;
+            int last=Math.Max(0,from.Rules.Total);
+            for(int lane=0;lane<=last;lane++)
+                if(Drive.LockedLaneCanFollow(from,to,lane)) return true;
+            return false;
         }
         internal static double TransitionSeconds(Road from,Road to) {
             double delay=0;

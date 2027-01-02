@@ -3,14 +3,21 @@ using System.Windows.Forms;
 
 namespace AudioDrive {
     sealed partial class GameWindow {
-        bool tripActive;
+        bool tripActive,tripFailed;
 
         void OpenTripScreen(DriverProfiles profiles,bool openBase) {
+            tripFailed=false;
             tripActive=false;
             lastMessage="";
             var screen=new TripScreen(driving,this,profiles!=null);
             trip=screen;
-            screen.KeyDown+=TripKeyDown;
+            screen.KeyDown+=(sender,e)=>{
+                if(tripFailed) return;
+                try { TripKeyDown(sender,e); }
+                catch(Exception error) when(error is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException) {
+                    FailTrip(error,"trip.key");
+                }
+            };
             screen.KeyUp+=TripKeyUp;
             screen.Deactivate+=(s,e)=>{
                 if(trip!=screen) return;
@@ -52,10 +59,10 @@ namespace AudioDrive {
                 }));
             };
             screen.FormClosing+=(s,e)=>{
-                if(busy || session.Closing) { e.Cancel=true; return; }
+                if((busy && !tripFailed) || session.Closing) { e.Cancel=true; return; }
                 Pause(false);
                 session.BeginClose();
-                if(!updateStarted && tripProfiles!=null) {
+                if(!tripFailed && !updateStarted && tripProfiles!=null) {
                     for(;;) {
                         try { SaveTripTime(); break; }
                         catch(Exception error) {
@@ -78,17 +85,48 @@ namespace AudioDrive {
                 StopSapi();
                 lastMessage="";
                 tripProfiles=null;
+                ReleaseTripReferences();
                 sound.EndTripAudio(); sound.MenuMusic=true; Show(); home.Focus();
             };
             sound.MenuMusic=false;
             Hide(); screen.Show();
         }
 
+        // Keep only installedWorld for a repeat trip with the same maps.
+        void ReleaseTripReferences() {
+            car=null; world=null; journey=null; trainingJourney=null;
+            acousticRoad=null; roadAcoustics=null; lastNotice=null;
+            permanentBaseApproach=null; workNavigation=null;
+            discovered.Clear(); discoveredAddresses.Clear();
+            environment=new EnvironmentDirector();
+        }
+
+        // Shown and Activated run outside StartInstalledTrip's exception handler.
+        // Leave the native focus callback before closing this particular screen.
+        void FailTrip(Exception error,string stage) {
+            var screen=trip;
+            if(tripFailed || screen==null || screen.IsDisposed) return;
+            tripFailed=true;
+            Diagnostics.Record(root,stage,error);
+            installedWorld=null;
+            Pause(false);
+            screen.BeginInvoke(new Action(()=>{
+                if(screen!=trip || screen.IsDisposed) return;
+                screen.Close();
+                if(!IsDisposed && trip==null)
+                    ShowResult(GameLanguage.Text(
+                        "Не удалось продолжить поездку. Попробуйте открыть карты ещё раз. Сохранение не изменено.",
+                        "The drive could not continue. Try opening the maps again. Your last save is unchanged."));
+            }));
+        }
         void Resume() {
-            if(trip==null || car==null || !session.TryResume(tripActive,trip.MenuOpen,transitBusy || busy,out var firstStart)) return;
+            if(tripFailed || trip==null || car==null || !session.TryResume(tripActive,trip.MenuOpen,transitBusy || busy,out var firstStart)) return;
+            try { ResumeDriving(firstStart); }
+            catch(Exception error) { FailTrip(error,"trip.resume"); }
+        }
+        void ResumeDriving(bool firstStart) {
             driving.Focus();
             RadioPosition();
-            clock.Restart(); timer.Start();
             sound.Ferry=car.RidingFerry!=null;
             sound.Speed = (float)car.Speed;
             sound.WindowsOpen=car.WindowsOpen;
@@ -99,6 +137,7 @@ namespace AudioDrive {
             sound.Grade=(float)car.Grade; sound.Roughness=(float)car.Roughness; sound.Train=(float)car.RoadControls.Train;
             if(environmentEnabled) sound.Environment=environment.Sample(world,car.X,car.Y,car.Heading,car.Lane,0,false,car.PhysicalLane,car.ShoulderMix);
             sound.Running = true;
+            clock.Restart(); timer.Start();
             if(firstStart) {
                 if(trainingJourney!=null) trainingJourney.RequestPrompt();
                 else Say(car.RidingFerry!=null ? "Вы на пароме. F11 сообщает время до прибытия." : JourneyAnnouncements.RoadPosition(car),true,SpeechGroup.Road);

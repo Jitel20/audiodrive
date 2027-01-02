@@ -157,7 +157,7 @@ static class RoadWarningAudioSmoke {
         var world=new World();
         var start=new Spot {X=-20,Y=0}; var end=new Spot {X=20,Y=0};
         var bridge=new Road {To=end,Context=RoadContext.Bridge,Layer=1,HalfWidth=4};
-        start.Roads.Add(bridge); world.Junctions.Add(start); world.Junctions.Add(end);
+        start.Roads.Add(bridge); world.JunctionData.Add(start); world.JunctionData.Add(end);
         var ground=new Road {Layer=0}; var acoustic=new RoadAcoustics();
         Check((acoustic.Sample(world,ground,0,0)&RoadContext.Covered)!=0,"acoustic cover below an elevated bridge");
         Check((acoustic.Sample(world,ground,0,20)&RoadContext.Covered)==0,"no acoustic cover beside bridge");

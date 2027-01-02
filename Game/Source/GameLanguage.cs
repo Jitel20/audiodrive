@@ -7,10 +7,14 @@ namespace AudioDrive {
     internal static class GameLanguage {
         internal const string Russian="ru", English="en";
         internal static string Choice { get; private set; }
-        internal static CultureInfo Culture => CultureInfo.GetCultureInfo(Code==English ? "en-US" : "ru-RU");
+        static readonly CultureInfo RussianCulture=CultureInfo.GetCultureInfo("ru-RU");
+        static readonly CultureInfo EnglishCulture=CultureInfo.GetCultureInfo("en-US");
+        internal static CultureInfo Culture => Code==English ? EnglishCulture : RussianCulture;
         internal static StringComparer Alphabetical => StringComparer.Create(Culture,true);
         internal static string Code => Choice??Russian;
-        internal static string Region => new RegionInfo(Culture.Name).TwoLetterISORegionName;
+        static readonly string RussianRegion=new RegionInfo(RussianCulture.Name).TwoLetterISORegionName;
+        static readonly string EnglishRegion=new RegionInfo(EnglishCulture.Name).TwoLetterISORegionName;
+        internal static string Region => Code==English ? EnglishRegion : RussianRegion;
 
         const string SettingsFile="SpeechSettings.ini";
         const string Key="GameLanguage=";
@@ -88,9 +92,25 @@ namespace AudioDrive {
             string.Equals(language,Code,StringComparison.OrdinalIgnoreCase) ||
             string.Equals(language,Culture.Name,StringComparison.OrdinalIgnoreCase);
 
-        internal static string MapTranslation(Dictionary<string,string> tags,string key) {
-            string name=MapLocation.Tag(tags,key+":"+Code);
-            return string.IsNullOrWhiteSpace(name) ? MapLocation.Tag(tags,key+":"+Culture.Name) : name;
+        // Avoid constructing translated tag keys for every OSM object.
+        static readonly Dictionary<string,(string Ru,string RegionalRu,string En,string RegionalEn)> MapKeys=MakeKeys();
+        static Dictionary<string,(string,string,string,string)> MakeKeys() {
+            var result=new Dictionary<string,(string,string,string,string)>(StringComparer.Ordinal);
+            foreach(string key in new[]{"name","addr:street","addr:place","addr:city","addr:town","addr:village","addr:hamlet"})
+                result.Add(key,(key+":"+Russian,key+":"+RussianCulture.Name,key+":"+English,key+":"+EnglishCulture.Name));
+            return result;
+        }
+        internal static string MapTranslation(Dictionary<string,string> tags,string key) => MapTranslation(tags,key,out _);
+        internal static string MapTranslation(Dictionary<string,string> tags,string key,out string englishKey) {
+            bool english=Code==English;
+            if(!MapKeys.TryGetValue(key,out var fields)) {
+                englishKey=key+":"+English;
+                string other=MapLocation.Tag(tags,key+":"+Code);
+                return string.IsNullOrWhiteSpace(other) ? MapLocation.Tag(tags,key+":"+Culture.Name) : other;
+            }
+            englishKey=fields.En;
+            string name=MapLocation.Tag(tags,english ? fields.En : fields.Ru);
+            return string.IsNullOrWhiteSpace(name) ? MapLocation.Tag(tags,english ? fields.RegionalEn : fields.RegionalRu) : name;
         }
     }
 }

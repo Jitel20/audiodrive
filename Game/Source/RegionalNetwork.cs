@@ -18,14 +18,26 @@ namespace AudioDrive {
         internal readonly Dictionary<int,Spot> Aliases=new();
         double minX=double.PositiveInfinity,minY=double.PositiveInfinity;
         double maxX=double.NegativeInfinity,maxY=double.NegativeInfinity;
-        internal void Measure() {
-            if(double.IsFinite(minX)) return;
-            foreach(var p in Map.Junctions) {
-                minX=Math.Min(minX,p.X); maxX=Math.Max(maxX,p.X);
-                minY=Math.Min(minY,p.Y); maxY=Math.Max(maxY,p.Y);
-            }
+        void IncludePoint(Spot p) {
+            minX=Math.Min(minX,p.X); maxX=Math.Max(maxX,p.X);
+            minY=Math.Min(minY,p.Y); maxY=Math.Max(maxY,p.Y);
         }
-        internal bool Near(Spot p) => p.X>=minX-5*Scale && p.X<=maxX+5*Scale && p.Y>=minY-5 && p.Y<=maxY+5;
+        internal bool Overlaps(RegionalMap other) {
+            double padding=5*Math.Max(Scale,other.Scale);
+            return maxX+padding>=other.minX && other.maxX+padding>=minX &&
+                maxY+5>=other.minY && other.maxY+5>=minY;
+        }
+        internal bool Near(JunctionTable.Entry p) => p.X>=minX-5*Scale && p.X<=maxX+5*Scale && p.Y>=minY-5 && p.Y<=maxY+5;
+        internal bool MayReach(RegionalMap other,double left,double right,double bottom,double top) {
+            if(Y(top)<other.minY-5 || Y(bottom)>other.maxY+5) return false;
+            double lo=X(left),hi=X(right);
+            return hi<lo || (right-left)*Scale>=wrap ||
+                hi>=other.minX-5*other.Scale && lo<=other.maxX+5*other.Scale;
+        }
+        internal IEnumerable<JunctionTable.Entry> Entries(bool negativeOnly=false,RegionalMap near=null) {
+            if(Map.Junctions is JunctionTable table) return table.Scan(negativeOnly,near);
+            return Map.JunctionData.Select(p=>new JunctionTable.Entry(p));
+        }
         internal readonly Dictionary<(long Way,int Layer),List<Spot>> Cuts=new();
         internal RegionalNetwork Network;
         internal RegionalMap(World map,MapLocation origin,int number,int offset) {
@@ -38,7 +50,10 @@ namespace AudioDrive {
             wrap=360*origin.Scale;
             var center=origin.Point(map.DiskAddresses.Latitude,map.DiskAddresses.Longitude);
             dx=center.X; dy=center.Y;
+            if(Identity) (minX,maxX,minY,maxY)=Pages.Extent;
         }
+        internal double WorldWidth => wrap;
+        internal double LongitudeDistance(double x,double other) => Math.Abs(Wrap(x-other));
         double Wrap(double x) => x-wrap*Math.Floor(x/wrap+0.5);
         internal double X(double x) => Wrap(x*Scale+dx);
         internal double Y(double y) => y+dy;
@@ -96,11 +111,66 @@ namespace AudioDrive {
                 if(!view.StreetAliases.TryGetValue(pair.Key,out var list)) view.StreetAliases.Add(pair.Key,pair.Value);
                 else list.AddRange(pair.Value);
             }
-            if(!Identity) foreach(var spot in Map.Junctions) Project(spot);
+            if(!Identity && Map.Junctions is JunctionTable table) {
+                var (left,right,bottom,top)=table.Extent;
+                minX=X(left); maxX=X(right); minY=Y(bottom); maxY=Y(top);
+                if(minX>maxX || (right-left)*Scale>=wrap) { minX=-wrap/2; maxX=wrap/2; }
+                table.Project(this);
+            } else if(!Identity) foreach(var spot in Map.JunctionData) { Project(spot); IncludePoint(spot); }
             view.HasTolls|=Map.HasTolls;
             view.HasAdvisories|=Map.HasAdvisories;
             view.LongDistanceStops.UnionWith(Map.LongDistanceStops);
         }
+    }
+
+    // A view, not a second list of millions of references. Each alias is
+    // recorded at the number of visible nodes preceding it. Consecutive aliases
+    // share that number, so an upper bound skips the entire run at once.
+    internal sealed class RegionalJunctions : IReadOnlyList<Spot> {
+        readonly (IReadOnlyList<Spot> Nodes,int Start,int[] Skips)[] parts;
+        readonly int[] ends;
+        public int Count => ends[^1];
+        internal RegionalJunctions(RegionalMap[] regions) {
+            parts=new (IReadOnlyList<Spot>,int,int[])[regions.Length];
+            ends=new int[regions.Length];
+            int start=0;
+            for(int i=0;i<regions.Length;i++) {
+                var nodes=regions[i].Map.Junctions;
+                var skips=regions[i].Aliases.Keys.ToArray();
+                Array.Sort(skips);
+                for(int j=0;j<skips.Length;j++) skips[j]-=j;
+                parts[i]=(nodes,start,skips);
+                ends[i]=start=checked(start+(nodes.Count-skips.Length));
+            }
+        }
+        static int UpperBound(int[] values,int index) {
+            int lo=0,hi=values.Length;
+            while(lo<hi) {
+                int mid=lo+(hi-lo)/2;
+                if(values[mid]<=index) lo=mid+1; else hi=mid;
+            }
+            return lo;
+        }
+        public Spot this[int index] {
+            get {
+                if((uint)index>=(uint)Count) throw new ArgumentOutOfRangeException(nameof(index));
+                var (nodes,start,skips)=parts[UpperBound(ends,index)];
+                int local=index-start;
+                return nodes[local+UpperBound(skips,local)];
+            }
+        }
+        public IEnumerator<Spot> GetEnumerator() {
+            foreach(var (nodes,_,skips) in parts) {
+                int pos=0;
+                for(int j=0;j<skips.Length;j++) {
+                    int end=skips[j]+j;
+                    while(pos<end) yield return nodes[pos++];
+                    pos++;
+                }
+                while(pos<nodes.Count) yield return nodes[pos++];
+            }
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     internal sealed class RegionalNetwork {
@@ -144,8 +214,20 @@ namespace AudioDrive {
             }
         }
         internal void Connect(World view,Func<int,int,string> pairPath) {
-            for(int i=1;i<Regions.Length;i++) for(int j=0;j<i;j++)
-                JoinPair(Regions[j],Regions[i],pairPath(j,i)+".links-v2.bin");
+            for(int i=1;i<Regions.Length;i++) for(int j=0;j<i;j++) {
+                var a=Regions[j];
+                var b=Regions[i];
+                // A shared POI or address may be well outside the road envelope.
+                // Keep synthetic cuts and ferry parts independent of this filter.
+                if(!a.Overlaps(b) && !AddressStore.MayOverlap(a.Map.DiskAddresses,b.Map.DiskAddresses) &&
+                    !AddressStore.MayOverlap(a.Map.DiskPlaces,b.Map.DiskPlaces)) continue;
+                string file=pairPath(j,i)+".links-v2.bin";
+                if(!File.Exists(file)) {
+                    string reverse=pairPath(i,j)+".links-v2.bin";
+                    if(File.Exists(reverse)) { file=reverse; (a,b)=(b,a); }
+                }
+                JoinPair(a,b,file);
+            }
             var cuts=new Dictionary<(long,int),List<Spot>>();
             foreach(var r in Regions) foreach(var pair in r.Cuts) {
                 if(!cuts.TryGetValue(pair.Key,out var previous)) cuts.Add(pair.Key,previous=new());
@@ -156,12 +238,8 @@ namespace AudioDrive {
                     previous.Add(node);
                 }
             }
-            foreach(var region in Regions) {
-                if(region.Aliases.Count==0) view.Junctions.AddRange(region.Map.Junctions);
-                else foreach(var p in region.Map.Junctions)
-                    if(!region.Aliases.ContainsKey(p.Ordinal)) view.Junctions.Add(p);
-                region.Cuts.Clear();
-            }
+            view.JoinedJunctions=new RegionalJunctions(Regions);
+            foreach(var region in Regions) region.Cuts.Clear();
             // All aliases must be known before even the first tile is decoded.
             foreach(var pair in Joints) {
                 var outgoing=new List<Road>();
@@ -201,6 +279,9 @@ namespace AudioDrive {
         // A+B remains valid after adding C. A pair references local ordinals,
         // never the current ordering of the whole selection or its projection.
         void JoinPair(RegionalMap a,RegionalMap b,string file) {
+            // The archive order determines the ordinal columns. The current
+            // selection order determines which region owns a duplicate point.
+            var later=a.Number>b.Number ? a.Map : b.Map;
             var left=a.Map.Junctions;
             var right=b.Map.Junctions;
             if(TryRead()) {
@@ -209,22 +290,28 @@ namespace AudioDrive {
             }
             var matches=new List<(int,int)>();
             var (small,big)=left.Count<=right.Count ? (a,b) : (b,a);
-            a.Measure(); b.Measure();
-            var ids=new Dictionary<long,Spot>();
-            foreach(var p in small.Map.Junctions) if(p.NetworkId>0 && big.Near(p)) ids.TryAdd(p.NetworkId,p);
-            if(ids.Count!=0) foreach(var p in big.Map.Junctions) {
-                if(p.NetworkId<=0 || !small.Near(p) || !ids.TryGetValue(p.NetworkId,out var match) || !Same(p,match)) continue;
+            var ids=new Dictionary<long,int>();
+            if(small.Overlaps(big)) foreach(var p in small.Entries(near:big))
+                if(p.NetworkId>0 && big.Near(p) && (!ids.TryGetValue(p.NetworkId,out int known) || p.Ordinal<known))
+                    ids[p.NetworkId]=p.Ordinal;
+            if(ids.Count!=0) foreach(var p in big.Entries(near:small)) {
+                if(p.NetworkId<=0 || !small.Near(p) || !ids.TryGetValue(p.NetworkId,out int ordinal)) continue;
+                var match=small.Map.Junctions[ordinal];
+                var node=big.Map.Junctions[p.Ordinal];
+                if(!Same(node,match)) continue;
                 matches.Add(small==a ? (match.Ordinal,p.Ordinal) : (p.Ordinal,match.Ordinal));
-                Link(match,p);
             }
+            // Keep the original ordinal order even though disk scans are spatial.
+            matches.Sort((x,y)=>small==a ? x.Item2.CompareTo(y.Item2) : x.Item1.CompareTo(y.Item1));
+            foreach(var (x,y) in matches) Link(left[x],right[y]);
             ids.Clear();
             using var buffer=new MemoryStream();
             using var output=new BinaryWriter(buffer);
             output.Write(left.Count); output.Write(right.Count);
             output.Write(matches.Count);
             foreach(var pair in matches) { output.Write(pair.Item1); output.Write(pair.Item2); }
-            SaveOverlap(a.Map.DiskAddresses,b.Map.DiskAddresses);
-            SaveOverlap(a.Map.DiskPlaces,b.Map.DiskPlaces);
+            SaveOverlap(a.Map.DiskAddresses,b.Map.DiskAddresses,later.DiskAddresses);
+            SaveOverlap(a.Map.DiskPlaces,b.Map.DiskPlaces,later.DiskPlaces);
             var temp=GameData.CacheTemporary(file);
             try {
                 output.Write(SHA256.HashData(buffer.GetBuffer().AsSpan(0,(int)buffer.Length)));
@@ -240,11 +327,11 @@ namespace AudioDrive {
                 double x=(p.X-q.X)/scale,y=p.Y-q.Y;
                 return p.NetworkId>0 && p.NetworkId==q.NetworkId && x*x+y*y<=25;
             }
-            void SaveOverlap(AddressStore one,AddressStore two) {
+            void SaveOverlap(AddressStore one,AddressStore two,AddressStore omit) {
                 var ids=AddressStore.Overlap(one,two);
                 output.Write(ids.Count);
                 foreach(var (type,id) in ids) { output.Write(type); output.Write(id); }
-                foreach(var part in two.Parts) part.Omitted.UnionWith(ids);
+                foreach(var part in omit.Parts) part.Omitted.UnionWith(ids);
             }
             bool TryRead() {
                 if(!File.Exists(file)) return false;
@@ -275,8 +362,8 @@ namespace AudioDrive {
                 var address=ReadOverlap();
                 var places=ReadOverlap();
                 if(address==null || places==null || input.Position!=size-32) return false;
-                foreach(var part in b.Map.DiskAddresses.Parts) part.Omitted.UnionWith(address);
-                foreach(var part in b.Map.DiskPlaces.Parts) part.Omitted.UnionWith(places);
+                foreach(var part in later.DiskAddresses.Parts) part.Omitted.UnionWith(address);
+                foreach(var part in later.DiskPlaces.Parts) part.Omitted.UnionWith(places);
                 input.Position=12;
                 for(int i=0;i<count;i++) Link(left[reader.ReadInt32()],right[reader.ReadInt32()]);
                 return true;

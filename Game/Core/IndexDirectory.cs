@@ -38,8 +38,8 @@ internal static class IndexDirectory {
 
     // Both index types use the same directory. Read it completely before exposing
     // any postings. Avoid reserving memory based solely on an untrusted count.
-    internal static void Read(string path,int magic,int itemSize,Dictionary<string,IndexRange> groups) {
-        using var reader=new BinaryReader(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536));
+    internal static void Read(string path,int magic,int itemSize,Dictionary<string,IndexRange> groups,Func<string,Stream> open=null) {
+        using var reader=new BinaryReader(open?.Invoke(path)??new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,65536));
         long size=reader.BaseStream.Length;
         if(reader.ReadInt32()!=magic) throw new InvalidDataException("Index version");
         int count=reader.ReadInt32();
