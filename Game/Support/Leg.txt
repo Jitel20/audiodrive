@@ -7,7 +7,7 @@ https://www.openstreetmap.org/copyright
 FFmpeg n8.1.4-43-gfc652537fd, LGPL 3 shared build.
 https://github.com/FFmpeg/FFmpeg/tree/fc652537fd
 https://github.com/FFmpeg-Builds/FFmpeg-Builds
-https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-20-12-53
+https://github.com/Jitel20/audiodrive/releases/tag/v0.7.5
 
 NVDA Controller Client, NV Access, LGPL 2.1.
 https://github.com/nvaccess/nvda
